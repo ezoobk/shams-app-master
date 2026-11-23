@@ -30,6 +30,9 @@ ShamsApp.html
 # SQLite & Local Databases
 *.sqlite
 *.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
 *.db
 *.db-journal
 *.db-wal

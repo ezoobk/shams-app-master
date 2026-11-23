@@ -30,7 +30,15 @@ async function generateNextId(params) {
     let counters = { ref: 1, pinv: 1, wo: 1, sn: 1, inv: 1 };
     if (storeRow && storeRow.value) {
       try {
-        counters = { ...counters, ...JSON.parse(storeRow.value) };
+        const parsed = JSON.parse(storeRow.value);
+        if (parsed && typeof parsed === 'object') {
+          for (const k of Object.keys(counters)) {
+            if (parsed[k] !== undefined) {
+              const val = parseInt(String(parsed[k]), 10);
+              if (!isNaN(val) && val >= 1) counters[k] = val;
+            }
+          }
+        }
       } catch (e) {
         console.error('[idGenerator] Error parsing store counters:', e);
       }
@@ -80,7 +88,7 @@ async function generateNextId(params) {
       const woRows = await db.all("SELECT id FROM work_orders");
       for (const row of woRows) {
         if (!row?.id) continue;
-        const m = String(row.id).match(/^WO-\d+-(\d+)/i);
+        const m = String(row.id).match(/^WO-(?:\d+-)?(\d+)/i);
         if (m) {
           const n = parseInt(m[1], 10);
           if (n > maxFound) maxFound = n;
@@ -94,9 +102,17 @@ async function generateNextId(params) {
           if (Array.isArray(items)) {
             for (const it of items) {
               if (it?.serialNumber) {
-                const snStr = String(it.serialNumber);
-                const m = snStr.match(/^SN-\d+-(\d+)/i);
-                const n = m ? parseInt(m[1], 10) : parseInt(snStr, 10);
+                const snStr = String(it.serialNumber).trim();
+                const m = snStr.match(/^SN-(?:\d+-)?(\d+)/i);
+                let n = NaN;
+                if (m) {
+                  n = parseInt(m[1], 10);
+                } else {
+                  const bareMatch = snStr.match(/^(?:SN-)?(\d+)$/i);
+                  if (bareMatch) {
+                    n = parseInt(bareMatch[1], 10);
+                  }
+                }
                 if (!isNaN(n) && n > maxFound) maxFound = n;
               }
             }
@@ -105,8 +121,8 @@ async function generateNextId(params) {
       }
     }
 
-    let seq = counters[actualType];
-    if (typeof seq !== 'number' || isNaN(seq) || seq < 1) seq = 1;
+    let seq = parseInt(String(counters[actualType]), 10);
+    if (isNaN(seq) || seq < 1) seq = 1;
     if (seq <= maxFound) seq = maxFound + 1;
 
     // Increment and save atomically to database

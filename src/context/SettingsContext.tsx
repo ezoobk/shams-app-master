@@ -20,10 +20,10 @@ const SettingsContext = createContext<SettingsContextType | undefined>(undefined
 
 // Default fallback for brand new empty database
 const DEFAULT_COUNTERS = {
-  ref: 402,
-  wo: 179,
-  sn: 4210,
-  pinv: 2,
+  ref: 1,
+  wo: 1,
+  sn: 1,
+  pinv: 1,
   inv: 1
 };
 
@@ -129,7 +129,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         if (woRes.success && Array.isArray(woRes.data)) {
           for (const wo of woRes.data) {
             if (wo?.id) {
-              const m = String(wo.id).match(/^WO-\d+-(\d+)/i);
+              const m = String(wo.id).match(/^WO-(?:\d+-)?(\d+)/i);
               if (m) {
                 const n = parseInt(m[1], 10);
                 if (n > maxWo) maxWo = n;
@@ -138,9 +138,17 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             if (Array.isArray(wo?.items)) {
               for (const item of wo.items) {
                 if (item?.serialNumber) {
-                  const snStr = String(item.serialNumber);
-                  const m = snStr.match(/^SN-\d+-(\d+)/i);
-                  const n = m ? parseInt(m[1], 10) : parseInt(snStr, 10);
+                  const snStr = String(item.serialNumber).trim();
+                  const m = snStr.match(/^SN-(?:\d+-)?(\d+)/i);
+                  let n = NaN;
+                  if (m) {
+                    n = parseInt(m[1], 10);
+                  } else {
+                    const bareMatch = snStr.match(/^(?:SN-)?(\d+)$/i);
+                    if (bareMatch) {
+                      n = parseInt(bareMatch[1], 10);
+                    }
+                  }
                   if (!isNaN(n) && n > maxSn) maxSn = n;
                 }
               }
@@ -196,8 +204,8 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (type === 'invP' || type === 'invF' || type === 'invTech' || type === 'إنتاجية' || type === 'shp' || type === 'letter') actualType = 'ref';
     if (type === 'pinv') actualType = 'pinv';
     
-    let seq = idCountersRef.current[actualType];
-    if (typeof seq !== 'number' || isNaN(seq) || seq < 1) {
+    let seq = parseInt(String(idCountersRef.current?.[actualType]), 10);
+    if (isNaN(seq) || seq < 1) {
       seq = 1;
     }
     
