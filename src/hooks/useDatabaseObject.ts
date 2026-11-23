@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { getObject, setObject, type ApiResult } from '../api/client';
+import { getObject, setObject, isAuthenticated, type ApiResult } from '../api/client';
 
 export function useDatabaseObject<T>(
   keyName: string,
@@ -13,10 +13,15 @@ export function useDatabaseObject<T>(
 
   useEffect(() => { dataRef.current = data; }, [data]);
 
-  // ── Initial Load ────────────────────────────────────────────────────────────
+  // ── Initial Load & Real-time Listeners ─────────────────────────────────────
   useEffect(() => {
     let mounted = true;
     const loadData = async () => {
+      if (!isAuthenticated()) {
+        if (mounted) setIsLoading(false);
+        return;
+      }
+
       try {
         const res = await getObject<T>(keyName);
         if (mounted && res.success && res.data !== null && res.data !== undefined) {
@@ -37,6 +42,21 @@ export function useDatabaseObject<T>(
 
     loadData();
 
+    // Listen to authentication changes
+    const handleAuthChange = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      if (detail?.token) {
+        loadData();
+      } else {
+        if (mounted) {
+          setData(initialValue);
+          dataRef.current = initialValue;
+          setIsLoading(false);
+        }
+      }
+    };
+    window.addEventListener('shams-auth-changed', handleAuthChange);
+
     // Listen to real-time changes
     const handleDbChange = (e: Event) => {
       const customEvent = e as CustomEvent<string>;
@@ -48,6 +68,7 @@ export function useDatabaseObject<T>(
 
     return () => { 
       mounted = false; 
+      window.removeEventListener('shams-auth-changed', handleAuthChange);
       window.removeEventListener('shams-db-change', handleDbChange);
     };
   }, [keyName]);

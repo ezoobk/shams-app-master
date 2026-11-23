@@ -61,6 +61,7 @@ export function setAuthToken(token: string | null) {
     } else {
       try { localStorage.removeItem('shams_auth_token'); } catch (e) {}
     }
+    window.dispatchEvent(new CustomEvent('shams-auth-changed', { detail: { token } }));
   }
 }
 
@@ -70,6 +71,8 @@ export function getAuthToken(): string | null {
   }
   return authToken;
 }
+
+export const isAuthenticated = (): boolean => isElectron() || !!getAuthToken();
 
 // ─── Unified Response Type ─────────────────────────────────────────────────
 export interface ApiResult<T = any> {
@@ -94,7 +97,8 @@ async function safeFetch<T>(url: string, options?: RequestInit): Promise<ApiResu
     const response = await fetch(url, { ...options, headers, signal: controller.signal });
     clearTimeout(timeout);
     if (!response.ok) {
-      if (response.status === 401 && typeof window !== 'undefined') {
+      const isAuthLoginRoute = url.includes('/api/auth/login');
+      if (response.status === 401 && !isAuthLoginRoute && token && typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('shams-unauthorized'));
       }
       const text = await response.text();
@@ -115,6 +119,16 @@ async function safeFetch<T>(url: string, options?: RequestInit): Promise<ApiResu
     console.error(`[API] Network error on ${url}:`, err.message);
     return { success: false, error: `خطأ في الاتصال بالخادم: ${err.message}` };
   }
+}
+
+/** جلب بيانات الهوية البصرية العامة لشاشة تسجيل الدخول */
+export async function getPublicBranding(): Promise<ApiResult<{ companyName?: string; logoUrl?: string; phone?: string; address?: string }>> {
+  return safeFetch<{ companyName?: string; logoUrl?: string; phone?: string; address?: string }>(`${API_BASE_URL}/api/public/branding`);
+}
+
+/** التحقق من صحة جلسة المستخدم الحالية من الخادم */
+export async function getAuthMe(): Promise<ApiResult<{ user: any }>> {
+  return safeFetch<{ user: any }>(`${API_BASE_URL}/api/auth/me`);
 }
 
 /** تسجيل الدخول واستلام رمز JWT */

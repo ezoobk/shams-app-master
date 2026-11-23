@@ -21,7 +21,17 @@ const { validateTable, isBcryptHash } = require('./database/schema.cjs');
 let electronApp;
 try { electronApp = require('electron').app; } catch (e) {}
 const PORT = parseInt(process.env.SERVER_PORT || (electronApp?.isPackaged ? '3111' : '3112'), 10);
-const JWT_SECRET = process.env.JWT_SECRET || 'shams-secret-key-2026-production-fallback';
+const isProd = process.env.NODE_ENV === 'production';
+let JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+  if (isProd) {
+    console.error('[FATAL] JWT_SECRET environment variable is missing in production mode!');
+    process.exit(1);
+  } else {
+    JWT_SECRET = 'shams-dev-secret-key-change-in-production-2026';
+    console.warn('[Security] JWT_SECRET not set in environment; using local development secret.');
+  }
+}
 
 // Helpers for generic JSON parsing
 const parseJSON = (str) => {
@@ -218,7 +228,8 @@ function createApiServer() {
       fullPath === '/api/auth/refresh' ||
       fullPath === '/api/auth/register' ||
       fullPath === '/api/health' ||
-      fullPath === '/api/migration-status'
+      fullPath === '/api/migration-status' ||
+      fullPath === '/api/public/branding'
     ) {
       return next();
     }
@@ -331,11 +342,44 @@ function createApiServer() {
     }
   });
 
-  app.get('/api/auth/me', (req, res) => {
+  app.get('/api/auth/me', async (req, res) => {
     if (!req.user) {
       return res.status(401).json({ success: false, error: 'غير مسجل الدخول' });
     }
+    try {
+      const db = getDb();
+      const row = await db.get('SELECT data FROM users WHERE id = ?', [req.user.id]);
+      if (row && row.data) {
+        const u = parseJSON(row.data) || {};
+        const { password: _, ...userSafe } = u;
+        return res.json({ success: true, user: userSafe });
+      }
+    } catch (e) {}
     res.json({ success: true, user: req.user });
+  });
+
+  // ── Public Branding Endpoint (for Login View) ──────────────────────────────
+  app.get('/api/public/branding', async (req, res) => {
+    try {
+      const db = getDb();
+      const row = await db.get("SELECT value FROM store WHERE key = 'shams_appSettings'");
+      let branding = {
+        companyName: 'شمس للأعمال المعدنية',
+        logoUrl: null,
+        phone: null,
+        address: null
+      };
+      if (row && row.value) {
+        const settings = parseJSON(row.value) || {};
+        if (settings.companyName) branding.companyName = settings.companyName;
+        if (settings.logo) branding.logoUrl = settings.logo;
+        if (settings.phone) branding.phone = settings.phone;
+        if (settings.address) branding.address = settings.address;
+      }
+      res.json({ success: true, data: branding });
+    } catch (err) {
+      res.status(500).json({ success: false, error: err.message });
+    }
   });
 
   // ── Server-Sent Events (Real-time Sync) ───────────────────────────────────
@@ -517,6 +561,9 @@ function createApiServer() {
   app.get('/api/collection/:table', async (req, res) => {
     try {
       const table = validateTable(req.params.table);
+      if (table === 'users' && req.user?.role !== 'admin') {
+        return res.status(403).json({ success: false, error: 'غير مصرح: صلاحية مدير مطلوبة لعرض المستخدمين' });
+      }
       const db = getDb();
       let query = `SELECT * FROM ${table}`;
       if (table === 'works_of' || table === 'master_items') {
@@ -599,6 +646,9 @@ function createApiServer() {
       table = validateTable(req.params.table);
     } catch (err) {
       return res.status(400).json({ success: false, error: err.message });
+    }
+    if (table === 'users' && req.user?.role !== 'admin') {
+      return res.status(403).json({ success: false, error: 'غير مصرح: صلاحية مدير مطلوبة لتعديل المستخدمين' });
     }
     const items = req.body;
     if (!Array.isArray(items) || items.length === 0) return res.json({ success: true });
@@ -717,7 +767,7 @@ function createApiServer() {
             for (const u of items) {
               let finalUser = { ...u };
               if (finalUser.password && !isBcryptHash(finalUser.password)) {
-                finalUser.password = await bcrypt.hash(finalUser.password, 12);
+                finalUser.password = await bcrypt.hash(String(finalUser.password), 12);
               } else if (!finalUser.password) {
                 const existing = await db.get('SELECT data FROM users WHERE id = ?', [finalUser.id]);
                 if (existing) {
@@ -725,6 +775,8 @@ function createApiServer() {
                     const parsed = JSON.parse(existing.data);
                     finalUser.password = parsed.password;
                   } catch (e) {}
+                } else {
+                  finalUser.password = await bcrypt.hash('shams123', 12);
                 }
               }
               await stmt.run(finalUser.id, JSON.stringify(finalUser));
@@ -829,6 +881,9 @@ function createApiServer() {
   app.post('/api/collection/:table/delete', async (req, res) => {
     try {
       const table = validateTable(req.params.table);
+      if (table === 'users' && req.user?.role !== 'admin') {
+        return res.status(403).json({ success: false, error: 'غير مصرح: صلاحية مدير مطلوبة لحذف المستخدمين' });
+      }
       const { ids } = req.body;
       if (!ids || ids.length === 0) return res.json({ success: true });
       const db = getDb();

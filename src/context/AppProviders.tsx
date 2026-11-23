@@ -11,42 +11,72 @@ import { MaterialsProvider } from './MaterialsContext';
 import { EstimatesProvider } from './EstimatesContext';
 import { WorkOrdersProvider } from './WorkOrdersContext';
 import { InvoicesProvider } from './InvoicesContext';
-import { AuthProvider } from './AuthContext';
+import { AuthProvider, useAuth } from './AuthContext';
 import { AuditLogProvider } from './AuditLogContext';
 import { HRProvider } from './HRContext';
+import { LoginView } from '../views/Auth/LoginView';
+
+const AuthenticatedProviders: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  return (
+    <AuditLogProvider>
+      <PrintProvider>
+        <SettingsProvider>
+          <CustomersProvider>
+            <SuppliersProvider>
+              <PurchasesProvider>
+                <DriversProvider>
+                  <LettersProvider>
+                    <ShippingOrdersProvider>
+                      <MaterialsProvider>
+                        <EstimatesProvider>
+                          <WorkOrdersProvider>
+                            <InvoicesProvider>
+                              <HRProvider>
+                                {children}
+                              </HRProvider>
+                            </InvoicesProvider>
+                          </WorkOrdersProvider>
+                        </EstimatesProvider>
+                      </MaterialsProvider>
+                    </ShippingOrdersProvider>
+                  </LettersProvider>
+                </DriversProvider>
+              </PurchasesProvider>
+            </SuppliersProvider>
+          </CustomersProvider>
+        </SettingsProvider>
+      </PrintProvider>
+    </AuditLogProvider>
+  );
+};
+
+const AuthGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { isAuthenticated, isInitializing } = useAuth();
+
+  if (isInitializing) {
+    return (
+      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4" dir="rtl">
+        <div className="text-center text-white">
+          <div className="animate-spin inline-block w-8 h-8 border-4 border-white border-t-transparent rounded-full mb-4" />
+          <p className="text-slate-300 text-sm font-bold">جارٍ التحقق من الجلسة...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <LoginView />;
+  }
+
+  return <AuthenticatedProviders>{children}</AuthenticatedProviders>;
+};
 
 export const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return (
     <AuthProvider>
-      <AuditLogProvider>
-        <PrintProvider>
-          <SettingsProvider>
-            <CustomersProvider>
-              <SuppliersProvider>
-                <PurchasesProvider>
-                  <DriversProvider>
-                    <LettersProvider>
-                      <ShippingOrdersProvider>
-                        <MaterialsProvider>
-                          <EstimatesProvider>
-                            <WorkOrdersProvider>
-                              <InvoicesProvider>
-                                <HRProvider>
-                                  {children}
-                                </HRProvider>
-                              </InvoicesProvider>
-                            </WorkOrdersProvider>
-                          </EstimatesProvider>
-                        </MaterialsProvider>
-                      </ShippingOrdersProvider>
-                    </LettersProvider>
-                  </DriversProvider>
-                </PurchasesProvider>
-              </SuppliersProvider>
-            </CustomersProvider>
-          </SettingsProvider>
-        </PrintProvider>
-      </AuditLogProvider>
+      <AuthGate>
+        {children}
+      </AuthGate>
     </AuthProvider>
   );
 };

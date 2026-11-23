@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { getPublicBranding } from '../../api/client';
 import { LogIn, AlertCircle, Clock } from 'lucide-react';
 import shamsLogo from '../../assets/shamsLogo.png';
 
@@ -9,6 +10,23 @@ export const LoginView = () => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [branding, setBranding] = useState<{ companyName: string; logoUrl?: string | null }>({
+    companyName: 'شمس للأعمال المعدنية',
+    logoUrl: null
+  });
+
+  useEffect(() => {
+    let mounted = true;
+    getPublicBranding().then(res => {
+      if (mounted && res.success && res.data) {
+        setBranding({
+          companyName: res.data.companyName || 'شمس للأعمال المعدنية',
+          logoUrl: res.data.logoUrl || null
+        });
+      }
+    }).catch(() => {});
+    return () => { mounted = false; };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,8 +49,12 @@ export const LoginView = () => {
       <div className="w-full max-w-sm">
         {/* Logo */}
         <div className="text-center mb-8">
-          <img src={shamsLogo} alt="شمس" className="w-20 h-20 mx-auto mb-4 rounded-2xl shadow-lg" />
-          <h1 className="text-2xl font-black text-white">شمس للأعمال المعدنية</h1>
+          <img
+            src={branding.logoUrl || shamsLogo}
+            alt={branding.companyName}
+            className="w-20 h-20 mx-auto mb-4 rounded-2xl shadow-lg object-contain bg-white/5 p-1"
+          />
+          <h1 className="text-2xl font-black text-white">{branding.companyName}</h1>
           <p className="text-slate-400 text-sm mt-1">سجّل دخولك للمتابعة</p>
         </div>
 

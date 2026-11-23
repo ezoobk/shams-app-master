@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { getCollection, bulkUpsert, bulkDelete, type ApiResult } from '../api/client';
+import { getCollection, bulkUpsert, bulkDelete, isAuthenticated, type ApiResult } from '../api/client';
 
 export function useDatabaseCollection<T extends { id?: string | number }>(
   tableName: string,
@@ -14,10 +14,15 @@ export function useDatabaseCollection<T extends { id?: string | number }>(
 
   useEffect(() => { dataRef.current = data; }, [data]);
 
-  // ── Initial Load ────────────────────────────────────────────────────────────
+  // ── Initial Load & Real-time Listeners ─────────────────────────────────────
   useEffect(() => {
     let mounted = true;
     const loadData = async () => {
+      if (!isAuthenticated()) {
+        if (mounted) setIsLoading(false);
+        return;
+      }
+
       try {
         const res = await getCollection<T>(tableName);
         if (mounted && res.success && res.data) {
@@ -47,6 +52,21 @@ export function useDatabaseCollection<T extends { id?: string | number }>(
     
     loadData();
 
+    // Listen to authentication changes
+    const handleAuthChange = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      if (detail?.token) {
+        loadData();
+      } else {
+        if (mounted) {
+          setData(initialValue);
+          dataRef.current = initialValue;
+          setIsLoading(false);
+        }
+      }
+    };
+    window.addEventListener('shams-auth-changed', handleAuthChange);
+
     // Listen to real-time changes
     const handleDbChange = (e: Event) => {
       const customEvent = e as CustomEvent<string>;
@@ -62,6 +82,7 @@ export function useDatabaseCollection<T extends { id?: string | number }>(
 
     return () => { 
       mounted = false; 
+      window.removeEventListener('shams-auth-changed', handleAuthChange);
       window.removeEventListener('shams-db-change', handleDbChange);
     };
   }, [tableName]);

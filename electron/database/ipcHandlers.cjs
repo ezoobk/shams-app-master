@@ -310,7 +310,7 @@ function registerIpcHandlers() {
             for (const u of items) {
               let finalUser = { ...u };
               if (finalUser.password && !isBcryptHash(finalUser.password)) {
-                finalUser.password = await bcrypt.hash(finalUser.password, 12);
+                finalUser.password = await bcrypt.hash(String(finalUser.password), 12);
               } else if (!finalUser.password) {
                 const existing = await db.get('SELECT data FROM users WHERE id = ?', [finalUser.id]);
                 if (existing) {
@@ -318,6 +318,8 @@ function registerIpcHandlers() {
                     const parsed = JSON.parse(existing.data);
                     finalUser.password = parsed.password;
                   } catch (e) {}
+                } else {
+                  finalUser.password = await bcrypt.hash('shams123', 12);
                 }
               }
               await stmt.run(finalUser.id, JSON.stringify(finalUser));

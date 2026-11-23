@@ -7,6 +7,25 @@ const isBcryptHash = (str) => typeof str === 'string' && /^\$2[aby]\$\d{2}\$[./A
 async function migratePasswordsIfNeeded(db) {
   try {
     const rows = await db.all('SELECT id, data FROM users');
+    const defaultAdminPermissions = {
+      dashboard: ['view', 'view_stats', 'view_invoices_summary', 'view_purchases_summary', 'view_wo_movements', 'view_hr_card', 'view_recent_activity', 'qa_estimates', 'qa_final_invoices', 'qa_work_orders', 'qa_shipping', 'qa_letters', 'view_hr_shortcuts'],
+      estimates: ['view', 'create', 'edit', 'delete', 'print'],
+      workOrders: ['view', 'create', 'edit', 'delete', 'print', 'change_status'],
+      invoices: ['view', 'create', 'edit', 'delete', 'print'],
+      customers: ['view', 'create', 'edit', 'delete'],
+      suppliers: ['view', 'create', 'edit', 'delete'],
+      purchases: ['view', 'create', 'edit', 'delete', 'print'],
+      drivers: ['view', 'create', 'edit', 'delete'],
+      materials: ['view', 'create', 'edit', 'delete'],
+      worksOf: ['view', 'create', 'edit', 'delete'],
+      estimateCategories: ['view', 'create', 'edit', 'delete'],
+      hr: ['view', 'create', 'edit', 'delete', 'sync', 'payroll', 'print'],
+      reports: ['view', 'view_financials', 'export'],
+      settings: ['view', 'manage'],
+      users: ['view', 'manage'],
+      auditLog: ['view', 'manage', 'export']
+    };
+
     if (!rows || rows.length === 0) {
       const hashedPassword = await bcrypt.hash('admin123', 12);
       const defaultAdmin = {
@@ -18,38 +37,42 @@ async function migratePasswordsIfNeeded(db) {
         jobTitle: 'المدير العام',
         signature: '',
         stamp: '',
-        permissions: {
-          dashboard: ['view', 'view_stats', 'view_invoices_summary', 'view_purchases_summary', 'view_wo_movements', 'view_hr_card', 'view_recent_activity', 'qa_estimates', 'qa_final_invoices', 'qa_work_orders', 'qa_shipping', 'qa_letters', 'view_hr_shortcuts'],
-          estimates: ['view', 'create', 'edit', 'delete', 'print'],
-          workOrders: ['view', 'create', 'edit', 'delete', 'print', 'change_status'],
-          invoices: ['view', 'create', 'edit', 'delete', 'print'],
-          customers: ['view', 'create', 'edit', 'delete'],
-          suppliers: ['view', 'create', 'edit', 'delete'],
-          purchases: ['view', 'create', 'edit', 'delete', 'print'],
-          drivers: ['view', 'create', 'edit', 'delete'],
-          materials: ['view', 'create', 'edit', 'delete'],
-          worksOf: ['view', 'create', 'edit', 'delete'],
-          estimateCategories: ['view', 'create', 'edit', 'delete'],
-          hr: ['view', 'create', 'edit', 'delete', 'sync', 'payroll', 'print'],
-          reports: ['view', 'view_financials', 'export'],
-          settings: ['view', 'manage'],
-          users: ['view', 'manage'],
-          auditLog: ['view', 'manage', 'export']
-        }
+        permissions: defaultAdminPermissions
       };
       await db.run('INSERT INTO users (id, data) VALUES (?, ?)', ['admin-root', JSON.stringify(defaultAdmin)]);
       return;
     }
 
+    let hasAdmin = false;
     for (const r of rows) {
       let u;
       try { u = typeof r.data === 'string' ? JSON.parse(r.data) : r.data; } catch (e) { continue; }
+      if (u && (u.username === 'admin' || u.role === 'admin')) {
+        hasAdmin = true;
+      }
       if (u && u.password && !isBcryptHash(u.password)) {
-        const hashed = await bcrypt.hash(u.password, 12);
+        const hashed = await bcrypt.hash(String(u.password), 12);
         u.password = hashed;
         await db.run('UPDATE users SET data = ? WHERE id = ?', [JSON.stringify(u), r.id]);
         console.log(`[Security] Upgraded plaintext password to bcrypt hash for user: ${u.username}`);
       }
+    }
+
+    if (!hasAdmin) {
+      const hashedPassword = await bcrypt.hash('admin123', 12);
+      const defaultAdmin = {
+        id: 'admin-root',
+        username: 'admin',
+        displayName: 'المدير',
+        password: hashedPassword,
+        role: 'admin',
+        jobTitle: 'المدير العام',
+        signature: '',
+        stamp: '',
+        permissions: defaultAdminPermissions
+      };
+      await db.run('INSERT INTO users (id, data) VALUES (?, ?)', ['admin-root', JSON.stringify(defaultAdmin)]);
+      console.log('[Security] Created default admin account');
     }
   } catch (err) {
     console.error('[Security] Error migrating users to bcrypt:', err.message);

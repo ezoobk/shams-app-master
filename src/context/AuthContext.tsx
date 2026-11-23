@@ -1,7 +1,6 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
-import { useDatabaseCollection } from '../hooks/useDatabaseCollection';
-import { apiLogin, setAuthToken } from '../api/client';
+import { apiLogin, setAuthToken, getAuthToken, getAuthMe, getCollection, bulkUpsert, bulkDelete } from '../api/client';
 
 export const PAGE_PERMISSIONS: Record<string, { label: string, actions: string[] }> = {
   dashboard:          { 
@@ -85,11 +84,13 @@ export type User = {
 type AuthContextType = {
   currentUser: User | null;
   users: User[];
+  isAuthenticated: boolean;
+  isInitializing: boolean;
   login: (username: string, password: string) => Promise<boolean>;
   logout: () => void;
-  addUser: (u: Omit<User, 'id'>) => void;
-  updateUser: (u: User) => void;
-  deleteUser: (id: string) => void;
+  addUser: (u: Omit<User, 'id'>) => Promise<boolean>;
+  updateUser: (u: User) => Promise<boolean>;
+  deleteUser: (id: string) => Promise<boolean>;
   hasPermission: (pageId: string, action?: string) => boolean;
   sessionTimeoutHours: number;
   setSessionTimeoutHours: (hours: number) => void;
@@ -112,35 +113,75 @@ const DEFAULT_ADMIN: User = {
 };
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
-  const [users, setUsers] = useDatabaseCollection<User[]>('users', []);
-  
-  // Migrate from local storage to database once
-  React.useEffect(() => {
-    if (users.length === 0) {
-      try {
-        const local = localStorage.getItem('shams_users');
-        if (local) {
-          const parsed = JSON.parse(local);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setUsers(parsed);
-          } else {
-            setUsers([DEFAULT_ADMIN]);
-          }
-        } else {
-          setUsers([DEFAULT_ADMIN]);
-        }
-      } catch {
-        setUsers([DEFAULT_ADMIN]);
-      }
-    }
-  }, []);
-
   const [currentUser, setCurrentUser] = useLocalStorage<User | null>('shams_current_user', null);
+  const [users, setUsers] = useState<User[]>([]);
+  const [isInitializing, setIsInitializing] = useState<boolean>(true);
   const [sessionTimeoutHours, setSessionTimeoutHoursState] = useLocalStorage<number>('shams_session_timeout_hours', 3);
   const [sessionExpiredNotice, setSessionExpiredNotice] = useState<string | null>(null);
 
-  const lastActivityRef = React.useRef<number>(Date.now());
-  const lastSavedStorageRef = React.useRef<number>(Date.now());
+  const isAuthenticated = !!currentUser && !!getAuthToken();
+
+  const lastActivityRef = useRef<number>(Date.now());
+  const lastSavedStorageRef = useRef<number>(Date.now());
+
+  // Initialize and validate session on mount
+  useEffect(() => {
+    let mounted = true;
+    const initSession = async () => {
+      const token = getAuthToken();
+      if (token && currentUser) {
+        try {
+          const res = await getAuthMe();
+          if (mounted) {
+            if (res.success && res.data?.user) {
+              setCurrentUser(res.data.user);
+            } else {
+              setAuthToken(null);
+              setCurrentUser(null);
+              setSessionExpiredNotice('انتهت صلاحية الجلسة أو يجب تسجيل الدخول مجدداً.');
+            }
+          }
+        } catch (e) {
+          // Network error: preserve local session
+        }
+      } else if (!token && currentUser) {
+        setCurrentUser(null);
+      }
+      if (mounted) {
+        setIsInitializing(false);
+      }
+    };
+    initSession();
+    return () => { mounted = false; };
+  }, []);
+
+  // Admin users collection loader (strictly RBAC protected and post-auth)
+  const loadAdminUsers = useCallback(async () => {
+    if (!isAuthenticated || currentUser?.role !== 'admin') {
+      setUsers([]);
+      return;
+    }
+    try {
+      const res = await getCollection<User>('users');
+      if (res.success && res.data) {
+        setUsers(res.data);
+      }
+    } catch (e) {
+      console.error('[AuthContext] Failed to load users collection:', e);
+    }
+  }, [isAuthenticated, currentUser?.role]);
+
+  useEffect(() => {
+    loadAdminUsers();
+
+    const handleDbChange = (e: Event) => {
+      if ((e as CustomEvent)?.detail === 'users') {
+        loadAdminUsers();
+      }
+    };
+    window.addEventListener('shams-db-change', handleDbChange);
+    return () => window.removeEventListener('shams-db-change', handleDbChange);
+  }, [loadAdminUsers]);
 
   const setSessionTimeoutHours = (hours: number) => {
     const valid = Math.max(0.5, Math.min(24, Number(hours) || 3));
@@ -324,49 +365,66 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     localStorage.removeItem('shams_last_activity');
     setSessionExpiredNotice(null);
     setCurrentUser(null);
+    setUsers([]);
   };
 
-  const addUser = (u: Omit<User, 'id'>) => {
+  const addUser = async (u: Omit<User, 'id'>): Promise<boolean> => {
     const newId = `user-${Date.now()}`;
-    setUsers(prev => [...prev, { ...u, id: newId }]);
-    window.dispatchEvent(new CustomEvent('shams-audit-log', {
-      detail: {
-        actionType: 'create',
-        entityType: 'إدارة المستخدمين',
-        entityId: newId,
-        title: `إضافة مستخدم جديد: ${u.displayName}`,
-        details: `اسم الدخول: @${u.username} | الدور: ${u.role === 'admin' ? 'مدير' : 'مستخدم'}`
-      }
-    }));
+    const newUser: User = { ...u, id: newId };
+    const res = await bulkUpsert('users', [newUser]);
+    if (res.success) {
+      setUsers(prev => [...prev, newUser]);
+      window.dispatchEvent(new CustomEvent('shams-audit-log', {
+        detail: {
+          actionType: 'create',
+          entityType: 'إدارة المستخدمين',
+          entityId: newId,
+          title: `إضافة مستخدم جديد: ${u.displayName}`,
+          details: `اسم الدخول: @${u.username} | الدور: ${u.role === 'admin' ? 'مدير' : 'مستخدم'}`
+        }
+      }));
+      return true;
+    }
+    return false;
   };
 
-  const updateUser = (updated: User) => {
-    setUsers(prev => prev.map(u => u.id === updated.id ? updated : u));
-    // if editing current user, update session too
-    if (currentUser?.id === updated.id) setCurrentUser(updated);
-    window.dispatchEvent(new CustomEvent('shams-audit-log', {
-      detail: {
-        actionType: 'edit',
-        entityType: 'إدارة المستخدمين',
-        entityId: updated.id,
-        title: `تعديل بيانات المستخدم: ${updated.displayName}`,
-        details: `اسم الدخول: @${updated.username} | الدور: ${updated.role === 'admin' ? 'مدير' : 'مستخدم'}`
-      }
-    }));
+  const updateUser = async (updated: User): Promise<boolean> => {
+    const res = await bulkUpsert('users', [updated]);
+    if (res.success) {
+      setUsers(prev => prev.map(u => u.id === updated.id ? updated : u));
+      // if editing current user, update session too
+      if (currentUser?.id === updated.id) setCurrentUser(updated);
+      window.dispatchEvent(new CustomEvent('shams-audit-log', {
+        detail: {
+          actionType: 'edit',
+          entityType: 'إدارة المستخدمين',
+          entityId: updated.id,
+          title: `تعديل بيانات المستخدم: ${updated.displayName}`,
+          details: `اسم الدخول: @${updated.username} | الدور: ${updated.role === 'admin' ? 'مدير' : 'مستخدم'}`
+        }
+      }));
+      return true;
+    }
+    return false;
   };
 
-  const deleteUser = (id: string) => {
+  const deleteUser = async (id: string): Promise<boolean> => {
     const target = users.find(u => u.id === id);
-    setUsers(prev => prev.filter(u => u.id !== id));
-    window.dispatchEvent(new CustomEvent('shams-audit-log', {
-      detail: {
-        actionType: 'delete',
-        entityType: 'إدارة المستخدمين',
-        entityId: id,
-        title: `حذف المستخدم: ${target?.displayName || id}`,
-        details: target ? `اسم الدخول: @${target.username}` : `المعرف: ${id}`
-      }
-    }));
+    const res = await bulkDelete('users', [id]);
+    if (res.success) {
+      setUsers(prev => prev.filter(u => u.id !== id));
+      window.dispatchEvent(new CustomEvent('shams-audit-log', {
+        detail: {
+          actionType: 'delete',
+          entityType: 'إدارة المستخدمين',
+          entityId: id,
+          title: `حذف المستخدم: ${target?.displayName || id}`,
+          details: target ? `اسم الدخول: @${target.username}` : `المعرف: ${id}`
+        }
+      }));
+      return true;
+    }
+    return false;
   };
 
   const hasPermission = (pageId: string, action: string = 'view'): boolean => {
@@ -401,6 +459,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     <AuthContext.Provider value={{ 
       currentUser, 
       users, 
+      isAuthenticated,
+      isInitializing,
       login, 
       logout, 
       addUser, 
