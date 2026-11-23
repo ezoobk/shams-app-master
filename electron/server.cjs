@@ -333,6 +333,10 @@ function createApiServer() {
 
       res.json({
         success: true,
+        data: {
+          token,
+          user: userSafe
+        },
         token,
         user: userSafe
       });
@@ -352,10 +356,10 @@ function createApiServer() {
       if (row && row.data) {
         const u = parseJSON(row.data) || {};
         const { password: _, ...userSafe } = u;
-        return res.json({ success: true, user: userSafe });
+        return res.json({ success: true, data: { user: userSafe }, user: userSafe });
       }
     } catch (e) {}
-    res.json({ success: true, user: req.user });
+    res.json({ success: true, data: { user: req.user }, user: req.user });
   });
 
   // ── Public Branding Endpoint (for Login View) ──────────────────────────────

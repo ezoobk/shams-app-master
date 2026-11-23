@@ -33,12 +33,13 @@ export const LoginView = () => {
     setError('');
     setLoading(true);
     try {
-      const ok = await login(username.trim(), password);
-      if (!ok) {
-        setError('اسم المستخدم أو كلمة المرور غير صحيحة');
+      const result = await login(username.trim(), password);
+      if (!result.success) {
+        setError(result.error || 'اسم المستخدم أو كلمة المرور غير صحيحة');
       }
     } catch (err: any) {
-      setError(err?.message || 'حدث خطأ أثناء الاتصال بخادم تسجيل الدخول');
+      console.error('[LoginView] Error submitting form:', err);
+      setError(err?.message || 'حدث خطأ غير متوقع أثناء تسجيل الدخول');
     } finally {
       setLoading(false);
     }

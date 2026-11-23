@@ -128,20 +128,28 @@ export async function getPublicBranding(): Promise<ApiResult<{ companyName?: str
 
 /** التحقق من صحة جلسة المستخدم الحالية من الخادم */
 export async function getAuthMe(): Promise<ApiResult<{ user: any }>> {
-  return safeFetch<{ user: any }>(`${API_BASE_URL}/api/auth/me`);
+  const res = await safeFetch<any>(`${API_BASE_URL}/api/auth/me`);
+  const user = res.data?.user || (res as any).user;
+  if (res.success && user) {
+    return { success: true, data: { user } };
+  }
+  return { success: false, error: res.error || 'جلسة غير صالحة' };
 }
 
 /** تسجيل الدخول واستلام رمز JWT */
 export async function apiLogin(username: string, password: string): Promise<ApiResult<{ token: string; user: any }>> {
-  const res = await safeFetch<{ token: string; user: any }>(`${API_BASE_URL}/api/auth/login`, {
+  const res = await safeFetch<any>(`${API_BASE_URL}/api/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username, password })
   });
-  if (res.success && res.data?.token) {
-    setAuthToken(res.data.token);
+  const token = res.data?.token || (res as any).token;
+  const user = res.data?.user || (res as any).user;
+  if (res.success && token && user) {
+    setAuthToken(token);
+    return { success: true, data: { token, user } };
   }
-  return res;
+  return { success: false, error: res.error || 'اسم المستخدم أو كلمة المرور غير صحيحة' };
 }
 
 // ─── Public API ────────────────────────────────────────────────────────────
