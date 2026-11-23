@@ -66,7 +66,7 @@ export const UsersView = () => {
     setForm({
       username: u.username,
       displayName: u.displayName,
-      password: u.password,
+      password: '',
       role: u.role,
       jobTitle: u.jobTitle || '',
       signature: u.signature || '',
@@ -110,7 +110,7 @@ export const UsersView = () => {
 
   const handleSave = () => {
     if (!canManage) return setError('ليس لديك صلاحية لإضافة أو تعديل المستخدمين');
-    if (!form.username.trim() || !form.password.trim() || !form.displayName.trim()) {
+    if (!form.username.trim() || (!editingId && !form.password.trim()) || !form.displayName.trim()) {
       return setError('يرجى ملء جميع الحقول المطلوبة');
     }
     const duplicate = users.find(u => u.username === form.username.trim() && u.id !== editingId);
@@ -121,7 +121,11 @@ export const UsersView = () => {
       : form.permissions;
 
     if (editingId) {
-      updateUser({ id: editingId, ...form, permissions: finalPerms });
+      const payload: any = { ...form, permissions: finalPerms };
+      if (!payload.password.trim()) {
+        delete payload.password;
+      }
+      updateUser({ id: editingId, ...payload });
     } else {
       addUser({ ...form, permissions: finalPerms });
     }

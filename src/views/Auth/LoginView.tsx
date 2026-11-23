@@ -10,15 +10,20 @@ export const LoginView = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setLoading(true);
-    setTimeout(() => {
-      const ok = login(username.trim(), password);
-      if (!ok) setError('اسم المستخدم أو كلمة المرور غير صحيحة');
+    try {
+      const ok = await login(username.trim(), password);
+      if (!ok) {
+        setError('اسم المستخدم أو كلمة المرور غير صحيحة');
+      }
+    } catch (err: any) {
+      setError(err?.message || 'حدث خطأ أثناء الاتصال بخادم تسجيل الدخول');
+    } finally {
       setLoading(false);
-    }, 400);
+    }
   };
 
   return (

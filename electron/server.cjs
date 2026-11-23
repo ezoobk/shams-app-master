@@ -13,12 +13,15 @@ const cors = require('cors');
 const compression = require('compression');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
+const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken');
 const path = require('path');
 const { getDb, getMigrationStatus } = require('./database/index.cjs');
-const { validateTable } = require('./database/schema.cjs');
+const { validateTable, isBcryptHash } = require('./database/schema.cjs');
 let electronApp;
 try { electronApp = require('electron').app; } catch (e) {}
 const PORT = parseInt(process.env.SERVER_PORT || (electronApp?.isPackaged ? '3111' : '3112'), 10);
+const JWT_SECRET = process.env.JWT_SECRET || 'shams-secret-key-2026-production-fallback';
 
 // Helpers for generic JSON parsing
 const parseJSON = (str) => {
@@ -87,7 +90,9 @@ function hydrateRows(table, rows) {
       row.senderStamp = row.senderStamp || extra.senderStamp || '';
       row = { ...extra, ...row };
     } else if (table === 'users') {
-      return parseJSON(row.data) || row;
+      const parsed = parseJSON(row.data) || row;
+      const { password, ...safeUser } = parsed;
+      return safeUser;
     } else if (table === 'audit_logs') {
       const parsed = parseJSON(row.data) || row;
       // Strip heavy snapshots from collection list to prevent transferring 12MB+ of duplicate data across HTTP
@@ -202,6 +207,136 @@ function createApiServer() {
     }
   }));
   app.use(express.json({ limit: '50mb' }));
+
+  // ── Authentication & Route Matrix Middleware ──────────────────────────────
+  const authMiddleware = (req, res, next) => {
+    const fullPath = (req.originalUrl || req.path).split('?')[0];
+
+    // 1. Public Paths:
+    if (
+      fullPath === '/api/auth/login' ||
+      fullPath === '/api/auth/refresh' ||
+      fullPath === '/api/auth/register' ||
+      fullPath === '/api/health' ||
+      fullPath === '/api/migration-status'
+    ) {
+      return next();
+    }
+
+    // 2. Realtime SSE connection (allow token via query param or header)
+    if (fullPath === '/api/events') {
+      const token = req.query.token || req.headers.authorization?.replace(/^Bearer\s+/i, '');
+      if (token) {
+        try {
+          req.user = jwt.verify(token, JWT_SECRET);
+        } catch (e) {}
+      }
+      return next();
+    }
+
+    // 3. Agent paths (X-Agent-Key Header)
+    if (fullPath.startsWith('/api/agent/')) {
+      const agentKey = req.headers['x-agent-key'] || req.query.apiKey;
+      if (!agentKey) {
+        return res.status(401).json({ success: false, error: 'مفتاح الوكيل X-Agent-Key مطلوب' });
+      }
+      req.agentKey = agentKey;
+      return next();
+    }
+
+    // 4. All other /api/* routes require a valid JWT Bearer token
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return res.status(401).json({
+        success: false,
+        error: 'رمز التوثيق مفقود. يرجى تسجيل الدخول للوصول (401 Unauthorized)'
+      });
+    }
+
+    const token = authHeader.substring(7).trim();
+    try {
+      const decoded = jwt.verify(token, JWT_SECRET);
+      req.user = decoded;
+      return next();
+    } catch (err) {
+      return res.status(401).json({
+        success: false,
+        error: 'رمز التوثيق غير صالح أو منتهي الصلاحية. يرجى تسجيل الدخول مجدداً'
+      });
+    }
+  };
+
+  app.use('/api', authMiddleware);
+
+  // ── Public Health & Status Endpoints ───────────────────────────────────────
+  app.get('/api/health', (req, res) => {
+    res.json({
+      success: true,
+      status: 'ok',
+      uptime: process.uptime(),
+      timestamp: new Date().toISOString()
+    });
+  });
+
+  // ── Auth Endpoints ─────────────────────────────────────────────────────────
+  app.post('/api/auth/login', async (req, res) => {
+    const { username, password } = req.body || {};
+    if (!username || !password) {
+      return res.status(400).json({ success: false, error: 'اسم المستخدم وكلمة المرور مطلوبان' });
+    }
+
+    try {
+      const db = getDb();
+      const rows = await db.all('SELECT data FROM users');
+      let matchedUser = null;
+
+      for (const r of rows) {
+        let u;
+        try { u = JSON.parse(r.data); } catch (e) { continue; }
+        if (u.username === username.trim()) {
+          const isMatch = await bcrypt.compare(password, u.password);
+          if (isMatch) {
+            matchedUser = u;
+            break;
+          }
+        }
+      }
+
+      if (!matchedUser) {
+        return res.status(401).json({ success: false, error: 'اسم المستخدم أو كلمة المرور غير صحيحة' });
+      }
+
+      const { password: _, ...userSafe } = matchedUser;
+
+      const token = jwt.sign(
+        {
+          id: matchedUser.id,
+          username: matchedUser.username,
+          displayName: matchedUser.displayName,
+          role: matchedUser.role,
+          permissions: matchedUser.permissions
+        },
+        JWT_SECRET,
+        { expiresIn: '8h' }
+      );
+
+      res.json({
+        success: true,
+        token,
+        user: userSafe
+      });
+    } catch (err) {
+      console.error('[API] /api/auth/login error:', err.message);
+      res.status(500).json({ success: false, error: 'حدث خطأ في الخادم أثناء تسجيل الدخول' });
+    }
+  });
+
+  app.get('/api/auth/me', (req, res) => {
+    if (!req.user) {
+      return res.status(401).json({ success: false, error: 'غير مسجل الدخول' });
+    }
+    res.json({ success: true, user: req.user });
+  });
 
   // ── Server-Sent Events (Real-time Sync) ───────────────────────────────────
   const clients = new Set();
@@ -579,7 +714,21 @@ function createApiServer() {
             break;
           case 'users':
             stmt = await db.prepare('INSERT OR REPLACE INTO users (id, data) VALUES (?, ?)');
-            for (const u of items) await stmt.run(u.id, JSON.stringify(u));
+            for (const u of items) {
+              let finalUser = { ...u };
+              if (finalUser.password && !isBcryptHash(finalUser.password)) {
+                finalUser.password = await bcrypt.hash(finalUser.password, 12);
+              } else if (!finalUser.password) {
+                const existing = await db.get('SELECT data FROM users WHERE id = ?', [finalUser.id]);
+                if (existing) {
+                  try {
+                    const parsed = JSON.parse(existing.data);
+                    finalUser.password = parsed.password;
+                  } catch (e) {}
+                }
+              }
+              await stmt.run(finalUser.id, JSON.stringify(finalUser));
+            }
             break;
           case 'audit_logs':
             stmt = await db.prepare('INSERT OR REPLACE INTO audit_logs (id, timestamp, data) VALUES (?, ?, ?)');

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState } from 'react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { useDatabaseCollection } from '../hooks/useDatabaseCollection';
+import { apiLogin, setAuthToken } from '../api/client';
 
 export const PAGE_PERMISSIONS: Record<string, { label: string, actions: string[] }> = {
   dashboard:          { 
@@ -84,7 +85,7 @@ export type User = {
 type AuthContextType = {
   currentUser: User | null;
   users: User[];
-  login: (username: string, password: string) => boolean;
+  login: (username: string, password: string) => Promise<boolean>;
   logout: () => void;
   addUser: (u: Omit<User, 'id'>) => void;
   updateUser: (u: User) => void;
@@ -147,6 +148,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   const clearSessionExpiredNotice = () => setSessionExpiredNotice(null);
+
+  // Auto logout on HTTP 401 Unauthorized from backend
+  React.useEffect(() => {
+    const handleUnauthorized = () => {
+      if (currentUser) {
+        logout();
+        setSessionExpiredNotice('انتهت صلاحية الجلسة أو يجب تسجيل الدخول مجدداً (401 Unauthorized).');
+      }
+    };
+    window.addEventListener('shams-unauthorized', handleUnauthorized);
+    return () => window.removeEventListener('shams-unauthorized', handleUnauthorized);
+  }, [currentUser]);
 
   // Check if session has expired while app was closed, slept, or reloaded
   React.useEffect(() => {
@@ -258,49 +271,56 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   }, [users, currentUser?.id]);
 
-  const login = (username: string, password: string): boolean => {
-    let user = users.find(u => u.username === username && u.password === password);
-    if (user) { 
-      // Migrate old users if necessary
-      if (!user.permissions) {
-        user.permissions = {};
-        (user.allowedPages || []).forEach(p => {
-          user.permissions[p] = PAGE_PERMISSIONS[p]?.actions || ['view'];
-        });
-      }
-      if (user.permissions.dashboard && user.permissions.dashboard.includes('view')) {
-        const hasGranular = user.permissions.dashboard.some(a => 
-          (a.startsWith('view_') && a !== 'view_financials') || a.startsWith('qa_')
-        );
-        if (!hasGranular) {
-          user.permissions.dashboard = [...PAGE_PERMISSIONS.dashboard.actions];
-        }
-      }
-      const now = Date.now();
-      lastActivityRef.current = now;
-      lastSavedStorageRef.current = now;
-      localStorage.setItem('shams_last_activity', now.toString());
-      setSessionExpiredNotice(null);
+  const login = async (username: string, password: string): Promise<boolean> => {
+    try {
+      const res = await apiLogin(username.trim(), password);
+      if (res.success && res.data?.user) {
+        let user: User = res.data.user;
 
-      setCurrentUser(user); 
-      window.dispatchEvent(new CustomEvent('shams-audit-log', {
-        detail: {
-          actionType: 'login',
-          entityType: 'المستخدمون',
-          entityId: user.id,
-          title: `تسجيل دخول: ${user.displayName}`,
-          details: `اسم الحساب: @${user.username} | الدور: ${user.role === 'admin' ? 'مدير' : 'مستخدم'}`,
-          userId: user.id,
-          userName: user.username,
-          userDisplayName: user.displayName
+        // Migrate old user permissions format if needed
+        if (!user.permissions) {
+          user.permissions = {};
+          (user.allowedPages || []).forEach(p => {
+            user.permissions[p] = PAGE_PERMISSIONS[p]?.actions || ['view'];
+          });
         }
-      }));
-      return true; 
+        if (user.permissions.dashboard && user.permissions.dashboard.includes('view')) {
+          const hasGranular = user.permissions.dashboard.some(a => 
+            (a.startsWith('view_') && a !== 'view_financials') || a.startsWith('qa_')
+          );
+          if (!hasGranular) {
+            user.permissions.dashboard = [...PAGE_PERMISSIONS.dashboard.actions];
+          }
+        }
+        const now = Date.now();
+        lastActivityRef.current = now;
+        lastSavedStorageRef.current = now;
+        localStorage.setItem('shams_last_activity', now.toString());
+        setSessionExpiredNotice(null);
+
+        setCurrentUser(user); 
+        window.dispatchEvent(new CustomEvent('shams-audit-log', {
+          detail: {
+            actionType: 'login',
+            entityType: 'المستخدمون',
+            entityId: user.id,
+            title: `تسجيل دخول: ${user.displayName}`,
+            details: `اسم الحساب: @${user.username} | الدور: ${user.role === 'admin' ? 'مدير' : 'مستخدم'}`,
+            userId: user.id,
+            userName: user.username,
+            userDisplayName: user.displayName
+          }
+        }));
+        return true;
+      }
+    } catch (err) {
+      console.error('[AuthContext] Login API call error:', err);
     }
     return false;
   };
 
   const logout = () => {
+    setAuthToken(null);
     localStorage.removeItem('shams_last_activity');
     setSessionExpiredNotice(null);
     setCurrentUser(null);

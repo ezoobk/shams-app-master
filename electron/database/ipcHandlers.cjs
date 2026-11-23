@@ -1,6 +1,7 @@
 const { ipcMain } = require('electron');
+const bcrypt = require('bcrypt');
 const { getDb, getMigrationStatus } = require('./index.cjs');
-const { validateTable } = require('./schema.cjs');
+const { validateTable, isBcryptHash } = require('./schema.cjs');
 
 // Helpers for generic JSON parsing
 const parseJSON = (str) => { 
@@ -112,7 +113,9 @@ function registerIpcHandlers() {
           row.senderStamp = row.senderStamp || extra.senderStamp || '';
           row = { ...extra, ...row };
         } else if (table === 'users') {
-          return parseJSON(row.data) || row;
+          const parsed = parseJSON(row.data) || row;
+          const { password, ...safeUser } = parsed;
+          return safeUser;
         } else if (table === 'audit_logs') {
           const parsed = parseJSON(row.data) || row;
           const { previousState, nextState, ...summary } = parsed;
@@ -304,7 +307,21 @@ function registerIpcHandlers() {
             break;
           case 'users':
             stmt = await db.prepare('INSERT OR REPLACE INTO users (id, data) VALUES (?, ?)');
-            for (const u of items) await stmt.run(u.id, JSON.stringify(u));
+            for (const u of items) {
+              let finalUser = { ...u };
+              if (finalUser.password && !isBcryptHash(finalUser.password)) {
+                finalUser.password = await bcrypt.hash(finalUser.password, 12);
+              } else if (!finalUser.password) {
+                const existing = await db.get('SELECT data FROM users WHERE id = ?', [finalUser.id]);
+                if (existing) {
+                  try {
+                    const parsed = JSON.parse(existing.data);
+                    finalUser.password = parsed.password;
+                  } catch (e) {}
+                }
+              }
+              await stmt.run(finalUser.id, JSON.stringify(finalUser));
+            }
             break;
           case 'audit_logs':
             stmt = await db.prepare('INSERT OR REPLACE INTO audit_logs (id, timestamp, data) VALUES (?, ?, ?)');

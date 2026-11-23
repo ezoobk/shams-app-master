@@ -51,6 +51,26 @@ const API_BASE_URL = resolveApiBaseUrl();
 const isElectron = (): boolean =>
   typeof window !== 'undefined' && !!(window as any).electronAPI?.dbGetCollection;
 
+let authToken: string | null = null;
+
+export function setAuthToken(token: string | null) {
+  authToken = token;
+  if (typeof window !== 'undefined') {
+    if (token) {
+      try { localStorage.setItem('shams_auth_token', token); } catch (e) {}
+    } else {
+      try { localStorage.removeItem('shams_auth_token'); } catch (e) {}
+    }
+  }
+}
+
+export function getAuthToken(): string | null {
+  if (!authToken && typeof window !== 'undefined') {
+    try { authToken = localStorage.getItem('shams_auth_token'); } catch (e) {}
+  }
+  return authToken;
+}
+
 // ─── Unified Response Type ─────────────────────────────────────────────────
 export interface ApiResult<T = any> {
   success: boolean;
@@ -63,12 +83,28 @@ async function safeFetch<T>(url: string, options?: RequestInit): Promise<ApiResu
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 30000); // 30s timeout
-    const response = await fetch(url, { ...options, signal: controller.signal });
+
+    // Inject Authorization header if token exists
+    const headers = new Headers(options?.headers || {});
+    const token = getAuthToken();
+    if (token && !headers.has('Authorization')) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
+
+    const response = await fetch(url, { ...options, headers, signal: controller.signal });
     clearTimeout(timeout);
     if (!response.ok) {
+      if (response.status === 401 && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('shams-unauthorized'));
+      }
       const text = await response.text();
-      console.error(`[API] HTTP ${response.status} on ${url}:`, text);
-      return { success: false, error: `HTTP ${response.status}: ${text}` };
+      let errorMsg = `HTTP ${response.status}: ${text}`;
+      try {
+        const parsed = JSON.parse(text);
+        if (parsed.error) errorMsg = parsed.error;
+      } catch (e) {}
+      console.error(`[API] HTTP ${response.status} on ${url}:`, errorMsg);
+      return { success: false, error: errorMsg };
     }
     return await response.json();
   } catch (err: any) {
@@ -79,6 +115,19 @@ async function safeFetch<T>(url: string, options?: RequestInit): Promise<ApiResu
     console.error(`[API] Network error on ${url}:`, err.message);
     return { success: false, error: `خطأ في الاتصال بالخادم: ${err.message}` };
   }
+}
+
+/** تسجيل الدخول واستلام رمز JWT */
+export async function apiLogin(username: string, password: string): Promise<ApiResult<{ token: string; user: any }>> {
+  const res = await safeFetch<{ token: string; user: any }>(`${API_BASE_URL}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password })
+  });
+  if (res.success && res.data?.token) {
+    setAuthToken(res.data.token);
+  }
+  return res;
 }
 
 // ─── Public API ────────────────────────────────────────────────────────────
