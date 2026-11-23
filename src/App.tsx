@@ -46,7 +46,7 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode; title?:
 }
 
 import { useDatabaseObject } from './hooks/useDatabaseObject';
-import { getMigrationStatus, checkServerHealth, isElectron, API_BASE_URL, setupRealtimeSync } from './api/client';
+import { getMigrationStatus, checkServerHealth, API_BASE_URL, setupRealtimeSync } from './api/client';
 
 import { SettingsView } from './views/Settings/SettingsView';
 import { CustomersView } from './views/Customers/CustomersView';
@@ -103,8 +103,6 @@ export default function App() {
   const [showPrintScaleSettings, setShowPrintScaleSettings] = useState(false);
   const [mobileFitWidth, setMobileFitWidth] = useState(true);
 
-  // كشف بيئة التشغيل
-  const isElectronEnv = !!(window as any).electronAPI;
   const isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 
 
@@ -224,18 +222,13 @@ export default function App() {
     let intervalId: any;
     let cleanupSync: (() => void) | undefined;
 
-    // For browser clients: check server connectivity once on mount and every 5 seconds
-    if (!isElectron()) {
-      checkServerHealth().then(online => setServerOnline(online));
-      intervalId = setInterval(async () => {
-        const online = await checkServerHealth();
-        setServerOnline(online);
-      }, 5000);
-      cleanupSync = setupRealtimeSync();
-    } else {
-      setServerOnline(true); // Electron is always local
-      cleanupSync = setupRealtimeSync();
-    }
+    // Check server connectivity once on mount and every 5 seconds
+    checkServerHealth().then(online => setServerOnline(online));
+    intervalId = setInterval(async () => {
+      const online = await checkServerHealth();
+      setServerOnline(online);
+    }, 5000);
+    cleanupSync = setupRealtimeSync();
 
     return () => {
       window.removeEventListener('shams-connection-status', handleConnStatus);
@@ -367,17 +360,11 @@ export default function App() {
   };
 
   const handleSavePDF = async () => {
-    const electronAPI = (window as any).electronAPI;
     const title = getCleanDocFileName(printData);
-    if (electronAPI && electronAPI.printToPDF) {
-      const success = await electronAPI.printToPDF(title);
-      if (success) setPrintData(null);
-    } else {
-      const originalTitle = document.title;
-      document.title = title.replace(/\.pdf$/i, '');
-      window.print();
-      setTimeout(() => { document.title = originalTitle; }, 4000);
-    }
+    const originalTitle = document.title;
+    document.title = title.replace(/\.pdf$/i, '');
+    window.print();
+    setTimeout(() => { document.title = originalTitle; }, 4000);
   };
 
   // تصدير PDF مباشر مع دعم محرك Chromium الأصلي لتشبيك الحروف العربية بدقة 100%
@@ -599,19 +586,10 @@ export default function App() {
   };
 
   const handlePrintDirect = async () => {
-    const electronAPI = (window as any).electronAPI;
-    if (electronAPI && electronAPI.printDirect) {
-      const originalTitle = document.title;
-      if (printData.data && printData.data.id) document.title = printData.data.id;
-      await electronAPI.printDirect();
-      document.title = originalTitle;
-      setTimeout(() => setPrintData(null), 1500);
-    } else {
-      const originalTitle = document.title;
-      if (printData.data && printData.data.id) document.title = printData.data.id;
-      window.print();
-      setTimeout(() => { document.title = originalTitle; }, 4000);
-    }
+    const originalTitle = document.title;
+    if (printData.data && printData.data.id) document.title = printData.data.id;
+    window.print();
+    setTimeout(() => { document.title = originalTitle; }, 4000);
   };
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -644,10 +622,6 @@ export default function App() {
 
       // Give React time to render with excluded pages hidden
       setTimeout(async () => {
-        if (window.electronAPI) {
-          const fileName = `${printData.data.id}.pdf`;
-          await window.electronAPI.exportPdfSilently(fileName, appSettings.outboundLogPath);
-        }
         setPrintData(null);
         if (activeTab === 'invoices') {
           setEditingInvoice(null);
@@ -852,9 +826,9 @@ export default function App() {
                 <span>تنسيق المطبوعات <span className="font-mono text-xs bg-slate-900/80 px-1.5 py-0.5 rounded border border-amber-500/30 font-bold">{appSettings.printScale || 90}%</span></span>
               </button>
 
-              {/* زر PDF — يعمل على كل البيئات بما فيها الهاتف */}
+              {/* زر PDF — يعمل على كل المتصفحات بما فيها الهاتف */}
               <button
-                onClick={isElectronEnv ? handleSavePDF : () => handleExportPDFBrowser(false)}
+                onClick={() => handleExportPDFBrowser(false)}
                 disabled={isExportingPDF}
                 className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed px-4 md:px-5 py-2 rounded-lg font-bold flex items-center gap-2 transition-colors text-sm md:text-base shadow-sm"
               >
@@ -863,17 +837,15 @@ export default function App() {
               </button>
 
               {/* زر مشاركة PDF (لإرساله مباشرة عبر واتساب / التطبيقات في الهاتف) */}
-              {!isElectronEnv && (
-                <button
-                  onClick={() => handleExportPDFBrowser(true)}
-                  disabled={isExportingPDF}
-                  className="bg-teal-600 hover:bg-teal-500 disabled:opacity-50 disabled:cursor-not-allowed px-3 md:px-4 py-2 rounded-lg font-bold flex items-center gap-2 transition-colors text-sm md:text-base shadow-sm"
-                  title="مشاركة أو إرسال الملف مباشرة عبر واتساب أو التطبيقات"
-                >
-                  <Share2 className="w-4 h-4 md:w-5 md:h-5" />
-                  <span>مشاركة</span>
-                </button>
-              )}
+              <button
+                onClick={() => handleExportPDFBrowser(true)}
+                disabled={isExportingPDF}
+                className="bg-teal-600 hover:bg-teal-500 disabled:opacity-50 disabled:cursor-not-allowed px-3 md:px-4 py-2 rounded-lg font-bold flex items-center gap-2 transition-colors text-sm md:text-base shadow-sm"
+                title="مشاركة أو إرسال الملف مباشرة عبر واتساب أو التطبيقات"
+              >
+                <Share2 className="w-4 h-4 md:w-5 md:h-5" />
+                <span>مشاركة</span>
+              </button>
 
               {/* زر ملاءمة العرض للهاتف */}
               {isMobileDevice && (
@@ -895,7 +867,7 @@ export default function App() {
               {/* زر الطباعة — لأجهزة الكمبيوتر */}
               {!isMobileDevice && (
                 <button
-                  onClick={isElectronEnv ? handlePrintDirect : () => { const d = printData.data?.id; const o = document.title; if(d) document.title = d; window.print(); setTimeout(() => { document.title = o; }, 4000); }}
+                  onClick={() => { const d = printData.data?.id; const o = document.title; if(d) document.title = d; window.print(); setTimeout(() => { document.title = o; }, 4000); }}
                   className="bg-blue-600 hover:bg-blue-500 px-4 md:px-5 py-2 rounded-lg font-bold flex items-center gap-2 transition-colors text-sm md:text-base shadow-sm"
                 >
                   <Printer className="w-4 h-4 md:w-5 md:h-5" /> طباعة
@@ -2788,14 +2760,14 @@ export default function App() {
           <button onClick={() => setSyncErrorMessage(null)} className="mr-auto hover:bg-amber-700 p-1 rounded-full"><X className="w-4 h-4"/></button>
         </div>
       )}
-      {!isElectron() && serverOnline === false && (
+      {serverOnline === false && (
         <div className="fixed top-0 left-0 right-0 bg-red-600 text-white text-center py-2.5 px-4 text-xs md:text-sm font-bold z-[100] flex flex-wrap items-center justify-center gap-3 shadow-lg">
           <RefreshCw className="w-4 h-4 animate-spin" />
           <span>انقطع الاتصال بالخادم الرئيسي ({API_BASE_URL})! لحماية الأرقام والبيانات، تم إيقاف إصدار أرقام جديدة مؤقتاً لحين عودة الاتصال.</span>
           <button onClick={() => checkServerHealth().then(ok => setServerOnline(ok))} className="bg-white text-red-700 px-3 py-1 rounded text-xs font-bold hover:bg-red-50 transition-colors shadow-sm">إعادة المحاولة الآن</button>
         </div>
       )}
-      {!isElectron() && serverOnline === true && (
+      {serverOnline === true && (
         <div className="fixed bottom-4 left-4 bg-emerald-700/90 text-white text-xs px-3 py-1.5 rounded-full z-40 flex items-center gap-1.5 shadow-lg backdrop-blur">
           <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse inline-block"/>
           متصل بالخادم الرئيسي

@@ -18,19 +18,12 @@ export const SettingsView = () => {
     setLocalCounters(newCounters);
   };
 
-  const [autoStart, setAutoStart] = useState(() => (window as any).electronAPI ? (window as any).electronAPI.getAutostart() : false);
-  const [runInBackground, setRunInBackground] = useState(() => (window as any).electronAPI?.getRunInBackground ? (window as any).electronAPI.getRunInBackground() : true);
-  const [dbPath, setDbPath] = useState(() => (window as any).electronAPI ? (window as any).electronAPI.getDbPath() : 'الوضع المحلي');
+  const [autoStart, setAutoStart] = useState(false);
+  const [runInBackground, setRunInBackground] = useState(false);
+  const [dbPath, setDbPath] = useState('الخادم السحابي الموحد');
 
   const handleChangeDbPath = () => {
-    if ((window as any).electronAPI) {
-      const newPath = (window as any).electronAPI.changeDbPath();
-      if (newPath) {
-        setDbPath(newPath);
-        alert('تم تغيير مسار قاعدة البيانات بنجاح! سيتم إعادة تحميل التطبيق الآن.');
-        window.location.reload();
-      }
-    }
+    alert('يتم إدارة مسار قاعدة البيانات مباشرة عبر الخادم السحابي المركزي.');
   };
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -197,11 +190,7 @@ export const SettingsView = () => {
                 checked={autoStart}
                 onChange={(e) => {
                   if (!canManage) return;
-                  const checked = e.target.checked;
-                  setAutoStart(checked);
-                  if ((window as any).electronAPI) {
-                    (window as any).electronAPI.setAutostart(checked);
-                  }
+                  setAutoStart(e.target.checked);
                 }}
               />
               <div>
@@ -218,11 +207,7 @@ export const SettingsView = () => {
                 checked={runInBackground}
                 onChange={(e) => {
                   if (!canManage) return;
-                  const checked = e.target.checked;
-                  setRunInBackground(checked);
-                  if ((window as any).electronAPI?.setRunInBackground) {
-                    (window as any).electronAPI.setRunInBackground(checked);
-                  }
+                  setRunInBackground(e.target.checked);
                 }}
               />
               <div>
@@ -288,12 +273,7 @@ export const SettingsView = () => {
                   <div className="text-sm text-slate-500 mb-2">قم باختيار المجلد الذي سيتم حفظ الفواتير فيه بصيغة PDF تلقائياً عند اعتمادها.</div>
                 </div>
                 <button disabled={!canManage} onClick={() => {
-                  if ((window as any).electronAPI) {
-                    const folder = (window as any).electronAPI.selectFolder('اختر مجلد سجل الصادر');
-                    if (folder) setAppSettings({ ...appSettings, outboundLogPath: folder });
-                  } else {
-                    alert('هذه الميزة متاحة فقط في النسخة المكتبية.');
-                  }
+                  alert('حفظ سجل الصادر التلقائي محلياً غير مدعوم في متصفح الويب. يمكنك تنزيل ومشاركة الفواتير مباشرة كـ PDF.');
                 }} className="bg-indigo-600 text-white px-4 py-2 rounded font-bold hover:bg-indigo-700 shadow-sm text-sm shrink-0">
                   تغيير المسار
                 </button>
@@ -302,32 +282,6 @@ export const SettingsView = () => {
                 {appSettings.outboundLogPath || 'لم يتم التحديد'}
               </div>
             </div>
-
-            {(window as any).electronAPI?.quitApp && (
-              <div className="mt-4 bg-red-50 p-4 border border-red-200 rounded-lg flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                <div>
-                  <div className="font-bold text-red-800 flex items-center gap-2">
-                    <Power className="w-5 h-5 text-red-600" />
-                    <span>إغلاق المنظومة نهائياً والخروج (Quit System)</span>
-                  </div>
-                  <div className="text-sm text-red-600 mt-1">
-                    سيتم إيقاف تشغيل المنظومة والخادم تماماً، وسينقطع اتصال أي أجهزة أخرى تعمل على الشبكة.
-                  </div>
-                </div>
-                <button
-                  disabled={!canManage}
-                  onClick={() => {
-                    if (window.confirm('هل أنت متأكد من رغبتك في إيقاف تشغيل المنظومة والخروج نهائياً؟\n\nتنبيه: سيؤدي ذلك لإيقاف خادم الشبكة وانقطاع اتصال الأجهزة الأخرى.')) {
-                      (window as any).electronAPI.quitApp();
-                    }
-                  }}
-                  className="bg-red-600 text-white px-5 py-2.5 rounded-lg font-bold hover:bg-red-700 shadow-sm text-sm shrink-0 flex items-center gap-2 transition-colors disabled:opacity-50"
-                >
-                  <Power className="w-4 h-4" />
-                  إغلاق المنظومة نهائياً
-                </button>
-              </div>
-            )}
           </div>
         </div>
       </div>

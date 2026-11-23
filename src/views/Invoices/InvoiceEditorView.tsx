@@ -587,11 +587,7 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
           }
         }
 
-        if (window.electronAPI && appSettings.outboundLogPath) {
-          setPrintData({ type: 'INVOICE', data: finalInvoiceData, silentExport: true });
-        } else {
-          setEditingInvoice(null);
-        }
+        setEditingInvoice(null);
         setViewState('list');
         if (editingInvoice?.sourceTab && setActiveTab) {
           setActiveTab(editingInvoice.sourceTab);

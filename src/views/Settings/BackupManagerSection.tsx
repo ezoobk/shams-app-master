@@ -42,8 +42,7 @@ import {
   type BackupItem, 
   type BackupConfig, 
   type BackupDestination,
-  type GoogleDriveCloudConfig,
-  isElectron 
+  type GoogleDriveCloudConfig
 } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { logAudit } from '../../context/AuditLogContext';
@@ -933,16 +932,6 @@ export const BackupManagerSection: React.FC = () => {
                     value={editingDest.path || ''}
                     onChange={e => setEditingDest({ ...editingDest, path: e.target.value })}
                   />
-                  {isElectron() && (
-                    <button
-                      type="button"
-                      onClick={handlePickFolder}
-                      className="px-3 py-2 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg text-xs font-bold text-slate-700 flex items-center gap-1 cursor-pointer shrink-0"
-                    >
-                      <FolderOpen className="w-4 h-4" />
-                      <span>استعراض</span>
-                    </button>
-                  )}
                 </div>
               </div>
 
