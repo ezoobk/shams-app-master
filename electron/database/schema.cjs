@@ -385,4 +385,43 @@ async function initializeSchema(db) {
   }
 }
 
-module.exports = { initializeSchema };
+const ALLOWED_TABLES = new Set([
+  'customers',
+  'drivers',
+  'master_materials',
+  'works_of',
+  'master_items',
+  'estimate_categories',
+  'estimates',
+  'work_orders',
+  'invoices',
+  'deleted_invoices',
+  'letters',
+  'shipping_orders',
+  'store',
+  'suppliers',
+  'purchase_invoices',
+  'users',
+  'audit_logs',
+  'hr_shifts',
+  'hr_employees',
+  'hr_attendance_logs',
+  'hr_transactions',
+  'hr_leaves',
+  'hr_payroll_records',
+  'hr_settlements',
+  'hr_overtime_records'
+]);
+
+function validateTable(table) {
+  if (!table || typeof table !== 'string') {
+    throw new Error('اسم الجدول غير محدد أو غير صالح');
+  }
+  const clean = table.trim();
+  if (!ALLOWED_TABLES.has(clean)) {
+    throw new Error(`محاولة وصول غير مصرح بها: اسم الجدول "${table}" غير مصرح به`);
+  }
+  return clean;
+}
+
+module.exports = { initializeSchema, ALLOWED_TABLES, validateTable };

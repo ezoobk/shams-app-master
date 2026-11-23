@@ -11,8 +11,11 @@
 const express = require('express');
 const cors = require('cors');
 const compression = require('compression');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
 const path = require('path');
 const { getDb, getMigrationStatus } = require('./database/index.cjs');
+const { validateTable } = require('./database/schema.cjs');
 let electronApp;
 try { electronApp = require('electron').app; } catch (e) {}
 const PORT = parseInt(process.env.SERVER_PORT || (electronApp?.isPackaged ? '3111' : '3112'), 10);
@@ -120,8 +123,78 @@ function hydrateRows(table, rows) {
 function createApiServer() {
   const app = express();
 
-  // Allow all origins on the local network
-  app.use(cors({ origin: '*' }));
+  // 1. Helmet Security Headers (Permissive for local Vite, SSE and embedded assets)
+  app.use(helmet({
+    contentSecurityPolicy: false,
+    crossOriginEmbedderPolicy: false,
+    crossOriginResourcePolicy: { policy: 'cross-origin' }
+  }));
+
+  // 2. Dynamic CORS with Whitelist from ALLOWED_ORIGINS + Localhost & LAN
+  const envOrigins = (process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
+
+  const corsOptions = {
+    origin: (origin, callback) => {
+      // Allow requests with no origin (e.g. mobile apps, Electron, curl, server-to-server)
+      if (!origin || origin === 'null') {
+        return callback(null, true);
+      }
+
+      // Check explicit environment origins
+      if (envOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      // Allow localhost, 127.0.0.1, and private LAN IP ranges (192.168.x.x, 10.x.x.x, 172.16-31.x.x)
+      try {
+        const url = new URL(origin);
+        const host = url.hostname;
+        const isLocalLan =
+          host === 'localhost' ||
+          host === '127.0.0.1' ||
+          host.startsWith('192.168.') ||
+          host.startsWith('10.') ||
+          /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host) ||
+          host.endsWith('.local') ||
+          host.endsWith('.shams.com.ly');
+
+        if (isLocalLan) {
+          return callback(null, true);
+        }
+      } catch (e) {}
+
+      // Reject untrusted origin
+      return callback(new Error(`CORS Policy: Access denied from origin ${origin}`));
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'Origin']
+  };
+
+  app.use(cors(corsOptions));
+
+  // 3. Global Rate Limiter: 150 requests per minute per IP
+  const globalLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 150,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, error: 'تم تجاوز الحد المسموح من الطلبات، يرجى المحاولة بعد دقيقة' }
+  });
+  app.use('/api/', globalLimiter);
+
+  // 4. Strict Rate Limiter for Authentication: 10 attempts per minute
+  const authLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, error: 'تم تجاوز الحد المسموح لمحاولات تسجيل الدخول، يرجى المحاولة بعد دقيقة' }
+  });
+  app.use('/api/auth/', authLimiter);
   app.use(compression({
     filter: (req, res) => {
       if (req.headers.accept === 'text/event-stream' || req.path === '/api/events') return false;
@@ -307,8 +380,8 @@ function createApiServer() {
 
   // ── Get Collection ───────────────────────────────────────────────────────────
   app.get('/api/collection/:table', async (req, res) => {
-    const { table } = req.params;
     try {
+      const table = validateTable(req.params.table);
       const db = getDb();
       let query = `SELECT * FROM ${table}`;
       if (table === 'works_of' || table === 'master_items') {
@@ -386,7 +459,12 @@ function createApiServer() {
   let transactionMutex = Promise.resolve();
 
   app.post('/api/collection/:table/upsert', async (req, res) => {
-    const { table } = req.params;
+    let table;
+    try {
+      table = validateTable(req.params.table);
+    } catch (err) {
+      return res.status(400).json({ success: false, error: err.message });
+    }
     const items = req.body;
     if (!Array.isArray(items) || items.length === 0) return res.json({ success: true });
 
@@ -600,10 +678,10 @@ function createApiServer() {
 
   // ── Bulk Delete ──────────────────────────────────────────────────────────────
   app.post('/api/collection/:table/delete', async (req, res) => {
-    const { table } = req.params;
-    const { ids } = req.body;
-    if (!ids || ids.length === 0) return res.json({ success: true });
     try {
+      const table = validateTable(req.params.table);
+      const { ids } = req.body;
+      if (!ids || ids.length === 0) return res.json({ success: true });
       const db = getDb();
       const expandedIds = new Set();
       for (const id of ids) {

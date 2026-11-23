@@ -1,5 +1,6 @@
 const { ipcMain } = require('electron');
 const { getDb, getMigrationStatus } = require('./index.cjs');
+const { validateTable } = require('./schema.cjs');
 
 // Helpers for generic JSON parsing
 const parseJSON = (str) => { 
@@ -15,8 +16,9 @@ function registerIpcHandlers() {
   });
   
   // 1. Get Collection
-  ipcMain.handle('db-get-collection', async (event, table) => {
+  ipcMain.handle('db-get-collection', async (event, rawTable) => {
     try {
+      const table = validateTable(rawTable);
       const db = getDb();
       let query = `SELECT * FROM ${table}`;
       if (table === 'works_of' || table === 'master_items') {
@@ -187,8 +189,9 @@ function registerIpcHandlers() {
   // 2. Bulk Upsert
   let ipcTransactionMutex = Promise.resolve();
 
-  ipcMain.handle('db-bulk-upsert', async (event, table, items) => {
+  ipcMain.handle('db-bulk-upsert', async (event, rawTable, items) => {
     if (!items || items.length === 0) return { success: true };
+    const table = validateTable(rawTable);
     
     return ipcTransactionMutex = ipcTransactionMutex.then(async () => {
       try {
@@ -401,9 +404,10 @@ function registerIpcHandlers() {
   });
 
   // 3. Bulk Delete
-  ipcMain.handle('db-bulk-delete', async (event, table, ids) => {
+  ipcMain.handle('db-bulk-delete', async (event, rawTable, ids) => {
     if (!ids || ids.length === 0) return { success: true };
     try {
+      const table = validateTable(rawTable);
       const db = getDb();
       const expandedIds = new Set();
       for (const id of ids) {
