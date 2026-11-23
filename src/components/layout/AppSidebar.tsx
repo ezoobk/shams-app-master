@@ -1,0 +1,203 @@
+import React from 'react';
+import {
+  LayoutDashboard,
+  FileText,
+  Factory,
+  Archive,
+  ShoppingBag,
+  Users,
+  Package,
+  UserCheck,
+  BarChart3,
+  ShieldCheck,
+  UserCog,
+  Settings,
+  LogOut,
+  X,
+} from 'lucide-react';
+
+export interface AppSidebarProps {
+  isSidebarOpen: boolean;
+  setIsSidebarOpen: (val: boolean) => void;
+  activeTab: string;
+  setActiveTab: (tab: string) => void;
+  currentUser: { displayName: string; role?: string };
+  logout: () => void;
+  hasPermission: (resource: string, action: string) => boolean;
+  getNewCount: (tabId: string) => number;
+  onRefreshHr: () => void;
+}
+
+export const AppSidebar: React.FC<AppSidebarProps> = ({
+  isSidebarOpen,
+  setIsSidebarOpen,
+  activeTab,
+  setActiveTab,
+  currentUser,
+  logout,
+  hasPermission,
+  getNewCount,
+  onRefreshHr,
+}) => {
+  const operationalItems = [
+    { id: 'dashboard', icon: LayoutDashboard, label: 'لوحة التحكم', permitted: hasPermission('dashboard', 'view') },
+    {
+      id: 'estimates',
+      icon: FileText,
+      label: 'التقديرات والعروض',
+      permitted: hasPermission('estimates', 'view') || hasPermission('estimateCategories', 'view'),
+    },
+    { id: 'workOrders', icon: Factory, label: 'أوامر التصنيع', permitted: hasPermission('workOrders', 'view') },
+    { id: 'invoices', icon: Archive, label: 'سجل الصادر', permitted: hasPermission('invoices', 'view') },
+    {
+      id: 'purchases',
+      icon: ShoppingBag,
+      label: 'المشتريات والتوريد',
+      permitted: hasPermission('purchases', 'view') || hasPermission('suppliers', 'view'),
+    },
+    {
+      id: 'customers',
+      icon: Users,
+      label: 'العملاء والسائقون',
+      permitted: hasPermission('customers', 'view') || hasPermission('drivers', 'view'),
+    },
+    {
+      id: 'materials',
+      icon: Package,
+      label: 'المواد والأصناف',
+      permitted: hasPermission('materials', 'view') || hasPermission('worksOf', 'view'),
+    },
+    { id: 'hr', icon: UserCheck, label: 'الموارد البشرية', permitted: hasPermission('hr', 'view') },
+    { id: 'reports', icon: BarChart3, label: 'التقارير والأداء', permitted: hasPermission('reports', 'view') },
+  ].filter((item) => item.permitted);
+
+  const adminItems = [
+    { id: 'auditLog', icon: ShieldCheck, label: 'سجل حركات النظام', permitted: hasPermission('auditLog', 'view') },
+    { id: 'users', icon: UserCog, label: 'إدارة المستخدمين', permitted: hasPermission('users', 'view') },
+    { id: 'settings', icon: Settings, label: 'الإعدادات العامة', permitted: hasPermission('settings', 'view') },
+  ].filter((item) => item.permitted);
+
+  return (
+    <>
+      {/* Mobile Sidebar Overlay */}
+      {isSidebarOpen && (
+        <div className="md:hidden fixed inset-0 bg-black/60 z-40" onClick={() => setIsSidebarOpen(false)} />
+      )}
+
+      {/* Sidebar Aside */}
+      <aside
+        className={`w-64 bg-slate-900 text-slate-300 flex flex-col shadow-2xl z-50 fixed h-full top-0 right-0 transform transition-transform duration-300 md:translate-x-0 ${
+          isSidebarOpen ? 'translate-x-0' : 'translate-x-full'
+        }`}
+      >
+        <div className="p-6 bg-slate-950/50 flex justify-between items-center">
+          <h1 className="text-lg font-black text-white flex items-center gap-2.5">
+            <LayoutDashboard className="w-6 h-6 text-blue-500 flex-shrink-0" /> شمس للأعمال المعدنية
+          </h1>
+          <button
+            onClick={() => setIsSidebarOpen(false)}
+            className="md:hidden text-slate-400 hover:text-white p-1 rounded"
+          >
+            <X className="w-6 h-6" />
+          </button>
+        </div>
+
+        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+          {/* Main Operational Navigation */}
+          <div className="space-y-1">
+            {operationalItems.map((item) => {
+              const badgeCount = getNewCount(item.id);
+              const isActive = activeTab === item.id;
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => {
+                    if (item.id === 'hr') {
+                      onRefreshHr();
+                    }
+                    setActiveTab(item.id);
+                    setIsSidebarOpen(false);
+                    window.scrollTo(0, 0);
+                  }}
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all text-sm font-medium ${
+                    isActive
+                      ? 'bg-blue-600 text-white shadow-md font-bold'
+                      : 'hover:bg-slate-800 hover:text-white text-slate-300'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <Icon className={`w-5 h-5 flex-shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                    <span>{item.label}</span>
+                  </div>
+                  {badgeCount > 0 && (
+                    <span className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center justify-center animate-in zoom-in">
+                      {badgeCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Admin System Management Section */}
+          {adminItems.length > 0 && (
+            <div className="pt-4">
+              <div className="px-3 pb-2 flex items-center gap-2">
+                <span className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">إدارة النظام</span>
+                <div className="flex-1 h-px bg-slate-800/80" />
+              </div>
+              <div className="space-y-1">
+                {adminItems.map((item) => {
+                  const isActive = activeTab === item.id;
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => {
+                        setActiveTab(item.id);
+                        setIsSidebarOpen(false);
+                        window.scrollTo(0, 0);
+                      }}
+                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all text-sm font-medium ${
+                        isActive
+                          ? 'bg-blue-600 text-white shadow-md font-bold'
+                          : 'hover:bg-slate-800 hover:text-white text-slate-300'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <Icon className={`w-5 h-5 flex-shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                        <span>{item.label}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </nav>
+
+        {/* User info & logout */}
+        <div className="px-4 py-4 border-t border-slate-800">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="w-9 h-9 rounded-full bg-blue-600 flex items-center justify-center text-white font-black text-sm flex-shrink-0">
+              {currentUser.displayName ? currentUser.displayName.charAt(0) : 'U'}
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="text-white font-bold text-sm truncate">{currentUser.displayName}</div>
+              <div className="text-slate-400 text-xs truncate">
+                {currentUser.role === 'admin' ? '🛡 مدير' : 'مستخدم'}
+              </div>
+            </div>
+          </div>
+          <button
+            onClick={logout}
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-slate-400 hover:bg-red-900/30 hover:text-red-400 transition-colors text-sm font-medium"
+          >
+            <LogOut className="w-4 h-4" /> تسجيل الخروج
+          </button>
+        </div>
+      </aside>
+    </>
+  );
+};
