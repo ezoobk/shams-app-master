@@ -13,15 +13,89 @@ const DEFAULT_MDB_PATH = 'K:\\shams\\55\\ZKTeco\\att2000.mdb';
 const DEFAULT_DEVICE_IP = '192.168.16.200';
 const DEFAULT_DEVICE_PORT = 4370;
 
+// ─── Input Validation Helpers (Anti-RCE & Sanitization) ────────────────────
+
 /**
- * تنفيذ أمر PowerShell وإرجاع النتيجة كـ JSON
+ * التحقق الصارم من صيغة عنوان IPv4
  */
-function runPowerShellScript(script, maxBuffer = 15 * 1024 * 1024) {
+function validateIP(ip) {
+  if (ip === null || ip === undefined) {
+    throw new Error('عنوان IP مطلوب');
+  }
+  const str = String(ip).trim();
+  const ipv4Regex = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
+  const match = str.match(ipv4Regex);
+  if (!match) {
+    throw new Error(`صيغة عنوان IP غير صالحة: "${ip}". يجب أن يكون بصيغة IPv4 صحيحة (مثال: 192.168.16.200)`);
+  }
+  for (let i = 1; i <= 4; i++) {
+    const octet = Number(match[i]);
+    if (octet < 0 || octet > 255) {
+      throw new Error(`رقم مقطع IP غير صالح: "${match[i]}". يجب أن يكون بين 0 و 255`);
+    }
+  }
+  return str;
+}
+
+/**
+ * التحقق الصارم من رقم المنفذ (Port)
+ */
+function validatePort(port) {
+  const num = Number(port);
+  if (!Number.isInteger(num) || num < 1 || num > 65535) {
+    throw new Error(`رقم المنفذ غير صالح: "${port}". يجب أن يكون رقماً صحيحاً بين 1 و 65535`);
+  }
+  return num;
+}
+
+/**
+ * التحقق الصارم من مسار ملف MDB/ACCDB
+ */
+function validateMdbPath(filePath) {
+  if (!filePath || typeof filePath !== 'string') {
+    throw new Error('مسار قاعدة البيانات مطلوب ويجب أن يكون نصاً');
+  }
+  const normalized = path.normalize(filePath.trim());
+  if (/[;&|`$<>]/.test(normalized)) {
+    throw new Error(`المسار يحتوي على محارف غير مسموح بها: "${filePath}"`);
+  }
+  const ext = path.extname(normalized).toLowerCase();
+  if (ext !== '.mdb' && ext !== '.accdb') {
+    throw new Error(`امتداد الملف غير صالح: "${ext}". يجب أن يكون .mdb أو .accdb`);
+  }
+  return normalized;
+}
+
+/**
+ * التحقق الصارم من صيغة تاريخ التصفية
+ */
+function validateSinceDate(sinceDate) {
+  if (!sinceDate) return null;
+  const str = String(sinceDate).trim();
+  const dateRegex = /^\d{1,4}[-/]\d{1,2}[-/]\d{1,4}( \d{1,2}:\d{1,2}(:\d{1,2})?)?$/;
+  if (!dateRegex.test(str)) {
+    throw new Error(`صيغة التاريخ غير صالحة: "${sinceDate}". يجب أن تكون بصيغة YYYY-MM-DD أو YYYY-MM-DD HH:mm:ss`);
+  }
+  return str;
+}
+
+/**
+ * تنفيذ أمر PowerShell بأمان مع دعم تمرير الوسائط المنفصلة (Parameterized)
+ */
+function runPowerShellScript(script, args = [], maxBuffer = 15 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
+    let psArgs = [];
+    let bufSize = maxBuffer;
+    if (typeof args === 'number') {
+      bufSize = args;
+    } else if (Array.isArray(args)) {
+      psArgs = args.map(String);
+    }
+
     execFile(
       'powershell.exe',
-      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script],
-      { maxBuffer, encoding: 'utf8' },
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script, ...psArgs],
+      { maxBuffer: bufSize, encoding: 'utf8' },
       (err, stdout, stderr) => {
         if (err) {
           return reject(new Error(`PowerShell Execution Error: ${err.message}\nStderr: ${stderr}`));
@@ -45,73 +119,77 @@ function runPowerShellScript(script, maxBuffer = 15 * 1024 * 1024) {
  * فحص الاتصال بجهاز البصمة مباشرة عبر الشبكة (Ethernet IP:Port)
  */
 async function testZkDeviceDirect(ip = DEFAULT_DEVICE_IP, port = DEFAULT_DEVICE_PORT) {
+  const safeIp = validateIP(ip);
+  const safePort = validatePort(port);
+
   const psScript = `
-    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-    $ip = "${ip}"
-    $port = ${port}
+    & {
+      param([string]$DeviceIP, [int]$DevicePort)
+      [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
-    $zk = New-Object -ComObject "zkemkeeper.ZKEM"
-    [void]$zk.SetCommPassword(0)
+      $zk = New-Object -ComObject "zkemkeeper.ZKEM"
+      [void]$zk.SetCommPassword(0)
 
-    $connected = $zk.Connect_Net($ip, $port)
-    if (-not $connected) {
-        $errCode = 0
-        [void]$zk.GetLastError([ref]$errCode)
-        @{
-            success = $false
-            error = "فشل الاتصال بجهاز البصمة عبر الشبكة ($($ip):$($port)). تأكد من تشغيل الجهاز وتوصيل كابل الشبكة. كود الخطأ: $errCode"
-            ip = $ip
-            port = $port
-            connectionMode = "direct"
-        } | ConvertTo-Json
-        exit
-    }
+      $connected = $zk.Connect_Net($DeviceIP, $DevicePort)
+      if (-not $connected) {
+          $errCode = 0
+          [void]$zk.GetLastError([ref]$errCode)
+          @{
+              success = $false
+              error = "فشل الاتصال بجهاز البصمة عبر الشبكة ($($DeviceIP):$($DevicePort)). تأكد من تشغيل الجهاز وتوصيل كابل الشبكة. كود الخطأ: $errCode"
+              ip = $DeviceIP
+              port = $DevicePort
+              connectionMode = "direct"
+          } | ConvertTo-Json
+          exit
+      }
 
-    try {
-        $sn = ""
-        [void]$zk.GetSerialNumber(1, [ref]$sn)
-        $productCode = ""
-        [void]$zk.GetProductCode(1, [ref]$productCode)
-        $firmware = ""
-        [void]$zk.GetFirmwareVersion(1, [ref]$firmware)
-        
-        # قراءة قائمة المستخدمين المسجلين فعلياً في الجهاز
-        [void]$zk.ReadAllUserID(1)
-        $enrollNumber = ""
-        $name = ""
-        $password = ""
-        $privilege = 0
-        $enabled = $false
-        
-        $userCount = 0
-        while ($zk.SSR_GetAllUserInfo(1, [ref]$enrollNumber, [ref]$name, [ref]$password, [ref]$privilege, [ref]$enabled)) {
-            $userCount++
-        }
+      try {
+          $sn = ""
+          [void]$zk.GetSerialNumber(1, [ref]$sn)
+          $productCode = ""
+          [void]$zk.GetProductCode(1, [ref]$productCode)
+          $firmware = ""
+          [void]$zk.GetFirmwareVersion(1, [ref]$firmware)
+          
+          # قراءة قائمة المستخدمين المسجلين فعلياً في الجهاز
+          [void]$zk.ReadAllUserID(1)
+          $enrollNumber = ""
+          $name = ""
+          $password = ""
+          $privilege = 0
+          $enabled = $false
+          
+          $userCount = 0
+          while ($zk.SSR_GetAllUserInfo(1, [ref]$enrollNumber, [ref]$name, [ref]$password, [ref]$privilege, [ref]$enabled)) {
+              $userCount++
+          }
 
-        $logCount = 0
-        [void]$zk.GetDeviceStatus(1, 6, [ref]$logCount)
+          $logCount = 0
+          [void]$zk.GetDeviceStatus(1, 6, [ref]$logCount)
 
-        @{
-            success = $true
-            ip = $ip
-            port = $port
-            serialNumber = $sn
-            productCode = $productCode
-            firmware = $firmware
-            userCount = [int]$userCount
-            logCount = [int]$logCount
-            connectionMode = "direct"
-        } | ConvertTo-Json
-    } finally {
-        [void]$zk.Disconnect()
+          @{
+              success = $true
+              ip = $DeviceIP
+              port = $DevicePort
+              serialNumber = $sn
+              productCode = $productCode
+              firmware = $firmware
+              userCount = [int]$userCount
+              logCount = [int]$logCount
+              connectionMode = "direct"
+          } | ConvertTo-Json
+      } finally {
+          [void]$zk.Disconnect()
+      }
     }
   `;
 
   try {
-    const res = await runPowerShellScript(psScript);
-    return res || { success: false, error: 'لم يتم استرجاع أي بيانات من فحص الجهاز', ip, port };
+    const res = await runPowerShellScript(psScript, [safeIp, safePort]);
+    return res || { success: false, error: 'لم يتم استرجاع أي بيانات من فحص الجهاز', ip: safeIp, port: safePort };
   } catch (e) {
-    return { success: false, error: e.message, ip, port };
+    return { success: false, error: e.message, ip: safeIp, port: safePort };
   }
 }
 
@@ -128,7 +206,7 @@ async function testZkConnection(targetOrOptions = DEFAULT_MDB_PATH) {
     mode = targetOrOptions.mode || (targetOrOptions.ip ? 'direct' : 'file');
     mdbPath = targetOrOptions.path || DEFAULT_MDB_PATH;
     ip = targetOrOptions.ip || DEFAULT_DEVICE_IP;
-    port = Number(targetOrOptions.port) || DEFAULT_DEVICE_PORT;
+    port = targetOrOptions.port !== undefined ? targetOrOptions.port : DEFAULT_DEVICE_PORT;
   } else if (typeof targetOrOptions === 'string') {
     if (targetOrOptions.includes('.') && !targetOrOptions.includes('\\') && !targetOrOptions.includes('/')) {
       mode = 'direct';
@@ -139,59 +217,64 @@ async function testZkConnection(targetOrOptions = DEFAULT_MDB_PATH) {
   }
 
   if (mode === 'direct') {
-    return testZkDeviceDirect(ip, port);
+    const safeIp = validateIP(ip);
+    const safePort = validatePort(port);
+    return testZkDeviceDirect(safeIp, safePort);
   }
 
-  if (!fs.existsSync(mdbPath)) {
+  const safeMdbPath = validateMdbPath(mdbPath);
+  if (!fs.existsSync(safeMdbPath)) {
     return {
       success: false,
-      error: `ملف قاعدة بيانات البصمة غير موجود في المسار: ${mdbPath}`,
-      path: mdbPath,
+      error: `ملف قاعدة بيانات البصمة غير موجود في المسار: ${safeMdbPath}`,
+      path: safeMdbPath,
       connectionMode: 'file'
     };
   }
 
   const psScript = `
-    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-    $mdbPath = '${mdbPath.replace(/'/g, "''")}'
-    try {
-      $conn = New-Object -ComObject ADODB.Connection
-      $conn.Open("Provider=Microsoft.ACE.OLEDB.16.0;Data Source=$mdbPath;Mode=Read;Persist Security Info=False;")
-      
-      $rsUsers = $conn.Execute("SELECT COUNT(*) AS total FROM USERINFO")
-      $userCount = $rsUsers.Fields.Item('total').Value
-      
-      $rsLogs = $conn.Execute("SELECT COUNT(*) AS total FROM CHECKINOUT")
-      $logCount = $rsLogs.Fields.Item('total').Value
+    & {
+      param([string]$FilePath)
+      [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+      try {
+        $conn = New-Object -ComObject ADODB.Connection
+        $conn.Open("Provider=Microsoft.ACE.OLEDB.16.0;Data Source=$FilePath;Mode=Read;Persist Security Info=False;")
+        
+        $rsUsers = $conn.Execute("SELECT COUNT(*) AS total FROM USERINFO")
+        $userCount = $rsUsers.Fields.Item('total').Value
+        
+        $rsLogs = $conn.Execute("SELECT COUNT(*) AS total FROM CHECKINOUT")
+        $logCount = $rsLogs.Fields.Item('total').Value
 
-      $rsLast = $conn.Execute("SELECT TOP 1 CHECKTIME FROM CHECKINOUT ORDER BY CHECKTIME DESC")
-      $lastLog = if (-not $rsLast.EOF) { [string]$rsLast.Fields.Item('CHECKTIME').Value } else { "" }
+        $rsLast = $conn.Execute("SELECT TOP 1 CHECKTIME FROM CHECKINOUT ORDER BY CHECKTIME DESC")
+        $lastLog = if (-not $rsLast.EOF) { [string]$rsLast.Fields.Item('CHECKTIME').Value } else { "" }
 
-      $conn.Close()
+        $conn.Close()
 
-      @{
-        success = $true
-        userCount = [int]$userCount
-        logCount = [int]$logCount
-        lastLogTime = $lastLog
-        path = $mdbPath
-        connectionMode = "file"
-      } | ConvertTo-Json
-    } catch {
-      @{
-        success = $false
-        error = $_.Exception.Message
-        path = $mdbPath
-        connectionMode = "file"
-      } | ConvertTo-Json
+        @{
+          success = $true
+          userCount = [int]$userCount
+          logCount = [int]$logCount
+          lastLogTime = $lastLog
+          path = $FilePath
+          connectionMode = "file"
+        } | ConvertTo-Json
+      } catch {
+        @{
+          success = $false
+          error = $_.Exception.Message
+          path = $FilePath
+          connectionMode = "file"
+        } | ConvertTo-Json
+      }
     }
   `;
 
   try {
-    const res = await runPowerShellScript(psScript);
+    const res = await runPowerShellScript(psScript, [safeMdbPath]);
     return res || { success: false, error: 'لم يتم استرجاع أي بيانات من الفحص' };
   } catch (e) {
-    return { success: false, error: e.message, path: mdbPath };
+    return { success: false, error: e.message, path: safeMdbPath };
   }
 }
 
@@ -199,131 +282,134 @@ async function testZkConnection(targetOrOptions = DEFAULT_MDB_PATH) {
  * سحب البيانات مباشرة من جهاز البصمة عبر الشبكة (الموظفين والحركات)
  */
 async function fetchZkDataDirect(ip = DEFAULT_DEVICE_IP, port = DEFAULT_DEVICE_PORT, options = {}) {
+  const safeIp = validateIP(ip);
+  const safePort = validatePort(port);
   const shouldReadUsers = !options.logsOnly || Boolean(options.syncEmployees || options.matchActiveOnly || options.purgeMissing);
 
   const psScript = `
-    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-    $ip = "${ip}"
-    $port = ${port}
+    & {
+      param([string]$DeviceIP, [int]$DevicePort, [int]$ReadUsersFlag)
+      [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
-    $zk = New-Object -ComObject "zkemkeeper.ZKEM"
-    [void]$zk.SetCommPassword(0)
+      $zk = New-Object -ComObject "zkemkeeper.ZKEM"
+      [void]$zk.SetCommPassword(0)
 
-    $sw = [System.Diagnostics.Stopwatch]::StartNew()
-    $connected = $zk.Connect_Net($ip, $port)
+      $sw = [System.Diagnostics.Stopwatch]::StartNew()
+      $connected = $zk.Connect_Net($DeviceIP, $DevicePort)
 
-    if (-not $connected) {
-        $errCode = 0
-        [void]$zk.GetLastError([ref]$errCode)
-        @{
-            success = $false
-            error = "فشل الاتصال بجهاز البصمة عبر الشبكة ($($ip):$($port)). كود الخطأ: $errCode"
-            ip = $ip
-            port = $port
-        } | ConvertTo-Json
-        exit
-    }
+      if (-not $connected) {
+          $errCode = 0
+          [void]$zk.GetLastError([ref]$errCode)
+          @{
+              success = $false
+              error = "فشل الاتصال بجهاز البصمة عبر الشبكة ($($DeviceIP):$($DevicePort)). كود الخطأ: $errCode"
+              ip = $DeviceIP
+              port = $DevicePort
+          } | ConvertTo-Json
+          exit
+      }
 
-    try {
-        # 1. Device Info
-        $sn = ""
-        [void]$zk.GetSerialNumber(1, [ref]$sn)
-        $productCode = ""
-        [void]$zk.GetProductCode(1, [ref]$productCode)
-        
-        # 2. Read Users (only if needed or requested)
-        $users = [System.Collections.Generic.List[object]]::new(100)
-        $shouldReadUsers = ${shouldReadUsers ? '$true' : '$false'}
-        if ($shouldReadUsers) {
-            [void]$zk.ReadAllUserID(1)
-            $userEnroll = ""
-            $userName = ""
-            $userPassword = ""
-            $userPrivilege = 0
-            $userEnabled = $false
-            
-            $enc1252 = [System.Text.Encoding]::GetEncoding(1252)
-            $enc1256 = [System.Text.Encoding]::GetEncoding(1256)
-            
-            while ($zk.SSR_GetAllUserInfo(1, [ref]$userEnroll, [ref]$userName, [ref]$userPassword, [ref]$userPrivilege, [ref]$userEnabled)) {
-                $cleanName = $userName
-                try {
-                    $bytes = $enc1252.GetBytes($userName)
-                    $cleanName = $enc1256.GetString($bytes)
-                } catch {}
-                
-                $users.Add(@{
-                    id = [string]$userEnroll
-                    badgeNumber = [string]$userEnroll
-                    name = [string]$cleanName
-                    privilege = [int]$userPrivilege
-                    enabled = [bool]$userEnabled
-                })
-            }
-        }
-        
-        # 3. Read Attendance Logs
-        $logs = [System.Collections.Generic.List[object]]::new(500)
-        if ($zk.ReadGeneralLogData(1)) {
-            $logEnroll = ""
-            $vMode = 0
-            $ioMode = 0
-            $y = 0; $m = 0; $d = 0; $h = 0; $min = 0; $s = 0; $wCode = 0
-            
-            $ssrWorked = $false
-            try {
-                while ($zk.SSR_GetGeneralLogData(1, [ref]$logEnroll, [ref]$vMode, [ref]$ioMode, [ref]$y, [ref]$m, [ref]$d, [ref]$h, [ref]$min, [ref]$s, [ref]$wCode)) {
-                    $ssrWorked = $true
-                    $timeStr = "{0:D4}-{1:D2}-{2:D2} {3:D2}:{4:D2}:{5:D2}" -f $y, $m, $d, $h, $min, $s
-                    $logs.Add(@{
-                        userId = [string]$logEnroll
-                        badgeNumber = [string]$logEnroll
-                        checkTime = [string]$timeStr
-                        verifyCode = [string]$vMode
-                        checkType = if ($ioMode -eq 1) { "O" } else { "I" }
-                        sn = [string]$sn
-                    })
-                }
-            } catch {
-                if (-not $ssrWorked) {
-                    $dwTMachineNumber = 0; $dwEnrollNumber = 0; $dwEMachineNumber = 0
-                    while ($zk.GetGeneralLogData(1, [ref]$dwTMachineNumber, [ref]$dwEnrollNumber, [ref]$dwEMachineNumber, [ref]$vMode, [ref]$ioMode, [ref]$y, [ref]$m, [ref]$d, [ref]$h, [ref]$min, [ref]$s, [ref]$wCode)) {
-                        $timeStr = "{0:D4}-{1:D2}-{2:D2} {3:D2}:{4:D2}:{5:D2}" -f $y, $m, $d, $h, $min, $s
-                        $logs.Add(@{
-                            userId = [string]$dwEnrollNumber
-                            badgeNumber = [string]$dwEnrollNumber
-                            checkTime = [string]$timeStr
-                            verifyCode = [string]$vMode
-                            checkType = if ($ioMode -eq 1) { "O" } else { "I" }
-                            sn = [string]$sn
-                        })
-                    }
-                }
-            }
-        }
+      try {
+          # 1. Device Info
+          $sn = ""
+          [void]$zk.GetSerialNumber(1, [ref]$sn)
+          $productCode = ""
+          [void]$zk.GetProductCode(1, [ref]$productCode)
+          
+          # 2. Read Users (only if needed or requested)
+          $users = [System.Collections.Generic.List[object]]::new(100)
+          $shouldReadUsers = ($ReadUsersFlag -eq 1)
+          if ($shouldReadUsers) {
+              [void]$zk.ReadAllUserID(1)
+              $userEnroll = ""
+              $userName = ""
+              $userPassword = ""
+              $userPrivilege = 0
+              $userEnabled = $false
+              
+              $enc1252 = [System.Text.Encoding]::GetEncoding(1252)
+              $enc1256 = [System.Text.Encoding]::GetEncoding(1256)
+              
+              while ($zk.SSR_GetAllUserInfo(1, [ref]$userEnroll, [ref]$userName, [ref]$userPassword, [ref]$userPrivilege, [ref]$userEnabled)) {
+                  $cleanName = $userName
+                  try {
+                      $bytes = $enc1252.GetBytes($userName)
+                      $cleanName = $enc1256.GetString($bytes)
+                  } catch {}
+                  
+                  $users.Add(@{
+                      id = [string]$userEnroll
+                      badgeNumber = [string]$userEnroll
+                      name = [string]$cleanName
+                      privilege = [int]$userPrivilege
+                      enabled = [bool]$userEnabled
+                  })
+              }
+          }
+          
+          # 3. Read Attendance Logs
+          $logs = [System.Collections.Generic.List[object]]::new(500)
+          if ($zk.ReadGeneralLogData(1)) {
+              $logEnroll = ""
+              $vMode = 0
+              $ioMode = 0
+              $y = 0; $m = 0; $d = 0; $h = 0; $min = 0; $s = 0; $wCode = 0
+              
+              $ssrWorked = $false
+              try {
+                  while ($zk.SSR_GetGeneralLogData(1, [ref]$logEnroll, [ref]$vMode, [ref]$ioMode, [ref]$y, [ref]$m, [ref]$d, [ref]$h, [ref]$min, [ref]$s, [ref]$wCode)) {
+                      $ssrWorked = $true
+                      $timeStr = "{0:D4}-{1:D2}-{2:D2} {3:D2}:{4:D2}:{5:D2}" -f $y, $m, $d, $h, $min, $s
+                      $logs.Add(@{
+                          userId = [string]$logEnroll
+                          badgeNumber = [string]$logEnroll
+                          checkTime = [string]$timeStr
+                          verifyCode = [string]$vMode
+                          checkType = if ($ioMode -eq 1) { "O" } else { "I" }
+                          sn = [string]$sn
+                      })
+                  }
+              } catch {
+                  if (-not $ssrWorked) {
+                      $dwTMachineNumber = 0; $dwEnrollNumber = 0; $dwEMachineNumber = 0
+                      while ($zk.GetGeneralLogData(1, [ref]$dwTMachineNumber, [ref]$dwEnrollNumber, [ref]$dwEMachineNumber, [ref]$vMode, [ref]$ioMode, [ref]$y, [ref]$m, [ref]$d, [ref]$h, [ref]$min, [ref]$s, [ref]$wCode)) {
+                          $timeStr = "{0:D4}-{1:D2}-{2:D2} {3:D2}:{4:D2}:{5:D2}" -f $y, $m, $d, $h, $min, $s
+                          $logs.Add(@{
+                              userId = [string]$dwEnrollNumber
+                              badgeNumber = [string]$dwEnrollNumber
+                              checkTime = [string]$timeStr
+                              verifyCode = [string]$vMode
+                              checkType = if ($ioMode -eq 1) { "O" } else { "I" }
+                              sn = [string]$sn
+                          })
+                      }
+                  }
+              }
+          }
 
-        $sw.Stop()
+          $sw.Stop()
 
-        @{
-            success = $true
-            device = @{
-                ip = $ip
-                port = $port
-                serialNumber = $sn
-                productCode = $productCode
-                userCount = $users.Count
-                logCount = $logs.Count
-                elapsedMs = $sw.ElapsedMilliseconds
-            }
-            users = $users
-            logs = $logs
-        } | ConvertTo-Json -Depth 4 -Compress
-    } finally {
-        [void]$zk.Disconnect()
+          @{
+              success = $true
+              device = @{
+                  ip = $DeviceIP
+                  port = $DevicePort
+                  serialNumber = $sn
+                  productCode = $productCode
+                  userCount = $users.Count
+                  logCount = $logs.Count
+                  elapsedMs = $sw.ElapsedMilliseconds
+              }
+              users = $users
+              logs = $logs
+          } | ConvertTo-Json -Depth 4 -Compress
+      } finally {
+          [void]$zk.Disconnect()
+      }
     }
   `;
 
-  return runPowerShellScript(psScript);
+  return runPowerShellScript(psScript, [safeIp, safePort, shouldReadUsers ? 1 : 0]);
 }
 
 /**
@@ -334,7 +420,10 @@ async function syncZkDirectToDatabase(ip = DEFAULT_DEVICE_IP, port = DEFAULT_DEV
     throw new Error('SQLite database instance is required for sync');
   }
 
-  const zkData = await fetchZkDataDirect(ip, port, options);
+  const safeIp = validateIP(ip);
+  const safePort = validatePort(port);
+
+  const zkData = await fetchZkDataDirect(safeIp, safePort, options);
   if (!zkData || !zkData.success) {
     throw new Error(zkData?.error || 'فشل سحب البيانات من جهاز البصمة');
   }
@@ -474,8 +563,8 @@ async function syncZkDirectToDatabase(ip = DEFAULT_DEVICE_IP, port = DEFAULT_DEV
     `, [JSON.stringify({
       lastSyncAt: nowIso,
       connectionMode: 'direct',
-      ip,
-      port,
+      ip: safeIp,
+      port: safePort,
       serialNumber: device.serialNumber,
       productCode: device.productCode,
       insertedLogsCount,
@@ -509,98 +598,104 @@ async function syncZkDirectToDatabase(ip = DEFAULT_DEVICE_IP, port = DEFAULT_DEV
  * @param {object} options { sinceDate, includeAllLogs }
  */
 async function fetchZkData(mdbPath = DEFAULT_MDB_PATH, options = {}) {
-  if (!fs.existsSync(mdbPath)) {
-    throw new Error(`ملف قاعدة بيانات البصمة غير موجود: ${mdbPath}`);
+  const safeMdbPath = validateMdbPath(mdbPath);
+  if (!fs.existsSync(safeMdbPath)) {
+    throw new Error(`ملف قاعدة بيانات البصمة غير موجود: ${safeMdbPath}`);
   }
 
-  const sinceDateFilter = options.sinceDate ? `WHERE c.CHECKTIME >= #${options.sinceDate}#` : '';
-  const topClause = (!options.sinceDate && !options.includeAllLogs) ? 'TOP 5000' : '';
+  const safeSinceDate = validateSinceDate(options.sinceDate);
+  const includeAllLogs = Boolean(options.includeAllLogs);
+  const topLimit = (!safeSinceDate && !includeAllLogs) ? '5000' : '0';
 
   const psScript = `
-    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-    $mdbPath = '${mdbPath.replace(/'/g, "''")}'
-    try {
-      $conn = New-Object -ComObject ADODB.Connection
-      $conn.Open("Provider=Microsoft.ACE.OLEDB.16.0;Data Source=$mdbPath;Mode=Read;Persist Security Info=False;")
+    & {
+      param([string]$FilePath, [string]$SinceDate, [string]$TopLimit)
+      [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+      try {
+        $conn = New-Object -ComObject ADODB.Connection
+        $conn.Open("Provider=Microsoft.ACE.OLEDB.16.0;Data Source=$FilePath;Mode=Read;Persist Security Info=False;")
 
-      # 1. Users & Departments
-      $rsUsers = $conn.Execute("SELECT u.USERID, u.Badgenumber, u.SSN, u.Name, u.Gender, u.TITLE, u.HIREDDAY, u.DEFAULTDEPTID, u.OPHONE, u.FPHONE, d.DEPTNAME FROM USERINFO u LEFT JOIN DEPARTMENTS d ON u.DEFAULTDEPTID = d.DEPTID")
-      $users = [System.Collections.Generic.List[object]]::new(100)
-      while (-not $rsUsers.EOF) {
-        $users.Add(@{
-          id = [string]$rsUsers.Fields.Item('USERID').Value
-          badgeNumber = [string]$rsUsers.Fields.Item('Badgenumber').Value
-          name = [string]$rsUsers.Fields.Item('Name').Value
-          deptId = [string]$rsUsers.Fields.Item('DEFAULTDEPTID').Value
-          deptName = [string]$rsUsers.Fields.Item('DEPTNAME').Value
-          jobTitle = [string]$rsUsers.Fields.Item('TITLE').Value
-          phone = [string]$rsUsers.Fields.Item('OPHONE').Value
-          ssn = [string]$rsUsers.Fields.Item('SSN').Value
-          hireDate = [string]$rsUsers.Fields.Item('HIREDDAY').Value
-        })
-        $rsUsers.MoveNext()
+        # 1. Users & Departments
+        $rsUsers = $conn.Execute("SELECT u.USERID, u.Badgenumber, u.SSN, u.Name, u.Gender, u.TITLE, u.HIREDDAY, u.DEFAULTDEPTID, u.OPHONE, u.FPHONE, d.DEPTNAME FROM USERINFO u LEFT JOIN DEPARTMENTS d ON u.DEFAULTDEPTID = d.DEPTID")
+        $users = [System.Collections.Generic.List[object]]::new(100)
+        while (-not $rsUsers.EOF) {
+          $users.Add(@{
+            id = [string]$rsUsers.Fields.Item('USERID').Value
+            badgeNumber = [string]$rsUsers.Fields.Item('Badgenumber').Value
+            name = [string]$rsUsers.Fields.Item('Name').Value
+            deptId = [string]$rsUsers.Fields.Item('DEFAULTDEPTID').Value
+            deptName = [string]$rsUsers.Fields.Item('DEPTNAME').Value
+            jobTitle = [string]$rsUsers.Fields.Item('TITLE').Value
+            phone = [string]$rsUsers.Fields.Item('OPHONE').Value
+            ssn = [string]$rsUsers.Fields.Item('SSN').Value
+            hireDate = [string]$rsUsers.Fields.Item('HIREDDAY').Value
+          })
+          $rsUsers.MoveNext()
+        }
+
+        # 2. Shifts (SchClass)
+        $rsShifts = $conn.Execute("SELECT schClassid, schName, StartTime, EndTime, LateMinutes, EarlyMinutes, WorkMins FROM SchClass")
+        $shifts = [System.Collections.Generic.List[object]]::new(20)
+        while (-not $rsShifts.EOF) {
+          $stVal = $rsShifts.Fields.Item('StartTime').Value
+          $etVal = $rsShifts.Fields.Item('EndTime').Value
+          $stTime = if ($stVal) { ([datetime]$stVal).ToString('HH:mm') } else { '08:00' }
+          $etTime = if ($etVal) { ([datetime]$etVal).ToString('HH:mm') } else { '17:00' }
+          $rawLm = $rsShifts.Fields.Item('LateMinutes').Value
+          $rawEm = $rsShifts.Fields.Item('EarlyMinutes').Value
+          $rawWm = $rsShifts.Fields.Item('WorkMins').Value
+          $lm = if ($rawLm -ne $null -and "$rawLm" -ne "") { [int]$rawLm } else { 10 }
+          $em = if ($rawEm -ne $null -and "$rawEm" -ne "") { [int]$rawEm } else { 10 }
+          $wm = if ($rawWm -ne $null -and "$rawWm" -ne "") { [int]$rawWm } else { 480 }
+          $shifts.Add(@{
+            id = [string]$rsShifts.Fields.Item('schClassid').Value
+            name = [string]$rsShifts.Fields.Item('schName').Value
+            startTime = $stTime
+            endTime = $etTime
+            lateGraceMinutes = $lm
+            earlyGraceMinutes = $em
+            workMins = $wm
+          })
+          $rsShifts.MoveNext()
+        }
+
+        # 3. Logs (Fast direct query on CHECKINOUT without heavy join)
+        $topStr = if ($TopLimit -and $TopLimit -ne "0") { "TOP " + [int]$TopLimit } else { "" }
+        $whereStr = if ($SinceDate) { "WHERE c.CHECKTIME >= #" + $SinceDate + "#" } else { "" }
+        $logsQuery = "SELECT $topStr c.USERID, c.CHECKTIME, c.CHECKTYPE, c.VERIFYCODE, c.sn FROM CHECKINOUT c $whereStr ORDER BY c.CHECKTIME ASC"
+        $rsLogs = $conn.Execute($logsQuery)
+        $logs = [System.Collections.Generic.List[object]]::new(5000)
+        while (-not $rsLogs.EOF) {
+          $cVal = $rsLogs.Fields.Item('CHECKTIME').Value
+          $isoTime = if ($cVal) { ([datetime]$cVal).ToString('yyyy-MM-dd HH:mm:ss') } else { '' }
+          $logs.Add(@{
+            userId = [string]$rsLogs.Fields.Item('USERID').Value
+            checkTime = $isoTime
+            checkType = [string]$rsLogs.Fields.Item('CHECKTYPE').Value
+            verifyCode = [string]$rsLogs.Fields.Item('VERIFYCODE').Value
+            sn = [string]$rsLogs.Fields.Item('sn').Value
+          })
+          $rsLogs.MoveNext()
+        }
+
+        $conn.Close()
+
+        @{
+          success = $true
+          users = $users
+          shifts = $shifts
+          logs = $logs
+        } | ConvertTo-Json -Depth 4 -Compress
+      } catch {
+        @{
+          success = $false
+          error = $_.Exception.Message
+        } | ConvertTo-Json
       }
-
-      # 2. Shifts (SchClass)
-      $rsShifts = $conn.Execute("SELECT schClassid, schName, StartTime, EndTime, LateMinutes, EarlyMinutes, WorkMins FROM SchClass")
-      $shifts = [System.Collections.Generic.List[object]]::new(20)
-      while (-not $rsShifts.EOF) {
-        $stVal = $rsShifts.Fields.Item('StartTime').Value
-        $etVal = $rsShifts.Fields.Item('EndTime').Value
-        $stTime = if ($stVal) { ([datetime]$stVal).ToString('HH:mm') } else { '08:00' }
-        $etTime = if ($etVal) { ([datetime]$etVal).ToString('HH:mm') } else { '17:00' }
-        $rawLm = $rsShifts.Fields.Item('LateMinutes').Value
-        $rawEm = $rsShifts.Fields.Item('EarlyMinutes').Value
-        $rawWm = $rsShifts.Fields.Item('WorkMins').Value
-        $lm = if ($rawLm -ne $null -and "$rawLm" -ne "") { [int]$rawLm } else { 10 }
-        $em = if ($rawEm -ne $null -and "$rawEm" -ne "") { [int]$rawEm } else { 10 }
-        $wm = if ($rawWm -ne $null -and "$rawWm" -ne "") { [int]$rawWm } else { 480 }
-        $shifts.Add(@{
-          id = [string]$rsShifts.Fields.Item('schClassid').Value
-          name = [string]$rsShifts.Fields.Item('schName').Value
-          startTime = $stTime
-          endTime = $etTime
-          lateGraceMinutes = $lm
-          earlyGraceMinutes = $em
-          workMins = $wm
-        })
-        $rsShifts.MoveNext()
-      }
-
-      # 3. Logs (Fast direct query on CHECKINOUT without heavy join)
-      $logsQuery = "SELECT ${topClause} c.USERID, c.CHECKTIME, c.CHECKTYPE, c.VERIFYCODE, c.sn FROM CHECKINOUT c ${sinceDateFilter} ORDER BY c.CHECKTIME ASC"
-      $rsLogs = $conn.Execute($logsQuery)
-      $logs = [System.Collections.Generic.List[object]]::new(5000)
-      while (-not $rsLogs.EOF) {
-        $cVal = $rsLogs.Fields.Item('CHECKTIME').Value
-        $isoTime = if ($cVal) { ([datetime]$cVal).ToString('yyyy-MM-dd HH:mm:ss') } else { '' }
-        $logs.Add(@{
-          userId = [string]$rsLogs.Fields.Item('USERID').Value
-          checkTime = $isoTime
-          checkType = [string]$rsLogs.Fields.Item('CHECKTYPE').Value
-          verifyCode = [string]$rsLogs.Fields.Item('VERIFYCODE').Value
-          sn = [string]$rsLogs.Fields.Item('sn').Value
-        })
-        $rsLogs.MoveNext()
-      }
-
-      $conn.Close()
-
-      @{
-        success = $true
-        users = $users
-        shifts = $shifts
-        logs = $logs
-      } | ConvertTo-Json -Depth 4 -Compress
-    } catch {
-      @{
-        success = $false
-        error = $_.Exception.Message
-      } | ConvertTo-Json
     }
   `;
 
-  const parsed = await runPowerShellScript(psScript);
+  const parsed = await runPowerShellScript(psScript, [safeMdbPath, safeSinceDate || '', topLimit]);
   if (parsed && parsed.success && Array.isArray(parsed.logs) && Array.isArray(parsed.users)) {
     // ربط badgeNumber في Node.js بسرعة فائقة بدلاً من JOIN الثقيل في Access
     const userBadgeMap = new Map();
@@ -626,6 +721,8 @@ async function syncZkToDatabase(mdbPath = DEFAULT_MDB_PATH, sqliteDb, options = 
   if (!sqliteDb) {
     throw new Error('SQLite database instance is required for sync');
   }
+
+  const safeMdbPath = validateMdbPath(mdbPath);
 
   // 1. استخراج تاريخ آخر مزامنة
   let sinceDate = options.sinceDate || null;
@@ -660,7 +757,7 @@ async function syncZkToDatabase(mdbPath = DEFAULT_MDB_PATH, sqliteDb, options = 
   }
 
   // 2. سحب البيانات من ZKTeco
-  const zkData = await fetchZkData(mdbPath, {
+  const zkData = await fetchZkData(safeMdbPath, {
     sinceDate: options.fullSync ? null : sinceDate,
     includeAllLogs: options.fullSync ? true : false
   });
@@ -811,7 +908,7 @@ async function syncZkToDatabase(mdbPath = DEFAULT_MDB_PATH, sqliteDb, options = 
       lastSyncAt: nowIso,
       insertedLogsCount,
       usersCount: users.length,
-      path: mdbPath
+      path: safeMdbPath
     })]);
 
     await sqliteDb.exec('COMMIT');
@@ -833,6 +930,10 @@ module.exports = {
   DEFAULT_MDB_PATH,
   DEFAULT_DEVICE_IP,
   DEFAULT_DEVICE_PORT,
+  validateIP,
+  validatePort,
+  validateMdbPath,
+  validateSinceDate,
   testZkConnection,
   testZkDeviceDirect,
   fetchZkDataDirect,

@@ -788,17 +788,29 @@ function createApiServer() {
   app.get('/api/zkteco/test', async (req, res) => {
     try {
       try { delete require.cache[require.resolve('./zktecoBridge.cjs')]; } catch(e){}
-      const { testZkConnection, DEFAULT_MDB_PATH, DEFAULT_DEVICE_IP, DEFAULT_DEVICE_PORT } = require('./zktecoBridge.cjs');
+      const { testZkConnection, validateIP, validatePort, validateMdbPath, DEFAULT_MDB_PATH, DEFAULT_DEVICE_IP, DEFAULT_DEVICE_PORT } = require('./zktecoBridge.cjs');
       const mode = req.query.mode || (req.query.ip ? 'direct' : 'direct');
+
+      let safeIp = DEFAULT_DEVICE_IP;
+      let safePort = DEFAULT_DEVICE_PORT;
+      let safePath = DEFAULT_MDB_PATH;
+
+      if (mode === 'direct') {
+        if (req.query.ip) safeIp = validateIP(req.query.ip);
+        if (req.query.port) safePort = validatePort(req.query.port);
+      } else {
+        if (req.query.path) safePath = validateMdbPath(req.query.path);
+      }
+
       const result = await testZkConnection({
         mode,
-        ip: req.query.ip || DEFAULT_DEVICE_IP,
-        port: req.query.port || DEFAULT_DEVICE_PORT,
-        path: req.query.path || DEFAULT_MDB_PATH
+        ip: safeIp,
+        port: safePort,
+        path: safePath
       });
       res.json(result);
     } catch (err) {
-      res.status(500).json({ success: false, error: err.message });
+      res.status(400).json({ success: false, error: err.message });
     }
   });
 
@@ -806,16 +818,16 @@ function createApiServer() {
     try {
       const db = getDb();
       try { delete require.cache[require.resolve('./zktecoBridge.cjs')]; } catch(e){}
-      const { syncZkToDatabase, syncZkDirectToDatabase, DEFAULT_MDB_PATH, DEFAULT_DEVICE_IP, DEFAULT_DEVICE_PORT } = require('./zktecoBridge.cjs');
+      const { syncZkToDatabase, syncZkDirectToDatabase, validateIP, validatePort, validateMdbPath, DEFAULT_MDB_PATH, DEFAULT_DEVICE_IP, DEFAULT_DEVICE_PORT } = require('./zktecoBridge.cjs');
       const mode = req.body?.mode || (req.body?.ip ? 'direct' : (req.body?.connectionMode || 'direct'));
       
       let result;
       if (mode === 'direct') {
-        const ip = req.body?.ip || DEFAULT_DEVICE_IP;
-        const port = Number(req.body?.port) || DEFAULT_DEVICE_PORT;
+        const ip = req.body?.ip ? validateIP(req.body.ip) : DEFAULT_DEVICE_IP;
+        const port = req.body?.port ? validatePort(req.body.port) : DEFAULT_DEVICE_PORT;
         result = await syncZkDirectToDatabase(ip, port, db, req.body || {});
       } else {
-        const targetPath = req.body?.path || DEFAULT_MDB_PATH;
+        const targetPath = req.body?.path ? validateMdbPath(req.body.path) : DEFAULT_MDB_PATH;
         result = await syncZkToDatabase(targetPath, db, req.body || {});
       }
 
@@ -828,7 +840,7 @@ function createApiServer() {
       res.json(result);
     } catch (err) {
       console.error('[API] /api/zkteco/sync error:', err);
-      res.status(500).json({ success: false, error: err.message });
+      res.status(400).json({ success: false, error: err.message });
     }
   });
 
