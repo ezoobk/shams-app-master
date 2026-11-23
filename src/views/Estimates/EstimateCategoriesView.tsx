@@ -102,7 +102,7 @@ export const EstimateCategoriesView = () => {
                 );
               })}
               {estimateCategories.length === 0 && (
-                <tr><td colSpan="4" className="p-8 text-center text-slate-500 font-medium">لا توجد تصنيفات حالياً.</td></tr>
+                <tr><td colSpan={4} className="p-8 text-center text-slate-500 font-medium">لا توجد تصنيفات حالياً.</td></tr>
               )}
             </tbody>
           </table>

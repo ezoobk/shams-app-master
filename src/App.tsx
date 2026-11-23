@@ -108,11 +108,11 @@ export default function App() {
   const [printStats, setPrintStats] = useDatabaseObject<Record<string, { count: number; lastPrintedAt?: string; lastPrintedBy?: string }>>('shams_print_stats', {});
   const [activeTab, setActiveTab] = useLocalStorage('shams_activeTab', 'dashboard');
   const [hrRefreshKey, setHrRefreshKey] = useState(0);
-  const [tabStates, setTabStates] = useState({});
-  const viewState = tabStates[activeTab] || 'list';
-  const setViewState = (state, targetTab) => setTabStates(prev => ({ ...prev, [targetTab || activeTab]: state }));
+  const [tabStates, setTabStates] = useState<Record<string, string>>({});
+  const viewState = (tabStates as any)[activeTab] || 'list';
+  const setViewState = (state: any, targetTab?: any) => setTabStates(prev => ({ ...prev, [targetTab || activeTab]: state }));
   const { printData, setPrintData } = usePrint();
-  const [excludedPages, setExcludedPages] = useState([]);
+  const [excludedPages, setExcludedPages] = useState<string[]>([]);
   const [isExportingPDF, setIsExportingPDF] = useState(false);
   const [showPrintScaleSettings, setShowPrintScaleSettings] = useState(false);
   const [mobileFitWidth, setMobileFitWidth] = useState(true);
@@ -668,6 +668,7 @@ export default function App() {
     }
   }, [printData]);
 
+  if (printData) {
     const availablePages = [];
     if (printData.type === 'LETTER') {
       availablePages.push({ id: 'letter-main', title: `رسالة: ${printData.data.subject}` });

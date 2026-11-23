@@ -160,8 +160,8 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
 
       if (changed) {
-        idCountersRef.current = current;
-        setIdCounters(current);
+        idCountersRef.current = current as any;
+        setIdCounters(current as any);
       }
     } catch (err) {
       console.error('[SettingsContext] Failed to audit counters:', err);

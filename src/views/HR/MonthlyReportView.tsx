@@ -8,7 +8,7 @@ import {
   Plus, Trash2, Pencil, Eye, AlertCircle, AlertTriangle, Fingerprint,
   ArrowDownLeft, ArrowUpRight, ChevronRight, ChevronLeft, X, Check
 } from 'lucide-react';
-import type { HREmployee, HRDayAttendanceAnalysis, HRAttendanceLog } from '../../types';
+import type { HREmployee, HRDayAttendanceAnalysis, HRAttendanceLog, HRShift } from '../../types';
 import * as XLSX from 'xlsx';
 
 export const MonthlyReportView: React.FC = () => {
@@ -160,7 +160,7 @@ export const MonthlyReportView: React.FC = () => {
         workHours: Number(s.workHours) || 4
       }));
     } else {
-      const s = empShifts[0] || shifts[0] || { startTime: '08:00', endTime: '16:00', name: 'الوردية العامة' };
+      const s: any = empShifts[0] || shifts[0] || { startTime: '08:00', endTime: '16:00', name: 'الوردية العامة' };
       if (s.isSplitShift && s.splitBreakStart && s.splitBreakEnd) {
         periods = [
           {

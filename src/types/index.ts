@@ -19,7 +19,9 @@ export interface MasterMaterial {
   name: string;
   shortName?: string;
   defaultPrice: number;
+  price?: number;
   unit: string;
+  worksOfIds?: any[];
 }
 
 export interface WorksOf {
@@ -185,6 +187,7 @@ export interface PurchaseItem {
   unit: string;
   unitPrice: number;
   totalPrice: number;
+  price?: number;
   notes?: string;
 }
 

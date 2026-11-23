@@ -11,7 +11,7 @@ interface DriversContextType {
 const DriversContext = createContext<DriversContextType | undefined>(undefined);
 
 export const DriversProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [drivers, setDrivers] = useDatabaseCollection<Driver[]>('drivers', []);
+  const [drivers, setDrivers] = useDatabaseCollection<Driver>('drivers', []);
 
   return (
     <DriversContext.Provider value={{ drivers, setDrivers }}>

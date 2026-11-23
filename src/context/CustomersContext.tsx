@@ -11,7 +11,7 @@ interface CustomersContextType {
 const CustomersContext = createContext<CustomersContextType | undefined>(undefined);
 
 export const CustomersProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [customers, setCustomers] = useDatabaseCollection<Customer[]>('customers', [
+  const [customers, setCustomers] = useDatabaseCollection<Customer>('customers', [
     { id: 'C1', name: 'شركة الإنشاءات الحديثة', phone: '0910000000', notes: 'عميل دائم' },
     { id: 'C2', name: 'مجموعة النقل السريع', phone: '0920000000', notes: 'دفع نقدي' }
   ]);

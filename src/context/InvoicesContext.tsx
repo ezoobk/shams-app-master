@@ -12,8 +12,8 @@ interface InvoicesContextType {
 const InvoicesContext = createContext<InvoicesContextType | undefined>(undefined);
 
 export const InvoicesProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [invoices, setInvoices] = useDatabaseCollection<any[]>('invoices', []);
-  const [deletedInvoices, setDeletedInvoices] = useDatabaseCollection<any[]>('deleted_invoices', []);
+  const [invoices, setInvoices] = useDatabaseCollection<any>('invoices', []);
+  const [deletedInvoices, setDeletedInvoices] = useDatabaseCollection<any>('deleted_invoices', []);
 
   return (
     <InvoicesContext.Provider value={{ invoices, setInvoices, deletedInvoices, setDeletedInvoices }}>

@@ -11,7 +11,7 @@ interface LettersContextType {
 const LettersContext = createContext<LettersContextType | undefined>(undefined);
 
 export const LettersProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [letters, setLetters] = useDatabaseCollection<Letter[]>('letters', []);
+  const [letters, setLetters] = useDatabaseCollection<Letter>('letters', []);
 
   return (
     <LettersContext.Provider value={{ letters, setLetters }}>

@@ -34,6 +34,7 @@
     "dev": "vite",
     "start": "electron .",
     "build": "vite build",
+    "typecheck": "tsc -b --noEmit",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",

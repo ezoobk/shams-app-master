@@ -10,7 +10,7 @@ interface WorkOrdersContextType {
 const WorkOrdersContext = createContext<WorkOrdersContextType | undefined>(undefined);
 
 export const WorkOrdersProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [workOrders, setWorkOrders] = useDatabaseCollection<any[]>('work_orders', []);
+  const [workOrders, setWorkOrders] = useDatabaseCollection<any>('work_orders', []);
 
   return (
     <WorkOrdersContext.Provider value={{ workOrders, setWorkOrders }}>

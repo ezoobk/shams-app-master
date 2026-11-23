@@ -207,12 +207,12 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
       setPendingPriceUpdate(null);
     };
 
-    const handleFileUpload = (e) => {
-      const files = Array.from(e.target.files);
+    const handleFileUpload = (e: any) => {
+      const files = Array.from(e.target.files) as File[];
       files.forEach(file => {
         if (!file.type.startsWith('image/')) return;
         const reader = new FileReader();
-        reader.onload = (ev) => {
+        reader.onload = (ev: any) => {
           setAttachments(prev => [...prev, { name: file.name, type: file.type, data: ev.target.result }]);
         };
         reader.readAsDataURL(file);
@@ -290,7 +290,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
     const handlePercentageChange = (e) => setProfitPercentage(e.target.value);
 
 
-    const addMaterial = (worksOfId) => {
+    const addMaterial = (worksOfId?: any) => {
       const newId = Date.now();
       setMaterials(prev => [...prev, { id: newId, itemName: '', name: '', qty: 1, unit: 'قطعة', worksOf: worksOfId || worksOf[0]?.id || '', price: 0, masterId: null, isVisible: true }]);
       setTimeout(() => inputRefs.current[newId]?.focus(), 50);

@@ -419,7 +419,7 @@ export const AttendanceView: React.FC = () => {
         workHours: Number(s.workHours) || 4
       }));
     } else {
-      const s = empShifts[0] || shifts[0] || { startTime: '08:00', endTime: '16:00', name: 'الوردية العامة' };
+      const s: any = empShifts[0] || shifts[0] || { startTime: '08:00', endTime: '16:00', name: 'الوردية العامة' };
       if (s.isSplitShift && s.splitBreakStart && s.splitBreakEnd) {
         periods = [
           {

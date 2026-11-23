@@ -891,7 +891,7 @@ export const LettersView = ({ searchTerm = '' }: any) => {
                 </tr>
               ))}
               {paginatedLetters.length === 0 && (
-                <tr><td colSpan="5" className="p-8 text-center text-slate-500">لا توجد رسائل مطابقة.</td></tr>
+                <tr><td colSpan={5} className="p-8 text-center text-slate-500">لا توجد رسائل مطابقة.</td></tr>
               )}
             </tbody>
           </table>

@@ -64,6 +64,7 @@ export interface ApiResult<T = any> {
   success: boolean;
   data?: T;
   error?: string;
+  [key: string]: any;
 }
 
 // ─── Network Error Handler ──────────────────────────────────────────────────
