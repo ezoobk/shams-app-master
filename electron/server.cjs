@@ -1072,14 +1072,15 @@ function createApiServer() {
 
   // ── ZKTeco Biometric Endpoints ─────────────────────────────────────────────
   app.get('/api/zkteco/test', async (req, res) => {
+    let mode, safeIp, safePort, safePath;
     try {
       try { delete require.cache[require.resolve('./zktecoBridge.cjs')]; } catch(e){}
-      const { testZkConnection, validateIP, validatePort, validateMdbPath, DEFAULT_MDB_PATH, DEFAULT_DEVICE_IP, DEFAULT_DEVICE_PORT } = require('./zktecoBridge.cjs');
-      const mode = req.query.mode || (req.query.ip ? 'direct' : 'direct');
+      const { validateIP, validatePort, validateMdbPath, DEFAULT_MDB_PATH, DEFAULT_DEVICE_IP, DEFAULT_DEVICE_PORT } = require('./zktecoBridge.cjs');
+      mode = req.query.mode || (req.query.ip ? 'direct' : 'direct');
 
-      let safeIp = DEFAULT_DEVICE_IP;
-      let safePort = DEFAULT_DEVICE_PORT;
-      let safePath = DEFAULT_MDB_PATH;
+      safeIp = DEFAULT_DEVICE_IP;
+      safePort = DEFAULT_DEVICE_PORT;
+      safePath = DEFAULT_MDB_PATH;
 
       if (mode === 'direct') {
         if (req.query.ip) safeIp = validateIP(req.query.ip);
@@ -1087,7 +1088,12 @@ function createApiServer() {
       } else {
         if (req.query.path) safePath = validateMdbPath(req.query.path);
       }
+    } catch (valErr) {
+      return res.status(400).json({ success: false, error: valErr.message });
+    }
 
+    try {
+      const { testZkConnection } = require('./zktecoBridge.cjs');
       const result = await testZkConnection({
         mode,
         ip: safeIp,
@@ -1096,24 +1102,36 @@ function createApiServer() {
       });
       res.json(result);
     } catch (err) {
-      res.status(400).json({ success: false, error: err.message });
+      console.error('[API] /api/zkteco/test execution error:', err);
+      const cleanMsg = err.message?.split('\n')[0] || 'فشل فحص الاتصال بجهاز البصمة';
+      res.status(502).json({ success: false, error: cleanMsg });
     }
   });
 
   app.post('/api/zkteco/sync', async (req, res) => {
+    let mode, ip, port, targetPath;
+    try {
+      try { delete require.cache[require.resolve('./zktecoBridge.cjs')]; } catch(e){}
+      const { validateIP, validatePort, validateMdbPath, DEFAULT_MDB_PATH, DEFAULT_DEVICE_IP, DEFAULT_DEVICE_PORT } = require('./zktecoBridge.cjs');
+      mode = req.body?.mode || (req.body?.ip ? 'direct' : (req.body?.connectionMode || 'direct'));
+      
+      if (mode === 'direct') {
+        ip = req.body?.ip ? validateIP(req.body.ip) : DEFAULT_DEVICE_IP;
+        port = req.body?.port ? validatePort(req.body.port) : DEFAULT_DEVICE_PORT;
+      } else {
+        targetPath = req.body?.path ? validateMdbPath(req.body.path) : DEFAULT_MDB_PATH;
+      }
+    } catch (valErr) {
+      return res.status(400).json({ success: false, error: valErr.message });
+    }
+
     try {
       const db = getDb();
-      try { delete require.cache[require.resolve('./zktecoBridge.cjs')]; } catch(e){}
-      const { syncZkToDatabase, syncZkDirectToDatabase, validateIP, validatePort, validateMdbPath, DEFAULT_MDB_PATH, DEFAULT_DEVICE_IP, DEFAULT_DEVICE_PORT } = require('./zktecoBridge.cjs');
-      const mode = req.body?.mode || (req.body?.ip ? 'direct' : (req.body?.connectionMode || 'direct'));
-      
+      const { syncZkToDatabase, syncZkDirectToDatabase } = require('./zktecoBridge.cjs');
       let result;
       if (mode === 'direct') {
-        const ip = req.body?.ip ? validateIP(req.body.ip) : DEFAULT_DEVICE_IP;
-        const port = req.body?.port ? validatePort(req.body.port) : DEFAULT_DEVICE_PORT;
         result = await syncZkDirectToDatabase(ip, port, db, req.body || {});
       } else {
-        const targetPath = req.body?.path ? validateMdbPath(req.body.path) : DEFAULT_MDB_PATH;
         result = await syncZkToDatabase(targetPath, db, req.body || {});
       }
 
@@ -1125,8 +1143,9 @@ function createApiServer() {
       }
       res.json(result);
     } catch (err) {
-      console.error('[API] /api/zkteco/sync error:', err);
-      res.status(400).json({ success: false, error: err.message });
+      console.error('[API] /api/zkteco/sync execution error:', err);
+      const cleanMsg = err.message?.split('\n')[0] || 'فشل مزامنة جهاز البصمة';
+      res.status(502).json({ success: false, error: cleanMsg });
     }
   });
 
