@@ -1,0 +1,160 @@
+import { useState } from 'react';
+import type { WorkOrder, Invoice, ShippingOrder, WorkOrderSectionStatus } from '../../../types';
+import type { FlattenedWorkOrderItem } from '../types';
+import { getItemStatus } from '../utils/workOrderHelpers';
+import { calculateDurationDays, formatDurationDaysAr, parseDateSafely } from '../../../utils/formatters';
+import { logAudit } from '../../../context/AuditLogContext';
+
+export interface UseWorkOrderStatusActionsProps {
+  workOrders: WorkOrder[];
+  setWorkOrders: React.Dispatch<React.SetStateAction<WorkOrder[]>>;
+  invoices: Invoice[];
+  shippingOrders: ShippingOrder[];
+  hasPermission: (module: string, action: string) => boolean;
+  setSelectedItemsForInvoice: React.Dispatch<React.SetStateAction<string[]>>;
+}
+
+export function useWorkOrderStatusActions({
+  workOrders,
+  setWorkOrders,
+  invoices,
+  shippingOrders,
+  hasPermission,
+  setSelectedItemsForInvoice,
+}: UseWorkOrderStatusActionsProps) {
+  const [statusModalData, setStatusModalData] = useState<{
+    item: FlattenedWorkOrderItem;
+    woId: string;
+    woDate?: string;
+  } | null>(null);
+
+  const toggleStatus = (woId: string, serialNumber: string) => {
+    if (!hasPermission('workOrders', 'change_status')) {
+      alert('ليس لديك صلاحية لتغيير حالة التصنيع.');
+      return;
+    }
+    const targetWo = workOrders.find((wo) => wo.id === woId);
+    const targetItem = targetWo?.items?.find((i) => i.serialNumber === serialNumber);
+    if (!targetItem) return;
+
+    const stats = getItemStatus(targetItem, invoices, shippingOrders);
+
+    if (stats.shippingStatus === 'منقولة') {
+      alert(
+        `⚠️ حماية النظام ومنع التعارض:\nلا يمكن تغيير حالة التصنيع لمنتج تم شحنه ونقله بالفعل (${
+          stats.so?.id || ''
+        }).\nيرجى إلغاء أمر النقل أولاً إذا كنت بحاجة لإعادة المنتج إلى خط التصنيع.`
+      );
+      return;
+    }
+
+    if (stats.saleStatus === 'مباع') {
+      const confirmChange = window.confirm(
+        `تنبيه: هذا المنتج مباع بالفعل بموجب الفاتورة (${
+          stats.inv?.id || ''
+        }). هل تريد بالتأكيد تعديل حالة أقسام التصنيع؟`
+      );
+      if (!confirmChange) return;
+    }
+
+    setStatusModalData({
+      item: {
+        ...targetItem,
+        _mfgStatus: stats.mfgStatus,
+        _shippingStatus: stats.shippingStatus,
+        _saleStatus: stats.saleStatus,
+        _woDate: targetWo?.date,
+      } as FlattenedWorkOrderItem,
+      woId,
+      woDate: targetWo?.date,
+    });
+  };
+
+  const handleSaveSectionStatuses = (
+    newStatuses: WorkOrderSectionStatus[],
+    newMfgStatus: string
+  ) => {
+    if (!statusModalData) return;
+    const { woId, item, woDate } = statusModalData;
+    const serialNumber = item.serialNumber;
+
+    const targetWo = workOrders.find((wo) => wo.id === woId);
+    const targetItem = targetWo?.items?.find((i) => i.serialNumber === serialNumber);
+    const currentMfg =
+      targetItem?.mfgStatus || (targetItem?.status === 'جاهز' ? 'جاهز' : 'قيد التصنيع');
+
+    const completedDates = newStatuses
+      .filter((s) => s.isCompleted && s.completedAt)
+      .map((s) => ({ raw: s.completedAt!, ts: parseDateSafely(s.completedAt).getTime() }))
+      .filter((d) => d.ts > 0)
+      .sort((a, b) => b.ts - a.ts);
+    const latestCompletedAt =
+      newMfgStatus === 'جاهز' && completedDates.length > 0 ? completedDates[0].raw : undefined;
+    const completionDays = latestCompletedAt
+      ? calculateDurationDays(woDate || targetWo?.date || targetItem?.date, latestCompletedAt) ??
+        undefined
+      : undefined;
+
+    setWorkOrders(
+      workOrders.map((wo) =>
+        wo.id === woId
+          ? {
+              ...wo,
+              items: (wo.items || []).map((it) => {
+                if (it.serialNumber === serialNumber) {
+                  return {
+                    ...it,
+                    mfgStatus: newMfgStatus,
+                    status: newMfgStatus,
+                    completedAt: latestCompletedAt,
+                    completionDays,
+                    sectionStatuses: newStatuses,
+                  };
+                }
+                return it;
+              }),
+            }
+          : wo
+      )
+    );
+
+    const completedCount = newStatuses.filter((s) => s.isCompleted).length;
+    logAudit({
+      actionType: 'status_change',
+      entityType: 'أوامر التصنيع',
+      entityId: `${woId} (${serialNumber})`,
+      title: `تحديث حالة أقسام التصنيع إلى "${newMfgStatus}"`,
+      details: `المنتج: ${targetItem?.desc || ''} | المكتمل: ${completedCount} من ${
+        newStatuses.length
+      } أقسام${completionDays !== undefined ? ` | مدة الإنجاز: ${formatDurationDaysAr(completionDays)}` : ''}`,
+      targetCollection: 'work_orders',
+      previousState: {
+        woId,
+        serialNumber,
+        mfgStatus: currentMfg,
+        sectionStatuses: targetItem?.sectionStatuses,
+      },
+      nextState: {
+        woId,
+        serialNumber,
+        mfgStatus: newMfgStatus,
+        completedAt: latestCompletedAt,
+        completionDays,
+        sectionStatuses: newStatuses,
+      },
+    });
+
+    if (newMfgStatus !== 'جاهز') {
+      setSelectedItemsForInvoice((prev) => prev.filter((sn) => sn !== serialNumber));
+    }
+
+    setStatusModalData(null);
+  };
+
+  return {
+    statusModalData,
+    setStatusModalData,
+    toggleStatus,
+    handleSaveSectionStatuses,
+  };
+}

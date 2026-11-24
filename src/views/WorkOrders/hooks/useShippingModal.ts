@@ -1,0 +1,341 @@
+import { useState } from 'react';
+import type { WorkOrder, ShippingOrder, Driver } from '../../../types';
+import type { ShippingAttachmentItem } from '../types';
+import { bulkUpsert, bulkDelete } from '../../../api/client';
+import { logAudit } from '../../../context/AuditLogContext';
+
+export interface UseShippingModalProps {
+  workOrders: WorkOrder[];
+  setWorkOrders: React.Dispatch<React.SetStateAction<WorkOrder[]>>;
+  shippingOrders: ShippingOrder[];
+  setShippingOrders: React.Dispatch<React.SetStateAction<ShippingOrder[]>>;
+  drivers: Driver[];
+  currentUser?: { id?: string; displayName?: string; jobTitle?: string; signature?: string; stamp?: string };
+  generateIdAsync: (prefix: string, name?: string) => Promise<string>;
+  setPrintData: (data: unknown) => void;
+  hasPermission: (module: string, action: string) => boolean;
+  clearSelection: () => void;
+}
+
+export function useShippingModal({
+  workOrders,
+  setWorkOrders,
+  shippingOrders,
+  setShippingOrders,
+  drivers,
+  currentUser,
+  generateIdAsync,
+  setPrintData,
+  hasPermission,
+  clearSelection,
+}: UseShippingModalProps) {
+  const [showShippingModal, setShowShippingModal] = useState(false);
+  const [driverId, setDriverId] = useState('');
+  const [destination, setDestination] = useState('');
+  const [shippingCustomerName, setShippingCustomerName] = useState('');
+  const [isSavingShipping, setIsSavingShipping] = useState(false);
+  const [shippingContents, setShippingContents] = useState<{ [sn: string]: string }>({});
+  const [shippingAttachments, setShippingAttachments] = useState<ShippingAttachmentItem[]>([]);
+  const [includeAttachmentsInPrint, setIncludeAttachmentsInPrint] = useState(true);
+
+  const handleShippingFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    files.forEach((file) => {
+      if (!file.type.startsWith('image/')) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        if (ev.target?.result) {
+          setShippingAttachments((prev) => [
+            ...prev,
+            { name: file.name, type: file.type, data: ev.target!.result as string },
+          ]);
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+    e.target.value = '';
+  };
+
+  const removeShippingAttachment = (index: number) => {
+    setShippingAttachments((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const generateShippingOrder = async (selectedItemsForInvoice: string[]) => {
+    if (!hasPermission('invoices', 'create')) {
+      alert('ليس لديك صلاحية لإنشاء أمر نقل.');
+      return;
+    }
+
+    const customerName = (shippingCustomerName || '').trim();
+    if (!customerName || customerName.length < 2) {
+      alert('الرجاء كتابة اسم العميل أو الجهة المستلمة بشكل صحيح (حرفين على الأقل).');
+      return;
+    }
+
+    if (!driverId) {
+      alert('الرجاء اختيار السائق / الناقل.');
+      return;
+    }
+    const driver = drivers.find((d) => d.id === driverId);
+    if (!driver) {
+      alert('بيانات السائق غير صالحة، يرجى إعادة اختياره من القائمة.');
+      return;
+    }
+
+    const cleanDest = (destination || '').trim();
+    if (!cleanDest || cleanDest.length < 2) {
+      alert('الرجاء كتابة الوجهة بشكل صحيح ومفصل (حرفين على الأقل).');
+      return;
+    }
+
+    const itemsToShip = workOrders
+      .flatMap((wo) => wo.items || [])
+      .filter((item) => selectedItemsForInvoice.includes(item.serialNumber));
+    if (itemsToShip.length === 0) {
+      alert('لم يتم العثور على أي منتجات صالحة للنقل.');
+      return;
+    }
+
+    const unready = itemsToShip.filter((i) => (i.mfgStatus || i.status) !== 'جاهز');
+    if (unready.length > 0) {
+      alert(
+        `⚠️ حماية النظام ومنع النقص:\nلا يمكن شحن المنتجات التالية لأنها غير جاهزة بعد:\n${unready
+          .map((u) => `- ${u.desc} (${u.serialNumber})`)
+          .join('\n')}`
+      );
+      return;
+    }
+
+    const alreadyShipped = itemsToShip.filter(
+      (i) =>
+        i.shippingStatus === 'منقولة' ||
+        shippingOrders.some((so) =>
+          (so.items || []).some(
+            (x: { serialNumber?: string; sn?: string }) =>
+              (x.serialNumber || x.sn)?.trim() === i.serialNumber?.trim()
+          )
+        )
+    );
+    if (alreadyShipped.length > 0) {
+      alert(
+        `⚠️ حماية النظام:\nالمنتجات التالية تم نقلها وشحنها مسبقاً:\n${alreadyShipped
+          .map((a) => `- ${a.desc} (${a.serialNumber})`)
+          .join('\n')}`
+      );
+      return;
+    }
+
+    setIsSavingShipping(true);
+    try {
+      const newOrderId = await generateIdAsync('shp', customerName);
+
+      const sanitizedItems = itemsToShip.map((item) => ({
+        serialNumber: item.serialNumber,
+        desc: item.desc || '',
+        chassis: item.chassis || '',
+        length: item.length || '',
+        width: item.width || '',
+        height: item.height || '',
+        contents: (shippingContents[item.serialNumber] || '').trim(),
+        customerName: customerName,
+        workOrderId: (item as { _woId?: string })._woId || '',
+      }));
+
+      const newOrder: ShippingOrder = {
+        id: newOrderId,
+        date: new Date().toISOString(),
+        driver,
+        destination: cleanDest,
+        customerName,
+        items: sanitizedItems,
+        attachments: shippingAttachments,
+        issuedBy: {
+          id: currentUser?.id,
+          name: currentUser?.displayName || 'المدير',
+          jobTitle: currentUser?.jobTitle || 'مسؤول الحركة والتسليم',
+          signature: currentUser?.signature || '',
+          stamp: currentUser?.stamp || '',
+        },
+      };
+
+      const updatedWOs = workOrders.map((wo) => {
+        let hasChange = false;
+        const newItems = (wo.items || []).map((item) => {
+          if (selectedItemsForInvoice.includes(item.serialNumber)) {
+            hasChange = true;
+            return {
+              ...item,
+              shippingStatus: 'منقولة',
+              shippingOrderId: newOrderId,
+              shippingOrderDate: newOrder.date,
+            };
+          }
+          return item;
+        });
+        return hasChange ? { ...wo, items: newItems } : wo;
+      });
+
+      const shpRes = await bulkUpsert('shipping_orders', [newOrder]);
+      if (!shpRes.success) throw new Error(shpRes.error || 'فشل حفظ أمر النقل على الخادم.');
+
+      const affectedWos = updatedWOs.filter((wo) =>
+        (wo.items || []).some((it) => selectedItemsForInvoice.includes(it.serialNumber))
+      );
+      if (affectedWos.length > 0) {
+        const woRes = await bulkUpsert('work_orders', affectedWos);
+        if (!woRes.success)
+          throw new Error(woRes.error || 'فشل ربط أمر النقل بأوامر التصنيع في قاعدة البيانات.');
+      }
+
+      setShippingOrders((prev) => [newOrder, ...prev.filter((s) => s.id !== newOrderId)]);
+      setWorkOrders(updatedWOs);
+
+      logAudit({
+        actionType: 'create',
+        entityType: 'أوامر النقل',
+        entityId: newOrder.id,
+        title: `إنشاء أمر نقل: ${newOrder.id}`,
+        details: `السائق: ${driver?.name || '--'} | الوجهة: ${newOrder.destination} | العميل: ${customerName} | عدد البنود: ${sanitizedItems.length}`,
+        targetCollection: 'shipping_orders',
+        nextState: newOrder,
+      });
+
+      setPrintData({
+        type: 'SHIPPING_ORDER',
+        data: newOrder,
+        excludeAttachments: !includeAttachmentsInPrint,
+      });
+
+      setShowShippingModal(false);
+      clearSelection();
+      setShippingAttachments([]);
+      setShippingContents({});
+      setDriverId('');
+      setDestination('');
+      setShippingCustomerName('');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      alert('⚠️ خطأ في إصدار أمر النقل:\n' + msg);
+    } finally {
+      setIsSavingShipping(false);
+    }
+  };
+
+  const handleCancelShippingForProduct = async (item: {
+    serialNumber: string;
+    desc?: string;
+    shippingOrderId?: string;
+    _so?: ShippingOrder;
+  }) => {
+    if (!hasPermission('invoices', 'delete') && !hasPermission('workOrders', 'edit')) {
+      alert('ليس لديك صلاحية لإلغاء أو تعديل أوامر النقل.');
+      return;
+    }
+
+    const targetSo =
+      item._so ||
+      shippingOrders.find((s) =>
+        (s.items || []).some(
+          (x: { serialNumber?: string; sn?: string }) =>
+            (x.serialNumber || x.sn)?.trim() === item.serialNumber?.trim()
+        )
+      );
+    const soId = targetSo?.id || item.shippingOrderId || 'أمر النقل';
+
+    const confirmed = window.confirm(
+      `هل أنت متأكد من إلغاء أمر النقل (${soId}) لهذا المنتج؟\n\nالمنتج: ${item.desc} (S/N: ${item.serialNumber})\n\nسيتم إرجاع حالة المنتج فوراً إلى "غير منقولة" في أوامر التصنيع وتحديث سجلات النقل.`
+    );
+    if (!confirmed) return;
+
+    try {
+      const updatedWOs = workOrders.map((wo) => {
+        let hasChange = false;
+        const newItems = (wo.items || []).map((wi) => {
+          if (wi.serialNumber === item.serialNumber) {
+            hasChange = true;
+            const copy = { ...wi, shippingStatus: 'غير منقولة' };
+            delete copy.shippingOrderId;
+            delete copy.shippingOrderDate;
+            return copy;
+          }
+          return wi;
+        });
+        return hasChange ? { ...wo, items: newItems } : wo;
+      });
+
+      const targetWo = updatedWOs.find((wo) =>
+        (wo.items || []).some((i) => i.serialNumber === item.serialNumber)
+      );
+      if (targetWo) {
+        const woRes = await bulkUpsert('work_orders', [targetWo]);
+        if (!woRes.success) throw new Error(woRes.error || 'فشل تحديث أمر التصنيع');
+      }
+      setWorkOrders(updatedWOs);
+
+      if (targetSo) {
+        const remainingItems = (targetSo.items || []).filter(
+          (i: { serialNumber?: string; sn?: string }) =>
+            (i.serialNumber || i.sn)?.trim() !== item.serialNumber?.trim()
+        );
+        if (remainingItems.length === 0) {
+          const delRes = await bulkDelete('shipping_orders', [targetSo.id]);
+          if (!delRes.success) throw new Error(delRes.error || 'فشل حذف أمر النقل');
+          setShippingOrders((prev) => prev.filter((s) => s.id !== targetSo.id));
+          logAudit({
+            actionType: 'delete',
+            entityType: 'أوامر النقل',
+            entityId: targetSo.id,
+            title: `إلغاء وحذف أمر النقل: ${targetSo.id}`,
+            details: `تم إلغاء شحن المنتج ${item.serialNumber} وحذف أمر النقل لخلوه من المنتجات`,
+            targetCollection: 'shipping_orders',
+            previousState: targetSo,
+          });
+        } else {
+          const updatedSo = { ...targetSo, items: remainingItems };
+          const upRes = await bulkUpsert('shipping_orders', [updatedSo]);
+          if (!upRes.success) throw new Error(upRes.error || 'فشل تحديث أمر النقل');
+          setShippingOrders((prev) => (prev.map((s) => (s.id === updatedSo.id ? updatedSo : s))));
+          logAudit({
+            actionType: 'edit',
+            entityType: 'أوامر النقل',
+            entityId: targetSo.id,
+            title: `تعديل أمر النقل باستبعاد منتج: ${targetSo.id}`,
+            details: `تم إلغاء شحن المنتج ${item.serialNumber} وإرجاعه إلى الورشة (غير منقولة)`,
+            targetCollection: 'shipping_orders',
+            previousState: targetSo,
+            nextState: updatedSo,
+          });
+        }
+      }
+
+      window.dispatchEvent(new CustomEvent('shams-db-change', { detail: 'work_orders' }));
+      window.dispatchEvent(new CustomEvent('shams-db-change', { detail: 'shipping_orders' }));
+      alert('✅ تم إلغاء الشحن بنجاح وإرجاع المنتج لحالة "غير منقولة".');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      alert('حدث خطأ أثناء إلغاء النقل: ' + msg);
+    }
+  };
+
+  return {
+    showShippingModal,
+    driverId,
+    destination,
+    shippingCustomerName,
+    isSavingShipping,
+    shippingContents,
+    shippingAttachments,
+    includeAttachmentsInPrint,
+    setShowShippingModal,
+    setDriverId,
+    setDestination,
+    setShippingCustomerName,
+    setShippingContents,
+    setShippingAttachments,
+    setIncludeAttachmentsInPrint,
+    handleShippingFileUpload,
+    removeShippingAttachment,
+    generateShippingOrder,
+    handleCancelShippingForProduct,
+  };
+}

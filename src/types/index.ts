@@ -83,12 +83,21 @@ export interface WorkOrderItem {
   completedAt?: string;
   completionDays?: number;
   sectionStatuses?: WorkOrderSectionStatus[];
+  shippingOrderId?: string;
+  shippingOrderDate?: string;
+  cost?: number;
+  totalCost?: number;
+  sellPrice?: number;
+  customerName?: string;
+  date?: string;
 }
 
 export interface WorkOrder {
   id: string;
   date: string;
   items: WorkOrderItem[];
+  notes?: string;
+  attachments?: any[];
 }
 
 export interface InvoiceItem {
@@ -477,6 +486,54 @@ export interface HRDetectedOvertimePeriod {
   reason?: string;
   rejectionReason?: string;
   notes?: string;
+}
+
+export interface ShippingOrderItem {
+  id?: string;
+  serialNumber?: string;
+  sn?: string;
+  desc?: string;
+  name?: string;
+  chassis?: string;
+  length?: string | number;
+  width?: string | number;
+  height?: string | number;
+  contents?: string;
+  customerName?: string;
+  workOrderId?: string;
+}
+
+export interface ShippingOrderDriver {
+  id?: string;
+  name: string;
+  phone?: string;
+  truckNumber?: string;
+  truckType?: string;
+}
+
+export interface ShippingOrderIssuedBy {
+  id?: string;
+  name?: string;
+  jobTitle?: string;
+  signature?: string;
+  stamp?: string;
+}
+
+export interface ShippingOrder {
+  id: string;
+  _originalId?: string;
+  _isNew?: boolean;
+  _isCustomOrder?: boolean;
+  _originalSNs?: string[];
+  date: string;
+  driver?: ShippingOrderDriver | null;
+  driverName?: string;
+  driverId?: string;
+  destination: string;
+  customerName: string;
+  items: ShippingOrderItem[];
+  attachments?: Array<{ name: string; type: string; size?: number; data?: string }>;
+  issuedBy?: ShippingOrderIssuedBy;
 }
 
 
