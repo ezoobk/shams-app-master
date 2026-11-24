@@ -91,7 +91,7 @@ export const HRTimecardPrintTemplate: React.FC<HRTimecardPrintTemplateProps> = (
           </tr>
         </thead>
         <tbody>
-          {data.dailyDetails.map((day: any, idx: number) => {
+          {data.dailyDetails.map((day, idx) => {
             const dayName = new Date(day.date + 'T00:00:00').toLocaleDateString('ar-LY', { weekday: 'long' });
             return (
               <tr key={day.date} className="border-b border-slate-300">

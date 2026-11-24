@@ -3,14 +3,22 @@ import { Users, DollarSign, Calendar, ShieldCheck, Printer, Clock } from 'lucide
 import { formatCurrency } from '../../utils/formatters';
 import { KpiCard, HorizontalBarList, DonutBreakdownChart } from './ReportCharts';
 import { formatMonthLabel, isWithinDateRange } from './reportUtils';
+import type {
+  AuditLogEntry,
+  HREmployee,
+  HREndOfServiceSettlement,
+  HRLeave,
+  HRPayrollRecord,
+  HRTransaction,
+} from '../../types';
 
 interface HRAuditTabProps {
-  employees: any[];
-  payrollRecords: any[];
-  transactions: any[];
-  leaves: any[];
-  settlements: any[];
-  auditLogs: any[];
+  employees: HREmployee[];
+  payrollRecords: HRPayrollRecord[];
+  transactions: HRTransaction[];
+  leaves: HRLeave[];
+  settlements: HREndOfServiceSettlement[];
+  auditLogs: AuditLogEntry[];
   printStats: Record<string, { count: number; lastPrintedAt?: string; lastPrintedBy?: string }>;
   startDate: string;
   endDate: string;

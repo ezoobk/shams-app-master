@@ -1,13 +1,23 @@
-import React, { useRef, useEffect } from 'react';
+import { useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { formatCurrency } from '../../utils/formatters';
+import type { MasterMaterial } from '../../types';
 
-export const PortalDropdown = ({ coords, suggestions, highlightedIndex, onSelect, onHover, isNew }: any) => {
-  const containerRef = useRef<any>(null);
+interface PortalDropdownProps {
+  coords: { top: number; left: number; width: number } | null;
+  suggestions: MasterMaterial[];
+  highlightedIndex: number;
+  onSelect: (material: MasterMaterial | null) => void;
+  onHover: (index: number) => void;
+  isNew?: boolean;
+}
+
+export const PortalDropdown = ({ coords, suggestions, highlightedIndex, onSelect, onHover, isNew }: PortalDropdownProps) => {
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (containerRef.current) {
-      const activeEl = containerRef.current.children[highlightedIndex];
+      const activeEl = containerRef.current.children[highlightedIndex] as HTMLElement | undefined;
       if (activeEl) {
         activeEl.scrollIntoView({ block: 'nearest' });
       }
@@ -17,7 +27,7 @@ export const PortalDropdown = ({ coords, suggestions, highlightedIndex, onSelect
   if (!coords) return null;
   return createPortal(
     <div ref={containerRef} style={{ position: 'absolute', top: coords.top + 4, left: coords.left, width: coords.width, zIndex: 99999 }} className="bg-white border border-slate-300 shadow-2xl rounded-lg max-h-56 overflow-y-auto" onMouseDown={e => e.preventDefault()}>
-      {suggestions.map((mm: any, idx: number) => (
+      {suggestions.map((mm, idx) => (
         <div key={mm.id} className={`p-3 cursor-pointer flex justify-between items-center border-b border-slate-100 ${highlightedIndex === idx ? 'bg-blue-100' : 'hover:bg-blue-50'}`} onClick={() => onSelect(mm)} onMouseEnter={() => onHover(idx)}>
           <span className="font-semibold text-slate-700">{mm.name} {mm.shortName ? <span className="text-sm text-slate-400 bg-slate-100 px-1 rounded ml-1 font-normal">{mm.shortName}</span> : ''}</span>
           <span className="text-blue-600 text-sm font-bold dir-ltr">{formatCurrency(mm.defaultPrice)}</span>

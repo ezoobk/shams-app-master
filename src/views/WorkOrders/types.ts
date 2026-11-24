@@ -1,4 +1,4 @@
-import type { WorkOrder, Invoice, ShippingOrder, WorkOrderSectionStatus } from '../../types';
+import type { WorkOrder, Invoice, ShippingOrder, WorkOrderSectionStatus, EstimateMaterial } from '../../types';
 
 export interface TechInvoiceInfo {
   id: string;
@@ -34,7 +34,7 @@ export interface FlattenedWorkOrderItem {
   completionDays?: number;
   sectionStatuses?: WorkOrderSectionStatus[];
   attachments?: Array<{ name?: string; type?: string; data?: string; hasData?: boolean }>;
-  materials?: unknown[];
+  materials?: EstimateMaterial[];
   _woId: string;
   _woDate?: string;
   _wo: WorkOrder;

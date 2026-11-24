@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { X, Download, Calendar, Hash } from 'lucide-react';
 
 export interface ExportFilters {

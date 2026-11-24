@@ -2,17 +2,31 @@ import React from 'react';
 import { PrintPageWrapper } from '../common/PrintPageWrapper';
 import { PrintInvoiceHeader } from '../common/PrintInvoiceHeader';
 import { formatCurrency, numberToArabicWords } from '../../../utils/formatters';
-import type { AppSettings, Invoice, InvoiceItem } from '../../../types/index';
+import type {
+  AppSettings,
+  AuditLogEntry,
+  Invoice,
+  InvoiceCreator,
+  InvoiceItem,
+  PrintStatsRecord,
+  User,
+  WorksOf,
+} from '../../../types/index';
+
+interface GroupedInvoiceItem extends InvoiceItem {
+  requestedQty: number;
+  serialNumbers: string[];
+}
 
 export interface InvoicePrintTemplateProps {
-  data: Invoice & { isDraft?: boolean; createdBy?: any };
+  data: Invoice & { isDraft?: boolean; createdBy?: InvoiceCreator | string };
   appSettings: AppSettings;
-  worksOf: Array<{ id: string; name: string }>;
+  worksOf: WorksOf[];
   excludedPages: string[];
-  users: any[];
-  logs: any[];
-  currentUser: any;
-  printStats?: Record<string, any>;
+  users: User[];
+  logs: AuditLogEntry[];
+  currentUser: User | null;
+  printStats?: Record<string, PrintStatsRecord>;
 }
 
 export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
@@ -25,7 +39,7 @@ export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
   currentUser,
   printStats,
 }) => {
-  const groupedPrintItems: any[] = data.items ? Object.values(data.items.reduce((acc: any, item: InvoiceItem) => {
+  const groupedPrintItems: GroupedInvoiceItem[] = data.items ? Object.values(data.items.reduce<Record<string, GroupedInvoiceItem>>((acc, item) => {
     const key = data.type === 'إنتاجية'
       ? `tech_${item.serialNumber || ''}_${item.desc}_${item.specialty || ''}_${item.sellPrice}`
       : `${item.desc}_${item.notes || ''}_${item.chassis}_${item.length}_${item.width}_${item.height}_${item.sellPrice}`;
@@ -78,7 +92,7 @@ export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
                 </td>
                 <td className="p-3 text-center border-l border-slate-300 font-bold text-lg align-middle">{item.requestedQty}</td>
                 <td className="p-3 text-center border-l border-slate-300 dir-ltr font-semibold align-middle">{formatCurrency(item.sellPrice)}</td>
-                <td className="p-3 text-center font-bold dir-ltr align-middle">{formatCurrency(item.sellPrice * item.requestedQty)}</td>
+                <td className="p-3 text-center font-bold dir-ltr align-middle">{formatCurrency((item.sellPrice || 0) * item.requestedQty)}</td>
               </tr>
             ))}
           </tbody>
@@ -123,7 +137,7 @@ export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
           const rawIssuer = data.createdBy;
 
           // 1. البحث عن المنشئ الأصلي للفاتورة من سجل المستخدمين
-          let creatorUser = (users || []).find((u: any) =>
+          let creatorUser = (users || []).find((u) =>
             (typeof rawIssuer === 'object' && rawIssuer?.id && u.id === rawIssuer.id) ||
             (typeof rawIssuer === 'object' && rawIssuer?.name && (u.displayName === rawIssuer.name || u.username === rawIssuer.name)) ||
             (typeof rawIssuer === 'string' && (u.id === rawIssuer || u.displayName === rawIssuer || u.username === rawIssuer))
@@ -258,7 +272,7 @@ export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
       {/* Specifications Attachments */}
       {data.items.map((item, idx) => {
         if (item.isCustom || item.isMaterial) return null;
-        const visibleMaterials = (item.materials || []).filter((m: any) => m.isVisible !== false);
+        const visibleMaterials = (item.materials || []).filter((m) => m.isVisible !== false);
         if (visibleMaterials.length === 0) return null;
 
         return (
@@ -280,7 +294,7 @@ export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
               </div>
             </div>
             {worksOf.map(w => {
-              const sectionMats = visibleMaterials.filter((m: any) => m.worksOf === w.id && Number(m.qty) > 0 && m.name && m.name.trim() !== '');
+              const sectionMats = visibleMaterials.filter((m) => m.worksOf === w.id && Number(m.qty) > 0 && m.name && m.name.trim() !== '');
               if (sectionMats.length === 0) return null;
               return (
                 <div key={w.id} className="mb-6">
@@ -294,7 +308,7 @@ export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
                       </tr>
                     </thead>
                     <tbody>
-                      {sectionMats.map((mat: any, i: number) => (
+                      {sectionMats.map((mat, i) => (
                         <tr key={i} className="border-b border-slate-300">
                           <td className="p-2 border-l border-slate-300 text-center">{i + 1}</td>
                           <td className="p-2 border-l border-slate-300 font-semibold">{mat.itemName} {(mat.itemName && (mat.fullName || mat.name)) ? '-' : ''} {mat.fullName || mat.name}</td>
@@ -306,7 +320,7 @@ export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
                 </div>
               );
             })}
-            {visibleMaterials.filter((m: any) => !m.worksOf && Number(m.qty) > 0 && m.name && m.name.trim() !== '').length > 0 && (
+            {visibleMaterials.filter((m) => !m.worksOf && Number(m.qty) > 0 && m.name && m.name.trim() !== '').length > 0 && (
               <div className="mb-6">
                 <h3 className="text-lg font-bold mb-0 p-2 bg-slate-200 border border-slate-400 border-b-0 rounded-t">أخرى</h3>
                 <table className="w-full text-right border-collapse border border-slate-400">
@@ -318,7 +332,7 @@ export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
                     </tr>
                   </thead>
                   <tbody>
-                    {visibleMaterials.filter((m: any) => !m.worksOf && Number(m.qty) > 0 && m.name && m.name.trim() !== '').map((mat: any, i: number) => (
+                    {visibleMaterials.filter((m) => !m.worksOf && Number(m.qty) > 0 && m.name && m.name.trim() !== '').map((mat, i) => (
                       <tr key={i} className="border-b border-slate-300">
                         <td className="p-2 border-l border-slate-300 text-center">{i + 1}</td>
                         <td className="p-2 border-l border-slate-300 font-semibold">{mat.itemName} {(mat.itemName && (mat.fullName || mat.name)) ? '-' : ''} {mat.fullName || mat.name}</td>
@@ -335,7 +349,7 @@ export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
 
       {/* Image Attachments */}
       {data.items.map((item) =>
-        item.attachments && item.attachments.filter((att: any) => att.type?.startsWith('image/') || att.data).map((att: any, attIdx: number) => (
+        item.attachments && item.attachments.filter((att) => att.type?.startsWith('image/') || att.data).map((att, attIdx) => (
           <PrintPageWrapper
             key={`inv-att-${item.id || attIdx}`}
             id={`att-${item.id}-${attIdx}`}

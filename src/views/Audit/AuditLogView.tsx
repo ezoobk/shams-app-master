@@ -336,8 +336,9 @@ export const AuditLogView: React.FC = () => {
       } else {
         setRevertFeedback({ type: 'error', message: result.message });
       }
-    } catch (err: any) {
-      setRevertFeedback({ type: 'error', message: err.message || 'حدث خطأ أثناء تنفيذ عملية التراجع' });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'حدث خطأ أثناء تنفيذ عملية التراجع';
+      setRevertFeedback({ type: 'error', message });
     } finally {
       setIsReverting(false);
     }
@@ -529,7 +530,7 @@ export const AuditLogView: React.FC = () => {
           <div className="relative">
             <select
               value={dateFilter}
-              onChange={e => { setDateFilter(e.target.value as any); setCurrentPage(1); }}
+              onChange={e => { setDateFilter(e.target.value as 'all' | 'today' | 'week' | 'month' | 'custom'); setCurrentPage(1); }}
               className="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:border-blue-500 outline-none text-sm bg-white cursor-pointer font-medium text-slate-700"
             >
               <option value="all">كافة الفترات الزمنية</option>

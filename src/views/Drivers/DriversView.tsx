@@ -1,8 +1,9 @@
-import React, { useState } from 'react'; 
+import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { Truck, Trash2, List, Grid, Edit, Save, X } from 'lucide-react';
 import { useDrivers } from '../../context/DriversContext';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
+import type { Driver } from '../../types';
 
 export const DriversView = () => {
   const { drivers, setDrivers } = useDrivers();
@@ -30,12 +31,12 @@ export const DriversView = () => {
     setDName(''); setDLicense(''); setDTruck(''); setDTrailer(''); 
   };
 
-  const startEdit = (driver: any) => {
+  const startEdit = (driver: Driver) => {
     if (!hasPermission('drivers', 'edit')) return alert('ليس لديك صلاحية لتعديل بيانات السائق');
     setEditingId(driver.id);
     setDName(driver.name);
     setDLicense(driver.license || '');
-    setDTruck(driver.truckNumber);
+    setDTruck(driver.truckNumber || '');
     setDTrailer(driver.trailerNumber || '');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };

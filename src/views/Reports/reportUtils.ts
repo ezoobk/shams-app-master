@@ -1,5 +1,13 @@
 import * as XLSX from 'xlsx';
 import { calculateDurationDays, parseDateSafely } from '../../utils/formatters';
+import type {
+  HREndOfServiceSettlement,
+  HRPayrollRecord,
+  Invoice,
+  PurchaseInvoice,
+  WorkOrderItem,
+  WorkOrderSectionStatus,
+} from '../../types';
 
 export type DatePreset = 'this_month' | 'last_month' | 'this_quarter' | 'this_year' | 'all' | 'custom';
 
@@ -46,25 +54,28 @@ export const getPresetDates = (preset: DatePreset): { startDate: string; endDate
   }
 };
 
-export const getSafeAmount = (obj: any, keys: string[] = ['netTotal', 'total', 'totalAmount', 'amount']): number => {
+export const getSafeAmount = (obj: object | null | undefined, keys: string[] = ['netTotal', 'total', 'totalAmount', 'amount']): number => {
   if (!obj) return 0;
+  const entries = Object.entries(obj);
   for (const k of keys) {
-    if (obj[k] !== undefined && obj[k] !== null && obj[k] !== '') {
-      const n = Number(obj[k]);
+    const match = entries.find(([prop]) => prop === k);
+    const val = match?.[1];
+    if (val !== undefined && val !== null && val !== '') {
+      const n = Number(val);
       if (!isNaN(n)) return n;
     }
   }
   return 0;
 };
 
-export const extractDateObj = (val: any): Date | null => {
+export const extractDateObj = (val: string | number | Date | null | undefined): Date | null => {
   if (!val) return null;
   const d = parseDateSafely(val);
   if (d.getTime() <= 0 || d.getFullYear() < 2000 || d.getFullYear() > 2100) return null;
   return d;
 };
 
-export const isWithinDateRange = (dateVal: any, startDate: string, endDate: string): boolean => {
+export const isWithinDateRange = (dateVal: string | number | Date | null | undefined, startDate: string, endDate: string): boolean => {
   if (!startDate && !endDate) return true;
   const d = extractDateObj(dateVal);
   if (!d) return false;
@@ -74,7 +85,7 @@ export const isWithinDateRange = (dateVal: any, startDate: string, endDate: stri
   return true;
 };
 
-export const getMonthKey = (dateVal: any): string | null => {
+export const getMonthKey = (dateVal: string | number | Date | null | undefined): string | null => {
   if (typeof dateVal === 'string' && /^\d{4}-\d{2}/.test(dateVal.trim())) {
     return dateVal.trim().slice(0, 7);
   }
@@ -107,10 +118,10 @@ export interface MonthlySeriesPoint {
 }
 
 export const buildMonthlyFinancialSeries = (params: {
-  invoices: any[];
-  purchaseInvoices: any[];
-  payrollRecords: any[];
-  settlements: any[];
+  invoices: Invoice[];
+  purchaseInvoices: PurchaseInvoice[];
+  payrollRecords: HRPayrollRecord[];
+  settlements: HREndOfServiceSettlement[];
   startDate: string;
   endDate: string;
 }): MonthlySeriesPoint[] => {
@@ -181,20 +192,20 @@ export const buildMonthlyFinancialSeries = (params: {
     });
 };
 
-export const getWorkOrderItemCompletionDate = (item: any): string | null => {
+export const getWorkOrderItemCompletionDate = (item: WorkOrderItem | null | undefined): string | null => {
   if (!item) return null;
   if (Array.isArray(item.sectionStatuses) && item.sectionStatuses.length > 0) {
     const dates = item.sectionStatuses
-      .filter((s: any) => s?.isCompleted && s?.completedAt)
-      .map((s: any) => ({ raw: String(s.completedAt), ts: parseDateSafely(s.completedAt).getTime() }))
-      .filter((d: any) => d.ts > 0)
-      .sort((a: any, b: any) => b.ts - a.ts);
+      .filter((s): s is WorkOrderSectionStatus & { completedAt: string } => Boolean(s?.isCompleted && s?.completedAt))
+      .map((s) => ({ raw: String(s.completedAt), ts: parseDateSafely(s.completedAt).getTime() }))
+      .filter((d) => d.ts > 0)
+      .sort((a, b) => b.ts - a.ts);
     if (dates.length > 0) return dates[0].raw;
   }
   return item.completedAt || null;
 };
 
-export const getItemLeadTimeDays = (woDate: any, item: any): number | null => {
+export const getItemLeadTimeDays = (woDate: string | number | Date | null | undefined, item: WorkOrderItem | null | undefined): number | null => {
   if (typeof item?.completionDays === 'number' && !isNaN(item.completionDays) && item.completionDays >= 0) {
     return item.completionDays;
   }
@@ -205,7 +216,7 @@ export const getItemLeadTimeDays = (woDate: any, item: any): number | null => {
 
 export interface ExcelSheetPayload {
   sheetName: string;
-  rows: Record<string, any>[];
+  rows: Record<string, unknown>[];
 }
 
 export const exportMultiSheetExcel = (fileNamePrefix: string, sheets: ExcelSheetPayload[]) => {

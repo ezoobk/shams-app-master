@@ -42,7 +42,6 @@ export interface EmployeeTimecardViewProps {
 
 export const EmployeeTimecardView: React.FC<EmployeeTimecardViewProps> = ({
   employees,
-  selectedEmployee,
   selectedEmpId,
   onSelectEmpId,
   employeeTimecardData,

@@ -14,7 +14,6 @@ export const AttendanceView: React.FC = () => {
   const {
     employees,
     shifts,
-    getEmployeeShift,
     getEmployeeShifts,
     attendanceLogs,
     setAttendanceLogs,
@@ -214,7 +213,7 @@ export const AttendanceView: React.FC = () => {
   const handleQuickToggleAttendance = async (emp: HREmployee, currentStatus: string) => {
     try {
       const empShifts = getEmployeeShifts(emp);
-      const targetShifts = empShifts.length > 0 ? empShifts : [shifts[0] || { id: 'default', name: 'الوردية الافتراضية', startTime: '08:00', endTime: '16:00', workHours: 8 } as any];
+      const targetShifts = empShifts.length > 0 ? empShifts : [shifts[0] || { id: 'default', name: 'الوردية الافتراضية', startTime: '08:00', endTime: '16:00', lateGraceMinutes: 0, earlyGraceMinutes: 0, workHours: 8 }];
 
       if (currentStatus === 'absent') {
         // Mark as Present: create IN and OUT logs for all assigned shifts
@@ -269,9 +268,9 @@ export const AttendanceView: React.FC = () => {
 
         await setAttendanceLogs([absentLog, ...cleanLogs]);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error in handleQuickToggleAttendance:', err);
-      alert('حدث خطأ أثناء تعديل حالة الحضور: ' + (err?.message || err));
+      alert('حدث خطأ أثناء تعديل حالة الحضور: ' + (err instanceof Error ? err.message : String(err)));
     }
   };
 
@@ -284,9 +283,9 @@ export const AttendanceView: React.FC = () => {
         return !(isUserMatch && l.checkTime.startsWith(selectedDate) && (l.checkType === 'ABSENT' || l.source === 'manual' || (l.notes && l.notes.includes('يدو'))));
       });
       await setAttendanceLogs(cleanLogs);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error in handleResetManualDay:', err);
-      alert('حدث خطأ أثناء إعادة الضبط: ' + (err?.message || err));
+      alert('حدث خطأ أثناء إعادة الضبط: ' + (err instanceof Error ? err.message : String(err)));
     }
   };
 
@@ -299,7 +298,7 @@ export const AttendanceView: React.FC = () => {
     const fullTimeStr = `${selectedDate} ${manualTime}:00`;
     const newLogId = `MANUAL_${Date.now()}`;
 
-    const newLog: any = {
+    const newLog: HRAttendanceLog = {
       id: newLogId,
       userId: manualEmpId,
       badgeNumber: emp?.badgeNumber || manualEmpId,
@@ -434,7 +433,7 @@ export const AttendanceView: React.FC = () => {
         workHours: Number(s.workHours) || 4
       }));
     } else {
-      const s: any = empShifts[0] || shifts[0] || { startTime: '08:00', endTime: '16:00', name: 'الوردية العامة' };
+      const s = empShifts[0] || shifts[0] || { id: 'default', startTime: '08:00', endTime: '16:00', name: 'الوردية العامة', lateGraceMinutes: 0, earlyGraceMinutes: 0, workHours: 8 };
       if (s.isSplitShift && s.splitBreakStart && s.splitBreakEnd) {
         periods = [
           {
@@ -669,18 +668,6 @@ export const AttendanceView: React.FC = () => {
     });
 
     await setAttendanceLogs([...newLogs, ...cleanLogs]);
-  };
-
-  const handleUndoAllManualForDay = async () => {
-    if (!viewingEmp) return;
-    const updated = attendanceLogs.filter(l => {
-      const isMatch = isLogMatchingEmployee(l, viewingEmp) && l.checkTime.startsWith(selectedDate);
-      if (isMatch && (l.source === 'manual' || l.checkType === 'ABSENT' || (l.notes && l.notes.includes('يدو')))) {
-        return false;
-      }
-      return true;
-    });
-    await setAttendanceLogs(updated);
   };
 
   const handleCustomAddPunch = async () => {

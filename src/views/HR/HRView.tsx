@@ -26,10 +26,8 @@ export const HRView: React.FC<HRViewProps> = ({ refreshKey }) => {
     shifts,
     attendanceLogs,
     payrollRecords,
-    overtimeRecords,
     triggerSync,
-    isSyncing,
-    syncStats
+    isSyncing
   } = useHR();
 
   const [activeTab, setActiveTab] = useLocalStorage<string>('shams_hr_tab', 'attendance');
@@ -67,10 +65,10 @@ export const HRView: React.FC<HRViewProps> = ({ refreshKey }) => {
           message: res.error || 'تعذر الاتصال بجهاز البصمة'
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setAutoSyncState({
         status: 'error',
-        message: err.message || 'حدث خطأ غير متوقع أثناء سحب البصمات'
+        message: (err instanceof Error ? err.message : undefined) || 'حدث خطأ غير متوقع أثناء سحب البصمات'
       });
     }
   };

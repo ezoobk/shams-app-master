@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import type { WorkOrder } from '../../../types';
+import type { WorkOrder, PrintData } from '../../../types';
 import type { WorkOrderPrintPromptData } from '../types';
 import type { AttachmentItem } from '../../../components/ui/AttachmentsGalleryModal';
 import { getWoAttachments } from '../utils/workOrderHelpers';
 import { getWorkOrder } from '../../../api/client';
 
 export interface UseWorkOrderPrintProps {
-  setPrintData: (data: unknown) => void;
+  setPrintData: (data: PrintData | null) => void;
 }
 
 export function useWorkOrderPrint({ setPrintData }: UseWorkOrderPrintProps) {

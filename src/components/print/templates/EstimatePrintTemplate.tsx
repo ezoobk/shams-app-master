@@ -2,7 +2,7 @@ import React from 'react';
 import { PrintPageWrapper } from '../common/PrintPageWrapper';
 import { formatCurrency } from '../../../utils/formatters';
 import shamsLogo from '../../../assets/shamsLogo.png';
-import type { AppSettings } from '../../../types/index';
+import type { AppSettings, AttachmentItem } from '../../../types/index';
 
 export interface EstimateMaterial {
   worksOf?: string;
@@ -25,7 +25,7 @@ export interface EstimatePrintData {
   materials: EstimateMaterial[];
   totalCost: number;
   sellPrice: number;
-  attachments?: any[];
+  attachments?: AttachmentItem[];
 }
 
 export interface EstimatePrintTemplateProps {

@@ -3,7 +3,7 @@ import { useHR } from '../../context/HRContext';
 import { useAuth } from '../../context/AuthContext';
 import {
   DollarSign, Plus, Edit2, Trash2, Search, Calendar,
-  TrendingDown, TrendingUp, AlertCircle, X, Lock, CheckCircle2, AlertTriangle
+  TrendingDown, TrendingUp, AlertCircle, X, Lock
 } from 'lucide-react';
 import type { HRTransaction, HRTransactionType } from '../../types';
 import { formatCurrency } from '../../utils/formatters';

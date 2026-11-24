@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { Settings, Power, Clock, Database, Printer } from 'lucide-react';
+import { Settings, Clock, Database, Printer } from 'lucide-react';
 import shamsLogo from '../../assets/shamsLogo.png';
 import { useSettings } from '../../context/SettingsContext';
-import { useDatabaseObject } from '../../hooks/useDatabaseObject';
 import { SubTabNav } from '../../components/ui/SubTabNav';
 import { BackupManagerSection } from './BackupManagerSection';
 
@@ -20,7 +19,7 @@ export const SettingsView = () => {
 
   const [autoStart, setAutoStart] = useState(false);
   const [runInBackground, setRunInBackground] = useState(false);
-  const [dbPath, setDbPath] = useState('الخادم السحابي الموحد');
+  const [dbPath] = useState('الخادم السحابي الموحد');
 
   const handleChangeDbPath = () => {
     alert('يتم إدارة مسار قاعدة البيانات مباشرة عبر الخادم السحابي المركزي.');
@@ -44,7 +43,7 @@ export const SettingsView = () => {
           { id: 'backups', label: 'النسخ الاحتياطي والأمان', icon: Database },
         ]}
         activeTab={activeSubTab}
-        onChange={(t) => setActiveSubTab(t as any)}
+        onChange={(t) => setActiveSubTab(t as 'general' | 'backups')}
         className="mb-6"
       />
 

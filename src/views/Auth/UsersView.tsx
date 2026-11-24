@@ -121,11 +121,12 @@ export const UsersView = () => {
       : form.permissions;
 
     if (editingId) {
-      const payload: any = { ...form, permissions: finalPerms };
-      if (!payload.password.trim()) {
-        delete payload.password;
-      }
-      updateUser({ id: editingId, ...payload });
+      const { password, ...restForm } = form;
+      updateUser(
+        password.trim()
+          ? { id: editingId, ...form, permissions: finalPerms }
+          : { id: editingId, ...restForm, permissions: finalPerms }
+      );
     } else {
       addUser({ ...form, permissions: finalPerms });
     }

@@ -1,4 +1,4 @@
-import type { PurchaseInvoice, PurchaseItem, Supplier } from '../../types';
+import type { PurchaseItem } from '../../types';
 
 export type PurchasesViewMode = 'card' | 'table';
 

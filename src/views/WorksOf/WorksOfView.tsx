@@ -1,16 +1,21 @@
-import React, { useState } from 'react'; 
+import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useMaterials } from '../../context/MaterialsContext';
-import { Settings, Plus, Trash2, Edit, Save, X, Search, Check, ArrowUp, ArrowDown, MoveUp, MoveDown } from 'lucide-react';
+import { Settings, Trash2, Edit, X, Check, ArrowUp, ArrowDown } from 'lucide-react';
 
-export const WorksOfView = ({ selectedWorkId, setSelectedWorkId }) => {
+interface WorksOfViewProps {
+  selectedWorkId: string | null;
+  setSelectedWorkId: (id: string | null) => void;
+}
+
+export const WorksOfView = ({ selectedWorkId, setSelectedWorkId }: WorksOfViewProps) => {
     const { worksOf, setWorksOf, masterItems, setMasterItems } = useMaterials();
     const { hasPermission } = useAuth();
     const [wName, setWName] = useState('');
     const [itemName, setItemName] = useState('');
-    const [editingWorkId, setEditingWorkId] = useState(null);
+    const [editingWorkId, setEditingWorkId] = useState<string | null>(null);
     const [editWorkName, setEditWorkName] = useState('');
-    const [editingItemId, setEditingItemId] = useState(null);
+    const [editingItemId, setEditingItemId] = useState<string | null>(null);
     const [editItemName, setEditItemName] = useState('');
 
     const addWorkOf = () => { 
@@ -18,7 +23,7 @@ export const WorksOfView = ({ selectedWorkId, setSelectedWorkId }) => {
     const addItem = () => { 
       if (!hasPermission('worksOf', 'create')) return alert('ليس لديك صلاحية لإضافة عنصر'); if (!itemName || !selectedWorkId) return; setMasterItems([...masterItems, { id: `I${Date.now()}`, worksOfId: selectedWorkId, name: itemName, orderIndex: masterItems.length }]); setItemName(''); };
 
-    const moveWorkUp = (idx) => {
+    const moveWorkUp = (idx: number) => {
       if (!hasPermission('worksOf', 'edit')) return;
       if (idx === 0) return;
       const newWorks = [...worksOf];
@@ -26,7 +31,7 @@ export const WorksOfView = ({ selectedWorkId, setSelectedWorkId }) => {
       setWorksOf(newWorks.map((w, i) => ({ ...w, orderIndex: i })));
     };
 
-    const moveWorkDown = (idx) => {
+    const moveWorkDown = (idx: number) => {
       if (!hasPermission('worksOf', 'edit')) return;
       if (idx === worksOf.length - 1) return;
       const newWorks = [...worksOf];
@@ -34,7 +39,7 @@ export const WorksOfView = ({ selectedWorkId, setSelectedWorkId }) => {
       setWorksOf(newWorks.map((w, i) => ({ ...w, orderIndex: i })));
     };
 
-    const saveWorkEdit = (id) => {
+    const saveWorkEdit = (id: string) => {
       if (!hasPermission('worksOf', 'edit')) return alert('ليس لديك صلاحية للتعديل');
       if (!editWorkName) return;
       setWorksOf(worksOf.map(w => w.id === id ? { ...w, name: editWorkName } : w));
@@ -43,7 +48,7 @@ export const WorksOfView = ({ selectedWorkId, setSelectedWorkId }) => {
 
     const sectionItems = masterItems.filter(i => i.worksOfId === selectedWorkId);
 
-    const moveItemUp = (idx) => {
+    const moveItemUp = (idx: number) => {
       if (!hasPermission('worksOf', 'edit')) return;
       if (idx === 0) return;
       const itemsWithoutSection = masterItems.filter(i => i.worksOfId !== selectedWorkId);
@@ -52,7 +57,7 @@ export const WorksOfView = ({ selectedWorkId, setSelectedWorkId }) => {
       setMasterItems([...itemsWithoutSection, ...newSectionItems.map((item, i) => ({ ...item, orderIndex: i }))]);
     };
 
-    const moveItemDown = (idx) => {
+    const moveItemDown = (idx: number) => {
       if (!hasPermission('worksOf', 'edit')) return;
       if (idx === sectionItems.length - 1) return;
       const itemsWithoutSection = masterItems.filter(i => i.worksOfId !== selectedWorkId);
@@ -61,7 +66,7 @@ export const WorksOfView = ({ selectedWorkId, setSelectedWorkId }) => {
       setMasterItems([...itemsWithoutSection, ...newSectionItems.map((item, i) => ({ ...item, orderIndex: i }))]);
     };
 
-    const saveItemEdit = (id) => {
+    const saveItemEdit = (id: string) => {
       if (!hasPermission('worksOf', 'edit')) return alert('ليس لديك صلاحية للتعديل');
       if (!editItemName) return;
       setMasterItems(masterItems.map(i => i.id === id ? { ...i, name: editItemName } : i));

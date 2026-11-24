@@ -51,7 +51,7 @@ export const GeneralOutboundTable: React.FC<GeneralOutboundTableProps> = ({
     if (record.sourceType === 'invoice' || record.sourceType === 'tech_invoice') {
       setPrintData({ type: 'INVOICE', data: record.original });
     } else if (record.sourceType === 'shipping') {
-      handlePrintShippingOrder(record.original as unknown as ShippingOrder);
+      handlePrintShippingOrder(record.original);
     } else if (record.sourceType === 'letter') {
       setPrintData({ type: 'LETTER', data: record.original });
     }
@@ -59,9 +59,9 @@ export const GeneralOutboundTable: React.FC<GeneralOutboundTableProps> = ({
 
   const handleDeleteRecord = (record: OutboundGeneralRecord) => {
     if (record.sourceType === 'invoice' || record.sourceType === 'tech_invoice') {
-      deleteInvoice(record.original as unknown as Invoice);
+      deleteInvoice(record.original);
     } else if (record.sourceType === 'shipping') {
-      deleteShippingOrder(record.original as unknown as ShippingOrder);
+      deleteShippingOrder(record.original);
     } else if (record.sourceType === 'letter') {
       if (window.confirm('هل أنت متأكد من حذف هذه الرسالة؟')) {
         setLetters(letters.filter((l) => l.id !== record.original.id));
@@ -138,7 +138,7 @@ export const GeneralOutboundTable: React.FC<GeneralOutboundTableProps> = ({
                       </button>
                       {hasPermission('invoices', 'edit') && record.sourceType === 'shipping' && (
                         <button
-                          onClick={() => openEditShippingOrder(record.original as unknown as ShippingOrder)}
+                          onClick={() => openEditShippingOrder(record.original)}
                           className="text-slate-600 hover:text-orange-600 bg-slate-100 hover:bg-orange-50 p-2 rounded flex items-center gap-1 font-bold text-xs"
                           title="تعديل أمر النقل"
                         >
@@ -149,7 +149,7 @@ export const GeneralOutboundTable: React.FC<GeneralOutboundTableProps> = ({
                         (record.sourceType === 'invoice' || record.sourceType === 'tech_invoice') && (
                           <button
                             onClick={() => {
-                              setEditingInvoice(record.original as unknown as Invoice);
+                              setEditingInvoice(record.original);
                               setViewState('edit_invoice');
                               window.scrollTo(0, 0);
                             }}
@@ -227,7 +227,7 @@ export const GeneralOutboundTable: React.FC<GeneralOutboundTableProps> = ({
                   </button>
                   {hasPermission('invoices', 'edit') && record.sourceType === 'shipping' && (
                     <button
-                      onClick={() => openEditShippingOrder(record.original as unknown as ShippingOrder)}
+                      onClick={() => openEditShippingOrder(record.original)}
                       className="text-slate-600 hover:text-orange-600 bg-slate-100 hover:bg-orange-50 p-2 rounded flex items-center gap-1 font-bold text-xs"
                     >
                       <FileEdit className="w-4 h-4" /> تعديل
@@ -237,7 +237,7 @@ export const GeneralOutboundTable: React.FC<GeneralOutboundTableProps> = ({
                     (record.sourceType === 'invoice' || record.sourceType === 'tech_invoice') && (
                       <button
                         onClick={() => {
-                          setEditingInvoice(record.original as unknown as Invoice);
+                          setEditingInvoice(record.original);
                           setViewState('edit_invoice');
                           window.scrollTo(0, 0);
                         }}

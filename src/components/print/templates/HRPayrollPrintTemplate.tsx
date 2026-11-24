@@ -2,7 +2,7 @@ import React from 'react';
 import { PrintPageWrapper } from '../common/PrintPageWrapper';
 import { PrintCompanyHeader } from '../common/PrintCompanyHeader';
 import { formatCurrency, numberToArabicWords } from '../../../utils/formatters';
-import type { AppSettings } from '../../../types/index';
+import type { AppSettings, User } from '../../../types/index';
 
 export interface HRPayrollItem {
   employeeId: string;
@@ -44,7 +44,7 @@ export interface HRPayrollPrintTemplateProps {
   data: HRPayrollPrintData;
   appSettings: AppSettings;
   excludedPages: string[];
-  currentUser?: any;
+  currentUser?: User | null;
 }
 
 export const HRPayrollPrintTemplate: React.FC<HRPayrollPrintTemplateProps> = ({
@@ -91,7 +91,7 @@ export const HRPayrollPrintTemplate: React.FC<HRPayrollPrintTemplateProps> = ({
           </tr>
         </thead>
         <tbody>
-          {data.items.map((item: any, idx: number) => {
+          {data.items.map((item, idx) => {
             const totalBonuses = (item.bonuses || 0) + (item.allowances || 0);
             const totalDeductions = (item.advances || 0) + (item.deductions || 0);
             return (

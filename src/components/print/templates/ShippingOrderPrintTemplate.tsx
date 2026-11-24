@@ -1,7 +1,14 @@
 import React from 'react';
 import { PrintPageWrapper } from '../common/PrintPageWrapper';
 import { PrintCompanyHeader } from '../common/PrintCompanyHeader';
-import type { AppSettings } from '../../../types/index';
+import type {
+  AppSettings,
+  AttachmentItem,
+  AuditLogEntry,
+  PrintStatsRecord,
+  ShippingOrderIssuedBy,
+  User,
+} from '../../../types/index';
 
 export interface ShippingOrderDriver {
   name?: string;
@@ -28,20 +35,20 @@ export interface ShippingOrderPrintData {
   customerName: string;
   driver?: ShippingOrderDriver;
   items: ShippingOrderItem[];
-  issuedBy?: any;
+  issuedBy?: ShippingOrderIssuedBy | string;
   issuedByJobTitle?: string;
   issuedBySignature?: string;
   issuedByStamp?: string;
-  attachments?: any[];
+  attachments?: AttachmentItem[];
 }
 
 export interface ShippingOrderPrintTemplateProps {
   data: ShippingOrderPrintData;
   appSettings: AppSettings;
   excludedPages: string[];
-  currentUser?: any;
-  logs?: any[];
-  printStats?: Record<string, any>;
+  currentUser?: User | null;
+  logs?: AuditLogEntry[];
+  printStats?: Record<string, PrintStatsRecord>;
 }
 
 export const ShippingOrderPrintTemplate: React.FC<ShippingOrderPrintTemplateProps> = ({
@@ -327,7 +334,7 @@ export const ShippingOrderPrintTemplate: React.FC<ShippingOrderPrintTemplateProp
         </div>
       </PrintPageWrapper>
 
-      {data.attachments && data.attachments.filter((att: any) => att.type?.startsWith('image/') || att.data).map((att: any, attIdx: number) => (
+      {data.attachments && data.attachments.filter((att) => att.type?.startsWith('image/') || att.data).map((att, attIdx) => (
         <PrintPageWrapper
           key={`shp-att-${attIdx}`}
           id={`shp-att-${attIdx}`}

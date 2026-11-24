@@ -1,26 +1,26 @@
-import React,
-  { useContext } from 'react';
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth, type User } from '../../context/AuthContext';
 import * as XLSX from 'xlsx';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
 import { useLetters } from '../../context/LettersContext';
 import { useSettings } from '../../context/SettingsContext';
 import { usePrint } from '../../context/PrintContext';
 import { useCustomers } from '../../context/CustomersContext';
-import { FileText, Plus, Search, Check, Trash2, Printer, Calendar, List, Grid, X, Eye, ArrowUp, ArrowDown, Edit, MoveUp, MoveDown, ChevronsUpDown, ChevronUp, ChevronDown, Save, Download, Database, Loader2, UserCheck, ShieldCheck, Image as ImageIcon } from 'lucide-react';
+import { Plus, Check, Trash2, Printer, Calendar, List, Grid, X, Edit, ChevronsUpDown, ChevronUp, ChevronDown, Save, Download, Database, Loader2, UserCheck } from 'lucide-react';
 import { bulkUpsert } from '../../api/client';
 
-import { formatCurrency, numberToArabicWords } from '../../utils/formatters';
 import { CustomerSelect } from '../../components/ui/CustomerSelect';
 import { ExportFilterModal } from '../../components/ui/ExportFilterModal';
 import type { ExportFilters } from '../../components/ui/ExportFilterModal';
+import type { Customer, Letter, LetterBlock, LetterBlockContent, LetterTableContent } from '../../types';
 
-export const LettersView = ({ searchTerm = '' }: any) => { 
+type LetterSortKey = 'id' | 'date' | 'customerName' | 'subject';
+
+export const LettersView = ({ searchTerm = '' }: { searchTerm?: string }) => {
   const { hasPermission, currentUser, users } = useAuth();
     const { letters, setLetters } = useLetters();
-    const { appSettings, setAppSettings, idCountersRef, generateId, generateIdAsync } = useSettings();
-    const { printData, setPrintData } = usePrint();
+    const { generateIdAsync } = useSettings();
+    const { setPrintData } = usePrint();
     const { customers, setCustomers } = useCustomers();
     const [isCreating, setIsCreating] = useLocalStorage('shams_letters_create', false);
     const [isSaving, setIsSaving] = useState(false);
@@ -34,7 +34,7 @@ export const LettersView = ({ searchTerm = '' }: any) => {
       senderTitle: currentUser?.jobTitle || 'المدير العام', 
       senderSignature: currentUser?.signature || '',
       senderStamp: currentUser?.stamp || '',
-      blocks: [] as any[]
+      blocks: [] as LetterBlock[]
     });
 
     const [letterForm, setLetterForm] = useState(getDefaultLetterForm);
@@ -61,10 +61,10 @@ export const LettersView = ({ searchTerm = '' }: any) => {
       setIsCreating(false);
     };
     
-    const handleEditLetter = (letter: any) => {
+    const handleEditLetter = (letter: Letter) => {
       if (!hasPermission('invoices', 'edit')) return alert('ليس لديك صلاحية لتعديل الرسائل والمخاطبات.');
       
-      const matchingUser = users?.find((u: any) => 
+      const matchingUser = users?.find((u: User) => 
         (letter.senderUserId && u.id === letter.senderUserId) || 
         (letter.senderName && (u.displayName === letter.senderName || u.username === letter.senderName))
       );
@@ -73,7 +73,7 @@ export const LettersView = ({ searchTerm = '' }: any) => {
       const targetName = (letter.customerName || letter.to || letter.to_name || letter.destination || '').trim();
       let targetCustId = letter.customerId || '';
       
-      const matchedCust = customers?.find((c: any) => 
+      const matchedCust = customers?.find((c: Customer) => 
         (targetCustId && c.id === targetCustId) || 
         (targetName && c.name?.trim().toLowerCase() === targetName.toLowerCase())
       );
@@ -83,8 +83,8 @@ export const LettersView = ({ searchTerm = '' }: any) => {
       } else if (targetName) {
         // Ensure customer exists in customers list so CustomerSelect displays it and binds to it
         targetCustId = targetCustId || `C${Date.now()}`;
-        const newCust = { id: targetCustId, name: targetName, phone: '', notes: '' };
-        setCustomers((prev: any) => [newCust, ...(prev || [])]);
+        const newCust: Customer = { id: targetCustId, name: targetName, phone: '', notes: '' };
+        setCustomers((prev) => [newCust, ...(prev || [])]);
       }
 
       // Sender resolution (المرسل)
@@ -108,25 +108,25 @@ export const LettersView = ({ searchTerm = '' }: any) => {
       setEditingLetterId(letter.id);
       setIsCreating(true);
     };
-    const [focusBlockId, setFocusBlockId] = useState(null);
-    const addMenuRef = useRef(null);
+    const [focusBlockId, setFocusBlockId] = useState<string | null>(null);
+    const addMenuRef = useRef<HTMLDivElement>(null);
     
     const [currentPage, setCurrentPage] = useState(1);
     const rowsPerPage = 10;
-    const [sortConfig, setSortConfig] = useLocalStorage('letters_sortConfig', { key: 'date', direction: 'desc' });
+    const [sortConfig, setSortConfig] = useLocalStorage<{ key: LetterSortKey; direction: 'asc' | 'desc' }>('letters_sortConfig', { key: 'date', direction: 'desc' });
     const [showExportModal, setShowExportModal] = useState(false);
-    const [viewMode, setViewMode] = useLocalStorage('letters_viewMode', 'table');
+    const [viewMode, setViewMode] = useLocalStorage<'table' | 'grid'>('letters_viewMode', 'table');
     const [showLegacyImport, setShowLegacyImport] = useState(false);
     const [legacyForm, setLegacyForm] = useState({ id: '', date: new Date().toISOString().split('T')[0], customerName: '', subject: '' });
     const [legacyAutoId, setLegacyAutoId] = useState(true);
 
-    const handleSort = (key) => {
-      let direction = 'desc';
+    const handleSort = (key: LetterSortKey) => {
+      let direction: 'asc' | 'desc' = 'desc';
       if (sortConfig.key === key && sortConfig.direction === 'desc') direction = 'asc';
       setSortConfig({ key, direction });
     };
 
-    const getSortIcon = (key) => {
+    const getSortIcon = (key: LetterSortKey) => {
       if (sortConfig.key !== key) return <ChevronsUpDown className="w-3 h-3 inline text-slate-300 mx-1" />;
       return sortConfig.direction === 'asc' ? <ChevronUp className="w-3 h-3 inline text-blue-500 mx-1" /> : <ChevronDown className="w-3 h-3 inline text-blue-500 mx-1" />;
     };
@@ -142,35 +142,36 @@ export const LettersView = ({ searchTerm = '' }: any) => {
     }, [focusBlockId, letterForm.blocks]);
 
     useEffect(() => {
-      const handleClickOutside = (event) => {
-        if (addMenuRef.current && !addMenuRef.current.contains(event.target)) setShowAddMenu(false);
+      const handleClickOutside = (event: MouseEvent) => {
+        if (addMenuRef.current && !addMenuRef.current.contains(event.target as Node)) setShowAddMenu(false);
       };
       if (showAddMenu) document.addEventListener('mousedown', handleClickOutside);
       return () => document.removeEventListener('mousedown', handleClickOutside);
     }, [showAddMenu]);
 
-    const handleAddMenuKeyDown = (e) => {
+    const handleAddMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
       if (!showAddMenu) return;
-      const buttons = addMenuRef.current?.querySelectorAll('button.add-opt');
+      const buttons = addMenuRef.current?.querySelectorAll<HTMLButtonElement>('button.add-opt');
       if (!buttons || buttons.length === 0) return;
-      const currentIndex = Array.from(buttons).findIndex(b => b === document.activeElement);
+      const buttonArr = Array.from(buttons);
+      const currentIndex = buttonArr.findIndex(b => b === document.activeElement);
       
       if (e.key === 'ArrowDown') {
         e.preventDefault();
-        const next = currentIndex < buttons.length - 1 ? currentIndex + 1 : 0;
-        buttons[next].focus();
+        const next = currentIndex < buttonArr.length - 1 ? currentIndex + 1 : 0;
+        buttonArr[next].focus();
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        const prev = currentIndex > 0 ? currentIndex - 1 : buttons.length - 1;
-        buttons[prev].focus();
+        const prev = currentIndex > 0 ? currentIndex - 1 : buttonArr.length - 1;
+        buttonArr[prev].focus();
       } else if (e.key === 'Escape') {
         setShowAddMenu(false);
-        const mainBtn = addMenuRef.current?.querySelector('button.add-main');
+        const mainBtn = addMenuRef.current?.querySelector<HTMLButtonElement>('button.add-main');
         if (mainBtn) mainBtn.focus();
       }
     };
     useEffect(() => {
-      const handler = e => {
+      const handler = (e: KeyboardEvent) => {
         const currentTab = window.localStorage.getItem('shams_activeTab')?.replace(/"/g, '');
         if (e.key === 'Escape') {
           if (showLegacyImport) setShowLegacyImport(false);
@@ -181,8 +182,8 @@ export const LettersView = ({ searchTerm = '' }: any) => {
       return () => document.removeEventListener('keydown', handler);
     }, [isCreating, showLegacyImport]);
 
-    const addBlock = (type) => {
-      const newBlock = { 
+    const addBlock = (type: LetterBlock['type']) => {
+      const newBlock: LetterBlock = { 
         id: Date.now().toString(), 
         type, 
         content: type === 'table' ? { headers: ['البيان', 'الكمية', 'الملاحظات'], rows: [['', '', '']] } : type === 'list' ? [''] : '' 
@@ -191,15 +192,15 @@ export const LettersView = ({ searchTerm = '' }: any) => {
       setFocusBlockId(newBlock.id);
     };
 
-    const updateBlock = (id, content) => {
+    const updateBlock = (id: string, content: LetterBlockContent) => {
       setLetterForm({...letterForm, blocks: letterForm.blocks.map(b => b.id === id ? { ...b, content } : b)});
     };
 
-    const removeBlock = (id) => {
+    const removeBlock = (id: string) => {
       setLetterForm({...letterForm, blocks: letterForm.blocks.filter(b => b.id !== id)});
     };
 
-    const moveBlock = (index, dir) => {
+    const moveBlock = (index: number, dir: 'up' | 'down') => {
       const newBlocks = [...letterForm.blocks];
       if (dir === 'up' && index > 0) {
         [newBlocks[index-1], newBlocks[index]] = [newBlocks[index], newBlocks[index-1]];
@@ -235,16 +236,17 @@ export const LettersView = ({ searchTerm = '' }: any) => {
           setCustomers(prev => [newCust, ...(prev || [])]);
         }
       } else if (effectiveCustId && !effectiveCustName) {
-        effectiveCustName = cust ? cust.name : 'بدون اسم';
+        effectiveCustName = 'بدون اسم';
       }
       
       setIsSaving(true);
       try {
-        let savedLetter: any;
+        let savedLetter: Letter;
         if (editingLetterId) {
-          const prevLetter = letters.find(l => l.id === editingLetterId) || {};
+          const prevLetter = letters.find(l => l.id === editingLetterId);
           savedLetter = {
-            ...prevLetter,
+            ...(prevLetter || {}),
+            date: prevLetter?.date || new Date().toISOString(),
             ...letterForm,
             id: editingLetterId,
             customerId: effectiveCustId,
@@ -282,9 +284,10 @@ export const LettersView = ({ searchTerm = '' }: any) => {
         
         resetLetterForm();
         if (savedLetter) setPrintData({ type: 'LETTER', data: savedLetter });
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error('Error saving letter:', err);
-        alert('خطأ أثناء حفظ الرسالة: ' + (err.message || 'تعذر الاتصال بالخادم الرئيسي'));
+        const msg = err instanceof Error ? err.message : undefined;
+        alert('خطأ أثناء حفظ الرسالة: ' + (msg || 'تعذر الاتصال بالخادم الرئيسي'));
       } finally {
         setIsSaving(false);
       }
@@ -312,7 +315,7 @@ export const LettersView = ({ searchTerm = '' }: any) => {
           setCustomers(prev => [newCust, ...(prev || [])]);
         }
       } else if (effectiveCustId && !effectiveCustName) {
-        effectiveCustName = cust ? cust.name : 'بدون اسم';
+        effectiveCustName = 'بدون اسم';
       }
 
       setIsSaving(true);
@@ -336,9 +339,10 @@ export const LettersView = ({ searchTerm = '' }: any) => {
         setLetters([newLetter, ...letters]);
         resetLetterForm();
         setPrintData({ type: 'LETTER', data: newLetter });
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error('Error saving letter as new:', err);
-        alert('خطأ أثناء حفظ الرسالة: ' + (err.message || 'تعذر الاتصال بالخادم الرئيسي'));
+        const msg = err instanceof Error ? err.message : undefined;
+        alert('خطأ أثناء حفظ الرسالة: ' + (msg || 'تعذر الاتصال بالخادم الرئيسي'));
       } finally {
         setIsSaving(false);
       }
@@ -392,9 +396,10 @@ export const LettersView = ({ searchTerm = '' }: any) => {
         setShowLegacyImport(false);
         setLegacyAutoId(true);
         alert('تم إدراج السجل بنجاح.');
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error('Error saving legacy letter:', err);
-        alert('خطأ أثناء إدراج السجل: ' + (err.message || 'تعذر الاتصال بالخادم الرئيسي'));
+        const msg = err instanceof Error ? err.message : undefined;
+        alert('خطأ أثناء إدراج السجل: ' + (msg || 'تعذر الاتصال بالخادم الرئيسي'));
       } finally {
         setIsSaving(false);
       }
@@ -405,7 +410,7 @@ export const LettersView = ({ searchTerm = '' }: any) => {
 
       const term = (searchTerm || '').trim().toLowerCase();
 
-      let filtered = term
+      const filtered = term
         ? letters.filter(l => {
             if (!l) return false;
             const idMatch = String(l.id || '').toLowerCase().includes(term);
@@ -416,8 +421,8 @@ export const LettersView = ({ searchTerm = '' }: any) => {
         : [...letters];
 
       filtered.sort((a, b) => {
-        let valA: any = '';
-        let valB: any = '';
+        let valA: string | number = '';
+        let valB: string | number = '';
         switch (sortConfig.key) {
           case 'id': 
             valA = String(a?.id || ''); 
@@ -516,7 +521,7 @@ export const LettersView = ({ searchTerm = '' }: any) => {
                           setLetterForm(prev => ({ ...prev, senderUserId: '' }));
                           return;
                         }
-                        const selected = users.find((u: any) => u.id === uId);
+                        const selected = users.find((u: User) => u.id === uId);
                         if (selected) {
                           setLetterForm(prev => ({
                             ...prev,
@@ -531,7 +536,7 @@ export const LettersView = ({ searchTerm = '' }: any) => {
                       className="text-xs p-1.5 border border-slate-300 rounded-lg bg-white outline-none focus:border-indigo-500 font-semibold text-slate-700"
                     >
                       <option value="">-- إدخال مخصص --</option>
-                      {users.map((u: any) => (
+                      {users.map((u: User) => (
                         <option key={u.id} value={u.id}>
                           {u.displayName || u.username} ({u.jobTitle || 'بدون صفة'})
                         </option>
@@ -629,51 +634,56 @@ export const LettersView = ({ searchTerm = '' }: any) => {
 
                 {/* Render Block Inputs */}
                 {block.type === 'header' && (
-                  <input id={`block-${block.id}`} type="text" className="w-full text-xl font-bold p-2 outline-none border-b border-dashed border-slate-300 focus:border-blue-500" placeholder="اكتب هنا..." value={block.content} onChange={e => updateBlock(block.id, e.target.value)} />
+                  <input id={`block-${block.id}`} type="text" className="w-full text-xl font-bold p-2 outline-none border-b border-dashed border-slate-300 focus:border-blue-500" placeholder="اكتب هنا..." value={typeof block.content === 'string' ? block.content : ''} onChange={e => updateBlock(block.id, e.target.value)} />
                 )}
                 
                 {block.type === 'text' && (
-                  <textarea id={`block-${block.id}`} className="w-full p-2 outline-none min-h-[100px] text-lg leading-relaxed resize-y" placeholder="اكتب هنا..." value={block.content} onChange={e => updateBlock(block.id, e.target.value)} />
+                  <textarea id={`block-${block.id}`} className="w-full p-2 outline-none min-h-[100px] text-lg leading-relaxed resize-y" placeholder="اكتب هنا..." value={typeof block.content === 'string' ? block.content : ''} onChange={e => updateBlock(block.id, e.target.value)} />
                 )}
                 
-                {block.type === 'list' && (
+                {block.type === 'list' && Array.isArray(block.content) && (() => {
+                  const listItems = block.content as string[];
+                  return (
                   <div className="space-y-2">
-                    {block.content.map((item, i) => (
+                    {listItems.map((item, i) => (
                        <div key={i} className="flex items-start gap-2">
                          <span className="mt-2 text-blue-500 font-black">•</span>
                          <input id={i === 0 ? `block-${block.id}` : undefined} type="text" className="flex-1 p-2 outline-none border-b border-dashed border-slate-300 focus:border-blue-500" value={item} onChange={e => {
-                            const newList = [...block.content];
+                            const newList = [...listItems];
                             newList[i] = e.target.value;
                             updateBlock(block.id, newList);
                          }} />
                          <button onClick={() => {
-                            if(block.content.length <= 1) return;
-                            updateBlock(block.id, block.content.filter((_, idx) => idx !== i));
+                            if(listItems.length <= 1) return;
+                            updateBlock(block.id, listItems.filter((_, idx) => idx !== i));
                          }} className="p-2 text-red-400 hover:text-red-600"><X className="w-4 h-4"/></button>
                        </div>
                     ))}
-                    <button onClick={() => updateBlock(block.id, [...block.content, ''])} className="text-sm font-bold text-blue-600 flex items-center gap-1 mt-2 p-2 hover:bg-blue-50 rounded"><Plus className="w-3 h-3"/> إضافة بند</button>
+                    <button onClick={() => updateBlock(block.id, [...listItems, ''])} className="text-sm font-bold text-blue-600 flex items-center gap-1 mt-2 p-2 hover:bg-blue-50 rounded"><Plus className="w-3 h-3"/> إضافة بند</button>
                   </div>
-                )}
+                  );
+                })()}
                 
-                {block.type === 'table' && (
+                {block.type === 'table' && typeof block.content === 'object' && !Array.isArray(block.content) && (() => {
+                  const tableContent = block.content as LetterTableContent;
+                  return (
                   <div className="overflow-x-auto bg-white border border-slate-300 rounded-lg p-2">
                     <div className="overflow-x-auto w-full">
 <table className="w-full text-right text-sm">
                       <thead>
                         <tr className="bg-slate-100">
-                          {block.content.headers.map((h, i) => (
+                          {tableContent.headers.map((h, i) => (
                             <th key={i} className="p-1 border border-slate-200">
                               <div className="flex items-center">
                                 <input id={i === 0 ? `block-${block.id}` : undefined} type="text" className="w-full p-1 bg-transparent outline-none font-bold text-center" value={h} onChange={e => {
-                                  const newHeaders = [...block.content.headers];
+                                  const newHeaders = [...tableContent.headers];
                                   newHeaders[i] = e.target.value;
-                                  updateBlock(block.id, {...block.content, headers: newHeaders});
+                                  updateBlock(block.id, {...tableContent, headers: newHeaders});
                                 }} />
                                 <button onClick={() => {
-                                  if(block.content.headers.length <= 1) return;
-                                  const newHeaders = block.content.headers.filter((_, idx) => idx !== i);
-                                  const newRows = block.content.rows.map(r => r.filter((_, idx) => idx !== i));
+                                  if(tableContent.headers.length <= 1) return;
+                                  const newHeaders = tableContent.headers.filter((_, idx) => idx !== i);
+                                  const newRows = tableContent.rows.map(r => r.filter((_, idx) => idx !== i));
                                   updateBlock(block.id, { headers: newHeaders, rows: newRows });
                                 }} className="text-red-400 hover:text-red-600 p-1" title="حذف العمود"><X className="w-3 h-3" /></button>
                               </div>
@@ -681,30 +691,30 @@ export const LettersView = ({ searchTerm = '' }: any) => {
                           ))}
                           <th className="w-10 p-1 border border-slate-200 text-center">
                             <button onClick={() => {
-                              const newHeaders = [...block.content.headers, 'عمود جديد'];
-                              const newRows = block.content.rows.map(r => [...r, '']);
+                              const newHeaders = [...tableContent.headers, 'عمود جديد'];
+                              const newRows = tableContent.rows.map(r => [...r, '']);
                               updateBlock(block.id, { headers: newHeaders, rows: newRows });
                             }} className="text-blue-600 hover:text-blue-800 p-1" title="إضافة عمود"><Plus className="w-4 h-4 mx-auto" /></button>
                           </th>
                         </tr>
                       </thead>
                       <tbody>
-                        {block.content.rows.map((row, rIdx) => (
+                        {tableContent.rows.map((row, rIdx) => (
                           <tr key={rIdx}>
                             {row.map((cell, cIdx) => (
                               <td key={cIdx} className="p-0 border border-slate-200">
                                 <input type="text" className="w-full p-2 outline-none focus:bg-blue-50" value={cell} onChange={e => {
-                                  const newRows = [...block.content.rows];
+                                  const newRows = [...tableContent.rows];
                                   newRows[rIdx][cIdx] = e.target.value;
-                                  updateBlock(block.id, {...block.content, rows: newRows});
+                                  updateBlock(block.id, {...tableContent, rows: newRows});
                                 }} />
                               </td>
                             ))}
                             <td className="p-1 border border-slate-200 text-center">
                               <button onClick={() => {
-                                if(block.content.rows.length <= 1) return;
-                                const newRows = block.content.rows.filter((_, idx) => idx !== rIdx);
-                                updateBlock(block.id, {...block.content, rows: newRows});
+                                if(tableContent.rows.length <= 1) return;
+                                const newRows = tableContent.rows.filter((_, idx) => idx !== rIdx);
+                                updateBlock(block.id, {...tableContent, rows: newRows});
                               }} className="text-red-400 hover:text-red-600 p-1" title="حذف الصف"><Trash2 className="w-4 h-4 mx-auto" /></button>
                             </td>
                           </tr>
@@ -713,11 +723,12 @@ export const LettersView = ({ searchTerm = '' }: any) => {
                     </table>
 </div>
                     <button onClick={() => {
-                      const newRows = [...block.content.rows, Array(block.content.headers.length).fill('')];
-                      updateBlock(block.id, {...block.content, rows: newRows});
+                      const newRows = [...tableContent.rows, Array(tableContent.headers.length).fill('')];
+                      updateBlock(block.id, {...tableContent, rows: newRows});
                     }} className="text-blue-600 hover:text-blue-800 font-bold flex items-center gap-1 p-2 mt-2"><Plus className="w-4 h-4" /> إضافة صف للجدول</button>
                   </div>
-                )}
+                  );
+                })()}
               </div>
             ))}
           </div>

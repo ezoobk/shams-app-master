@@ -8,11 +8,12 @@ import {
   ZoomOut,
   Loader2,
 } from 'lucide-react';
+import type { AppSettings } from '../../types';
 
 export interface PrintToolbarProps {
   onClose: () => void;
-  appSettings: any;
-  setAppSettings: React.Dispatch<React.SetStateAction<any>>;
+  appSettings: AppSettings;
+  setAppSettings: React.Dispatch<React.SetStateAction<AppSettings>>;
   isExportingPDF: boolean;
   handleExportPDFBrowser: (asShare?: boolean) => Promise<void>;
   isMobileDevice: boolean;
@@ -144,7 +145,7 @@ export const PrintToolbar: React.FC<PrintToolbarProps> = ({
               <button
                 key={item.scale}
                 type="button"
-                onClick={() => setAppSettings((prev: any) => ({ ...prev, printScale: item.scale }))}
+                onClick={() => setAppSettings((prev) => ({ ...prev, printScale: item.scale }))}
                 className={`px-3 py-1.5 rounded-lg border text-xs font-bold transition-all flex items-center gap-1.5 ${
                   (appSettings.printScale || 90) === item.scale
                     ? 'border-amber-400 bg-amber-500/25 text-amber-200 ring-2 ring-amber-400/50 shadow-sm'
@@ -165,7 +166,7 @@ export const PrintToolbar: React.FC<PrintToolbarProps> = ({
                 step="1"
                 value={appSettings.printScale || 90}
                 onChange={(e) =>
-                  setAppSettings((prev: any) => ({ ...prev, printScale: parseInt(e.target.value) || 90 }))
+                  setAppSettings((prev) => ({ ...prev, printScale: parseInt(e.target.value) || 90 }))
                 }
                 className="w-24 sm:w-32 h-1.5 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-amber-500"
               />

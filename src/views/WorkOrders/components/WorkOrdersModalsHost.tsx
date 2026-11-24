@@ -129,7 +129,7 @@ export const WorkOrdersModalsHost: React.FC<WorkOrdersModalsHostProps> = ({
       <WorkOrderStatusModal
         isOpen={Boolean(statusActions.statusModalData)}
         onClose={() => statusActions.setStatusModalData(null)}
-        item={statusActions.statusModalData?.item}
+        item={statusActions.statusModalData?.item ?? null}
         woId={statusActions.statusModalData?.woId}
         woDate={statusActions.statusModalData?.woDate}
         worksOf={worksOf}

@@ -2,10 +2,19 @@ import React, { useState } from 'react';
 import { useHR } from '../../context/HRContext';
 import { useAuth } from '../../context/AuthContext';
 import {
-  Settings, Database, RefreshCw, CheckCircle2, AlertTriangle,
+  Settings, RefreshCw, CheckCircle2, AlertTriangle,
   Clock, DollarSign, Calendar, Save, Check, Wifi, HardDrive, ShieldCheck
 } from 'lucide-react';
 import { zkTestConnection } from '../../api/client';
+
+interface ZKTestResult {
+  success: boolean;
+  error?: string;
+  productCode?: string;
+  serialNumber?: string;
+  userCount?: number;
+  logCount?: number;
+}
 
 export const ZKSettingsView: React.FC = () => {
   const {
@@ -23,7 +32,7 @@ export const ZKSettingsView: React.FC = () => {
     ...hrSettings
   });
   const [testingConnection, setTestingConnection] = useState(false);
-  const [testResult, setTestResult] = useState<any>(null);
+  const [testResult, setTestResult] = useState<ZKTestResult | null>(null);
   const [savedSuccess, setSavedSuccess] = useState(false);
 
   // Test ZKTeco connection (direct device or file)
@@ -38,9 +47,17 @@ export const ZKSettingsView: React.FC = () => {
         port: formSettings.zkDevicePort || 4370,
         path: formSettings.zktecoDbPath
       });
-      setTestResult(res);
-    } catch (e: any) {
-      setTestResult({ success: false, error: e.message });
+      const payload = res.data;
+      setTestResult({
+        success: res.success,
+        error: res.error,
+        productCode: typeof res.productCode === 'string' ? res.productCode : (typeof payload?.productCode === 'string' ? payload.productCode : undefined),
+        serialNumber: typeof res.serialNumber === 'string' ? res.serialNumber : (typeof payload?.serialNumber === 'string' ? payload.serialNumber : undefined),
+        userCount: typeof res.userCount === 'number' ? res.userCount : (typeof payload?.userCount === 'number' ? payload.userCount : undefined),
+        logCount: typeof res.logCount === 'number' ? res.logCount : (typeof payload?.logCount === 'number' ? payload.logCount : undefined),
+      });
+    } catch (e: unknown) {
+      setTestResult({ success: false, error: e instanceof Error ? e.message : String(e) });
     } finally {
       setTestingConnection(false);
     }

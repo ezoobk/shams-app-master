@@ -105,7 +105,7 @@ export const WorkOrderPrintTemplate: React.FC<WorkOrderPrintTemplateProps> = ({
         </PrintPageWrapper>
       ))}
       {data.items.map((item) =>
-        item.attachments && item.attachments.filter((att: any) => att.type?.startsWith('image/') || att.data).map((att: any, attIdx: number) => (
+        item.attachments && item.attachments.filter((att) => att.type?.startsWith('image/') || att.data).map((att, attIdx) => (
           <PrintPageWrapper
             key={`wo-att-${item.serialNumber || attIdx}-${attIdx}`}
             id={`wo-att-${item.serialNumber}-${attIdx}`}

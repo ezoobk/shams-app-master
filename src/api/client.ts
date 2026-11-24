@@ -71,6 +71,8 @@ export interface ApiResult<T = unknown> {
   user?: User;
   token?: string;
   id?: string;
+  filePath?: string;
+  accessible?: boolean;
   backupFolder?: string;
   config?: BackupConfig;
   [key: string]: unknown;
@@ -329,6 +331,8 @@ export interface BackupItem {
   sizeFormatted: string;
   createdAt: string;
   type: 'auto' | 'manual' | 'pre_restore';
+  destinationsResults?: Array<{ status?: string; [key: string]: unknown }>;
+  googleDriveUploadResult?: { success: boolean; error?: string };
 }
 
 export interface BackupDestination {

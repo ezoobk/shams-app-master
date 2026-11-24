@@ -26,14 +26,31 @@ export type {
   Letter,
 };
 
-export interface OutboundGeneralRecord {
-  id: string;
-  date: string;
-  customerName: string;
-  subject: string;
-  original: Record<string, unknown>;
-  sourceType: 'invoice' | 'tech_invoice' | 'shipping' | 'letter';
-}
+export type OutboundGeneralRecord =
+  | {
+      id: string;
+      date: string;
+      customerName: string;
+      subject: string;
+      original: Invoice;
+      sourceType: 'invoice' | 'tech_invoice';
+    }
+  | {
+      id: string;
+      date: string;
+      customerName: string;
+      subject: string;
+      original: ShippingOrder;
+      sourceType: 'shipping';
+    }
+  | {
+      id: string;
+      date: string;
+      customerName: string;
+      subject: string;
+      original: Letter;
+      sourceType: 'letter';
+    };
 
 export interface SortConfig {
   key: string;

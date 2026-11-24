@@ -37,9 +37,10 @@ export const LoginView = () => {
       if (!result.success) {
         setError(result.error || 'اسم المستخدم أو كلمة المرور غير صحيحة');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('[LoginView] Error submitting form:', err);
-      setError(err?.message || 'حدث خطأ غير متوقع أثناء تسجيل الدخول');
+      const message = err instanceof Error ? err.message : undefined;
+      setError(message || 'حدث خطأ غير متوقع أثناء تسجيل الدخول');
     } finally {
       setLoading(false);
     }

@@ -7,11 +7,12 @@ import type {
   HRTransaction,
   HREndOfServiceSettlement,
   HRMonthAttendanceAnalysis,
+  PrintData,
 } from '../../../../types';
 import type { PayrollTotals } from '../types';
 
 export interface UsePayrollActionsProps {
-  setPrintData: (data: unknown) => void;
+  setPrintData: (data: PrintData | null) => void;
   finalizePayroll: (record: HRPayrollRecord) => Promise<unknown>;
   deletePayrollRecord: (month: string) => Promise<unknown>;
   currentUserDisplayName?: string;

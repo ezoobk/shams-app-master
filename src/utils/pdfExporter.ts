@@ -32,7 +32,8 @@ export async function renderAndExportPDF(options: PDFExportOptions): Promise<voi
       for (let i = 0; i < document.styleSheets.length; i++) {
         const sheet = document.styleSheets[i];
         try {
-          const rules = sheet.cssRules || (sheet as any).rules;
+          const legacySheet = sheet as CSSStyleSheet & { rules?: CSSRuleList };
+          const rules = sheet.cssRules || legacySheet.rules;
           if (rules) {
             let sheetCss = '';
             for (let j = 0; j < rules.length; j++) {
@@ -88,7 +89,11 @@ export async function renderAndExportPDF(options: PDFExportOptions): Promise<voi
       import('jspdf'),
     ]);
 
-    const jsPDF = (jspdfModule as any).jsPDF || (jspdfModule as any).default?.jsPDF || (jspdfModule as any).default;
+    const jsPDFModuleTyped = jspdfModule as {
+      jsPDF?: typeof jspdfModule.jsPDF;
+      default?: typeof jspdfModule.jsPDF & { jsPDF?: typeof jspdfModule.jsPDF };
+    };
+    const jsPDF = jsPDFModuleTyped.jsPDF || jsPDFModuleTyped.default?.jsPDF || jsPDFModuleTyped.default;
     if (!jsPDF) throw new Error('تعذر تحميل مشغل jsPDF');
 
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -190,8 +195,8 @@ export async function renderAndExportPDF(options: PDFExportOptions): Promise<voi
         if (onSuccess) onSuccess();
         return;
       }
-    } catch (shareErr: any) {
-      if (shareErr.name === 'AbortError') {
+    } catch (shareErr: unknown) {
+      if (shareErr instanceof Error && shareErr.name === 'AbortError') {
         return;
       }
       console.warn('Share failed, fallback to save:', shareErr);

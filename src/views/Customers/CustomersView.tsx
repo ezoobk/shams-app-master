@@ -1,7 +1,8 @@
-import React, { useState } from 'react'; 
+import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { Users, Trash2, Edit, Save, X } from 'lucide-react';
 import { useCustomers } from '../../context/CustomersContext';
+import type { Customer } from '../../types';
 
 export const CustomersView = () => {
   const { customers, setCustomers } = useCustomers();
@@ -9,7 +10,7 @@ export const CustomersView = () => {
   const [cName, setCName] = useState('');
   const [cPhone, setCPhone] = useState('');
   
-  const [editingCustomer, setEditingCustomer] = useState<any>(null);
+  const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
 
   const addCustomer = () => { 
     if (!hasPermission('customers', 'create')) return alert('ليس لديك صلاحية لإضافة عميل جديد');
@@ -20,7 +21,7 @@ export const CustomersView = () => {
   };
   
   const saveEditedCustomer = () => {
-    if (!editingCustomer.name) return alert('الرجاء إدخال اسم العميل');
+    if (!editingCustomer || !editingCustomer.name) return alert('الرجاء إدخال اسم العميل');
     setCustomers(customers.map(c => c.id === editingCustomer.id ? editingCustomer : c));
     setEditingCustomer(null);
   };

@@ -125,10 +125,11 @@ export function useDatabaseObject<T>(
         window.dispatchEvent(new CustomEvent('shams-db-committed', { detail: keyName }));
       }
       return { success: true };
-    } catch (err: any) {
+    } catch (err: unknown) {
       setData(currentData);
       dataRef.current = currentData;
-      return { success: false, error: err.message || 'خطأ في الاتصال' };
+      const msg = err instanceof Error ? err.message : 'خطأ في الاتصال';
+      return { success: false, error: msg };
     }
   }, [keyName]);
 

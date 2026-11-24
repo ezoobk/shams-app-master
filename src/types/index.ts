@@ -10,7 +10,7 @@ export interface User {
   id: string;
   username: string;
   displayName: string;
-  password: string;
+  password?: string;
   role: 'admin' | 'user';
   jobTitle?: string;
   signature?: string;
@@ -142,6 +142,7 @@ export interface WorkOrderSectionStatus {
 
 export interface WorkOrderItem {
   id?: string | number;
+  estimateId?: string;
   desc: string;
   serialNumber: string;
   sn?: string;
@@ -824,6 +825,7 @@ export interface ShippingOrder {
   driver?: ShippingOrderDriver | null;
   driverName?: string;
   driverId?: string;
+  truckNumber?: string;
   destination: string;
   customerName: string;
   items: ShippingOrderItem[];

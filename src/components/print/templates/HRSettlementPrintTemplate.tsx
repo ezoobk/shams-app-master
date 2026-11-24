@@ -2,7 +2,7 @@ import React from 'react';
 import { PrintPageWrapper } from '../common/PrintPageWrapper';
 import { PrintCompanyHeader } from '../common/PrintCompanyHeader';
 import { formatCurrency, numberToArabicWords } from '../../../utils/formatters';
-import type { AppSettings } from '../../../types/index';
+import type { AppSettings, User } from '../../../types/index';
 
 export interface HRSettlementData {
   id: string;
@@ -43,7 +43,7 @@ export interface HRSettlementPrintTemplateProps {
   data: HRSettlementPrintData;
   appSettings: AppSettings;
   excludedPages: string[];
-  currentUser?: any;
+  currentUser?: User | null;
 }
 
 export const HRSettlementPrintTemplate: React.FC<HRSettlementPrintTemplateProps> = ({

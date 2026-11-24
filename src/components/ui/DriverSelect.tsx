@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useDrivers } from '../../context/DriversContext';
-import { Search, ChevronDown, Plus, Edit, Check, Trash2, X } from 'lucide-react';
+import { Search, ChevronDown, Plus, Edit, X } from 'lucide-react';
+import type { Driver } from '../../types';
 
 export const DriverSelect = ({ value, onChange, direction = 'down' }: { value?: string; onChange: (id: string) => void; direction?: 'up' | 'down' }) => {
     const { drivers, setDrivers } = useDrivers();
@@ -40,7 +41,7 @@ export const DriverSelect = ({ value, onChange, direction = 'down' }: { value?: 
       setEditingDriverId('new');
     };
 
-    const handleEditDriver = (e: React.MouseEvent, d: any) => {
+    const handleEditDriver = (e: React.MouseEvent, d: Driver) => {
       e.stopPropagation();
       setNewDriverData({ name: d.name || '', truckNumber: d.truckNumber || '', trailerNumber: d.trailerNumber || '', license: d.license || '' });
       setEditingDriverId(d.id);
@@ -53,7 +54,7 @@ export const DriverSelect = ({ value, onChange, direction = 'down' }: { value?: 
         const newDriver = { id: `D${Date.now()}`, ...newDriverData };
         setDrivers([newDriver, ...drivers]);
         onChange(newDriver.id);
-      } else {
+      } else if (editingDriverId) {
         setDrivers(drivers.map(d => d.id === editingDriverId ? { ...d, ...newDriverData } : d));
         onChange(editingDriverId);
       }

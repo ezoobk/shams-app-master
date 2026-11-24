@@ -2,7 +2,7 @@ import React from 'react';
 import { PrintPageWrapper } from '../common/PrintPageWrapper';
 import { PrintCompanyHeader } from '../common/PrintCompanyHeader';
 import { formatCurrency } from '../../../utils/formatters';
-import type { AppSettings } from '../../../types/index';
+import type { AppSettings, User } from '../../../types/index';
 
 export interface HROvertimePeriod {
   id?: string;
@@ -44,7 +44,7 @@ export interface HROvertimePrintTemplateProps {
   data: HROvertimePrintData;
   appSettings: AppSettings;
   excludedPages: string[];
-  currentUser?: any;
+  currentUser?: User | null;
 }
 
 export const HROvertimePrintTemplate: React.FC<HROvertimePrintTemplateProps> = ({
@@ -131,7 +131,7 @@ export const HROvertimePrintTemplate: React.FC<HROvertimePrintTemplateProps> = (
           </tr>
         </thead>
         <tbody>
-          {periods.map((p: any, idx: number) => {
+          {periods.map((p, idx) => {
             const empName = p.employee?.name || p.employeeName;
             const badge = p.employee?.badgeNumber || p.badgeNumber || '-';
             const dept = p.employee?.deptName || '-';

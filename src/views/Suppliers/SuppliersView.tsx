@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { Building2, Trash2, Edit, Save, X, Search, Phone, MapPin, FileText, Plus, ShoppingBag, Grid, List } from 'lucide-react';
+import { Building2, Trash2, Edit, Save, X, Search, Phone, MapPin, Plus, ShoppingBag, Grid, List } from 'lucide-react';
 import { useSuppliers } from '../../context/SuppliersContext';
 import { usePurchases } from '../../context/PurchasesContext';
 import { useLocalStorage } from '../../hooks/useLocalStorage';

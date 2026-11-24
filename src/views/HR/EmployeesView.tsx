@@ -2,10 +2,10 @@ import React, { useState, useMemo } from 'react';
 import { useHR } from '../../context/HRContext';
 import { useAuth } from '../../context/AuthContext';
 import {
-  Users, Search, Plus, Edit2, Trash2, RefreshCw, X, DollarSign, CheckCircle2, ShieldAlert,
-  Clock, Layers, CheckSquare, Fingerprint, UserCheck
+  Users, Search, Plus, Edit2, Trash2, RefreshCw, X, DollarSign, CheckCircle2,
+  Clock, Layers, Fingerprint, UserCheck
 } from 'lucide-react';
-import type { HREmployee, HRSalaryType, HROvertimeMode } from '../../types';
+import type { HREmployee, HROvertimeMode } from '../../types';
 import { formatCurrency } from '../../utils/formatters';
 
 export const EmployeesView: React.FC = () => {
@@ -385,7 +385,7 @@ export const EmployeesView: React.FC = () => {
         <div className="w-full md:w-52">
           <select
             value={selectedZkLink}
-            onChange={e => setSelectedZkLink(e.target.value as any)}
+            onChange={e => setSelectedZkLink(e.target.value as 'all' | 'zk' | 'manual')}
             className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium text-slate-700 outline-none focus:bg-white"
           >
             <option value="all">كل الموظفين (بصمة + يدوي)</option>

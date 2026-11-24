@@ -248,14 +248,14 @@ describe('T0.5.2: Invoices, Arabic Tafqeet & Estimates Characterization Tests', 
 
     it('should verify Tax/VAT status: Confirmed not supported in current business schema', () => {
       // Documenting explicitly: Neither Invoice nor InvoiceItem has tax fields
-      const inv: any = FIXTURE_INVOICE_FINAL;
-      expect(inv.tax).toBeUndefined();
-      expect(inv.vat).toBeUndefined();
-      expect(inv.taxAmount).toBeUndefined();
-      expect(inv.taxRate).toBeUndefined();
+      const invObj: Record<string, unknown> = { ...FIXTURE_INVOICE_FINAL };
+      expect(invObj.tax).toBeUndefined();
+      expect(invObj.vat).toBeUndefined();
+      expect(invObj.taxAmount).toBeUndefined();
+      expect(invObj.taxRate).toBeUndefined();
 
       // Calculation in Shams App is strictly netTotal = total - discount
-      expect(inv.netTotal).toBe(inv.total - inv.discount);
+      expect(FIXTURE_INVOICE_FINAL.netTotal).toBe(FIXTURE_INVOICE_FINAL.total - FIXTURE_INVOICE_FINAL.discount);
     });
   });
 

@@ -3,12 +3,13 @@ import { FileCheck2, FileText, Percent, Trash2, Users, Search, Calculator } from
 import { formatCurrency } from '../../utils/formatters';
 import { KpiCard, HorizontalBarList, DonutBreakdownChart, EmptyReportState } from './ReportCharts';
 import { getSafeAmount, isWithinDateRange } from './reportUtils';
+import type { Estimate, EstimateCategory, Invoice } from '../../types';
 
 interface SalesCustomersTabProps {
-  invoices: any[];
-  deletedInvoices: any[];
-  estimates: any[];
-  estimateCategories: any[];
+  invoices: Invoice[];
+  deletedInvoices: Invoice[];
+  estimates: Estimate[];
+  estimateCategories: EstimateCategory[];
   startDate: string;
   endDate: string;
   canViewFinancials: boolean;
@@ -73,7 +74,7 @@ export const SalesCustomersTab: React.FC<SalesCustomersTabProps> = ({
       customerMap.set(cName, prev);
 
       if (Array.isArray(inv.items)) {
-        inv.items.forEach((item: any) => {
+        inv.items.forEach((item) => {
           const lineAmt = Number(item.sellPrice || 0) * Number(item.requestedQty || 1);
           if (item.isMaterial) materialRev += lineAmt;
           else if (item.isCustom) customRev += lineAmt;

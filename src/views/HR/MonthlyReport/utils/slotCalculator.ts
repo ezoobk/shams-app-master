@@ -14,7 +14,7 @@ export const parseTimeMins = (t: string): number => {
 export function calculateEditingSlots(
   selectedEmployee: HREmployee,
   editingDayAnalysis: HRDayAttendanceAnalysis,
-  editingDayDate: string,
+  _editingDayDate: string,
   editingDayLogs: HRAttendanceLog[],
   empShifts: HRShift[],
   shifts: HRShift[]
@@ -234,7 +234,7 @@ export function calculateEditingSlots(
 
 export function resolveSlotScheduledTime(
   slotKey: SlotKey,
-  selectedEmployee: HREmployee | undefined,
+  _selectedEmployee: HREmployee | undefined,
   dayShift?: HRShift,
   dayShifts?: HRShift[],
   defaultShift?: HRShift

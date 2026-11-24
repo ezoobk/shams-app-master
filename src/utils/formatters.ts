@@ -1,4 +1,4 @@
-export const formatCurrency = (amount: any): string => {
+export const formatCurrency = (amount: number | string | null | undefined): string => {
   if (amount === null || amount === undefined || amount === '') return '0.00';
   const num = Number(amount);
   if (isNaN(num)) return '0.00';
@@ -12,7 +12,7 @@ export const formatCurrency = (amount: any): string => {
   }).format(num);
 };
 
-export const parseDateSafely = (dateVal: any): Date => {
+export const parseDateSafely = (dateVal: string | number | Date | null | undefined): Date => {
   if (!dateVal) return new Date(0);
   if (dateVal instanceof Date) return isNaN(dateVal.getTime()) ? new Date(0) : dateVal;
 
@@ -37,7 +37,7 @@ export const parseDateSafely = (dateVal: any): Date => {
 };
 
 
-export const numberToArabicWords = (number: any) => {
+export const numberToArabicWords = (number: number | string | null | undefined) => {
   if (number === 0 || number === '0') return 'صفر دينار ليبي';
   if (number === null || number === undefined || isNaN(Number(number))) return '';
 
@@ -142,7 +142,10 @@ export const numberToArabicWords = (number: any) => {
  * Calculates calendar-day duration between a start date and an end date (minimum 0).
  * Returns null if either date is missing or invalid.
  */
-export const calculateDurationDays = (startDateVal: any, endDateVal: any): number | null => {
+export const calculateDurationDays = (
+  startDateVal: string | number | Date | null | undefined,
+  endDateVal: string | number | Date | null | undefined
+): number | null => {
   if (!startDateVal || !endDateVal) return null;
   const start = parseDateSafely(startDateVal);
   const end = parseDateSafely(endDateVal);

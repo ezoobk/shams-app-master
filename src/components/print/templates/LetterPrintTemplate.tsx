@@ -1,12 +1,12 @@
 import React from 'react';
 import { PrintPageWrapper } from '../common/PrintPageWrapper';
 import { PrintCompanyHeader } from '../common/PrintCompanyHeader';
-import type { AppSettings } from '../../../types/index';
+import type { AppSettings, LetterBlockContent } from '../../../types/index';
 
 export interface LetterBlock {
   id: string;
   type: 'header' | 'text' | 'list' | 'table' | string;
-  content: any;
+  content: LetterBlockContent;
 }
 
 export interface LetterTable {
@@ -37,7 +37,7 @@ export interface LetterPrintTemplateProps {
   excludedPages: string[];
 }
 
-const formatDateYMD = (dVal: any): string => {
+const formatDateYMD = (dVal: string | number | Date | null | undefined): string => {
   if (!dVal) return '';
   const d = new Date(dVal);
   if (isNaN(d.getTime())) return String(dVal);
@@ -82,21 +82,21 @@ export const LetterPrintTemplate: React.FC<LetterPrintTemplateProps> = ({
       <div className="min-h-[400px] flex flex-col space-y-3">
         {data.blocks ? (
           data.blocks.map(block => {
-            if (block.type === 'header') return <h3 key={block.id} className="text-2xl font-black text-slate-900 border-b-2 border-slate-200 pb-2 mb-2">{block.content}</h3>;
-            if (block.type === 'text') return <div key={block.id} className="text-lg leading-loose text-slate-800 whitespace-pre-wrap font-medium">{block.content}</div>;
-            if (block.type === 'list') return <ul key={block.id} className="list-disc list-inside space-y-2 text-lg text-slate-800 font-medium">{block.content.map((li: any, i: number) => <li key={i}>{li}</li>)}</ul>;
-            if (block.type === 'table') return (
+            if (block.type === 'header') return <h3 key={block.id} className="text-2xl font-black text-slate-900 border-b-2 border-slate-200 pb-2 mb-2">{typeof block.content === 'string' ? block.content : ''}</h3>;
+            if (block.type === 'text') return <div key={block.id} className="text-lg leading-loose text-slate-800 whitespace-pre-wrap font-medium">{typeof block.content === 'string' ? block.content : ''}</div>;
+            if (block.type === 'list') return <ul key={block.id} className="list-disc list-inside space-y-2 text-lg text-slate-800 font-medium">{(Array.isArray(block.content) ? block.content : []).map((li, i) => <li key={i}>{li}</li>)}</ul>;
+            if (block.type === 'table' && typeof block.content === 'object' && block.content !== null && !Array.isArray(block.content)) return (
               <div key={block.id} className="w-full">
                 <table className="w-full text-right border-collapse border border-slate-800">
                   <thead>
                     <tr className="bg-slate-100">
-                      {block.content.headers.map((h: string, i: number) => <th key={i} className="p-3 border border-slate-800 font-bold text-slate-900">{h}</th>)}
+                      {block.content.headers.map((h, i) => <th key={i} className="p-3 border border-slate-800 font-bold text-slate-900">{h}</th>)}
                     </tr>
                   </thead>
                   <tbody>
-                    {block.content.rows.map((row: string[], rIdx: number) => (
+                    {block.content.rows.map((row, rIdx) => (
                       <tr key={rIdx}>
-                        {row.map((cell: string, cIdx: number) => <td key={cIdx} className="p-3 border border-slate-800 text-slate-800 font-medium whitespace-pre-wrap">{cell}</td>)}
+                        {row.map((cell, cIdx) => <td key={cIdx} className="p-3 border border-slate-800 text-slate-800 font-medium whitespace-pre-wrap">{cell}</td>)}
                       </tr>
                     ))}
                   </tbody>

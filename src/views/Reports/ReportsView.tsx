@@ -105,7 +105,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ setActiveTab, printSta
     (invoices || [])
       .filter(inv => inv && inv.type === 'نهائية' && Array.isArray(inv.items))
       .forEach(inv => {
-        inv.items.forEach((it: any) => {
+        inv.items.forEach((it) => {
           if (it.serialNumber) soldSNs.add(String(it.serialNumber).trim());
           if (Array.isArray(it.serialNumbers)) {
             it.serialNumbers.forEach((sn: string) => { if (sn) soldSNs.add(String(sn).trim()); });
@@ -123,7 +123,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ setActiveTab, printSta
 
     (workOrders || []).forEach(wo => {
       if (!wo || !isWithinDateRange(wo.date, startDate, endDate)) return;
-      (wo.items || []).forEach((it: any) => {
+      (wo.items || []).forEach((it) => {
         const mfg = it.mfgStatus || (it.status === 'جاهز' ? 'جاهز' : 'قيد التصنيع');
         const sn = it.serialNumber ? String(it.serialNumber).trim() : '';
         const isSold = it.status === 'مباع' || (sn !== '' && soldSNs.has(sn));
@@ -136,7 +136,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ setActiveTab, printSta
         }
 
         if (Array.isArray(it.sectionStatuses)) {
-          it.sectionStatuses.forEach((sec: any) => {
+          it.sectionStatuses.forEach((sec) => {
             if (!sec?.isCompleted) return;
             const key = String(sec.sectionId || sec.sectionName || '');
             if (!key) return;
@@ -245,11 +245,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ setActiveTab, printSta
         'عدد الأصناف': Array.isArray(p.items) ? p.items.length : 0
       }));
 
-    const woRows: Record<string, any>[] = [];
+    const woRows: Record<string, unknown>[] = [];
     (workOrders || [])
       .filter(wo => wo && isWithinDateRange(wo.date, startDate, endDate))
       .forEach(wo => {
-        (wo.items || []).forEach((it: any) => {
+        (wo.items || []).forEach((it) => {
           woRows.push({
             'أمر التصنيع': wo.id,
             'تاريخ البدء': wo.date,

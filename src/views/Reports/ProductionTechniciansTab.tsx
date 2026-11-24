@@ -3,11 +3,12 @@ import { Factory, Clock, PackageCheck, Wrench, Layers } from 'lucide-react';
 import { calculateDurationDays, formatCurrency } from '../../utils/formatters';
 import { KpiCard, HorizontalBarList, DonutBreakdownChart } from './ReportCharts';
 import { getItemLeadTimeDays, getWorkOrderItemCompletionDate, isWithinDateRange } from './reportUtils';
+import type { Invoice, WorkOrder, WorksOf } from '../../types';
 
 interface ProductionTechniciansTabProps {
-  workOrders: any[];
-  invoices: any[];
-  worksOf: any[];
+  workOrders: WorkOrder[];
+  invoices: Invoice[];
+  worksOf: WorksOf[];
   startDate: string;
   endDate: string;
   canViewFinancials: boolean;
@@ -26,7 +27,7 @@ export const ProductionTechniciansTab: React.FC<ProductionTechniciansTabProps> =
     (invoices || [])
       .filter(inv => inv && inv.type === 'نهائية' && Array.isArray(inv.items))
       .forEach(inv => {
-        inv.items.forEach((it: any) => {
+        inv.items.forEach((it) => {
           if (it.serialNumber) soldSNs.add(String(it.serialNumber).trim());
           if (Array.isArray(it.serialNumbers)) {
             it.serialNumbers.forEach((sn: string) => {
@@ -69,7 +70,7 @@ export const ProductionTechniciansTab: React.FC<ProductionTechniciansTabProps> =
 
     (workOrders || []).forEach(wo => {
       if (!wo || !isWithinDateRange(wo.date, startDate, endDate)) return;
-      (wo.items || []).forEach((item: any) => {
+      (wo.items || []).forEach((item) => {
         totalItems++;
         const mfgStatus = item.mfgStatus || (item.status === 'جاهز' ? 'جاهز' : 'قيد التصنيع');
         const sn = item.serialNumber ? String(item.serialNumber).trim() : '';
@@ -100,7 +101,7 @@ export const ProductionTechniciansTab: React.FC<ProductionTechniciansTabProps> =
         }
 
         if (Array.isArray(item.sectionStatuses)) {
-          item.sectionStatuses.forEach((sec: any) => {
+          item.sectionStatuses.forEach((sec) => {
             if (!sec?.sectionId && !sec?.sectionName) return;
             const key = String(sec.sectionId || sec.sectionName);
             const name = worksOfNameMap.get(key) || sec.sectionName || `قسم ${key}`;
@@ -166,7 +167,7 @@ export const ProductionTechniciansTab: React.FC<ProductionTechniciansTabProps> =
         }
 
         const seenInvsForTech = new Set<string>();
-        items.forEach((it: any) => {
+        items.forEach((it) => {
           const tName = (it.technicianName || inv.customerName || 'فني غير محدد').trim();
           const spec = (it.specialty || 'إنتاجية عامة').trim();
           const qty = Number(it.requestedQty || 1);

@@ -7,24 +7,23 @@ import {
   Plus,
   Trash2,
   DollarSign,
-  Calendar,
   Layers,
   User,
-  Info,
   ArrowRight
 } from 'lucide-react';
-import { formatCurrency, parseDateSafely } from '../../utils/formatters';
+import { formatCurrency } from '../../utils/formatters';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
+import type { WorkOrderItem, Invoice, InvoiceItem } from '../../types';
 
 interface TechnicianInvoiceModalProps {
   isOpen: boolean;
   onClose: () => void;
-  selectedItems: any[];
-  allInvoices: any[];
+  selectedItems: WorkOrderItem[];
+  allInvoices: Invoice[];
   onConfirm: (invoiceData: {
     technicianName: string;
     specialty: string;
-    items: any[];
+    items: InvoiceItem[];
     notes?: string;
   }) => void;
 }
@@ -72,7 +71,7 @@ export const TechnicianInvoiceModal: React.FC<TechnicianInvoiceModalProps> = ({
     (allInvoices || [])
       .filter(inv => inv.type === 'إنتاجية' && Array.isArray(inv.items))
       .forEach(inv => {
-        inv.items.forEach((item: any) => {
+        inv.items.forEach((item: InvoiceItem) => {
           if (item.serialNumber) {
             const list = map.get(item.serialNumber) || [];
             list.push({

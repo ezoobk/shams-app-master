@@ -2,7 +2,7 @@ import React from 'react';
 import { PrintPageWrapper } from '../common/PrintPageWrapper';
 import { PrintCompanyHeader } from '../common/PrintCompanyHeader';
 import { formatCurrency } from '../../../utils/formatters';
-import type { AppSettings } from '../../../types/index';
+import type { AppSettings, AttachmentItem } from '../../../types/index';
 
 export interface PurchaseInvoiceItem {
   itemName: string;
@@ -22,7 +22,7 @@ export interface PurchaseInvoicePrintData {
   discount: number;
   netTotal: number;
   notes?: string;
-  attachments?: any[];
+  attachments?: AttachmentItem[];
 }
 
 export interface PurchaseInvoicePrintTemplateProps {
@@ -72,7 +72,7 @@ export const PurchaseInvoicePrintTemplate: React.FC<PurchaseInvoicePrintTemplate
             </tr>
           </thead>
           <tbody>
-            {data.items?.map((item: any, i: number) => (
+            {data.items?.map((item, i) => (
               <tr key={i} className="border-b border-slate-300">
                 <td className="p-3 border-l border-slate-300 text-center">{i + 1}</td>
                 <td className="p-3 border-l border-slate-300 font-bold">{item.itemName}</td>
@@ -111,7 +111,7 @@ export const PurchaseInvoicePrintTemplate: React.FC<PurchaseInvoicePrintTemplate
         )}
       </PrintPageWrapper>
 
-      {data.attachments && data.attachments.filter((att: any) => att.type?.startsWith('image/')).map((att: any, attIdx: number) => (
+      {data.attachments && data.attachments.filter((att) => att.type?.startsWith('image/')).map((att, attIdx) => (
         <PrintPageWrapper
           key={`pur-att-${attIdx}`}
           id={`pur-att-${attIdx}`}

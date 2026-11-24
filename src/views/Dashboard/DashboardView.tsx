@@ -9,7 +9,17 @@ import { usePurchases } from '../../context/PurchasesContext';
 import { useHR } from '../../context/HRContext';
 import { useAuth } from '../../context/AuthContext';
 import { useAuditLog } from '../../context/AuditLogContext';
-import type { HRDayAttendanceAnalysis } from '../../types';
+import type {
+  AuditLogEntry,
+  Estimate,
+  HRDayAttendanceAnalysis,
+  Invoice,
+  Letter,
+  PurchaseInvoice,
+  ShippingOrder,
+  WorkOrder,
+  WorkOrderItem
+} from '../../types';
 import {
   LayoutDashboard,
   Factory,
@@ -41,8 +51,8 @@ import {
   Activity,
   RefreshCw,
   Trash2,
-  AlertCircle,
-  Edit
+  Edit,
+  type LucideIcon
 } from 'lucide-react';
 import { formatCurrency, numberToArabicWords } from '../../utils/formatters';
 
@@ -53,7 +63,7 @@ interface RecentActivityItem {
   category: 'workOrders' | 'invoices' | 'purchases' | 'shipping' | 'letters' | 'estimates';
   title: string;
   details?: string;
-  data: any;
+  data: WorkOrder | Invoice | PurchaseInvoice | ShippingOrder | Letter | Estimate;
   tab: string;
   subTab?: string;
 }
@@ -64,19 +74,19 @@ interface WorkOrderMovement {
   actionCategory: 'create' | 'status_change' | 'sale' | 'shipping' | 'delete' | 'other';
   actionLabel: string;
   badgeClass: string;
-  icon: any;
+  icon: LucideIcon;
   title: string;
   details?: string;
   userName?: string;
   entityId?: string;
-  rawData?: any;
+  rawData?: AuditLogEntry | WorkOrder | WorkOrderItem | ShippingOrder | Invoice;
 }
 
 interface DashboardViewProps {
   setActiveTab: (tab: string) => void;
-  setEditingInvoice?: (inv: any) => void;
+  setEditingInvoice?: (inv: Partial<Invoice> | null) => void;
   setViewState?: (state: string, targetTab?: string) => void;
-  setTabStates?: React.Dispatch<React.SetStateAction<any>>;
+  setTabStates?: React.Dispatch<React.SetStateAction<Record<string, string>>>;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -92,7 +102,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const { shippingOrders } = useShippingOrders();
   const { letters } = useLetters();
   const { purchaseInvoices } = usePurchases();
-  const { employees, shifts, attendanceLogs, transactions, payrollRecords, syncStats, fetchDayAttendanceBatch, hrRevision } = useHR();
+  const { employees, shifts, transactions, fetchDayAttendanceBatch, hrRevision } = useHR();
   const { hasPermission, currentUser } = useAuth();
   const { logs } = useAuditLog();
 
@@ -139,7 +149,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [displayLimit, setDisplayLimit] = useState<number>(12);
 
-  const getItemStatus = (item: any) => {
+  const getItemStatus = (item: WorkOrderItem) => {
     const mfgStatus = item.mfgStatus || item.status || 'قيد التصنيع';
     const saleStatus = item.status === 'مباع' ? 'مباعة' : 'غير مباعة';
     return { mfgStatus, saleStatus };
@@ -152,15 +162,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const currentYear = new Date().getFullYear();
 
   // Helper to extract year from entity or date string
-  const getEntityYear = (item: any): number => {
+  const getEntityYear = (
+    item: {
+      date?: string;
+      createdAt?: string;
+      invoiceDate?: string;
+      lastUpdated?: string;
+      items?: ReadonlyArray<{ id?: string | number; date?: string; createdAt?: string; lastUpdated?: string }>;
+    } | null | undefined
+  ): number => {
     if (!item) return currentYear;
     const candidates = [
       item.date,
       item.createdAt,
       item.invoiceDate,
       item.lastUpdated,
-      ...(Array.isArray(item.items) ? item.items.map((i: any) => i?.date || i?.createdAt || i?.lastUpdated) : [])
-    ].filter(Boolean);
+      ...(Array.isArray(item.items) ? item.items.map(i => i?.date || i?.createdAt || i?.lastUpdated) : [])
+    ].filter((d): d is string => Boolean(d));
 
     for (const d of candidates) {
       const s = String(d).trim();
@@ -208,12 +226,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       return sum + (isNaN(val) ? 0 : val);
     }, 0);
   }, [finalInvoices]);
-
-  const preliminaryInvoicesCount = useMemo(() => {
-    return (invoices || []).filter(inv => inv && inv.type === 'مبدئية').length;
-  }, [invoices]);
-
-  const averageFinalInvoiceAmount = finalInvoicesCount > 0 ? (finalInvoicesTotalAmount / finalInvoicesCount) : 0;
 
   const handleGoToInvoicesArchive = (filter: 'نهائية' | 'الكل' = 'نهائية') => {
     try {
@@ -364,7 +376,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         type: 'أمر نقل',
         category: 'shipping' as const,
         title: so.destination || 'بدون وجهة',
-        details: (so as any).driverName ? `السائق: ${(so as any).driverName}` : undefined,
+        details: so.driverName ? `السائق: ${so.driverName}` : undefined,
         data: so,
         tab: 'invoices',
         subTab: 'shipping'
@@ -521,7 +533,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   // Direct Invoice Editor handler for preliminary & final invoices
   const handleCreateInvoice = (type: 'مبدئية' | 'نهائية') => {
-    const newInvoice = {
+    const newInvoice: Partial<Invoice> = {
       isDraft: true,
       type: type,
       customerName: '',
@@ -548,7 +560,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       setViewState('edit_invoice');
     }
     if (setTabStates) {
-      setTabStates((prev: any) => ({ ...prev, dashboard: 'edit_invoice' }));
+      setTabStates((prev) => ({ ...prev, dashboard: 'edit_invoice' }));
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -595,13 +607,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   };
 
   // Helper to extract a work order item's total cost
-  const getWorkOrderItemCost = (item: any): number => {
+  const getWorkOrderItemCost = (item: WorkOrderItem): number => {
     if (!item) return 0;
     if (item.totalCost !== undefined && item.totalCost !== null && !isNaN(Number(item.totalCost)) && Number(item.totalCost) > 0) {
       return Number(item.totalCost);
     }
     if (Array.isArray(item.materials) && item.materials.length > 0) {
-      const matSum = item.materials.reduce((sum: number, mat: any) => sum + (Number(mat.qty || 0) * Number(mat.price || 0)), 0);
+      const matSum = item.materials.reduce((sum: number, mat) => sum + (Number(mat.qty || 0) * Number(mat.price || 0)), 0);
       if (matSum > 0) return matSum;
     }
     if (item.cost !== undefined && item.cost !== null && !isNaN(Number(item.cost)) && Number(item.cost) > 0) {
@@ -611,7 +623,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       return Number(item.totalCost);
     }
     if (item.estimateId || item.id) {
-      const est = (estimates || []).find((e: any) => e && (e.id === item.estimateId || e.id === item.id));
+      const est = (estimates || []).find((e) => e && (e.id === item.estimateId || e.id === item.id));
       if (est && est.totalCost && !isNaN(Number(est.totalCost)) && Number(est.totalCost) > 0) {
         return Number(est.totalCost);
       }
@@ -620,11 +632,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   };
 
   // Helper to extract a full work order's total cost
-  const getWorkOrderCost = (wo: any): number => {
+  const getWorkOrderCost = (wo: WorkOrder & { totalCost?: number; cost?: number }): number => {
     if (!wo) return 0;
     let itemsSum = 0;
     if (Array.isArray(wo.items) && wo.items.length > 0) {
-      itemsSum = wo.items.reduce((sum: number, item: any) => sum + getWorkOrderItemCost(item), 0);
+      itemsSum = wo.items.reduce((sum: number, item) => sum + getWorkOrderItemCost(item), 0);
     }
     if (itemsSum > 0) return itemsSum;
     if (wo.totalCost !== undefined && wo.totalCost !== null && !isNaN(Number(wo.totalCost)) && Number(wo.totalCost) > 0) {
@@ -780,7 +792,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           badgeClass: 'bg-cyan-50 text-cyan-700 border-cyan-200',
           icon: Truck,
           title: `أمر نقل إلى: ${so.destination || 'وجهة التسليم'}`,
-          details: `السائق: ${(so as any).driver?.name || (so as any).driverName || '--'} | عدد البنود: ${so.items?.length || 0}`,
+          details: `السائق: ${so.driver?.name || so.driverName || '--'} | عدد البنود: ${so.items?.length || 0}`,
           entityId: so.id,
           rawData: so
         });

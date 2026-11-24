@@ -1,7 +1,6 @@
 import type {
   HREmployee,
   HRAttendanceLog,
-  HRDayAttendanceAnalysis,
   HRMonthAttendanceAnalysis,
 } from '../../../types';
 

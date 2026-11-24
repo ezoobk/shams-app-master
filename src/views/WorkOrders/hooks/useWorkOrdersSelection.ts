@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useLocalStorage } from '../../../hooks/useLocalStorage';
-import type { WorkOrder, Invoice, Customer, ShippingOrder } from '../../../types';
+import type { WorkOrder, WorkOrderItem, Invoice, Customer, ShippingOrder, User } from '../../../types';
 import { getItemStatus } from '../utils/workOrderHelpers';
 
 export interface UseWorkOrdersSelectionProps {
@@ -8,7 +8,7 @@ export interface UseWorkOrdersSelectionProps {
   invoices: Invoice[];
   shippingOrders: ShippingOrder[];
   customers: Customer[];
-  currentUser?: { id?: string; displayName?: string; jobTitle?: string; signature?: string; stamp?: string };
+  currentUser?: User | null;
   hasPermission: (module: string, action: string) => boolean;
   setEditingInvoice: (inv: unknown) => void;
   setActiveTab: (tab: string) => void;
@@ -35,28 +35,13 @@ export function useWorkOrdersSelection({
   const selectedItemsFull = useMemo(() => {
     return selectedItemsForInvoice
       .map((sn) => {
-        let rawItem: { serialNumber?: string; desc?: string; customerName?: string; mfgStatus?: string; status?: string } | null = null;
-        workOrders.some((wo) => {
-          const found = (wo.items || []).find((i) => i.serialNumber === sn);
-          if (found) {
-            rawItem = found;
-            return true;
-          }
-          return false;
-        });
-        if (!rawItem) return null;
-        return { ...rawItem, ...getItemStatus(rawItem, invoices, shippingOrders) };
+        const matchedItem: WorkOrderItem | undefined = workOrders
+          .flatMap((wo) => wo.items || [])
+          .find((i) => i.serialNumber === sn);
+        if (!matchedItem) return null;
+        return { ...matchedItem, ...getItemStatus(matchedItem, invoices, shippingOrders) };
       })
-      .filter(Boolean) as Array<{
-      serialNumber?: string;
-      desc?: string;
-      customerName?: string;
-      mfgStatus: string;
-      saleStatus: string;
-      shippingStatus: string;
-      inv?: Invoice;
-      so?: ShippingOrder;
-    }>;
+      .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
   }, [selectedItemsForInvoice, workOrders, invoices, shippingOrders]);
 
   const allUnsold =

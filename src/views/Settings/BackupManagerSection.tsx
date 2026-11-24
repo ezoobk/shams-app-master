@@ -5,7 +5,6 @@ import {
   RotateCcw, 
   Trash2, 
   Folder, 
-  FolderOpen, 
   Clock, 
   CheckCircle2, 
   AlertTriangle, 
@@ -19,8 +18,6 @@ import {
   Cloud,
   Layers,
   Check,
-  X,
-  ExternalLink,
   Usb,
   Network,
   UploadCloud,
@@ -32,10 +29,8 @@ import {
   createNewBackup, 
   restoreBackupFile, 
   deleteBackupFile, 
-  openBackupFolder, 
   exportBackupFile, 
   saveBackupConfig, 
-  pickBackupFolder,
   testBackupDestination,
   testGoogleDriveConfig,
   detectGoogleDriveFolders,
@@ -52,7 +47,7 @@ export const BackupManagerSection: React.FC = () => {
   const canManage = hasPermission('settings', 'manage');
 
   const [backups, setBackups] = useState<BackupItem[]>([]);
-  const [backupFolder, setBackupFolder] = useState<string>('');
+  const [, setBackupFolder] = useState<string>('');
   const [config, setConfig] = useState<BackupConfig>({
     autoBackupEnabled: true,
     time1: '12:00',
@@ -109,10 +104,10 @@ export const BackupManagerSection: React.FC = () => {
           : (Array.isArray(rawData) ? rawData : []);
         setBackups(items);
 
-        const folder = rawData?.backupFolder || (res as any).backupFolder || '';
+        const folder = rawData?.backupFolder || '';
         setBackupFolder(folder);
 
-        const cfg = rawData?.config || (res as any).config;
+        const cfg = rawData?.config;
         if (cfg) {
           setConfig(cfg);
           if (cfg.googleDriveCloud) {
@@ -120,7 +115,7 @@ export const BackupManagerSection: React.FC = () => {
           }
         }
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.error('Error fetching backups:', e);
     } finally {
       setIsLoading(false);
@@ -142,11 +137,11 @@ export const BackupManagerSection: React.FC = () => {
     setIsCreating(true);
     try {
       const res = await createNewBackup('manual');
-      const item = res.data || (res as any);
-      if (res.success && (item?.fileName || item?.id)) {
+      const item = res.data;
+      if (res.success && item && (item.fileName || item.id)) {
         let msg = `تم إنشاء النسخة الاحتياطية بنجاح (${item.sizeFormatted || ''})`;
         if (item.destinationsResults && item.destinationsResults.length > 1) {
-          const succCount = item.destinationsResults.filter((d: any) => d.status === 'success').length;
+          const succCount = item.destinationsResults.filter((d) => d.status === 'success').length;
           msg += ` وتم تكرارها في (${succCount} مسارات).`;
         }
         if (item.googleDriveUploadResult) {
@@ -168,8 +163,9 @@ export const BackupManagerSection: React.FC = () => {
       } else {
         showNotification('error', res.error || 'فشل إنشاء النسخة الاحتياطية.');
       }
-    } catch (err: any) {
-      showNotification('error', err.message || 'حدث خطأ أثناء إنشاء النسخة الاحتياطية.');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : undefined;
+      showNotification('error', msg || 'حدث خطأ أثناء إنشاء النسخة الاحتياطية.');
     } finally {
       setIsCreating(false);
     }
@@ -201,8 +197,9 @@ export const BackupManagerSection: React.FC = () => {
       } else {
         showNotification('error', res.error || 'فشلت عملية استعادة النسخة الاحتياطية.');
       }
-    } catch (err: any) {
-      showNotification('error', err.message || 'حدث خطأ أثناء الاستعادة.');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : undefined;
+      showNotification('error', msg || 'حدث خطأ أثناء الاستعادة.');
     } finally {
       setIsRestoring(null);
     }
@@ -229,8 +226,9 @@ export const BackupManagerSection: React.FC = () => {
       } else {
         showNotification('error', res.error || 'فشل حذف الملف.');
       }
-    } catch (err: any) {
-      showNotification('error', err.message || 'حدث خطأ أثناء الحذف.');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : undefined;
+      showNotification('error', msg || 'حدث خطأ أثناء الحذف.');
     }
   };
 
@@ -241,20 +239,9 @@ export const BackupManagerSection: React.FC = () => {
       if (res.success) {
         showNotification('success', res.filePath ? `تم تصدير النسخة بنجاح إلى: ${res.filePath}` : `بدأ تنزيل ملف النسخة الاحتياطية (${fileName}) بنجاح.`);
       }
-    } catch (err: any) {
-      showNotification('error', err.message || 'حدث خطأ أثناء التصدير.');
-    }
-  };
-
-  // 5. فتح المجلد
-  const handleOpenFolder = async (folderToOpen?: string) => {
-    try {
-      const res = await openBackupFolder();
-      if (!res.success && res.error) {
-        showNotification('error', res.error);
-      }
-    } catch (e: any) {
-      showNotification('error', e.message);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : undefined;
+      showNotification('error', msg || 'حدث خطأ أثناء التصدير.');
     }
   };
 
@@ -280,30 +267,20 @@ export const BackupManagerSection: React.FC = () => {
     setShowDestinationModal(true);
   };
 
-  const handlePickFolder = async () => {
-    const res = await pickBackupFolder('اختر مجلد حفظ النسخ الاحتياطية');
-    if (res.success && res.data?.folderPath) {
-      setEditingDest(prev => ({
-        ...prev,
-        path: res.data!.folderPath,
-        name: prev.name || ('نسخ احتياطي: ' + res.data!.folderPath.split(/[\\/]/).filter(Boolean).pop())
-      }));
-    }
-  };
-
   const handleTestDestination = async (folderPathToTest: string) => {
     if (!folderPathToTest) return;
     setTestingDestPath(folderPathToTest);
     setDestTestResult(null);
     try {
       const res = await testBackupDestination(folderPathToTest);
-      if (res.success && (res.data?.accessible || (res as any).accessible)) {
+      if (res.success && (res.data?.accessible || res.accessible)) {
         setDestTestResult({ success: true, text: 'المسار متاح وقابل للكتابة بنجاح!' });
       } else {
         setDestTestResult({ success: false, text: res.error || 'المسار غير متاح أو لا توجد صلاحيات كتابة.' });
       }
-    } catch (e: any) {
-      setDestTestResult({ success: false, text: e.message || 'فشل فحص المسار.' });
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : undefined;
+      setDestTestResult({ success: false, text: msg || 'فشل فحص المسار.' });
     } finally {
       setTestingDestPath(null);
     }
@@ -396,8 +373,9 @@ export const BackupManagerSection: React.FC = () => {
       } else {
         setGDriveTestResult({ success: false, text: res.error || 'فشل الاتصال بحساب Google Drive.' });
       }
-    } catch (e: any) {
-      setGDriveTestResult({ success: false, text: e.message || 'حدث خطأ في الاتصال.' });
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : undefined;
+      setGDriveTestResult({ success: false, text: msg || 'حدث خطأ في الاتصال.' });
     } finally {
       setIsTestingGDrive(false);
     }
@@ -409,8 +387,9 @@ export const BackupManagerSection: React.FC = () => {
       setConfig(prev => ({ ...prev, googleDriveCloud: gDriveConfig }));
       setShowGDriveModal(false);
       showNotification('success', 'تم حفظ إعدادات الربط مع Google Drive بنجاح.');
-    } catch (e: any) {
-      showNotification('error', e.message);
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e);
+      showNotification('error', msg);
     }
   };
 
@@ -909,7 +888,7 @@ export const BackupManagerSection: React.FC = () => {
                 </label>
                 <select
                   value={editingDest.type || 'local'}
-                  onChange={e => setEditingDest({ ...editingDest, type: e.target.value as any })}
+                  onChange={e => setEditingDest({ ...editingDest, type: e.target.value as BackupDestination['type'] })}
                   className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:border-indigo-500 font-bold text-sm text-slate-700"
                 >
                   <option value="local">قرص محلي ثانوي (مثل D:\Backups)</option>

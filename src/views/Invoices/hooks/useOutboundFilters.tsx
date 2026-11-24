@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react';
 import { useLocalStorage } from '../../../hooks/useLocalStorage';
-import type { Invoice, ShippingOrder, OutboundGeneralRecord, SortConfig, InvoiceItem, Letter } from '../types';
+import type { Invoice, ShippingOrder, OutboundGeneralRecord, SortConfig, Letter } from '../types';
 
 export interface UseOutboundFiltersProps {
   invoices: Invoice[];
@@ -175,7 +175,7 @@ export function useOutboundFilters({ invoices, shippingOrders, letters, deletedI
         customerName: inv?.customerName || '',
         subject:
           inv?.type === 'مبدئية' ? 'فاتورة مبدئية' : inv?.type === 'إنتاجية' ? 'فاتورة إنتاجية' : 'فاتورة نهائية',
-        original: inv as unknown as Record<string, unknown>,
+        original: inv,
         sourceType: (inv?.type === 'إنتاجية' ? 'tech_invoice' : 'invoice') as 'invoice' | 'tech_invoice',
       })),
       ...shippingOrders.map((so) => ({
@@ -183,7 +183,7 @@ export function useOutboundFilters({ invoices, shippingOrders, letters, deletedI
         date: so?.date || '',
         customerName: so?.destination || '',
         subject: 'أمر نقل',
-        original: so as unknown as Record<string, unknown>,
+        original: so,
         sourceType: 'shipping' as const,
       })),
       ...letters.map((ltr) => ({
@@ -191,7 +191,7 @@ export function useOutboundFilters({ invoices, shippingOrders, letters, deletedI
         date: ltr?.date || '',
         customerName: ltr?.to || ltr?.customerName || '',
         subject: ltr?.subject || 'مخاطبة',
-        original: ltr as unknown as Record<string, unknown>,
+        original: ltr,
         sourceType: 'letter' as const,
       })),
     ];
@@ -207,16 +207,17 @@ export function useOutboundFilters({ invoices, shippingOrders, letters, deletedI
       const subjMatch = String(r.subject || '').toLowerCase().includes(term);
       const orig = r.original;
       const origItemsMatch =
-        orig?.items &&
+        'items' in orig &&
         Array.isArray(orig.items) &&
-        (orig.items as InvoiceItem[]).some(
-          (it) =>
+        orig.items.some(
+          (it: { serialNumber?: string; desc?: string; specialty?: string; technicianName?: string }) =>
             String(it.serialNumber || '').toLowerCase().includes(term) ||
             String(it.desc || '').toLowerCase().includes(term) ||
             String(it.specialty || '').toLowerCase().includes(term) ||
             String(it.technicianName || '').toLowerCase().includes(term)
         );
-      const origNotesMatch = String(orig?.notes || '').toLowerCase().includes(term);
+      const origNotes = 'notes' in orig ? orig.notes : undefined;
+      const origNotesMatch = String(origNotes || '').toLowerCase().includes(term);
       const matchSearch = !term || idMatch || custMatch || subjMatch || origItemsMatch || origNotesMatch;
 
       let matchCategory = true;

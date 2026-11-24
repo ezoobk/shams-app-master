@@ -3,11 +3,12 @@ import { ShoppingBag, Truck, TrendingUp, AlertCircle, Search, MapPin } from 'luc
 import { formatCurrency } from '../../utils/formatters';
 import { KpiCard, HorizontalBarList } from './ReportCharts';
 import { getSafeAmount, isWithinDateRange } from './reportUtils';
+import type { Driver, PurchaseInvoice, ShippingOrder } from '../../types';
 
 interface PurchasesLogisticsTabProps {
-  purchaseInvoices: any[];
-  shippingOrders: any[];
-  drivers: any[];
+  purchaseInvoices: PurchaseInvoice[];
+  shippingOrders: ShippingOrder[];
+  drivers: Driver[];
   startDate: string;
   endDate: string;
   canViewFinancials: boolean;
@@ -63,7 +64,7 @@ export const PurchasesLogisticsTab: React.FC<PurchasesLogisticsTabProps> = ({
       supplierMap.set(sName, sCur);
 
       if (Array.isArray(pinv.items)) {
-        pinv.items.forEach((it: any) => {
+        pinv.items.forEach((it) => {
           const itemName = (it.itemName || '').trim();
           const unitPrice = Number(it.unitPrice || 0);
           const qty = Number(it.qty || 0);
@@ -117,7 +118,7 @@ export const PurchasesLogisticsTab: React.FC<PurchasesLogisticsTabProps> = ({
 
     // Shipping & Drivers
     const filteredShipping = (shippingOrders || []).filter(so => so && isWithinDateRange(so.date, startDate, endDate));
-    const driverInfoMap = new Map<string, any>();
+    const driverInfoMap = new Map<string, Driver>();
     (drivers || []).forEach(d => {
       if (d?.name) driverInfoMap.set(d.name.trim(), d);
     });

@@ -1,39 +1,49 @@
 import { useLocalStorage } from '../../hooks/useLocalStorage';
-import React, { useState } from 'react'; 
+import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useMaterials } from '../../context/MaterialsContext';
-import { Package, Plus, List, Grid, Trash2, Edit, Save, X, Search, ArrowUp, ArrowDown, Tags, Settings, Check, FileText, FileCheck } from 'lucide-react';
+import { Package, Plus, List, Grid, Trash2, Edit, X, ArrowUp, ArrowDown, Settings, Check, FileText, FileCheck } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatters';
+import type { Invoice, MasterMaterial } from '../../types';
 
-export const MaterialsView = ({ setActiveTab, setViewState, setEditingInvoice }: any) => {
+type MaterialSortKey = 'id' | 'name' | 'shortName' | 'unit' | 'defaultPrice';
+
+interface MaterialsViewProps {
+  setActiveTab?: (tab: string) => void;
+  setViewState?: (state: string, targetTab?: string) => void;
+  setEditingInvoice?: (inv: Invoice | null) => void;
+}
+
+export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsViewProps) => {
     const { masterMaterials, setMasterMaterials, worksOf } = useMaterials();
     const { hasPermission } = useAuth();
-  const [viewMode, setViewMode] = useLocalStorage('materials_viewMode', 'table');
-    const [editingId, setEditingId] = useState(null);
-    const [editForm, setEditForm] = useState({ name: '', shortName: '', price: '', unit: '' });
-    const [newMatForm, setNewMatForm] = useState({ name: '', shortName: '', price: '', unit: '', worksOfIds: [] });
+  const [viewMode, setViewMode] = useLocalStorage<'table' | 'grid'>('materials_viewMode', 'table');
+    const [editingId, setEditingId] = useState<string | number | null>(null);
+    const [editForm, setEditForm] = useState<{ name: string; shortName: string; price: string | number; unit: string }>({ name: '', shortName: '', price: '', unit: '' });
+    const [newMatForm, setNewMatForm] = useState<{ name: string; shortName: string; price: string; unit: string; worksOfIds: string[] }>({ name: '', shortName: '', price: '', unit: '', worksOfIds: [] });
     
-    const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+    const [sortConfig, setSortConfig] = useState<{ key: MaterialSortKey | null; direction: 'asc' | 'desc' }>({ key: null, direction: 'asc' });
     const [expandedSections, setExpandedSections] = useState<string[]>([]);
-    const [taggingId, setTaggingId] = useState(null);
+    const [taggingId, setTaggingId] = useState<string | number | null>(null);
 
-    const requestSort = (key) => {
-      let direction = 'asc';
+    const requestSort = (key: MaterialSortKey) => {
+      let direction: 'asc' | 'desc' = 'asc';
       if (sortConfig.key === key && sortConfig.direction === 'asc') direction = 'desc';
       setSortConfig({ key, direction });
     };
 
-    const getSortIcon = (key) => {
+    const getSortIcon = (key: MaterialSortKey) => {
       if (sortConfig.key !== key) return <span className="opacity-30 group-hover:opacity-60 inline-block align-middle mr-1"><ArrowUp className="w-3.5 h-3.5" /></span>;
       return sortConfig.direction === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-blue-600 inline-block align-middle mr-1" /> : <ArrowDown className="w-3.5 h-3.5 text-blue-600 inline-block align-middle mr-1" />;
     };
 
     const sortedAndFilteredMaterials = React.useMemo(() => {
-      let result = [...masterMaterials];
+      const result = [...masterMaterials];
       if (sortConfig.key) {
+        const sortKey = sortConfig.key;
         result.sort((a, b) => {
-          let aVal = a[sortConfig.key] || '';
-          let bVal = b[sortConfig.key] || '';
+          let aVal: string | number = a[sortKey] ?? '';
+          let bVal: string | number = b[sortKey] ?? '';
           if (typeof aVal === 'string') aVal = aVal.toLowerCase();
           if (typeof bVal === 'string') bVal = bVal.toLowerCase();
           if (aVal < bVal) return sortConfig.direction === 'asc' ? -1 : 1;
@@ -44,7 +54,7 @@ export const MaterialsView = ({ setActiveTab, setViewState, setEditingInvoice }:
       return result;
     }, [masterMaterials, sortConfig]);
 
-    const toggleTag = (matId, workId) => {
+    const toggleTag = (matId: string | number, workId: string) => {
       if (!hasPermission('materials', 'edit')) return alert('ليس لديك صلاحية لتعديل تصنيفات المواد.');
       setMasterMaterials(masterMaterials.map(m => {
         if (m.id === matId) {
@@ -60,7 +70,7 @@ export const MaterialsView = ({ setActiveTab, setViewState, setEditingInvoice }:
       if (!hasPermission('materials', 'create')) return alert('ليس لديك صلاحية لإضافة مادة');
       if (!newMatForm.name || !newMatForm.price) return;
       
-      let finalTags = [...newMatForm.worksOfIds];
+      const finalTags = [...newMatForm.worksOfIds];
 
       setMasterMaterials([...masterMaterials, { 
         id: Date.now(), 
@@ -73,18 +83,18 @@ export const MaterialsView = ({ setActiveTab, setViewState, setEditingInvoice }:
       setNewMatForm({ name: '', shortName: '', price: '', unit: '', worksOfIds: [] });
     };
 
-    const saveEdit = (id) => { 
+    const saveEdit = (id: string | number) => { 
       if (!hasPermission('materials', 'edit')) return alert('ليس لديك صلاحية للتعديل');
       const newPrice = Number(editForm.price);
       setMasterMaterials(masterMaterials.map(mm => mm.id === id ? { ...mm, name: editForm.name, shortName: editForm.shortName, defaultPrice: newPrice, unit: editForm.unit } : mm));
       setEditingId(null);
     };
 
-    const toggleSection = (id) => {
+    const toggleSection = (id: string) => {
       setExpandedSections(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
     };
 
-    const renderMaterialsBlock = (mats, sectionId) => {
+    const renderMaterialsBlock = (mats: MasterMaterial[]) => {
       if (mats.length === 0) return <div className="p-8 text-center text-slate-500 font-bold bg-white">لا توجد مواد مضافة في هذا القسم.</div>;
       
       return viewMode === 'table' ? (
@@ -242,7 +252,9 @@ export const MaterialsView = ({ setActiveTab, setViewState, setEditingInvoice }:
       if (!hasPermission('invoices', 'create')) {
         return alert('ليس لديك صلاحية لإنشاء فواتير صادرة');
       }
-      const newInvoice = {
+      const newInvoice: Invoice = {
+        id: '',
+        date: '',
         isDraft: true,
         type,
         isMaterialsInvoice: true,
@@ -350,7 +362,7 @@ export const MaterialsView = ({ setActiveTab, setViewState, setEditingInvoice }:
               </button>
               {expandedSections.includes(category.id) && (
                 <div className="border-t border-slate-200 animate-in fade-in slide-in-from-top-2">
-                  {renderMaterialsBlock(category.materials, category.id)}
+                  {renderMaterialsBlock(category.materials)}
                 </div>
               )}
             </div>

@@ -2,7 +2,7 @@ import React from 'react';
 import { PrintPageWrapper } from '../common/PrintPageWrapper';
 import { PrintCompanyHeader } from '../common/PrintCompanyHeader';
 import { formatCurrency, numberToArabicWords } from '../../../utils/formatters';
-import type { AppSettings } from '../../../types/index';
+import type { AppSettings, HRDayAttendanceAnalysis } from '../../../types/index';
 
 export interface HRPayslipEmployee {
   id?: string;
@@ -49,7 +49,7 @@ export interface HRPayslipData {
   employee?: HRPayslipEmployee;
   item?: HRPayslipItem;
   stats?: HRPayslipStats;
-  dailyDetails?: any[];
+  dailyDetails?: HRDayAttendanceAnalysis[];
 }
 
 export interface HRPayslipsPrintData {
@@ -74,7 +74,7 @@ export const HRPayslipsPrintTemplate: React.FC<HRPayslipsPrintTemplateProps> = (
 }) => {
   return (
     <>
-      {data.slips.map((slip: any, slipIdx: number) => {
+      {data.slips.map((slip, slipIdx) => {
         const emp = slip.employee || {};
         const item = slip.item || {};
         const stats = slip.stats || {};
@@ -244,7 +244,7 @@ export const HRPayslipsPrintTemplate: React.FC<HRPayslipsPrintTemplateProps> = (
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200">
-                      {dailyDetails.map((day: any, dIdx: number) => {
+                      {dailyDetails.map((day, dIdx) => {
                         const dayNameAr = new Date(day.date + 'T00:00:00').toLocaleDateString('ar-LY', { weekday: 'short' });
                         return (
                           <tr key={day.date} className={`border-b border-slate-200 ${day.status === 'absent' ? 'bg-red-50/50' : day.status === 'weekend' ? 'bg-slate-50/70' : ''}`}>

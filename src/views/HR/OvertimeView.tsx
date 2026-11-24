@@ -4,9 +4,8 @@ import { useAuth } from '../../context/AuthContext';
 import { usePrint } from '../../context/PrintContext';
 import {
   Clock, Calendar, CheckCircle2, XCircle, AlertCircle,
-  Check, X, RotateCcw, Printer, Search, Filter, ShieldCheck,
-  TrendingUp, DollarSign, ChevronRight, ChevronLeft, ArrowRight,
-  Info, Sparkles, User, AlertTriangle, RefreshCw
+  Check, X, RotateCcw, Printer, Search, Filter,
+  ChevronRight, ChevronLeft, AlertTriangle, RefreshCw
 } from 'lucide-react';
 import type { HRDetectedOvertimePeriod, HROvertimeRecord } from '../../types';
 import { formatCurrency } from '../../utils/formatters';
@@ -15,7 +14,6 @@ export const OvertimeView: React.FC = () => {
   const {
     fetchDayOvertimePeriods,
     hrRevision,
-    overtimeRecords,
     saveOvertimeRecord,
     saveOvertimeRecordsBulk,
     deleteOvertimeRecord,
@@ -36,10 +34,6 @@ export const OvertimeView: React.FC = () => {
   // Modal / Prompt for rejection reason
   const [rejectingPeriod, setRejectingPeriod] = useState<HRDetectedOvertimePeriod | null>(null);
   const [rejectionReasonInput, setRejectionReasonInput] = useState('');
-
-  // Editing reason for approved / pending period
-  const [editingReasonPeriod, setEditingReasonPeriod] = useState<HRDetectedOvertimePeriod | null>(null);
-  const [reasonInput, setReasonInput] = useState('');
 
   // Date Navigation Helpers
   const handleDateShift = (days: number) => {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { WorkOrder, ShippingOrder, Driver } from '../../../types';
+import type { WorkOrder, ShippingOrder, Driver, PrintData, User } from '../../../types';
 import type { ShippingAttachmentItem } from '../types';
 import { bulkUpsert, bulkDelete } from '../../../api/client';
 import { logAudit } from '../../../context/AuditLogContext';
@@ -10,9 +10,9 @@ export interface UseShippingModalProps {
   shippingOrders: ShippingOrder[];
   setShippingOrders: React.Dispatch<React.SetStateAction<ShippingOrder[]>>;
   drivers: Driver[];
-  currentUser?: { id?: string; displayName?: string; jobTitle?: string; signature?: string; stamp?: string };
+  currentUser?: User | null;
   generateIdAsync: (prefix: string, name?: string) => Promise<string>;
-  setPrintData: (data: unknown) => void;
+  setPrintData: (data: PrintData | null) => void;
   hasPermission: (module: string, action: string) => boolean;
   clearSelection: () => void;
 }
