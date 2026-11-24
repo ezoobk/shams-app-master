@@ -424,6 +424,18 @@ export interface HRDayAttendanceAnalysis {
   notes?: string;
 }
 
+export interface HRMonthAttendanceAnalysis {
+  expectedDays: number;
+  actualWorkDays: number;
+  absentDays: number;
+  leaveDays: number;
+  totalLateMinutes: number;
+  totalEarlyMinutes: number;
+  totalOvertimeHours: number;
+  totalWorkedHours: number;
+  dailyDetails: HRDayAttendanceAnalysis[];
+}
+
 export type HROvertimePeriodType = 'before_shift' | 'after_shift' | 'mid_break' | 'weekend' | 'custom';
 
 export interface HROvertimeRecord {
