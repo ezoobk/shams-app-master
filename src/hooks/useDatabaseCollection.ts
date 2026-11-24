@@ -183,6 +183,9 @@ export function useDatabaseCollection<T extends { id?: string | number }>(
         return { success: false, error: errorMsg };
       }
 
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('shams-db-committed', { detail: tableName }));
+      }
       return { success: true };
     } catch (err: any) {
       setData(currentData);

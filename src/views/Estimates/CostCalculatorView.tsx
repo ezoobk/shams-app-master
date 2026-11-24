@@ -6,12 +6,12 @@ import { usePrint } from '../../context/PrintContext';
 import { useMaterials } from '../../context/MaterialsContext';
 import { useCustomers } from '../../context/CustomersContext';
 import { useWorkOrders } from '../../context/WorkOrdersContext';
-import { Calculator, Plus, Trash2, Edit, Save, FileText, Check, Printer, X, Eye, EyeOff, LayoutDashboard, Database, Tags, ArrowUp, ArrowDown, Factory, List, ChevronUp, ChevronDown, Search } from 'lucide-react';
-import { formatCurrency, numberToArabicWords } from '../../utils/formatters';
+import { Calculator, Plus, Trash2, Edit, Save, FileText, Check, Printer, X, Eye, EyeOff, LayoutDashboard, Database, Tags, ArrowUp, ArrowDown, Factory, List, ChevronUp, ChevronDown, Search, Loader2 } from 'lucide-react';
+import { formatCurrency } from '../../utils/formatters';
 import { CustomerSelect } from '../../components/ui/CustomerSelect';
 import { AttachmentsGalleryModal } from '../../components/ui/AttachmentsGalleryModal';
 import { logAudit } from '../../context/AuditLogContext';
-import { getEstimateAttachments } from '../../api/client';
+import { getEstimateAttachments, apiCalculateEstimatePricing } from '../../api/client';
 
 export const CostCalculatorView = ({ setViewState }: { setViewState: (state: string) => void }) => {
     const { hasPermission } = useAuth();
@@ -128,18 +128,25 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
 
     const [profitPercentage, setProfitPercentage] = useState(() => {
       if (isSameEstimate) return calculatorDraftRef.current.profitPercentage;
-      if (editingEstimate) {
-        if (editingEstimate.profitPercentage !== undefined) {
-          return editingEstimate.profitPercentage;
-        }
-        const loadedCost = (editingEstimate.materials || []).reduce((sum, mat) => sum + (Number(mat.qty) * Number(mat.price)), 0);
-        if (loadedCost > 0) {
-          const pct = ((Number(editingEstimate.sellPrice) - loadedCost) / loadedCost) * 100;
-          return pct.toFixed(2);
-        }
+      if (editingEstimate && editingEstimate.profitPercentage !== undefined) {
+        return editingEstimate.profitPercentage;
       }
-      return 30;
+      return editingEstimate ? '' : 30;
     });
+
+    const [totalCost, setTotalCost] = useState<number>(() =>
+      editingEstimate && typeof editingEstimate.totalCost === 'number' ? editingEstimate.totalCost : 0
+    );
+    const [profit, setProfit] = useState<number>(() =>
+      editingEstimate && typeof editingEstimate.profit === 'number' ? editingEstimate.profit : 0
+    );
+    const [isCalculatingEstimate, setIsCalculatingEstimate] = useState<boolean>(false);
+    const [isSavingEstimate, setIsSavingEstimate] = useState<boolean>(false);
+    const pricingDriverRef = useRef<'profitPercentage' | 'sellPrice'>(
+      editingEstimate && editingEstimate.profitPercentage === undefined && editingEstimate.sellPrice
+        ? 'sellPrice'
+        : 'profitPercentage'
+    );
 
     const [attachments, setAttachments] = useState(() => {
       if (isSameEstimate) return calculatorDraftRef.current.attachments;
@@ -275,19 +282,69 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
       }
     }, []);
 
-    const totalCost = materials.reduce((sum, mat) => sum + (Number(mat.qty) * Number(mat.price)), 0);
-    const profit = (Number(sellPrice) || 0) - totalCost;
-
     useEffect(() => {
-      if (totalCost > 0 && profitPercentage !== '') {
-        const calculatedPrice = totalCost * (1 + Number(profitPercentage) / 100);
-        if (Math.abs(calculatedPrice - Number(sellPrice)) > 0.01) {
-          setSellPrice(calculatedPrice.toFixed(2));
-        }
-      }
-    }, [totalCost, profitPercentage]);
+      const controller = new AbortController();
+      const timer = setTimeout(() => {
+        setIsCalculatingEstimate(true);
+        const mappedMats = (materials || []).map((mat: { price?: number | string; qty?: number | string; itemName?: string; name?: string; unit?: string; worksOf?: string }) => ({
+          price: Number(mat.price) || 0,
+          qty: Number(mat.qty) || 0,
+          itemName: mat.itemName,
+          name: mat.name,
+          unit: mat.unit,
+          worksOf: mat.worksOf,
+        }));
 
-    const handlePercentageChange = (e) => setProfitPercentage(e.target.value);
+        const driver = pricingDriverRef.current;
+        const payload =
+          driver === 'sellPrice' && sellPrice !== ''
+            ? { materials: mappedMats, sellPrice: Number(sellPrice) || 0 }
+            : profitPercentage !== ''
+              ? { materials: mappedMats, profitPercentage: Number(profitPercentage) || 0 }
+              : { materials: mappedMats };
+
+        apiCalculateEstimatePricing(payload, controller.signal)
+          .then(res => {
+            if (!controller.signal.aborted && res.success && res.data) {
+              setTotalCost(res.data.totalCost);
+              setProfit(res.data.profit);
+              if (driver === 'profitPercentage') {
+                if (
+                  (res.data.totalCost > 0 || sellPrice !== '') &&
+                  (Math.abs((Number(sellPrice) || 0) - res.data.sellPrice) > 0.005 || sellPrice === '')
+                ) {
+                  setSellPrice(String(res.data.sellPrice));
+                }
+              } else {
+                const nextPct = String(res.data.profitPercentage);
+                if (Math.abs((Number(profitPercentage) || 0) - res.data.profitPercentage) > 0.005 || profitPercentage === '') {
+                  setProfitPercentage(nextPct);
+                }
+              }
+            }
+          })
+          .finally(() => {
+            if (!controller.signal.aborted) {
+              setIsCalculatingEstimate(false);
+            }
+          });
+      }, 180);
+
+      return () => {
+        clearTimeout(timer);
+        controller.abort();
+      };
+    }, [materials, profitPercentage, sellPrice]);
+
+    const handlePercentageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      pricingDriverRef.current = 'profitPercentage';
+      setProfitPercentage(e.target.value);
+    };
+
+    const handleSellPriceChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      pricingDriverRef.current = 'sellPrice';
+      setSellPrice(e.target.value);
+    };
 
 
     const addMaterial = (worksOfId?: any) => {
@@ -460,7 +517,10 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
       checkPricesAndSave(asNew, finalMats, newSections, itemsToNotSave);
     };
 
-    const executeSave = (asNew = false, resolvedChanges = [], finalMatsOverride = null, newSections = [], itemsToNotSave = []) => {
+    const executeSave = async (asNew = false, resolvedChanges = [], finalMatsOverride = null, newSections = [], itemsToNotSave = []) => {
+      if (isSavingEstimate) return;
+      setIsSavingEstimate(true);
+      try {
       let updatedMasters = [...masterMaterials];
       let changedMasterPrices = {};
       let updatedMasterItems = [...masterItems];
@@ -515,17 +575,38 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
       setMasterMaterials(updatedMasters);
       setMasterItems(updatedMasterItems);
 
-      const newTotalCost = finalMaterials.reduce((sum, mat) => sum + (mat.price * mat.qty), 0);
-      const newProfit = Number(sellPrice) - newTotalCost;
+      // حسم التحقق وإعادة الاحتساب عبر الخادم قبل الحفظ النهائي
+      const mappedMatsForServer = finalMaterials.map((mat: { price?: number | string; qty?: number | string; itemName?: string; name?: string; unit?: string; worksOf?: string }) => ({
+        price: Number(mat.price) || 0,
+        qty: Number(mat.qty) || 0,
+        itemName: mat.itemName,
+        name: mat.name,
+        unit: mat.unit,
+        worksOf: mat.worksOf,
+      }));
+      const serverCalcRes = await apiCalculateEstimatePricing(
+        pricingDriverRef.current === 'sellPrice' && sellPrice !== ''
+          ? { materials: mappedMatsForServer, sellPrice: Number(sellPrice) || 0 }
+          : { materials: mappedMatsForServer, profitPercentage: Number(profitPercentage) || 0 }
+      );
+      if (!serverCalcRes.success || !serverCalcRes.data) {
+        alert(serverCalcRes.error || 'تعذر التحقق من حساب التقدير عبر الخادم قبل الحفظ.');
+        return;
+      }
+
+      const newTotalCost = serverCalcRes.data.totalCost;
+      const newSellPrice = serverCalcRes.data.sellPrice;
+      const newProfit = serverCalcRes.data.profit;
+      const newProfitPercentage = serverCalcRes.data.profitPercentage;
 
       const estimateData = {
         id: asNew || !editingEstimate ? String(Date.now()) : String(editingEstimate.id).replace(/\.0$/, ''),
         ...specs,
         materials: finalMaterials,
         totalCost: newTotalCost,
-        sellPrice: Number(sellPrice),
+        sellPrice: newSellPrice,
         profit: newProfit,
-        profitPercentage: profitPercentage,
+        profitPercentage: newProfitPercentage,
         attachments: [...attachments],
         date: (!asNew && editingEstimate && editingEstimate.date) ? editingEstimate.date : new Date().toISOString(),
         lastUpdated: new Date().toISOString()
@@ -667,6 +748,9 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
       setPendingSaveData(null);
       calculatorDraftRef.current = null;
       window.scrollTo(0, 0);
+      } finally {
+        setIsSavingEstimate(false);
+      }
     };
 
     const handleGlobalKeyDown = (e) => {
@@ -896,32 +980,32 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
         </div>
 
         <div className="bg-slate-800 p-6 rounded-xl text-white shadow-md flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="flex gap-8 border-b md:border-b-0 md:border-l border-slate-600 pb-4 md:pb-0 md:pl-8 w-full md:w-auto">
-            <div><div className="text-slate-400 text-sm mb-1">إجمالي التكلفة</div><div className="text-2xl font-bold text-red-400 dir-ltr">{formatCurrency(totalCost)}</div></div>
+          <div className="flex gap-8 border-b md:border-b-0 md:border-l border-slate-600 pb-4 md:pb-0 md:pl-8 w-full md:w-auto items-center">
+            <div><div className="text-slate-400 text-sm mb-1 flex items-center gap-1.5">إجمالي التكلفة {isCalculatingEstimate && <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-400" />}</div><div className="text-2xl font-bold text-red-400 dir-ltr">{formatCurrency(totalCost)}</div></div>
             <div><div className="text-slate-400 text-sm mb-1">صافي الربح</div><div className="text-2xl font-bold text-green-400 dir-ltr">{formatCurrency(profit)}</div></div>
           </div>
           <div className="flex flex-col md:flex-row items-center gap-4 w-full md:w-auto">
             <div className="w-full md:w-32">
               <label className="text-slate-400 text-xs block mb-1">نسبة الربح %</label>
-              <div className="relative"><input type="number" className="w-full p-2.5 bg-slate-700 border border-slate-600 rounded-lg text-white font-bold outline-none text-center text-lg pl-6" value={profitPercentage} onChange={handlePercentageChange} /><span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">%</span></div>
+              <div className="relative"><input type="number" step="any" className="w-full p-2.5 bg-slate-700 border border-slate-600 rounded-lg text-white font-bold outline-none text-center text-lg pl-6" value={profitPercentage} onChange={handlePercentageChange} /><span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">%</span></div>
             </div>
             <div className="w-full md:w-48">
               <label className="text-slate-400 text-xs block mb-1">سعر البيع المقترح</label>
-              <input type="number" readOnly className="w-full p-2.5 bg-slate-700/50 border border-slate-600/50 rounded-lg text-slate-300 font-bold outline-none text-center text-lg cursor-default" value={sellPrice} />
+              <input type="number" step="any" className="w-full p-2.5 bg-slate-700 border border-slate-600 rounded-lg text-white font-bold outline-none text-center text-lg" value={sellPrice} onChange={handleSellPriceChange} />
             </div>
             {editingEstimate ? (
               <div className="flex flex-col gap-2 w-full md:w-auto">
                 {editingContext && editingContext.type === 'workOrder' ? (
-                  <button onClick={() => handleSaveClick(false)} className="w-full bg-blue-600 hover:bg-blue-500 text-white px-8 py-3 rounded-lg font-bold shadow-lg flex items-center justify-center gap-2"><Save className="w-5 h-5" /> حفظ التعديلات</button>
+                  <button disabled={isSavingEstimate} onClick={() => handleSaveClick(false)} className="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white px-8 py-3 rounded-lg font-bold shadow-lg flex items-center justify-center gap-2">{isSavingEstimate ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />} {isSavingEstimate ? 'جاري التحقق والحفظ...' : 'حفظ التعديلات'}</button>
                 ) : (
                   <div className="flex gap-2">
-                    <button onClick={() => handleSaveClick(false)} className="flex-1 bg-blue-600 hover:bg-blue-500 text-white px-6 py-3 rounded-lg font-bold shadow-lg flex items-center justify-center gap-2"><Save className="w-5 h-5" /> حفظ</button>
-                    <button onClick={() => handleSaveClick(true)} className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white px-6 py-3 rounded-lg font-bold shadow-lg flex items-center justify-center gap-2" title="لتجنب التكرار يرجى تغيير أحد الأبعاد أو الوصف أو الملاحظات"><Plus className="w-5 h-5" /> حفظ كجديد</button>
+                    <button disabled={isSavingEstimate} onClick={() => handleSaveClick(false)} className="flex-1 bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white px-6 py-3 rounded-lg font-bold shadow-lg flex items-center justify-center gap-2">{isSavingEstimate ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />} حفظ</button>
+                    <button disabled={isSavingEstimate} onClick={() => handleSaveClick(true)} className="flex-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white px-6 py-3 rounded-lg font-bold shadow-lg flex items-center justify-center gap-2" title="لتجنب التكرار يرجى تغيير أحد الأبعاد أو الوصف أو الملاحظات"><Plus className="w-5 h-5" /> حفظ كجديد</button>
                   </div>
                 )}
               </div>
             ) : (
-              <button onClick={() => handleSaveClick(false)} className="w-full md:w-auto bg-blue-600 hover:bg-blue-500 text-white px-8 py-3 rounded-lg font-bold shadow-lg flex items-center justify-center gap-2"><Save className="w-5 h-5" /> حفظ التقدير</button>
+              <button disabled={isSavingEstimate} onClick={() => handleSaveClick(false)} className="w-full md:w-auto bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white px-8 py-3 rounded-lg font-bold shadow-lg flex items-center justify-center gap-2">{isSavingEstimate ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />} {isSavingEstimate ? 'جاري التحقق والحفظ...' : 'حفظ التقدير'}</button>
             )}
           </div>
         </div>

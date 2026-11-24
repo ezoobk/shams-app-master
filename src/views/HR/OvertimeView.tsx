@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useHR } from '../../context/HRContext';
 import { useAuth } from '../../context/AuthContext';
 import { usePrint } from '../../context/PrintContext';
@@ -6,14 +6,15 @@ import {
   Clock, Calendar, CheckCircle2, XCircle, AlertCircle,
   Check, X, RotateCcw, Printer, Search, Filter, ShieldCheck,
   TrendingUp, DollarSign, ChevronRight, ChevronLeft, ArrowRight,
-  Info, Sparkles, User, AlertTriangle
+  Info, Sparkles, User, AlertTriangle, RefreshCw
 } from 'lucide-react';
 import type { HRDetectedOvertimePeriod, HROvertimeRecord } from '../../types';
 import { formatCurrency } from '../../utils/formatters';
 
 export const OvertimeView: React.FC = () => {
   const {
-    detectDayOvertimePeriods,
+    fetchDayOvertimePeriods,
+    hrRevision,
     overtimeRecords,
     saveOvertimeRecord,
     saveOvertimeRecordsBulk,
@@ -61,10 +62,26 @@ export const OvertimeView: React.FC = () => {
 
   const dayInfo = useMemo(() => getDayDetails(selectedDate), [selectedDate, hrSettings]);
 
-  // Detect periods for selected date
-  const detectedPeriods = useMemo(() => {
-    return detectDayOvertimePeriods(selectedDate);
-  }, [selectedDate, detectDayOvertimePeriods, overtimeRecords]);
+  // Detect periods for selected date (from server engine)
+  const [detectedPeriods, setDetectedPeriods] = useState<HRDetectedOvertimePeriod[]>([]);
+  const [isLoadingOvertime, setIsLoadingOvertime] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setIsLoadingOvertime(true);
+    fetchDayOvertimePeriods(selectedDate, controller.signal)
+      .then(periods => {
+        if (!controller.signal.aborted && Array.isArray(periods)) {
+          setDetectedPeriods(periods);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsLoadingOvertime(false);
+        }
+      });
+    return () => controller.abort();
+  }, [selectedDate, hrRevision, fetchDayOvertimePeriods]);
 
   // Filtered periods
   const filteredPeriods = useMemo(() => {
@@ -395,6 +412,11 @@ export const OvertimeView: React.FC = () => {
           )}
         </div>
         <div className="text-xs text-slate-300 flex items-center gap-3">
+          {isLoadingOvertime && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-purple-600 text-white rounded-full text-[10px] font-bold">
+              <RefreshCw className="w-3 h-3 animate-spin" /> جاري الجلب...
+            </span>
+          )}
           <span>تم اكتشاف: <strong className="text-white font-mono">{detectedPeriods.length}</strong> فترة إضافي</span>
           <span>•</span>
           <span>الإجمالي: <strong className="text-amber-400 font-mono">{stats.totalHours}س</strong> ({formatCurrency(stats.totalAmount)} د.ل)</span>

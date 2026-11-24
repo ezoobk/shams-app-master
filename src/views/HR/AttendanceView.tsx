@@ -7,7 +7,7 @@ import {
   Fingerprint, UserCheck, UserX, RotateCcw, Trash2, Sparkles, AlertCircle,
   ArrowDownLeft, ArrowUpRight
 } from 'lucide-react';
-import type { HRAttendanceLog, HREmployee } from '../../types';
+import type { HRAttendanceLog, HREmployee, HRDayAttendanceAnalysis } from '../../types';
 import * as XLSX from 'xlsx';
 
 export const AttendanceView: React.FC = () => {
@@ -18,7 +18,8 @@ export const AttendanceView: React.FC = () => {
     getEmployeeShifts,
     attendanceLogs,
     setAttendanceLogs,
-    analyzeDayAttendance,
+    fetchDayAttendanceBatch,
+    hrRevision,
     isSyncing,
     triggerSync,
     syncStats
@@ -94,12 +95,26 @@ export const AttendanceView: React.FC = () => {
     return Array.from(depts);
   }, [employees]);
 
-  // Analyzed list of attendance for all active employees
-  const dailyAnalysis = useMemo(() => {
-    return employees
-      .filter(e => e.isActive !== false)
-      .map(emp => analyzeDayAttendance(selectedDate, emp));
-  }, [employees, selectedDate, attendanceLogs, analyzeDayAttendance]);
+  // Analyzed list of attendance for all active employees (Batch server request)
+  const [dailyAnalysis, setDailyAnalysis] = useState<HRDayAttendanceAnalysis[]>([]);
+  const [isLoadingAttendance, setIsLoadingAttendance] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setIsLoadingAttendance(true);
+    fetchDayAttendanceBatch(selectedDate, controller.signal)
+      .then(res => {
+        if (!controller.signal.aborted && Array.isArray(res)) {
+          setDailyAnalysis(res);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsLoadingAttendance(false);
+        }
+      });
+    return () => controller.abort();
+  }, [selectedDate, hrRevision, fetchDayAttendanceBatch]);
 
   // Filtered rows
   const filteredRows = useMemo(() => {
@@ -308,8 +323,8 @@ export const AttendanceView: React.FC = () => {
 
   const viewingRow = useMemo(() => {
     if (!viewingEmp) return null;
-    return analyzeDayAttendance(selectedDate, viewingEmp);
-  }, [viewingEmp, selectedDate, attendanceLogs, analyzeDayAttendance]);
+    return dailyAnalysis.find(r => String(r.employee.id) === String(viewingEmp.id)) || null;
+  }, [viewingEmp, dailyAnalysis]);
 
   const viewingEmpLogs = useMemo(() => {
     if (!viewingEmp) return [];
@@ -783,6 +798,11 @@ export const AttendanceView: React.FC = () => {
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
             <span>قاعدة بيانات ZKTeco متصلة: <code className="bg-blue-100/80 px-1 py-0.5 rounded font-mono">{syncStats.path || 'K:\\shams\\55\\ZKTeco\\att2000.mdb'}</code></span>
+            {isLoadingAttendance && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-600 text-white rounded-full text-[10px] font-bold">
+                <RefreshCw className="w-3 h-3 animate-spin" /> جاري التحليل...
+              </span>
+            )}
           </div>
           <div>
             آخر سحب: <span className="font-bold">{syncStats.lastSyncAt ? new Date(syncStats.lastSyncAt).toLocaleTimeString('ar-LY', { hour: '2-digit', minute: '2-digit' }) : 'غير محدد'}</span>

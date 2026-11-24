@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { isLogMatchingEmployee } from '../../../../context/HRContext';
 import type {
   HREmployee,
@@ -10,13 +10,28 @@ import type { ActiveSubTab, EmployeeMonthlySummary } from '../types';
 export interface UseMonthlyReportDataProps {
   employees: HREmployee[];
   attendanceLogs: HRAttendanceLog[];
-  analyzeMonthAttendance: (month: string, employee: HREmployee) => HRMonthAttendanceAnalysis;
+  hrRevision: number;
+  fetchMonthAttendanceBatch: (
+    yearMonth: string,
+    periodStart?: string,
+    periodEnd?: string,
+    signal?: AbortSignal
+  ) => Promise<Record<string, HRMonthAttendanceAnalysis>>;
+  fetchMonthAttendanceForEmployee: (
+    yearMonth: string,
+    employeeId: string,
+    periodStart?: string,
+    periodEnd?: string,
+    signal?: AbortSignal
+  ) => Promise<HRMonthAttendanceAnalysis | null>;
 }
 
 export function useMonthlyReportData({
   employees,
   attendanceLogs,
-  analyzeMonthAttendance,
+  hrRevision,
+  fetchMonthAttendanceBatch,
+  fetchMonthAttendanceForEmployee,
 }: UseMonthlyReportDataProps) {
   const currentYearMonth = useMemo(() => new Date().toISOString().slice(0, 7), []);
   const [selectedMonth, setSelectedMonth] = useState<string>(currentYearMonth);
@@ -24,26 +39,75 @@ export function useMonthlyReportData({
   const [selectedEmpId, setSelectedEmpId] = useState<string>(employees[0]?.id || '');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Selected employee for timecard
+  const [batchMap, setBatchMap] = useState<Record<string, HRMonthAttendanceAnalysis>>({});
+  const [isLoadingMatrix, setIsLoadingMatrix] = useState<boolean>(false);
+
+  const [employeeTimecardData, setEmployeeTimecardData] = useState<HRMonthAttendanceAnalysis | null>(null);
+  const [isLoadingTimecard, setIsLoadingTimecard] = useState<boolean>(false);
+
   const selectedEmployee = useMemo(() => {
     return employees.find((e) => e.id === selectedEmpId) || employees[0];
   }, [employees, selectedEmpId]);
 
-  // Monthly summary for all active employees (only computed when viewing the matrix tab)
+  useEffect(() => {
+    if (activeSubTab !== 'matrix') return;
+    const controller = new AbortController();
+    setIsLoadingMatrix(true);
+
+    fetchMonthAttendanceBatch(selectedMonth, undefined, undefined, controller.signal)
+      .then((mapResult) => {
+        if (!controller.signal.aborted && mapResult) {
+          setBatchMap(mapResult);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsLoadingMatrix(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [selectedMonth, activeSubTab, hrRevision, fetchMonthAttendanceBatch]);
+
+  useEffect(() => {
+    if (!selectedEmployee) {
+      setEmployeeTimecardData(null);
+      return;
+    }
+    const controller = new AbortController();
+    setIsLoadingTimecard(true);
+
+    fetchMonthAttendanceForEmployee(
+      selectedMonth,
+      selectedEmployee.id,
+      undefined,
+      undefined,
+      controller.signal
+    )
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setEmployeeTimecardData(res);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsLoadingTimecard(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [selectedEmployee, selectedMonth, hrRevision, fetchMonthAttendanceForEmployee]);
+
   const allEmployeesMonthly = useMemo((): EmployeeMonthlySummary[] => {
     if (activeSubTab !== 'matrix') return [];
     return employees
-      .filter((e) => e.isActive !== false)
-      .map((emp) => {
-        const stats = analyzeMonthAttendance(selectedMonth, emp);
-        return {
-          employee: emp,
-          stats,
-        };
-      });
-  }, [employees, selectedMonth, analyzeMonthAttendance, attendanceLogs, activeSubTab]);
+      .filter((e) => e.isActive !== false && batchMap[e.id])
+      .map((emp) => ({
+        employee: emp,
+        stats: batchMap[emp.id],
+      }));
+  }, [employees, batchMap, activeSubTab]);
 
-  // Filtered rows for general matrix
   const filteredMatrix = useMemo((): EmployeeMonthlySummary[] => {
     if (activeSubTab !== 'matrix') return [];
     return allEmployeesMonthly.filter((item) => {
@@ -57,7 +121,6 @@ export function useMonthlyReportData({
     });
   }, [allEmployeesMonthly, searchQuery, activeSubTab]);
 
-  // Fast Set of dates that have manual modifications for the selected employee
   const manualModifiedDatesSet = useMemo(() => {
     if (!selectedEmployee) return new Set<string>();
     const set = new Set<string>();
@@ -78,12 +141,6 @@ export function useMonthlyReportData({
     return set;
   }, [selectedEmployee, attendanceLogs]);
 
-  // Timecard data for the selected employee
-  const employeeTimecardData = useMemo(() => {
-    if (!selectedEmployee) return null;
-    return analyzeMonthAttendance(selectedMonth, selectedEmployee);
-  }, [selectedEmployee, selectedMonth, analyzeMonthAttendance, attendanceLogs]);
-
   return {
     selectedMonth,
     setSelectedMonth,
@@ -98,5 +155,7 @@ export function useMonthlyReportData({
     filteredMatrix,
     manualModifiedDatesSet,
     employeeTimecardData,
+    isLoadingMatrix,
+    isLoadingTimecard,
   };
 }

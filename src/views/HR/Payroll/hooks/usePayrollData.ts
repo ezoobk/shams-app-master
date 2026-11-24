@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import type {
   HRPayrollRecord,
   HRPayrollItem,
@@ -13,17 +13,20 @@ import type { PayrollTotals } from '../types';
 export interface UsePayrollDataProps {
   payrollRecords: HRPayrollRecord[];
   transactions: HRTransaction[];
-  calculatePayrollForMonth: (
-    yearMonthStr: string,
-    customStartDate?: string,
-    customEndDate?: string
-  ) => HRPayrollItem[];
+  hrRevision: number;
+  fetchPayrollForMonth: (
+    yearMonth: string,
+    periodStart?: string,
+    periodEnd?: string,
+    signal?: AbortSignal
+  ) => Promise<HRPayrollItem[]>;
 }
 
 export function usePayrollData({
   payrollRecords,
   transactions,
-  calculatePayrollForMonth,
+  hrRevision,
+  fetchPayrollForMonth,
 }: UsePayrollDataProps) {
   const currentYearMonth = useMemo(() => new Date().toISOString().slice(0, 7), []);
 
@@ -32,6 +35,9 @@ export function usePayrollData({
   const [endDate, setEndDate] = useState<string>('');
   const [isLiveMode, setIsLiveMode] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
+
+  const [serverPayrollItems, setServerPayrollItems] = useState<HRPayrollItem[]>([]);
+  const [isLoadingPayroll, setIsLoadingPayroll] = useState<boolean>(false);
 
   const availableMonths = useMemo(() => {
     return generateAvailableMonths(currentYearMonth, payrollRecords, transactions);
@@ -97,17 +103,48 @@ export function usePayrollData({
     return payrollRecords.find((r) => r.month === selectedMonth) || null;
   }, [payrollRecords, selectedMonth]);
 
+  useEffect(() => {
+    if (!selectedMonth) {
+      setServerPayrollItems([]);
+      setIsLoadingPayroll(false);
+      return;
+    }
+
+    if (existingFinalized && existingFinalized.data && !isLiveMode) {
+      setIsLoadingPayroll(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setIsLoadingPayroll(true);
+
+    fetchPayrollForMonth(
+      selectedMonth,
+      startDate || undefined,
+      endDate || undefined,
+      controller.signal
+    )
+      .then((items) => {
+        if (!controller.signal.aborted && Array.isArray(items)) {
+          setServerPayrollItems(items);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsLoadingPayroll(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [selectedMonth, startDate, endDate, existingFinalized, isLiveMode, hrRevision, fetchPayrollForMonth]);
+
   const livePayrollItems = useMemo(() => {
     if (!selectedMonth) return [];
     if (existingFinalized && existingFinalized.data && !isLiveMode) {
       return existingFinalized.data;
     }
-    return calculatePayrollForMonth(
-      selectedMonth,
-      startDate || undefined,
-      endDate || undefined
-    );
-  }, [selectedMonth, startDate, endDate, existingFinalized, isLiveMode, calculatePayrollForMonth]);
+    return serverPayrollItems;
+  }, [selectedMonth, existingFinalized, isLiveMode, serverPayrollItems]);
 
   const filteredItems = useMemo(() => {
     return livePayrollItems.filter((item) => {
@@ -141,6 +178,7 @@ export function usePayrollData({
     endDate,
     isLiveMode,
     searchQuery,
+    isLoadingPayroll,
     availableMonths,
     existingFinalized,
     livePayrollItems,

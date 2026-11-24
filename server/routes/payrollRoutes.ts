@@ -57,7 +57,10 @@ export function createPayrollRouter({ getDb, hydrateRows }: RouteDatabaseDeps): 
       });
     }
 
-    const { employeeId, yearMonth, customStartDate, customEndDate } = parseResult.data;
+    const { employeeId, yearMonth, customStartDate, customEndDate, periodStart, periodEnd } =
+      parseResult.data;
+    const effectiveStart = periodStart ?? customStartDate;
+    const effectiveEnd = periodEnd ?? customEndDate;
 
     try {
       const db = getDb();
@@ -66,22 +69,25 @@ export function createPayrollRouter({ getDb, hydrateRows }: RouteDatabaseDeps): 
         return res.status(404).json({ success: false, error: 'الموظف غير موجود' });
       }
 
-      const [emp] = hydrateRows('hr_employees', [empRow]) as HREmployee[];
+      const [emp] = hydrateRows<HREmployee>('hr_employees', [empRow]);
       const shiftRows = await db.all('SELECT * FROM hr_shifts');
-      const shifts = hydrateRows('hr_shifts', shiftRows) as HRShift[];
+      const shifts = hydrateRows<HRShift>('hr_shifts', shiftRows);
 
       const logRows = await db.all('SELECT * FROM hr_attendance_logs');
-      const logs = hydrateRows('hr_attendance_logs', logRows) as HRAttendanceLog[];
+      const logs = hydrateRows<HRAttendanceLog>('hr_attendance_logs', logRows);
       const logsIndex = buildAttendanceLogsIndex(logs);
 
       const leaveRows = await db.all('SELECT * FROM hr_leaves WHERE employeeId = ?', [employeeId]);
-      const leaves = hydrateRows('hr_leaves', leaveRows) as HRLeave[];
+      const leaves = hydrateRows<HRLeave>('hr_leaves', leaveRows);
 
       const transRows = await db.all('SELECT * FROM hr_transactions WHERE employeeId = ?', [employeeId]);
-      const transactions = hydrateRows('hr_transactions', transRows) as HRTransaction[];
+      const transactions = hydrateRows<HRTransaction>('hr_transactions', transRows);
 
-      const settlementRows = await db.all('SELECT * FROM hr_settlements WHERE employeeId = ? AND month = ?', [employeeId, yearMonth]);
-      const settlements = hydrateRows('hr_settlements', settlementRows) as HREndOfServiceSettlement[];
+      const settlementRows = await db.all(
+        'SELECT * FROM hr_settlements WHERE employeeId = ? AND month = ?',
+        [employeeId, yearMonth]
+      );
+      const settlements = hydrateRows<HREndOfServiceSettlement>('hr_settlements', settlementRows);
 
       let overtimeRecords: HROvertimeRecord[] = [];
       try {
@@ -99,8 +105,8 @@ export function createPayrollRouter({ getDb, hydrateRows }: RouteDatabaseDeps): 
         leaves,
         overtimeRecords,
         hrSettings,
-        customStartDate,
-        customEndDate,
+        customStartDate: effectiveStart,
+        customEndDate: effectiveEnd,
       });
 
       const payrollItem = calculateEmployeePayroll({
@@ -129,27 +135,29 @@ export function createPayrollRouter({ getDb, hydrateRows }: RouteDatabaseDeps): 
       });
     }
 
-    const { yearMonth, customStartDate, customEndDate } = parseResult.data;
+    const { yearMonth, customStartDate, customEndDate, periodStart, periodEnd } = parseResult.data;
+    const effectiveStart = periodStart ?? customStartDate;
+    const effectiveEnd = periodEnd ?? customEndDate;
 
     try {
       const db = getDb();
       const empRows = await db.all('SELECT * FROM hr_employees');
-      const employees = hydrateRows('hr_employees', empRows) as HREmployee[];
+      const employees = hydrateRows<HREmployee>('hr_employees', empRows);
 
       const shiftRows = await db.all('SELECT * FROM hr_shifts');
-      const shifts = hydrateRows('hr_shifts', shiftRows) as HRShift[];
+      const shifts = hydrateRows<HRShift>('hr_shifts', shiftRows);
 
       const logRows = await db.all('SELECT * FROM hr_attendance_logs');
-      const attendanceLogs = hydrateRows('hr_attendance_logs', logRows) as HRAttendanceLog[];
+      const attendanceLogs = hydrateRows<HRAttendanceLog>('hr_attendance_logs', logRows);
 
       const leaveRows = await db.all('SELECT * FROM hr_leaves');
-      const leaves = hydrateRows('hr_leaves', leaveRows) as HRLeave[];
+      const leaves = hydrateRows<HRLeave>('hr_leaves', leaveRows);
 
       const transRows = await db.all('SELECT * FROM hr_transactions');
-      const transactions = hydrateRows('hr_transactions', transRows) as HRTransaction[];
+      const transactions = hydrateRows<HRTransaction>('hr_transactions', transRows);
 
       const settlementRows = await db.all('SELECT * FROM hr_settlements WHERE month = ?', [yearMonth]);
-      const settlements = hydrateRows('hr_settlements', settlementRows) as HREndOfServiceSettlement[];
+      const settlements = hydrateRows<HREndOfServiceSettlement>('hr_settlements', settlementRows);
 
       let overtimeRecords: HROvertimeRecord[] = [];
       try {
@@ -169,8 +177,8 @@ export function createPayrollRouter({ getDb, hydrateRows }: RouteDatabaseDeps): 
         settlements,
         overtimeRecords,
         hrSettings,
-        customStartDate,
-        customEndDate,
+        customStartDate: effectiveStart,
+        customEndDate: effectiveEnd,
       });
 
       return res.json({ success: true, data: payrollItems });
@@ -194,7 +202,10 @@ export function createPayrollRouter({ getDb, hydrateRows }: RouteDatabaseDeps): 
       employeeId,
       terminationDate,
       month,
+      startDate: reqStartDate,
+      endDate: reqEndDate,
       leaveBalanceDays,
+      leaveBalancePayout,
       endOfServiceGratuity,
       otherDeductions,
       notes,
@@ -207,22 +218,29 @@ export function createPayrollRouter({ getDb, hydrateRows }: RouteDatabaseDeps): 
         return res.status(404).json({ success: false, error: 'الموظف غير موجود' });
       }
 
-      const [emp] = hydrateRows('hr_employees', [empRow]) as HREmployee[];
+      const [emp] = hydrateRows<HREmployee>('hr_employees', [empRow]);
       const shiftRows = await db.all('SELECT * FROM hr_shifts');
-      const shifts = hydrateRows('hr_shifts', shiftRows) as HRShift[];
+      const shifts = hydrateRows<HRShift>('hr_shifts', shiftRows);
 
       const logRows = await db.all('SELECT * FROM hr_attendance_logs');
-      const logs = hydrateRows('hr_attendance_logs', logRows) as HRAttendanceLog[];
+      const logs = hydrateRows<HRAttendanceLog>('hr_attendance_logs', logRows);
       const logsIndex = buildAttendanceLogsIndex(logs);
 
       const leaveRows = await db.all('SELECT * FROM hr_leaves WHERE employeeId = ?', [employeeId]);
-      const leaves = hydrateRows('hr_leaves', leaveRows) as HRLeave[];
+      const leaves = hydrateRows<HRLeave>('hr_leaves', leaveRows);
 
       const transRows = await db.all('SELECT * FROM hr_transactions WHERE employeeId = ?', [employeeId]);
-      const transactions = hydrateRows('hr_transactions', transRows) as HRTransaction[];
+      const transactions = hydrateRows<HRTransaction>('hr_transactions', transRows);
+
+      let overtimeRecords: HROvertimeRecord[] = [];
+      try {
+        const otRows = await db.all('SELECT * FROM hr_overtime_records WHERE employeeId = ?', [employeeId]);
+        overtimeRecords = otRows as HROvertimeRecord[];
+      } catch {}
 
       const hrSettings = await getSettings(db);
-      const startDate = `${month}-01`;
+      const effectiveStart = reqStartDate || `${month}-01`;
+      const effectiveEnd = reqEndDate || terminationDate;
 
       const monthData = analyzeMonthAttendance({
         yearMonthStr: month,
@@ -230,26 +248,35 @@ export function createPayrollRouter({ getDb, hydrateRows }: RouteDatabaseDeps): 
         shifts,
         logsIndex,
         leaves,
+        overtimeRecords,
         hrSettings,
-        customStartDate: startDate,
-        customEndDate: terminationDate,
+        customStartDate: effectiveStart,
+        customEndDate: effectiveEnd,
       });
 
       const settlement = calculateSettlementComputation({
         emp,
         month,
         terminationDate,
-        startDate,
+        startDate: effectiveStart,
+        endDate: effectiveEnd,
         monthData,
         transactions,
         hrSettings,
         leaveBalanceDays,
+        leaveBalancePayout,
         endOfServiceGratuity,
         otherDeductions,
         notes,
       });
 
-      return res.json({ success: true, data: settlement });
+      return res.json({
+        success: true,
+        data: {
+          ...settlement,
+          monthAttendance: monthData,
+        },
+      });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       return res.status(500).json({ success: false, error: msg });

@@ -1,35 +1,28 @@
-import { useState, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import type {
   HREmployee,
-  HRTransaction,
   HREndOfServiceSettlement,
-  HRMonthAttendanceAnalysis,
 } from '../../../../types';
-import type { HRSettings } from '../../../../context/HRContext';
-import { calculateSettlementPreview } from '../utils/payrollCalculations';
+import type { CalculateSettlementRequest, ServerSettlementResult } from '../../../../api/servicesApi';
 import type { SettlementPreviewData } from '../types';
 
 export interface UseSettlementProps {
   employees: HREmployee[];
-  transactions: HRTransaction[];
-  hrSettings: HRSettings;
+  hrRevision: number;
   currentUserDisplayName?: string;
-  analyzeMonthAttendance: (
-    yearMonthStr: string,
-    emp: HREmployee,
-    customStartDate?: string,
-    customEndDate?: string
-  ) => HRMonthAttendanceAnalysis;
+  fetchSettlementCalculation: (
+    params: CalculateSettlementRequest,
+    signal?: AbortSignal
+  ) => Promise<ServerSettlementResult | null>;
   createSettlement: (settlement: HREndOfServiceSettlement) => Promise<unknown>;
   onPrintSettlement: (settlement: HREndOfServiceSettlement) => void;
 }
 
 export function useSettlement({
   employees,
-  transactions,
-  hrSettings,
+  hrRevision,
   currentUserDisplayName,
-  analyzeMonthAttendance,
+  fetchSettlementCalculation,
   createSettlement,
   onPrintSettlement,
 }: UseSettlementProps) {
@@ -51,6 +44,8 @@ export function useSettlement({
   const [settlementOtherDeductions, setSettlementOtherDeductions] = useState<number>(0);
   const [settlementPaymentMethod, setSettlementPaymentMethod] = useState('نقداً');
   const [settlementNotes, setSettlementNotes] = useState('');
+  const [settlementPreview, setSettlementPreview] = useState<SettlementPreviewData | null>(null);
+  const [isCalculatingSettlement, setIsCalculatingSettlement] = useState(false);
 
   const openCreateModal = () => {
     setSettlementEmpId('');
@@ -63,6 +58,7 @@ export function useSettlement({
     setSettlementReason('resignation');
     setSettlementReasonDetails('');
     setSettlementNotes('');
+    setSettlementPreview(null);
     setShowSettlementModal(true);
   };
 
@@ -70,35 +66,78 @@ export function useSettlement({
   const openHistoryModal = () => setViewSettlementsHistoryModal(true);
   const closeHistoryModal = () => setViewSettlementsHistoryModal(false);
 
-  const settlementPreview: SettlementPreviewData | null = useMemo(() => {
-    if (!settlementEmpId) return null;
+  useEffect(() => {
+    if (!showSettlementModal || !settlementEmpId) {
+      setSettlementPreview(null);
+      return;
+    }
+
     const emp = employees.find((e) => e.id === settlementEmpId);
-    if (!emp) return null;
+    if (!emp) {
+      setSettlementPreview(null);
+      return;
+    }
 
     const sDate = settlementDate || new Date().toISOString().slice(0, 10);
     const sMonth = sDate.slice(0, 7);
     const startD = settlementStartDate || `${sMonth}-01`;
     const endD = settlementEndDate || sDate;
 
-    const monthAttendance = analyzeMonthAttendance(sMonth, emp, startD, endD);
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      setIsCalculatingSettlement(true);
+      fetchSettlementCalculation(
+        {
+          employeeId: emp.id,
+          month: sMonth,
+          terminationDate: sDate,
+          startDate: startD,
+          endDate: endD,
+          leaveBalancePayout: Number(settlementLeavePayout) || 0,
+          endOfServiceGratuity: Number(settlementGratuity) || 0,
+          otherDeductions: Number(settlementOtherDeductions) || 0,
+          notes: settlementNotes,
+        },
+        controller.signal
+      )
+        .then((res) => {
+          if (!controller.signal.aborted && res) {
+            setSettlementPreview({
+              emp,
+              monthAttendance: res.monthAttendance,
+              baseSalaryOrRate: res.baseSalaryOrRate,
+              earnedSalary: res.earnedSalary,
+              overtimeHours: res.overtimeHours,
+              overtimeAmount: res.overtimeAmount,
+              lateMinutes: res.lateMinutes,
+              earlyMinutes: res.earlyMinutes,
+              delayDeduction: res.delayDeduction,
+              bonuses: res.bonuses,
+              allowances: res.allowances,
+              advances: res.advances,
+              deductions: res.deductions,
+              leavePayout: res.leaveBalancePayout,
+              gratuity: res.endOfServiceGratuity,
+              otherDeds: res.otherDeductions,
+              totalAdditions: res.totalAdditions,
+              totalDeductions: res.totalDeductions,
+              netPayable: res.netPayable,
+            });
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) {
+            setIsCalculatingSettlement(false);
+          }
+        });
+    }, 180);
 
-    const empTrans = transactions.filter((t) => {
-      if (String(t.employeeId) !== String(emp.id)) return false;
-      if (t.status === 'cancelled') return false;
-      const tMonth = t.month || (t.date ? t.date.slice(0, 7) : '');
-      return tMonth === sMonth;
-    });
-
-    return calculateSettlementPreview({
-      emp,
-      monthAttendance,
-      hrSettings,
-      empTransactions: empTrans,
-      settlementLeavePayout,
-      settlementGratuity,
-      settlementOtherDeductions,
-    });
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [
+    showSettlementModal,
     settlementEmpId,
     settlementDate,
     settlementStartDate,
@@ -106,22 +145,45 @@ export function useSettlement({
     settlementLeavePayout,
     settlementGratuity,
     settlementOtherDeductions,
+    settlementNotes,
     employees,
-    analyzeMonthAttendance,
-    transactions,
-    hrSettings,
+    hrRevision,
+    fetchSettlementCalculation,
   ]);
 
   const handleConfirmSaveSettlement = async () => {
-    if (!settlementPreview) {
+    if (!settlementEmpId) {
       alert('يرجى اختيار الموظف ومراجعة الحسابات أولاً');
       return;
     }
-    const { emp } = settlementPreview;
+    const emp = employees.find((e) => e.id === settlementEmpId);
+    if (!emp) {
+      alert('يرجى اختيار الموظف ومراجعة الحسابات أولاً');
+      return;
+    }
+
     const sDate = settlementDate || new Date().toISOString().slice(0, 10);
     const sMonth = sDate.slice(0, 7);
     const startD = settlementStartDate || `${sMonth}-01`;
     const endD = settlementEndDate || sDate;
+
+    // Authoritative server verification before saving
+    const verified = await fetchSettlementCalculation({
+      employeeId: emp.id,
+      month: sMonth,
+      terminationDate: sDate,
+      startDate: startD,
+      endDate: endD,
+      leaveBalancePayout: Number(settlementLeavePayout) || 0,
+      endOfServiceGratuity: Number(settlementGratuity) || 0,
+      otherDeductions: Number(settlementOtherDeductions) || 0,
+      notes: settlementNotes,
+    });
+
+    if (!verified) {
+      alert('تعذر التحقق من حساب المخالصة من الخادم. يرجى المحاولة مجدداً.');
+      return;
+    }
 
     const settlementId = `SETTLE_${emp.id.slice(-4)}_${sDate.replace(/-/g, '')}`;
 
@@ -139,25 +201,25 @@ export function useSettlement({
       reason: settlementReason,
       reasonDetails: settlementReasonDetails.trim() || undefined,
       salaryType: emp.salaryType,
-      baseSalaryOrRate: settlementPreview.baseSalaryOrRate,
-      actualWorkDays: settlementPreview.monthAttendance?.actualWorkDays || 0,
-      absentDays: settlementPreview.monthAttendance?.absentDays || 0,
-      earnedSalary: settlementPreview.earnedSalary,
-      overtimeHours: settlementPreview.overtimeHours,
-      overtimeAmount: settlementPreview.overtimeAmount,
-      bonuses: settlementPreview.bonuses,
-      allowances: settlementPreview.allowances,
-      leaveBalancePayout: settlementPreview.leavePayout,
-      endOfServiceGratuity: settlementPreview.gratuity,
-      totalAdditions: settlementPreview.totalAdditions,
-      lateMinutes: settlementPreview.lateMinutes,
-      earlyMinutes: settlementPreview.earlyMinutes,
-      delayDeduction: settlementPreview.delayDeduction,
-      advances: settlementPreview.advances,
-      deductions: settlementPreview.deductions,
-      otherDeductions: settlementPreview.otherDeds,
-      totalDeductions: settlementPreview.totalDeductions,
-      netPayable: settlementPreview.netPayable,
+      baseSalaryOrRate: verified.baseSalaryOrRate,
+      actualWorkDays: verified.actualWorkDays,
+      absentDays: verified.absentDays,
+      earnedSalary: verified.earnedSalary,
+      overtimeHours: verified.overtimeHours,
+      overtimeAmount: verified.overtimeAmount,
+      bonuses: verified.bonuses,
+      allowances: verified.allowances,
+      leaveBalancePayout: verified.leaveBalancePayout,
+      endOfServiceGratuity: verified.endOfServiceGratuity,
+      totalAdditions: verified.totalAdditions,
+      lateMinutes: verified.lateMinutes,
+      earlyMinutes: verified.earlyMinutes,
+      delayDeduction: verified.delayDeduction,
+      advances: verified.advances,
+      deductions: verified.deductions,
+      otherDeductions: verified.otherDeductions,
+      totalDeductions: verified.totalDeductions,
+      netPayable: verified.netPayable,
       paymentMethod: settlementPaymentMethod,
       payoutDate: sDate,
       notes: settlementNotes.trim() || undefined,
@@ -193,6 +255,7 @@ export function useSettlement({
     settlementPaymentMethod,
     settlementNotes,
     settlementPreview,
+    isCalculatingSettlement,
     setSettlementEmpId,
     setSettlementDate,
     setSettlementStartDate,

@@ -82,10 +82,23 @@ async function safeFetch<T>(url: string, options?: RequestInit, retryCount = 0):
   }
 
   const fetchPromise = (async (): Promise<ApiResult<T>> => {
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 30000); // 30s timeout
+    const externalSignal = options?.signal;
+    if (externalSignal?.aborted) {
+      return { success: false, aborted: true, error: '' };
+    }
 
+    let callerAborted = false;
+    const controller = new AbortController();
+    const onExternalAbort = () => {
+      callerAborted = true;
+      controller.abort();
+    };
+    if (externalSignal) {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+    const timeout = setTimeout(() => controller.abort(), 30000); // 30s timeout
+
+    try {
       // Inject Authorization header if token exists
       const headers = new Headers(options?.headers || {});
       const token = getAuthToken();
@@ -95,6 +108,9 @@ async function safeFetch<T>(url: string, options?: RequestInit, retryCount = 0):
 
       const response = await fetch(url, { ...options, headers, signal: controller.signal });
       clearTimeout(timeout);
+      if (externalSignal) {
+        externalSignal.removeEventListener('abort', onExternalAbort);
+      }
       if (!response.ok) {
         // If 429 Too Many Requests on a safe GET, retry after backoff
         if (response.status === 429 && isGet && retryCount < 2) {
@@ -119,7 +135,14 @@ async function safeFetch<T>(url: string, options?: RequestInit, retryCount = 0):
       }
       return await response.json();
     } catch (err: any) {
+      clearTimeout(timeout);
+      if (externalSignal) {
+        externalSignal.removeEventListener('abort', onExternalAbort);
+      }
       if (err.name === 'AbortError') {
+        if (callerAborted || externalSignal?.aborted) {
+          return { success: false, aborted: true, error: '' };
+        }
         console.error(`[API] Request timed out: ${url}`);
         return { success: false, error: 'انتهت مهلة الاتصال بالخادم (timeout). تحقق من الشبكة.' };
       }
@@ -473,3 +496,4 @@ export async function zkGetStats(): Promise<ApiResult<any>> {
 }
 
 export { API_BASE_URL };
+export * from './servicesApi';

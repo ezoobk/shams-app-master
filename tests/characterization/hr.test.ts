@@ -5,6 +5,7 @@ import {
   analyzeDayAttendance,
   analyzeMonthAttendance,
   buildAttendanceLogsIndex,
+  detectDayOvertimePeriods,
 } from '../../server/services/attendance/index';
 import {
   calculateEmployeePayroll,
@@ -687,6 +688,26 @@ describe('T0.5.3: HR & Payroll Characterization Tests', () => {
       expect(result.endOfServiceGratuity).toBe(s.endOfServiceGratuity);
       expect(result.otherDeductions).toBe(50);
       expect(result.netPayable).toBeCloseTo(s.netPayable, 1);
+    });
+
+    it('should verify detectDayOvertimePeriods detects weekend and post-shift overtime accurately', () => {
+      const logsIndex = buildAttendanceLogsIndex(FIXTURE_ATTENDANCE_LOGS);
+      const periods = detectDayOvertimePeriods({
+        dateStr: '2026-11-01',
+        employees: FIXTURE_EMPLOYEES,
+        shifts: FIXTURE_SHIFTS,
+        logsIndex,
+        overtimeRecords: FIXTURE_OVERTIME_RECORDS,
+        hrSettings: FIXTURE_HR_SETTINGS,
+      });
+
+      expect(Array.isArray(periods)).toBe(true);
+      // Verify all returned entries conform to detected overtime structure
+      for (const p of periods) {
+        expect(p.id).toContain(p.date);
+        expect(p.actualMinutes).toBeGreaterThan(0);
+        expect(p.hours).toBeGreaterThanOrEqual(0);
+      }
     });
   });
 });

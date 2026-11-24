@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useWorkOrders } from '../../context/WorkOrdersContext';
 import { useInvoices } from '../../context/InvoicesContext';
 import { useCustomers } from '../../context/CustomersContext';
@@ -9,6 +9,7 @@ import { usePurchases } from '../../context/PurchasesContext';
 import { useHR } from '../../context/HRContext';
 import { useAuth } from '../../context/AuthContext';
 import { useAuditLog } from '../../context/AuditLogContext';
+import type { HRDayAttendanceAnalysis } from '../../types';
 import {
   LayoutDashboard,
   Factory,
@@ -91,7 +92,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const { shippingOrders } = useShippingOrders();
   const { letters } = useLetters();
   const { purchaseInvoices } = usePurchases();
-  const { employees, shifts, attendanceLogs, transactions, payrollRecords, syncStats, analyzeDayAttendance } = useHR();
+  const { employees, shifts, attendanceLogs, transactions, payrollRecords, syncStats, fetchDayAttendanceBatch, hrRevision } = useHR();
   const { hasPermission, currentUser } = useAuth();
   const { logs } = useAuditLog();
 
@@ -255,19 +256,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return (employees || []).filter(e => e.isActive !== false).length;
   }, [employees]);
 
-  // Analyzed list of attendance for all active employees for today
-  const todayDailyAnalysis = useMemo(() => {
-    if (!analyzeDayAttendance) return [];
+  // Analyzed list of attendance for all active employees for today (1 batch HTTP request)
+  const [todayDailyAnalysis, setTodayDailyAnalysis] = useState<HRDayAttendanceAnalysis[]>([]);
+
+  useEffect(() => {
+    if (!canViewHRCard && !canViewHRShortcuts) return;
+    const controller = new AbortController();
     const today = new Date();
     const y = today.getFullYear();
     const m = String(today.getMonth() + 1).padStart(2, '0');
     const d = String(today.getDate()).padStart(2, '0');
     const todayStr = `${y}-${m}-${d}`;
 
-    return (employees || [])
-      .filter(e => e.isActive !== false)
-      .map(emp => analyzeDayAttendance(todayStr, emp));
-  }, [employees, attendanceLogs, analyzeDayAttendance]);
+    fetchDayAttendanceBatch(todayStr, controller.signal).then(res => {
+      if (!controller.signal.aborted && Array.isArray(res)) {
+        setTodayDailyAnalysis(res);
+      }
+    });
+
+    return () => controller.abort();
+  }, [hrRevision, employees.length, fetchDayAttendanceBatch, canViewHRCard, canViewHRShortcuts]);
 
   const todayStats = useMemo(() => {
     let present = 0;

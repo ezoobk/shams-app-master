@@ -1,4 +1,5 @@
 import React from 'react';
+import { RefreshCw } from 'lucide-react';
 import { useHR } from '../../context/HRContext';
 import { useAuth } from '../../context/AuthContext';
 import { usePrint } from '../../context/PrintContext';
@@ -18,14 +19,15 @@ import { SettlementsHistoryModal } from './Payroll/components/SettlementsHistory
 
 export const PayrollView: React.FC = () => {
   const {
-    calculatePayrollForMonth,
+    hrRevision,
+    fetchPayrollForMonth,
+    fetchMonthAttendanceBatch,
+    fetchSettlementCalculation,
     payrollRecords,
     finalizePayroll,
     deletePayrollRecord,
     transactions,
     employees,
-    analyzeMonthAttendance,
-    hrSettings,
     settlements,
     createSettlement,
     deleteSettlement,
@@ -37,7 +39,8 @@ export const PayrollView: React.FC = () => {
   const data = usePayrollData({
     payrollRecords,
     transactions,
-    calculatePayrollForMonth,
+    hrRevision,
+    fetchPayrollForMonth,
   });
 
   const actions = usePayrollActions({
@@ -50,17 +53,15 @@ export const PayrollView: React.FC = () => {
 
   const settlement = useSettlement({
     employees,
-    transactions,
-    hrSettings,
+    hrRevision,
     currentUserDisplayName: currentUser?.displayName,
-    analyzeMonthAttendance,
+    fetchSettlementCalculation,
     createSettlement,
     onPrintSettlement: actions.handlePrintSettlement,
   });
 
   return (
     <div className="space-y-6">
-      {/* ── Top Header & Navigation ────────────────────────────────────────── */}
       <PayrollHeader
         selectedMonth={data.selectedMonth}
         currentYearMonth={data.currentYearMonth}
@@ -96,7 +97,7 @@ export const PayrollView: React.FC = () => {
             data.endDate,
             data.filteredItems,
             employees,
-            analyzeMonthAttendance,
+            fetchMonthAttendanceBatch,
             data.getEmployeeTransactions,
             data.existingFinalized
           )
@@ -104,7 +105,6 @@ export const PayrollView: React.FC = () => {
         onOpenApproveModal={() => actions.handleOpenApproveModal(data.existingFinalized)}
       />
 
-      {/* ── Initial Empty State (When no month is selected yet) ─────────────── */}
       {!data.selectedMonth && (
         <PayrollEmptyState
           currentYearMonth={data.currentYearMonth}
@@ -114,7 +114,6 @@ export const PayrollView: React.FC = () => {
         />
       )}
 
-      {/* ── Active Month Content (Shown once month is selected) ─────────────── */}
       {data.selectedMonth && (
         <div className="space-y-6">
           <PayrollPeriodBar
@@ -146,12 +145,19 @@ export const PayrollView: React.FC = () => {
                 data.endDate,
                 data.filteredItems,
                 employees,
-                analyzeMonthAttendance,
+                fetchMonthAttendanceBatch,
                 data.getEmployeeTransactions,
                 data.existingFinalized
               )
             }
           />
+
+          {data.isLoadingPayroll && (
+            <div className="bg-blue-50/80 border border-blue-200 rounded-xl px-4 py-2.5 flex items-center gap-2.5 text-xs font-bold text-blue-800">
+              <RefreshCw className="w-4 h-4 text-blue-600 animate-spin" />
+              <span>جاري احتساب مسير الرواتب عبر الخادم...</span>
+            </div>
+          )}
 
           <PayrollStatsCards totals={data.totals} filteredItemsCount={data.filteredItems.length} />
 
@@ -171,7 +177,7 @@ export const PayrollView: React.FC = () => {
                 data.endDate,
                 items || data.filteredItems,
                 employees,
-                analyzeMonthAttendance,
+                fetchMonthAttendanceBatch,
                 data.getEmployeeTransactions,
                 data.existingFinalized
               )
@@ -180,7 +186,6 @@ export const PayrollView: React.FC = () => {
         </div>
       )}
 
-      {/* ── Approval Modal ─────────────────────────────────────────────────── */}
       {actions.showApproveModal && (
         <PayrollApproveModal
           selectedMonth={data.selectedMonth}
@@ -210,7 +215,6 @@ export const PayrollView: React.FC = () => {
         />
       )}
 
-      {/* ── Employee Breakdown Inspection Modal ─────────────────────────────── */}
       {actions.inspectingItem && (
         <PayrollEmployeeDetailsModal
           inspectingItem={actions.inspectingItem}
@@ -223,7 +227,7 @@ export const PayrollView: React.FC = () => {
               data.endDate,
               [item],
               employees,
-              analyzeMonthAttendance,
+              fetchMonthAttendanceBatch,
               data.getEmployeeTransactions,
               data.existingFinalized
             )
@@ -232,7 +236,6 @@ export const PayrollView: React.FC = () => {
         />
       )}
 
-      {/* ── History Modal ──────────────────────────────────────────────────── */}
       {actions.viewHistoryModal && (
         <PayrollHistoryModal
           payrollRecords={payrollRecords}
@@ -243,7 +246,6 @@ export const PayrollView: React.FC = () => {
         />
       )}
 
-      {/* ── Settlement / Clearance Creation Modal ───────────────────────────── */}
       {settlement.showSettlementModal && (
         <SettlementCreateModal
           employees={employees}
@@ -275,7 +277,6 @@ export const PayrollView: React.FC = () => {
         />
       )}
 
-      {/* ── Settlements Archive / History Modal ─────────────────────────────── */}
       {settlement.viewSettlementsHistoryModal && (
         <SettlementsHistoryModal
           settlements={settlements}

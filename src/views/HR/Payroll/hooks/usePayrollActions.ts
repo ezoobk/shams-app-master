@@ -90,18 +90,17 @@ export function usePayrollActions({
     });
   };
 
-  const handlePrintPayslips = (
+  const handlePrintPayslips = async (
     selectedMonth: string,
     startDate: string,
     endDate: string,
     targetItems: HRPayrollItem[],
     employees: HREmployee[],
-    analyzeMonthAttendance: (
-      yearMonthStr: string,
-      emp: HREmployee,
-      customStartDate?: string,
-      customEndDate?: string
-    ) => HRMonthAttendanceAnalysis,
+    fetchMonthAttendanceBatch: (
+      yearMonth: string,
+      periodStart?: string,
+      periodEnd?: string
+    ) => Promise<Record<string, HRMonthAttendanceAnalysis>>,
     getEmployeeTransactions: (empId: string) => HRTransaction[],
     existingFinalized: HRPayrollRecord | null
   ) => {
@@ -110,6 +109,12 @@ export function usePayrollActions({
       alert('لا توجد بيانات موظفين للطباعة');
       return;
     }
+
+    const batchMap = await fetchMonthAttendanceBatch(
+      selectedMonth,
+      startDate || undefined,
+      endDate || undefined
+    );
 
     const slips = targetItems.map((item) => {
       const fallbackEmp: HREmployee = {
@@ -127,14 +132,7 @@ export function usePayrollActions({
         isActive: true,
       };
       const emp = employees.find((e) => String(e.id) === String(item.employeeId)) || fallbackEmp;
-
-      const monthAttendance = analyzeMonthAttendance(
-        selectedMonth,
-        emp,
-        startDate || undefined,
-        endDate || undefined
-      );
-
+      const monthAttendance = batchMap[emp.id] || null;
       const empTransactions = getEmployeeTransactions(item.employeeId);
 
       return {

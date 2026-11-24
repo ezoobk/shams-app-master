@@ -7,9 +7,9 @@ import { useSettings } from '../../context/SettingsContext';
 import { usePrint } from '../../context/PrintContext';
 import { useCustomers } from '../../context/CustomersContext';
 import { useShippingOrders } from '../../context/ShippingOrdersContext';
-import { formatCurrency, numberToArabicWords } from '../../utils/formatters';
+import { formatCurrency } from '../../utils/formatters';
 import { FileText, Save, X, Trash2, Plus, Printer, Check, FileEdit, Copy, Package, Factory, SlidersHorizontal, Loader2, AlertCircle, ChevronUp, ChevronDown, FileSignature, Stamp, UserPlus, Phone, User } from 'lucide-react';
-import { bulkUpsert } from '../../api/client';
+import { bulkUpsert, apiCalculateInvoice } from '../../api/client';
 import { useDatabaseObject } from '../../hooks/useDatabaseObject';
 import { ClausesTransferModal } from './ClausesTransferModal';
 import { InvoiceItemPickerModal } from './InvoiceItemPickerModal';
@@ -206,6 +206,8 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
     const [itemPickerType, setItemPickerType] = useState<'materials' | 'estimatesOrProducts' | null>(null);
     const [isSaving, setIsSaving] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
+    const [serverTafqeet, setServerTafqeet] = useState<string>('');
+    const [isCalculatingTotals, setIsCalculatingTotals] = useState<boolean>(false);
 
     // إدارة اختيار وإنشاء الزبائن
     const [customerDropdownOpen, setCustomerDropdownOpen] = useState(false);
@@ -340,10 +342,56 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
     }, [users]);
 
     useEffect(() => {
-      const subtotal = inv.items.reduce((sum, item) => sum + (Number(item.sellPrice) * Number(item.requestedQty || 1)), 0);
-      const net = subtotal - Number(inv.discount || 0);
-      setInv(prev => ({ ...prev, total: subtotal, netTotal: net }));
-    }, [inv.items, inv.discount]);
+      const controller = new AbortController();
+      const timer = setTimeout(() => {
+        setIsCalculatingTotals(true);
+        const mappedItems = (inv.items || []).map((item: { sellPrice?: number | string; requestedQty?: number | string; desc?: string; serialNumber?: string }) => ({
+          sellPrice: Number(item.sellPrice) || 0,
+          requestedQty: Number(item.requestedQty) || 1,
+          desc: item.desc,
+          serialNumber: item.serialNumber,
+        }));
+        const dType: 'percent' | 'fixed' = inv.discountType === 'percent' ? 'percent' : 'fixed';
+        const dVal = Math.max(0, Number(dType === 'percent' ? (inv.discountValue ?? inv.discount) : inv.discount) || 0);
+
+        apiCalculateInvoice(
+          {
+            items: mappedItems,
+            discountType: dType,
+            discountValue: dVal,
+          },
+          controller.signal
+        )
+          .then(res => {
+            if (!controller.signal.aborted && res.success && res.data) {
+              setServerTafqeet(res.data.tafqeet);
+              setInv(prev => {
+                if (
+                  prev.total === res.data!.subtotal &&
+                  prev.netTotal === res.data!.netTotal
+                ) {
+                  return prev;
+                }
+                return {
+                  ...prev,
+                  total: res.data!.subtotal,
+                  netTotal: res.data!.netTotal,
+                };
+              });
+            }
+          })
+          .finally(() => {
+            if (!controller.signal.aborted) {
+              setIsCalculatingTotals(false);
+            }
+          });
+      }, 180);
+
+      return () => {
+        clearTimeout(timer);
+        controller.abort();
+      };
+    }, [inv.items, inv.discount, inv.discountType, inv.discountValue]);
 
     const handleItemChange = (index, field, value) => {
       const newItems = [...inv.items];
@@ -525,7 +573,31 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
       setSaveError(null);
 
       try {
-        const finalInvoiceData = { ...inv };
+        const mappedItems = (inv.items || []).map((item: { sellPrice?: number | string; requestedQty?: number | string; desc?: string; serialNumber?: string }) => ({
+          sellPrice: Number(item.sellPrice) || 0,
+          requestedQty: Number(item.requestedQty) || 1,
+          desc: item.desc,
+          serialNumber: item.serialNumber,
+        }));
+        const dType: 'percent' | 'fixed' = inv.discountType === 'percent' ? 'percent' : 'fixed';
+        const dVal = Math.max(0, Number(dType === 'percent' ? (inv.discountValue ?? inv.discount) : inv.discount) || 0);
+
+        // حسم التحقق وإعادة الاحتساب عبر الخادم قبل الحفظ النهائي
+        const calcRes = await apiCalculateInvoice({
+          items: mappedItems,
+          discountType: dType,
+          discountValue: dVal,
+        });
+        if (!calcRes.success || !calcRes.data) {
+          throw new Error(calcRes.error || 'تعذر التحقق من إجمالي الفاتورة عبر الخادم قبل الحفظ.');
+        }
+
+        const finalInvoiceData = {
+          ...inv,
+          total: calcRes.data.subtotal,
+          discount: calcRes.data.discount,
+          netTotal: calcRes.data.netTotal,
+        };
 
         // في حال كانت فاتورة جديدة أو حفظ كجديد، نطلب الرقم الإشاري ذرياً من الخادم
         if (asNewBranch || inv.isDraft || !finalInvoiceData.id) {
@@ -1275,10 +1347,13 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
               </div>
             </div>
             <div>
-              <div className="text-slate-400 text-xs sm:text-sm mb-0.5">الصافي بعد التخفيض</div>
+              <div className="text-slate-400 text-xs sm:text-sm mb-0.5 flex items-center gap-1.5">
+                <span>الصافي بعد التخفيض</span>
+                {isCalculatingTotals && <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-400" />}
+              </div>
               <div className="text-xl sm:text-2xl font-bold text-green-400 dir-ltr">{formatCurrency(inv.netTotal)}</div>
-              <div className="text-xs text-slate-300 mt-1 max-w-sm truncate" title={numberToArabicWords(inv.netTotal)}>
-                {numberToArabicWords(inv.netTotal)}
+              <div className="text-xs text-slate-300 mt-1 max-w-sm truncate" title={serverTafqeet}>
+                {serverTafqeet || (isCalculatingTotals ? 'جاري الاحتساب عبر الخادم...' : '')}
               </div>
             </div>
           </div>

@@ -6,7 +6,6 @@ import type {
   HREmployee,
   HRAttendanceLog,
   HRShift,
-  HRDayAttendanceAnalysis,
   HRMonthAttendanceAnalysis,
 } from '../../../../types';
 import type { ViewingSlot } from '../types';
@@ -16,7 +15,6 @@ export interface UseDayAttendanceEditorProps {
   shifts: HRShift[];
   attendanceLogs: HRAttendanceLog[];
   setAttendanceLogs: (logs: HRAttendanceLog[]) => Promise<unknown>;
-  analyzeDayAttendance: (date: string, employee: HREmployee) => HRDayAttendanceAnalysis;
   getEmployeeShift: (employee: HREmployee) => HRShift;
   getEmployeeShifts: (employee: HREmployee) => HRShift[];
   employeeTimecardData: HRMonthAttendanceAnalysis | null;
@@ -28,7 +26,6 @@ export function useDayAttendanceEditor({
   shifts,
   attendanceLogs,
   setAttendanceLogs,
-  analyzeDayAttendance,
   getEmployeeShift,
   getEmployeeShifts,
   employeeTimecardData,
@@ -57,9 +54,9 @@ export function useDayAttendanceEditor({
   });
 
   const editingDayAnalysis = useMemo(() => {
-    if (!selectedEmployee || !editingDayDate) return null;
-    return analyzeDayAttendance(editingDayDate, selectedEmployee);
-  }, [selectedEmployee, editingDayDate, attendanceLogs, analyzeDayAttendance]);
+    if (!selectedEmployee || !editingDayDate || !employeeTimecardData) return null;
+    return employeeTimecardData.dailyDetails.find((d) => d.date === editingDayDate) || null;
+  }, [selectedEmployee, editingDayDate, employeeTimecardData]);
 
   const editingDayLogs = useMemo(() => {
     if (!selectedEmployee || !editingDayDate) return [];

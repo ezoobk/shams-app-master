@@ -121,6 +121,9 @@ export function useDatabaseObject<T>(
         }));
         return res;
       }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('shams-db-committed', { detail: keyName }));
+      }
       return { success: true };
     } catch (err: any) {
       setData(currentData);

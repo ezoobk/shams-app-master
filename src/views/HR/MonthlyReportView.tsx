@@ -1,4 +1,5 @@
 import React from 'react';
+import { RefreshCw } from 'lucide-react';
 import { useHR } from '../../context/HRContext';
 import { useAuth } from '../../context/AuthContext';
 import { usePrint } from '../../context/PrintContext';
@@ -18,8 +19,9 @@ export const MonthlyReportView: React.FC = () => {
     shifts,
     attendanceLogs,
     setAttendanceLogs,
-    analyzeMonthAttendance,
-    analyzeDayAttendance,
+    hrRevision,
+    fetchMonthAttendanceBatch,
+    fetchMonthAttendanceForEmployee,
     getEmployeeShift,
     getEmployeeShifts,
   } = useHR();
@@ -32,7 +34,9 @@ export const MonthlyReportView: React.FC = () => {
   const data = useMonthlyReportData({
     employees,
     attendanceLogs,
-    analyzeMonthAttendance,
+    hrRevision,
+    fetchMonthAttendanceBatch,
+    fetchMonthAttendanceForEmployee,
   });
 
   const editor = useDayAttendanceEditor({
@@ -40,7 +44,6 @@ export const MonthlyReportView: React.FC = () => {
     shifts,
     attendanceLogs,
     setAttendanceLogs,
-    analyzeDayAttendance,
     getEmployeeShift,
     getEmployeeShifts,
     employeeTimecardData: data.employeeTimecardData,
@@ -51,7 +54,6 @@ export const MonthlyReportView: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Header with Title, Month Selector & Tab Switcher */}
       <MonthlyReportHeader
         selectedMonth={data.selectedMonth}
         setSelectedMonth={data.setSelectedMonth}
@@ -59,21 +61,33 @@ export const MonthlyReportView: React.FC = () => {
         setActiveSubTab={data.setActiveSubTab}
       />
 
-      {/* SubTab 1: Comprehensive Monthly Matrix */}
       {data.activeSubTab === 'matrix' && (
-        <MonthlyMatrixTable
-          searchQuery={data.searchQuery}
-          setSearchQuery={data.setSearchQuery}
-          filteredMatrix={data.filteredMatrix}
-          onExportExcel={() => actions.exportMatrixExcel(data.filteredMatrix, data.selectedMonth)}
-          onSelectEmployee={(empId) => {
-            data.setSelectedEmpId(empId);
-            data.setActiveSubTab('timecard');
-          }}
-        />
+        data.isLoadingMatrix && data.filteredMatrix.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-slate-200 p-10 flex items-center justify-center gap-3 text-slate-600 font-bold text-sm">
+            <RefreshCw className="w-5 h-5 text-blue-600 animate-spin" />
+            <span>جاري تحليل حضور الموظفين للشهر عبر الخادم...</span>
+          </div>
+        ) : (
+          <MonthlyMatrixTable
+            searchQuery={data.searchQuery}
+            setSearchQuery={data.setSearchQuery}
+            filteredMatrix={data.filteredMatrix}
+            onExportExcel={() => actions.exportMatrixExcel(data.filteredMatrix, data.selectedMonth)}
+            onSelectEmployee={(empId) => {
+              data.setSelectedEmpId(empId);
+              data.setActiveSubTab('timecard');
+            }}
+          />
+        )
       )}
 
-      {/* SubTab 2: Individual Employee Timecard */}
+      {data.activeSubTab === 'timecard' && data.isLoadingTimecard && !data.employeeTimecardData && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-10 flex items-center justify-center gap-3 text-slate-600 font-bold text-sm">
+          <RefreshCw className="w-5 h-5 text-blue-600 animate-spin" />
+          <span>جاري تحميل بطاقة الحضور الشهرية...</span>
+        </div>
+      )}
+
       {data.activeSubTab === 'timecard' && data.selectedEmployee && data.employeeTimecardData && (
         <EmployeeTimecardView
           employees={employees}
@@ -108,7 +122,6 @@ export const MonthlyReportView: React.FC = () => {
         />
       )}
 
-      {/* Day Punch & Attendance Editor Modal */}
       <DayAttendanceEditorModal
         editingDayDate={editor.editingDayDate}
         onClose={() => {
