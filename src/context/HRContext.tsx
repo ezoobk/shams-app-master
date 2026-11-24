@@ -17,23 +17,12 @@ import type {
   HREndOfServiceSettlement,
   HROvertimeRecord,
   HRDetectedOvertimePeriod,
+  HRSyncStats,
 } from '../types';
 import { zkSyncAttendance, zkGetStats, type ApiResult } from '../api/client';
 import type { CalculateSettlementRequest, ServerSettlementResult } from '../api/servicesApi';
 
-export type { HRSettings } from '../types';
-
-export interface HRSyncStats {
-  lastSyncAt?: string;
-  insertedLogsCount?: number;
-  usersCount?: number;
-  path?: string;
-  connectionMode?: string;
-  ip?: string;
-  serialNumber?: string;
-  lastError?: string;
-  lastErrorAt?: string;
-}
+export type { HRSettings, HRSyncStats } from '../types';
 
 const DEFAULT_HR_SETTINGS: HRSettings = {
   zkConnectionMode: 'direct',
@@ -224,7 +213,7 @@ export const HRProvider: React.FC<{ children: React.ReactNode }> = ({ children }
 
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('shams-db-change', { detail: 'hr_attendance_logs' }));
-          if (res.upsertedUsersCount > 0 || res.purgedUsersCount > 0 || res.deactivatedUsersCount > 0 || isEmployeesSync) {
+          if ((res.upsertedUsersCount ?? 0) > 0 || (res.purgedUsersCount ?? 0) > 0 || (res.deactivatedUsersCount ?? 0) > 0 || isEmployeesSync) {
             window.dispatchEvent(new CustomEvent('shams-db-change', { detail: 'hr_employees' }));
             window.dispatchEvent(new CustomEvent('shams-db-change', { detail: 'hr_shifts' }));
           }
@@ -312,31 +301,18 @@ export const HRProvider: React.FC<{ children: React.ReactNode }> = ({ children }
   return (
     <HRContext.Provider
       value={{
-        employees,
-        setEmployees,
-        shifts,
-        setShifts,
-        attendanceLogs,
-        setAttendanceLogs,
-        transactions,
-        setTransactions,
-        leaves,
-        setLeaves,
-        payrollRecords,
-        setPayrollRecords,
-        settlements,
-        setSettlements,
-        overtimeRecords,
-        setOvertimeRecords,
-        hrSettings,
-        setHrSettings,
-        isSyncing,
-        syncStats,
-        triggerSync,
-        getEmployeeShift,
-        getEmployeeShifts,
-        ...calculations,
-        ...mutators,
+        employees, setEmployees,
+        shifts, setShifts,
+        attendanceLogs, setAttendanceLogs,
+        transactions, setTransactions,
+        leaves, setLeaves,
+        payrollRecords, setPayrollRecords,
+        settlements, setSettlements,
+        overtimeRecords, setOvertimeRecords,
+        hrSettings, setHrSettings,
+        isSyncing, syncStats, triggerSync,
+        getEmployeeShift, getEmployeeShifts,
+        ...calculations, ...mutators,
       }}
     >
       {children}

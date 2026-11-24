@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Plus, Trash2, ArrowRight, ArrowLeft, Check, Edit2, MoveUp, MoveDown, Search, FileText, CheckCircle2, ListPlus } from 'lucide-react';
+import { X, Plus, Trash2, ArrowRight, ArrowLeft, Check, Edit2, MoveUp, MoveDown, Search, ListPlus } from 'lucide-react';
 
 interface ClausesTransferModalProps {
   isOpen: boolean;

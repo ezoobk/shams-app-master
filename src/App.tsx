@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useAuth } from './context/AuthContext';
 import { useSettings } from './context/SettingsContext';
@@ -22,13 +22,13 @@ export default function App() {
   const [activeTab, setActiveTab] = useLocalStorage('shams_activeTab', 'dashboard');
   const [hrRefreshKey, setHrRefreshKey] = useState(0);
   const [tabStates, setTabStates] = useState<Record<string, string>>({});
-  const viewState = (tabStates as any)[activeTab] || 'list';
-  const setViewState = (state: any, targetTab?: any) =>
+  const viewState = tabStates[activeTab] || 'list';
+  const setViewState = (state: string, targetTab?: string) =>
     setTabStates((prev) => ({ ...prev, [targetTab || activeTab]: state }));
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [selectedWorkId, setSelectedWorkId] = useState<any>(null);
-  const [editingInvoice, setEditingInvoice] = useState<any>(null);
+  const [selectedWorkId, setSelectedWorkId] = useState<string | null>(null);
+  const [editingInvoice, setEditingInvoice] = useState<import('./types').Invoice | null>(null);
   const [purchasesSupplierFilter, setPurchasesSupplierFilter] = useState('');
 
   // Sub-tabs

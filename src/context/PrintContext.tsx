@@ -1,14 +1,16 @@
 import React, { createContext, useContext, useState } from 'react';
 
+import type { PrintData } from '../types';
+
 interface PrintContextType {
-  printData: any;
-  setPrintData: React.Dispatch<React.SetStateAction<any>>;
+  printData: PrintData | null;
+  setPrintData: React.Dispatch<React.SetStateAction<PrintData | null>>;
 }
 
 const PrintContext = createContext<PrintContextType | undefined>(undefined);
 
 export const PrintProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [printData, setPrintData] = useState<any>(null);
+  const [printData, setPrintData] = useState<PrintData | null>(null);
 
   return (
     <PrintContext.Provider value={{ printData, setPrintData }}>

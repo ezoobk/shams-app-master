@@ -5,6 +5,7 @@ import { useAuditLog, logAudit } from '../context/AuditLogContext';
 import { useSettings } from '../context/SettingsContext';
 import { useDatabaseObject } from './useDatabaseObject';
 import { renderAndExportPDF } from '../utils/pdfExporter';
+import type { PrintData, PrintPayload } from '../types';
 
 export interface PrintStatsRecord {
   count: number;
@@ -44,7 +45,7 @@ export function usePrintManager(props?: UsePrintManagerProps) {
   useEffect(() => {
     if (printData && printData.type) {
       const type = printData.type;
-      const data = printData.data;
+      const data: PrintPayload = (typeof printData.data === 'object' && printData.data !== null ? printData.data : {}) as PrintPayload;
       let entityType = 'مستند';
       let entityId = '';
       let title = 'طباعة مستند';
@@ -52,34 +53,34 @@ export function usePrintManager(props?: UsePrintManagerProps) {
 
       if (type === 'INVOICE') {
         entityType = 'فواتير المبيعات';
-        entityId = data?.id || '';
-        title = `طباعة فاتورة: ${data?.id || ''}`;
-        details = `العميل: ${data?.customerName || '--'} | الإجمالي: ${data?.totalAmount || '--'} د.ل`;
+        entityId = String(data.id || '');
+        title = `طباعة فاتورة: ${data.id || ''}`;
+        details = `العميل: ${data.customerName || '--'} | الإجمالي: ${data.totalAmount || '--'} د.ل`;
       } else if (type === 'WORK_ORDER') {
         entityType = 'أوامر التصنيع';
-        entityId = data?.id || '';
-        title = `طباعة أمر تصنيع: ${data?.id || ''}`;
-        details = `عدد البنود: ${data?.items?.length || 0} ${printData.excludeAttachments ? '(بدون صور)' : '(مع الصور)'}`;
+        entityId = String(data.id || '');
+        title = `طباعة أمر تصنيع: ${data.id || ''}`;
+        details = `عدد البنود: ${data.items?.length || 0} ${printData.excludeAttachments ? '(بدون صور)' : '(مع الصور)'}`;
       } else if (type === 'SHIPPING_ORDER') {
         entityType = 'أوامر النقل';
-        entityId = data?.id || '';
-        title = `طباعة أمر نقل: ${data?.id || ''}`;
-        details = `السائق: ${data?.driverName || '--'} | الوجهة: ${data?.destination || '--'}`;
+        entityId = String(data.id || '');
+        title = `طباعة أمر نقل: ${data.id || ''}`;
+        details = `السائق: ${data.driverName || '--'} | الوجهة: ${data.destination || '--'}`;
       } else if (type === 'LETTER') {
         entityType = 'المراسلات';
-        entityId = data?.id || '';
-        title = `طباعة رسالة: ${data?.id || ''}`;
-        details = `الموضوع: ${data?.subject || '--'} | الجهة: ${data?.to || '--'}`;
+        entityId = String(data.id || '');
+        title = `طباعة رسالة: ${data.id || ''}`;
+        details = `الموضوع: ${data.subject || '--'} | الجهة: ${data.to || '--'}`;
       } else if (type === 'ESTIMATE') {
         entityType = 'التقديرات';
-        entityId = String(data?.id || '');
-        title = `طباعة عرض سعر: ${data?.desc || data?.id || ''}`;
-        details = `سعر البيع: ${data?.sellPrice || '--'} د.ل`;
+        entityId = String(data.id || '');
+        title = `طباعة عرض سعر: ${data.desc || data.id || ''}`;
+        details = `سعر البيع: ${data.sellPrice || '--'} د.ل`;
       } else if (type === 'PURCHASE_INVOICE') {
         entityType = 'المشتريات';
-        entityId = data?.invoiceNumber || data?.id || '';
-        title = `طباعة فاتورة مشتريات: ${data?.invoiceNumber || ''}`;
-        details = `المورد: ${data?.supplierName || '--'} | القيمة: ${data?.totalAmount || '--'} د.ل`;
+        entityId = String(data.invoiceNumber || data.id || '');
+        title = `طباعة فاتورة مشتريات: ${data.invoiceNumber || ''}`;
+        details = `المورد: ${data.supplierName || '--'} | القيمة: ${data.totalAmount || '--'} د.ل`;
       }
 
       logAudit({
@@ -90,7 +91,7 @@ export function usePrintManager(props?: UsePrintManagerProps) {
         details,
       });
 
-      const docId = entityId || data?.id;
+      const docId = String(entityId || data.id || '');
       if (docId) {
         setPrintStats((prev) => {
           const pastCount = (logs || []).filter((l) => l.actionType === 'print' && l.entityId === String(docId)).length;
@@ -121,11 +122,12 @@ export function usePrintManager(props?: UsePrintManagerProps) {
   useEffect(() => {
     if (printData && printData.silentExport) {
       const exclude: string[] = [];
+      const dataObj = (typeof printData.data === 'object' && printData.data !== null ? printData.data : {}) as PrintPayload;
       if (printData.type === 'INVOICE') {
-        (printData.data?.items || []).forEach((item: any, idx: number) => {
+        (dataObj.items || []).forEach((item, idx: number) => {
           exclude.push(`spec-${idx}`);
           if (item.attachments) {
-            item.attachments.forEach((_: any, attIdx: number) => {
+            item.attachments.forEach((_, attIdx: number) => {
               exclude.push(`att-${item.id}-${attIdx}`);
             });
           }
@@ -142,17 +144,18 @@ export function usePrintManager(props?: UsePrintManagerProps) {
     } else {
       if (printData && printData.excludeAttachments) {
         const exclude: string[] = [];
-        if (printData.type === 'WORK_ORDER' && printData.data?.items) {
-          printData.data.items.forEach((item: any) => {
+        const dataObj = (typeof printData.data === 'object' && printData.data !== null ? printData.data : {}) as PrintPayload;
+        if (printData.type === 'WORK_ORDER' && dataObj.items) {
+          dataObj.items.forEach((item) => {
             if (item.attachments) {
-              item.attachments.forEach((_: any, attIdx: number) => {
+              item.attachments.forEach((_, attIdx: number) => {
                 exclude.push(`wo-att-${item.serialNumber}-${attIdx}`);
               });
             }
           });
         }
-        if (printData.data?.attachments) {
-          printData.data.attachments.forEach((_: any, attIdx: number) => {
+        if (dataObj.attachments) {
+          dataObj.attachments.forEach((_, attIdx: number) => {
             exclude.push(`shp-att-${attIdx}`);
             exclude.push(`est-att-${attIdx}`);
             exclude.push(`purch-att-${attIdx}`);
@@ -166,10 +169,10 @@ export function usePrintManager(props?: UsePrintManagerProps) {
     }
   }, [printData]);
 
-  const getCleanDocFileName = (pData: any, forShare: boolean = false): string => {
+  const getCleanDocFileName = (pData: PrintData | null, forShare: boolean = false): string => {
     if (!pData) return 'Document.pdf';
-    const data = pData.data;
-    let raw = data?.id;
+    const data = (typeof pData.data === 'object' && pData.data !== null ? pData.data : {}) as PrintPayload;
+    let raw: string | number | undefined = data.id;
 
     if (!raw) {
       if (pData.type === 'WORK_ORDER' && data?.items?.[0]) {
@@ -227,7 +230,8 @@ export function usePrintManager(props?: UsePrintManagerProps) {
 
     try {
       setIsExportingPDF(true);
-      const docDesc = printData.data?.subject || printData.data?.customerName || printData.data?.id || '';
+      const dataObj = (printData?.data && typeof printData.data === 'object' ? printData.data : {}) as PrintPayload;
+      const docDesc = String(dataObj.subject || dataObj.customerName || dataObj.id || '');
 
       await renderAndExportPDF({
         fileName,
@@ -239,9 +243,10 @@ export function usePrintManager(props?: UsePrintManagerProps) {
         shareText: docDesc ? `مستند: ${docDesc}` : `مستند رقم ${fileName}`,
         onSuccess: () => setPrintData(null),
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('PDF export error:', err);
-      alert(`حدث خطأ أثناء تصدير PDF: ${err?.message || err}`);
+      const msg = err instanceof Error ? err.message : String(err);
+      alert(`حدث خطأ أثناء تصدير PDF: ${msg}`);
     } finally {
       setIsExportingPDF(false);
     }
@@ -249,7 +254,8 @@ export function usePrintManager(props?: UsePrintManagerProps) {
 
   const handlePrintDirect = () => {
     const originalTitle = document.title;
-    if (printData?.data && printData.data.id) document.title = printData.data.id;
+    const dataObj = (printData?.data && typeof printData.data === 'object' ? printData.data : {}) as PrintPayload;
+    if (dataObj.id) document.title = String(dataObj.id);
     window.print();
     setTimeout(() => {
       document.title = originalTitle;

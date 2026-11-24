@@ -1,32 +1,93 @@
-import React, { useState, useEffect, useRef } from 'react'; 
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useEstimates } from '../../context/EstimatesContext';
 import { useSettings } from '../../context/SettingsContext';
-import { usePrint } from '../../context/PrintContext';
 import { useMaterials } from '../../context/MaterialsContext';
-import { useCustomers } from '../../context/CustomersContext';
 import { useWorkOrders } from '../../context/WorkOrdersContext';
-import { Calculator, Plus, Trash2, Edit, Save, FileText, Check, Printer, X, Eye, EyeOff, LayoutDashboard, Database, Tags, ArrowUp, ArrowDown, Factory, List, ChevronUp, ChevronDown, Search, Loader2 } from 'lucide-react';
+import { Plus, Trash2, Save, Check, X, Eye, EyeOff, ArrowUp, ArrowDown, Factory, List, ChevronUp, ChevronDown, Search, Loader2 } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatters';
-import { CustomerSelect } from '../../components/ui/CustomerSelect';
 import { AttachmentsGalleryModal } from '../../components/ui/AttachmentsGalleryModal';
 import { logAudit } from '../../context/AuditLogContext';
 import { getEstimateAttachments, apiCalculateEstimatePricing } from '../../api/client';
+import type {
+  AttachmentItem,
+  Estimate,
+  EstimateMaterial,
+  EstimateSpecsDraft,
+  MasterMaterial,
+  WorksOf,
+  WorkOrderItem,
+  WorkOrderSectionStatus,
+} from '../../types';
+
+interface MissingStructureSection {
+  id: string;
+  name: string;
+  action: 'delete' | 'keep' | 'restore';
+}
+
+interface MissingStructureItem {
+  worksOfId: string;
+  name: string;
+  sectionName?: string;
+  action: 'delete' | 'keep' | 'restore';
+}
+
+interface PendingStructureState {
+  asNew: boolean;
+  missingSections: MissingStructureSection[];
+  missingItems: MissingStructureItem[];
+  originalMaterials: EstimateMaterial[];
+}
+
+interface PriceChangeEntry {
+  matId?: number | string;
+  idx: number;
+  masterId?: number | string | null;
+  name: string;
+  oldPrice: number;
+  newPrice: number;
+  modifiedPrice: number;
+  action: string;
+}
+
+interface PendingSaveState {
+  asNew: boolean;
+  changedMaterials: PriceChangeEntry[];
+  finalMats: EstimateMaterial[];
+  newSections: WorksOf[];
+  itemsToNotSave: Array<{ worksOfId: string; name: string }>;
+}
+
+interface PendingPriceUpdateState {
+  changedMaterials: PriceChangeEntry[];
+}
+
+interface MaterialModalState {
+  matId: number | string;
+  worksOfId: string;
+}
+
+interface PriceModalState {
+  matId: number | string;
+  price: number | string;
+}
+
+type SectionViewItem = WorksOf & { isDeleted?: boolean };
 
 export const CostCalculatorView = ({ setViewState }: { setViewState: (state: string) => void }) => {
     const { hasPermission } = useAuth();
-  const { estimates, setEstimates, estimateCategories, setEstimateCategories, cart, setCart, editingEstimate, setEditingEstimate, editingContext, setEditingContext, calculatorDraftRef } = useEstimates();
-    const { appSettings, setAppSettings, idCountersRef, generateId } = useSettings();
-    const { printData, setPrintData } = usePrint();
+    const { estimates, setEstimates, estimateCategories, editingEstimate, setEditingEstimate, editingContext, setEditingContext, calculatorDraftRef } = useEstimates();
+    const { generateId } = useSettings();
     const { masterMaterials, setMasterMaterials, worksOf, setWorksOf, masterItems, setMasterItems } = useMaterials();
-    const { customers, setCustomers } = useCustomers();
     const { workOrders, setWorkOrders } = useWorkOrders();
     const [isGalleryOpen, setIsGalleryOpen] = useState(false);
     const [galleryIndex, setGalleryIndex] = useState(0);
-    const isSameEstimate = calculatorDraftRef.current && calculatorDraftRef.current.estimateId === (editingEstimate ? editingEstimate.id : null);
-    const normalizeText = (text) => (text || '').trim().replace(/\s+/g, ' ').toLowerCase();
+    const initialDraft = calculatorDraftRef.current;
+    const isSameEstimate = Boolean(initialDraft && initialDraft.estimateId === (editingEstimate ? editingEstimate.id ?? null : null));
+    const normalizeText = (text?: string | number | null) => String(text ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 
-    const getNormalizedSectionMats = (mats: any[], secId: string) => {
+    const getNormalizedSectionMats = (mats: EstimateMaterial[], secId: string) => {
       return (mats || [])
         .filter(m => (String(m.worksOf || '') === String(secId) || (!m.worksOf && String(secId) === 'other')) && m.isVisible !== false)
         .map(m => ({
@@ -39,7 +100,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
         .sort((a, b) => a.name.localeCompare(b.name));
     };
 
-    const didSectionMaterialsChange = (oldMats: any[], newMats: any[], secId: string) => {
+    const didSectionMaterialsChange = (oldMats: EstimateMaterial[], newMats: EstimateMaterial[], secId: string) => {
       const oldNorm = getNormalizedSectionMats(oldMats, secId);
       const newNorm = getNormalizedSectionMats(newMats, secId);
       if (oldNorm.length !== newNorm.length) return true;
@@ -54,7 +115,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
       return false;
     };
 
-    const findMasterMaterial = (mat: any) => {
+    const findMasterMaterial = (mat: EstimateMaterial) => {
       if (!mat) return null;
       if (mat.masterId != null) {
         const cleanMasterId = String(mat.masterId).replace(/\.0$/, '').trim();
@@ -73,18 +134,29 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
       return null;
     };
 
-    const [specs, setSpecs] = useState(() => {
-      if (isSameEstimate) return calculatorDraftRef.current.specs;
-      if (editingEstimate) return { desc: editingEstimate.desc, chassis: editingEstimate.chassis, length: editingEstimate.length, width: editingEstimate.width, height: editingEstimate.height, notes: editingEstimate.notes || '', categoryId: editingEstimate.categoryId || '' };
+    const [specs, setSpecs] = useState<EstimateSpecsDraft>(() => {
+      if (initialDraft && isSameEstimate) return initialDraft.specs;
+      if (editingEstimate) {
+        return {
+          desc: editingEstimate.desc || '',
+          chassis: editingEstimate.chassis || '',
+          length: editingEstimate.length ?? '',
+          width: editingEstimate.width ?? '',
+          height: editingEstimate.height ?? '',
+          notes: editingEstimate.notes || '',
+          categoryId: editingEstimate.categoryId || ''
+        };
+      }
       return { desc: '', chassis: '', length: '', width: '', height: '', notes: '', categoryId: '' };
     });
 
-    const [materials, setMaterials] = useState(() => {
-      let resultMaterials = [];
-      if (isSameEstimate) {
-        resultMaterials = [...calculatorDraftRef.current.materials];
+    const [materials, setMaterials] = useState<EstimateMaterial[]>(() => {
+      let resultMaterials: EstimateMaterial[] = [];
+      if (initialDraft && isSameEstimate) {
+        resultMaterials = [...initialDraft.materials];
       } else if (editingEstimate) {
-        let loadedMaterials = (editingEstimate.materials || []).map(m => ({ ...m, isVisible: m.isVisible !== false }));
+        const rawMats = (editingEstimate.materials || []) as EstimateMaterial[];
+        const loadedMaterials: EstimateMaterial[] = rawMats.map(m => ({ ...m, isVisible: m.isVisible !== false }));
         masterItems.forEach((mItem) => {
           const exists = loadedMaterials.some(m => m.worksOf === mItem.worksOfId && normalizeText(m.itemName) === normalizeText(mItem.name));
           if (!exists) {
@@ -95,7 +167,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
         });
         resultMaterials = loadedMaterials;
       } else {
-        const initialMaterials = masterItems.map((item, idx) => ({
+        const initialMaterials: EstimateMaterial[] = masterItems.map((item, idx) => ({
           id: Date.now() + idx, itemName: item.name, name: '', qty: 0, unit: '', worksOf: item.worksOfId, price: 0, masterId: null, isVisible: true
         }));
         resultMaterials = initialMaterials.length > 0 ? initialMaterials : [{ id: Date.now(), itemName: '', name: '', qty: 1, unit: 'قطعة', worksOf: worksOf[0]?.id || '', price: 0, masterId: null, isVisible: true }];
@@ -120,14 +192,14 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
       return resultMaterials;
     });
 
-    const [sellPrice, setSellPrice] = useState(() => {
-      if (isSameEstimate) return calculatorDraftRef.current.sellPrice;
-      if (editingEstimate) return editingEstimate.sellPrice;
+    const [sellPrice, setSellPrice] = useState<number | string>(() => {
+      if (initialDraft && isSameEstimate) return initialDraft.sellPrice;
+      if (editingEstimate && editingEstimate.sellPrice !== undefined) return editingEstimate.sellPrice;
       return '';
     });
 
-    const [profitPercentage, setProfitPercentage] = useState(() => {
-      if (isSameEstimate) return calculatorDraftRef.current.profitPercentage;
+    const [profitPercentage, setProfitPercentage] = useState<number | string>(() => {
+      if (initialDraft && isSameEstimate) return initialDraft.profitPercentage;
       if (editingEstimate && editingEstimate.profitPercentage !== undefined) {
         return editingEstimate.profitPercentage;
       }
@@ -148,14 +220,14 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
         : 'profitPercentage'
     );
 
-    const [attachments, setAttachments] = useState(() => {
-      if (isSameEstimate) return calculatorDraftRef.current.attachments;
-      if (editingEstimate) return editingEstimate.attachments || [];
+    const [attachments, setAttachments] = useState<AttachmentItem[]>(() => {
+      if (initialDraft && isSameEstimate) return initialDraft.attachments;
+      if (editingEstimate) return (editingEstimate.attachments || []) as AttachmentItem[];
       return [];
     });
 
     useEffect(() => {
-      if (editingEstimate && Array.isArray(attachments) && attachments.some((a: any) => a && a.hasData && !a.data)) {
+      if (editingEstimate && editingEstimate.id != null && Array.isArray(attachments) && attachments.some((a: AttachmentItem) => a && a.hasData && !a.data)) {
         getEstimateAttachments(editingEstimate.id).then(res => {
           if (res.success && res.data) {
             setAttachments(res.data);
@@ -165,19 +237,19 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
     }, [editingEstimate?.id]);
 
     const [initialStateStr] = useState(() => {
-      if (isSameEstimate && calculatorDraftRef.current?.initialStateStr) {
-        return calculatorDraftRef.current.initialStateStr;
+      if (initialDraft && isSameEstimate && initialDraft.initialStateStr) {
+        return initialDraft.initialStateStr;
       }
       return JSON.stringify({ specs, materials, sellPrice, profitPercentage, attachments });
     });
 
     // Convert array of IDs to an object of booleans for fast lookup
-    const initialExpanded = worksOf.reduce((acc, w) => ({ ...acc, [w.id]: true }), {});
-    const [expandedSections, setExpandedSections] = useState(initialExpanded);
-    const toggleSection = (id) => setExpandedSections(prev => ({ ...prev, [id]: !prev[id] }));
-    const [pendingSaveData, setPendingSaveData] = useState(null);
-    const [pendingPriceUpdate, setPendingPriceUpdate] = useState(null);
-    const [pendingStructureData, setPendingStructureData] = useState(null);
+    const initialExpanded = worksOf.reduce<Record<string, boolean>>((acc, w) => ({ ...acc, [w.id]: true }), {});
+    const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>(initialExpanded);
+    const toggleSection = (id: string) => setExpandedSections(prev => ({ ...prev, [id]: !prev[id] }));
+    const [pendingSaveData, setPendingSaveData] = useState<PendingSaveState | null>(null);
+    const [pendingPriceUpdate, setPendingPriceUpdate] = useState<PendingPriceUpdateState | null>(null);
+    const [pendingStructureData, setPendingStructureData] = useState<PendingStructureState | null>(null);
     const [showClosePrompt, setShowClosePrompt] = useState(false);
     
 
@@ -196,9 +268,9 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
       }
     };
 
-    const applyPriceUpdates = (resolvedChanges) => {
+    const applyPriceUpdates = (resolvedChanges: PriceChangeEntry[]) => {
       setMaterials(prev => {
-        let finalMaterials = [...prev];
+        const finalMaterials = [...prev];
         resolvedChanges.forEach(change => {
           const matIndex = finalMaterials.findIndex(m => m.id === change.matId);
           if (matIndex !== -1) {
@@ -214,31 +286,34 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
       setPendingPriceUpdate(null);
     };
 
-    const handleFileUpload = (e: any) => {
-      const files = Array.from(e.target.files) as File[];
+    const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+      const files = Array.from(e.target.files || []);
       files.forEach(file => {
         if (!file.type.startsWith('image/')) return;
         const reader = new FileReader();
-        reader.onload = (ev: any) => {
-          setAttachments(prev => [...prev, { name: file.name, type: file.type, data: ev.target.result }]);
+        reader.onload = (ev: ProgressEvent<FileReader>) => {
+          const data = typeof ev.target?.result === 'string' ? ev.target.result : '';
+          if (data) {
+            setAttachments(prev => [...prev, { name: file.name, type: file.type, data }]);
+          }
         };
         reader.readAsDataURL(file);
       });
     };
 
-    const removeAttachment = (index) => {
+    const removeAttachment = (index: number) => {
       setAttachments(prev => prev.filter((_, i) => i !== index));
     };
 
-    const [materialModal, setMaterialModal] = useState(null);
-    const [priceModal, setPriceModal] = useState(null);
+    const [materialModal, setMaterialModal] = useState<MaterialModalState | null>(null);
+    const [priceModal, setPriceModal] = useState<PriceModalState | null>(null);
     const [modalSearch, setModalSearch] = useState('');
     const [showNewMaterialForm, setShowNewMaterialForm] = useState(false);
     const [newMatForm, setNewMatForm] = useState({ name: '', shortName: '', defaultPrice: '', unit: 'قطعة' });
-    const inputRefs = useRef({});
+    const inputRefs = useRef<Record<string | number, HTMLElement | null>>({});
 
     useEffect(() => {
-      const handler = e => {
+      const handler = (e: KeyboardEvent) => {
         if (e.key === 'Escape') {
           if (pendingStructureData) setPendingStructureData(null);
           else if (pendingSaveData) setPendingSaveData(null);
@@ -256,7 +331,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
 
     useEffect(() => {
       calculatorDraftRef.current = {
-        estimateId: editingEstimate ? editingEstimate.id : null,
+        estimateId: editingEstimate && editingEstimate.id != null ? String(editingEstimate.id) : null,
         specs, materials, sellPrice, profitPercentage, attachments, initialStateStr
       };
     }, [specs, materials, sellPrice, profitPercentage, attachments, editingEstimate, initialStateStr]);
@@ -264,15 +339,15 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
     // Check for updated prices when an existing estimate is first opened
     useEffect(() => {
       if (editingEstimate && !isSameEstimate) {
-        let outdatedMaterials = [];
+        const outdatedMaterials: PriceChangeEntry[] = [];
         materials.forEach((mat, idx) => {
           if (!mat.name) return;
           const masterMat = findMasterMaterial(mat);
           if (masterMat && Number(masterMat.defaultPrice) !== Number(mat.price)) {
             outdatedMaterials.push({
               idx, matId: mat.id, masterId: masterMat.id, name: mat.name,
-              oldPrice: mat.price, newPrice: masterMat.defaultPrice,
-              action: 'accept', modifiedPrice: masterMat.defaultPrice
+              oldPrice: Number(mat.price) || 0, newPrice: Number(masterMat.defaultPrice) || 0,
+              action: 'accept', modifiedPrice: Number(masterMat.defaultPrice) || 0
             });
           }
         });
@@ -347,13 +422,13 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
     };
 
 
-    const addMaterial = (worksOfId?: any) => {
+    const addMaterial = (worksOfId?: string) => {
       const newId = Date.now();
       setMaterials(prev => [...prev, { id: newId, itemName: '', name: '', qty: 1, unit: 'قطعة', worksOf: worksOfId || worksOf[0]?.id || '', price: 0, masterId: null, isVisible: true }]);
       setTimeout(() => inputRefs.current[newId]?.focus(), 50);
     };
 
-    const removeMaterial = (id) => {
+    const removeMaterial = (id: number | string) => {
       const mat = materials.find(m => m.id === id);
       if (!mat) return;
       const isMasterItem = masterItems.some(i => i.worksOfId === mat.worksOf && normalizeText(i.name) === normalizeText(mat.itemName || ''));
@@ -364,7 +439,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
       }
     };
 
-    const clearSection = (sectionId, sectionName) => {
+    const clearSection = (sectionId: string, sectionName: string) => {
       if (window.confirm(`هل أنت متأكد من تفريغ جميع البنود في قسم "${sectionName}"؟\nسيعود القسم لحالته الافتراضية.`)) {
         setMaterials(prev => prev.map(m => {
           if (m.worksOf === sectionId) {
@@ -374,7 +449,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
         }));
       }
     };
-    const moveMaterial = (id, direction) => {
+    const moveMaterial = (id: number | string, direction: 'up' | 'down') => {
       const index = materials.findIndex(m => m.id === id);
       if (index === -1) return;
       const newMaterials = [...materials];
@@ -385,11 +460,13 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
       }
       setMaterials(newMaterials);
     };
-    const updateMaterial = (id, field, value) => setMaterials(materials.map(m => m.id === id ? { ...m, [field]: value } : m));
-    const toggleVisibility = (id) => setMaterials(materials.map(m => m.id === id ? { ...m, isVisible: !m.isVisible } : m));
+    const updateMaterial = (id: number | string, field: keyof EstimateMaterial, value: string | number | boolean) =>
+      setMaterials(materials.map(m => m.id === id ? { ...m, [field]: value } : m));
+    const toggleVisibility = (id: number | string) => setMaterials(materials.map(m => m.id === id ? { ...m, isVisible: !m.isVisible } : m));
 
     
-    const selectModalMaterial = (masterMat) => {
+    const selectModalMaterial = (masterMat: MasterMaterial | null) => {
+      if (!materialModal) return;
       const rowId = materialModal.matId;
       if (masterMat) {
         const updatedMaterials = materials.map(m => m.id === rowId ? { ...m, name: masterMat.shortName || masterMat.name, fullName: masterMat.name, price: masterMat.defaultPrice, unit: masterMat.unit || m.unit, masterId: masterMat.id } : m);
@@ -405,7 +482,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
           }
         }
       } else {
-        const newMat = { id: Date.now(), name: newMatForm.name, shortName: newMatForm.shortName || newMatForm.name, defaultPrice: Number(newMatForm.defaultPrice) || 0, unit: newMatForm.unit || 'قطعة', worksOfIds: [materialModal.worksOfId] };
+        const newMat: MasterMaterial = { id: Date.now(), name: newMatForm.name, shortName: newMatForm.shortName || newMatForm.name, defaultPrice: Number(newMatForm.defaultPrice) || 0, unit: newMatForm.unit || 'قطعة', worksOfIds: [materialModal.worksOfId] };
         
         const updatedMaterials = materials.map(m => m.id === rowId ? { ...m, name: newMatForm.name, fullName: newMatForm.name, price: Number(newMatForm.defaultPrice) || 0, unit: newMatForm.unit || 'قطعة', masterId: newMat.id } : m);
         if (calculatorDraftRef.current) calculatorDraftRef.current.materials = updatedMaterials;
@@ -438,7 +515,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
 
     const isSpecsValid = () => specs.desc?.trim() !== '' && specs.chassis?.trim() !== '' && Number(specs.length) > 0 && Number(specs.width) > 0 && Number(specs.height) > 0;
 
-    const checkDuplicateSpecs = (asNew) => {
+    const checkDuplicateSpecs = (asNew: boolean) => {
       const currentId = (asNew || !editingEstimate) ? null : editingEstimate.id;
       return estimates.some(est =>
         est.id !== currentId &&
@@ -451,7 +528,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
       );
     };
 
-    const checkPricesAndSave = (asNew, finalMats, newSections, itemsToNotSave) => {
+    const checkPricesAndSave = (asNew: boolean, finalMats: EstimateMaterial[], newSections: WorksOf[], itemsToNotSave: Array<{ worksOfId: string; name: string }>) => {
       executeSave(asNew, [], finalMats, newSections, itemsToNotSave);
     };
 
@@ -468,21 +545,22 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
         return (mat.itemName || '').trim() !== '' || (mat.name || '').trim() !== '';
       });
 
-      const missingSections = [];
-      const missingItems = [];
+      const missingSections: MissingStructureSection[] = [];
+      const missingItems: MissingStructureItem[] = [];
 
       cleanedMaterials.forEach(mat => {
-        if (!mat.worksOf) return;
-        if (!worksOf.some(w => w.id === mat.worksOf)) {
-           if (!missingSections.some(s => s.id === mat.worksOf)) {
-             missingSections.push({ id: mat.worksOf, name: 'قسم غير معروف (' + mat.worksOf.substring(0,4) + ')', action: 'delete' });
+        const matWorksOf = mat.worksOf;
+        if (!matWorksOf) return;
+        if (!worksOf.some(w => w.id === matWorksOf)) {
+           if (!missingSections.some(s => s.id === matWorksOf)) {
+             missingSections.push({ id: matWorksOf, name: 'قسم غير معروف (' + matWorksOf.substring(0,4) + ')', action: 'delete' });
            }
         } else {
            const iName = (mat.itemName || '').trim();
            if (iName !== '') {
-             if (!masterItems.some(i => i.worksOfId === mat.worksOf && normalizeText(i.name) === normalizeText(iName))) {
-                if (!missingItems.some(item => item.worksOfId === mat.worksOf && normalizeText(item.name) === normalizeText(iName))) {
-                  missingItems.push({ worksOfId: mat.worksOf, name: iName, sectionName: worksOf.find(w => w.id === mat.worksOf)?.name, action: 'delete' });
+             if (!masterItems.some(i => i.worksOfId === matWorksOf && normalizeText(i.name) === normalizeText(iName))) {
+                if (!missingItems.some(item => item.worksOfId === matWorksOf && normalizeText(item.name) === normalizeText(iName))) {
+                  missingItems.push({ worksOfId: matWorksOf, name: iName, sectionName: worksOf.find(w => w.id === matWorksOf)?.name, action: 'delete' });
                 }
              }
            }
@@ -498,10 +576,11 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
     };
 
     const applyStructureUpdates = () => {
+      if (!pendingStructureData) return;
       const { asNew, missingSections, missingItems, originalMaterials } = pendingStructureData;
       let finalMats = [...originalMaterials];
-      let newSections = [];
-      let itemsToNotSave = [];
+      const newSections: WorksOf[] = [];
+      const itemsToNotSave: Array<{ worksOfId: string; name: string }> = [];
 
       missingSections.forEach(sec => {
         if (sec.action === 'delete') finalMats = finalMats.filter(m => m.worksOf !== sec.id);
@@ -517,33 +596,41 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
       checkPricesAndSave(asNew, finalMats, newSections, itemsToNotSave);
     };
 
-    const executeSave = async (asNew = false, resolvedChanges = [], finalMatsOverride = null, newSections = [], itemsToNotSave = []) => {
+    const executeSave = async (
+      asNew = false,
+      resolvedChanges: PriceChangeEntry[] = [],
+      finalMatsOverride: EstimateMaterial[] | null = null,
+      newSections: WorksOf[] = [],
+      itemsToNotSave: Array<{ worksOfId: string; name: string }> = []
+    ) => {
       if (isSavingEstimate) return;
       setIsSavingEstimate(true);
       try {
-      let updatedMasters = [...masterMaterials];
-      let changedMasterPrices = {};
-      let updatedMasterItems = [...masterItems];
-      let finalMaterials = finalMatsOverride ? JSON.parse(JSON.stringify(finalMatsOverride)) : JSON.parse(JSON.stringify(materials));
+      const updatedMasters = [...masterMaterials];
+      const changedMasterPrices: Record<string | number, number> = {};
+      const updatedMasterItems = [...masterItems];
+      const finalMaterials: EstimateMaterial[] = finalMatsOverride
+        ? (JSON.parse(JSON.stringify(finalMatsOverride)) as EstimateMaterial[])
+        : (JSON.parse(JSON.stringify(materials)) as EstimateMaterial[]);
 
       if (newSections.length > 0) {
         setWorksOf(prev => [...prev, ...newSections]);
       }
 
       resolvedChanges.forEach(change => {
-        const cleanChangeId = String(change.masterId).replace(/\.0$/, '').trim();
+        const cleanChangeId = String(change.masterId ?? '').replace(/\.0$/, '').trim();
         if (change.action === 'modify') {
           finalMaterials[change.idx].price = change.modifiedPrice;
           const masterIdx = updatedMasters.findIndex(m => String(m.id).replace(/\.0$/, '').trim() === cleanChangeId);
           if (masterIdx !== -1) {
             updatedMasters[masterIdx].defaultPrice = change.modifiedPrice;
-            changedMasterPrices[change.masterId] = change.modifiedPrice;
+            if (change.masterId != null) changedMasterPrices[change.masterId] = change.modifiedPrice;
           }
         } else if (change.action === 'update') {
           const masterIdx = updatedMasters.findIndex(m => String(m.id).replace(/\.0$/, '').trim() === cleanChangeId);
           if (masterIdx !== -1) {
             updatedMasters[masterIdx].defaultPrice = change.newPrice;
-            changedMasterPrices[change.masterId] = change.newPrice;
+            if (change.masterId != null) changedMasterPrices[change.masterId] = change.newPrice;
           }
         } else if (change.action === 'revert') {
           finalMaterials[change.idx].price = change.oldPrice;
@@ -566,7 +653,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
           const existingByName = updatedMasters.find(m => normalizeText(m.name) === normalizeText(matName));
           if (!existingByName) {
             const newMasterId = Date.now() + idx;
-            updatedMasters.push({ id: newMasterId, name: matName, defaultPrice: Number(mat.price), unit: mat.unit });
+            updatedMasters.push({ id: newMasterId, name: matName, defaultPrice: Number(mat.price), unit: mat.unit || 'قطعة' });
             finalMaterials[idx].masterId = newMasterId;
           } else finalMaterials[idx].masterId = existingByName.id;
         }
@@ -599,8 +686,8 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
       const newProfit = serverCalcRes.data.profit;
       const newProfitPercentage = serverCalcRes.data.profitPercentage;
 
-      const estimateData = {
-        id: asNew || !editingEstimate ? String(Date.now()) : String(editingEstimate.id).replace(/\.0$/, ''),
+      const estimateData: Estimate = {
+        id: asNew || !editingEstimate ? String(Date.now()) : String(editingEstimate.id ?? Date.now()).replace(/\.0$/, ''),
         ...specs,
         materials: finalMaterials,
         totalCost: newTotalCost,
@@ -614,15 +701,17 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
 
       if (editingContext?.type === 'workOrder') {
         const woId = editingContext.woId;
-        const finalWOItem = {
-          ...editingEstimate,
+        const finalWOItem: WorkOrderItem = {
+          ...(editingEstimate || {}),
           ...estimateData,
+          attachments: [...attachments],
+          serialNumber: editingEstimate?.serialNumber || '',
         };
         console.log('Saving WO estimate:', finalWOItem);
 
         // حماية جودة وتطابق التصنيع: إذا كان القسم مكتمل وتم تعديل المواد أو المواصفات، يتم إرجاعه تلقائياً إلى غير مكتمل
         if (!asNew && editingEstimate) {
-          let existingStatuses: any[] = Array.isArray(editingEstimate.sectionStatuses)
+          let existingStatuses: WorkOrderSectionStatus[] = Array.isArray(editingEstimate.sectionStatuses)
             ? [...editingEstimate.sectionStatuses]
             : [];
 
@@ -647,7 +736,8 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
           const updatedSectionStatuses = existingStatuses.map(sec => {
             if (!sec.isCompleted) return sec;
 
-            const matsChanged = didSectionMaterialsChange(editingEstimate.materials, estimateData.materials, sec.sectionId);
+            const oldEstimateMats = Array.isArray(editingEstimate.materials) ? (editingEstimate.materials as EstimateMaterial[]) : [];
+            const matsChanged = didSectionMaterialsChange(oldEstimateMats, estimateData.materials, sec.sectionId);
 
             if (matsChanged || dimensionsChanged) {
               revertedSectionNames.push(sec.sectionName);
@@ -711,7 +801,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
           previousState: targetWo,
           nextState: targetWo ? {
             ...targetWo,
-            items: targetWo.items.map((i: any) => i.serialNumber === finalWOItem.serialNumber ? finalWOItem : i)
+            items: targetWo.items.map((i: WorkOrderItem) => i.serialNumber === finalWOItem.serialNumber ? finalWOItem : i)
           } : undefined
         });
       } else {
@@ -753,7 +843,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
       }
     };
 
-    const handleGlobalKeyDown = (e) => {
+    const handleGlobalKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
       if (e.altKey && e.key === 'Enter') {
         e.preventDefault();
         addMaterial();
@@ -817,14 +907,14 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
             <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2 border-b border-slate-200 pb-2"><List className="w-5 h-5 text-blue-600" /> قائمة الأقسام</h3>
             <ul className="space-y-2 max-h-[80vh] overflow-y-auto pr-1">
               {(() => {
-                const usedSectionIds = [...new Set(materials.map(m => m.worksOf).filter(Boolean))];
-                const sectionsToRender = [
+                const usedSectionIds = [...new Set(materials.map(m => m.worksOf).filter((w): w is string => typeof w === 'string' && w.length > 0))];
+                const sectionsToRender: SectionViewItem[] = [
                   ...worksOf,
                   ...usedSectionIds.filter(id => !worksOf.some(w => w.id === id)).map(id => ({ id, name: 'قسم محذوف (' + id.substring(0,6) + ')', isDeleted: true }))
                 ];
                 return sectionsToRender.map(w => {
                   const sectionMats = materials.filter(m => m.worksOf === w.id);
-                  const sectionTotal = sectionMats.reduce((sum, m) => sum + (m.qty * m.price), 0);
+                  const sectionTotal = sectionMats.reduce((sum, m) => sum + (Number(m.qty || 0) * Number(m.price || 0)), 0);
                   return (
                     <li key={`nav-${w.id}`}>
                       <div className="w-full p-3 rounded-md hover:bg-blue-50 border border-transparent hover:border-blue-100 transition-colors flex justify-between items-center group bg-white shadow-sm gap-2">
@@ -853,14 +943,14 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
 
           <div className="w-full lg:w-3/4 space-y-6">
             {(() => {
-              const usedSectionIds = [...new Set(materials.map(m => m.worksOf).filter(Boolean))];
-              const sectionsToRender = [
+              const usedSectionIds = [...new Set(materials.map(m => m.worksOf).filter((w): w is string => typeof w === 'string' && w.length > 0))];
+              const sectionsToRender: SectionViewItem[] = [
                 ...worksOf,
                 ...usedSectionIds.filter(id => !worksOf.some(w => w.id === id)).map(id => ({ id, name: 'قسم محذوف (' + id.substring(0,6) + ')', isDeleted: true }))
               ];
               return sectionsToRender.map(w => {
               const sectionMats = materials.filter(m => m.worksOf === w.id);
-              const sectionTotal = sectionMats.reduce((sum, m) => sum + (m.qty * m.price), 0);
+              const sectionTotal = sectionMats.reduce((sum, m) => sum + (Number(m.qty || 0) * Number(m.price || 0)), 0);
 
               return (
                 <div key={w.id} id={`section-${w.id}`} className="relative bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden scroll-m-20">
@@ -929,7 +1019,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
                                   {mat.price}
                                 </div>
                               </td>
-                              <td className="p-2 text-center font-semibold text-slate-700 border-r border-slate-100 dir-ltr bg-slate-50/50">{formatCurrency(mat.qty * mat.price)}</td>
+                              <td className="p-2 text-center font-semibold text-slate-700 border-r border-slate-100 dir-ltr bg-slate-50/50">{formatCurrency(Number(mat.qty || 0) * Number(mat.price || 0))}</td>
                               <td className="p-1 border-r border-slate-100">
                                 <div className="flex gap-1 justify-center items-center h-full">
                                   <div className="flex flex-col gap-1">
@@ -1027,7 +1117,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
                           <div className="flex-1 font-bold text-red-600">{sec.name}</div>
                           <select className="w-full md:w-auto p-2 border rounded outline-none text-sm" value={sec.action} onChange={e => {
                             const newSecs = [...pendingStructureData.missingSections];
-                            newSecs[i].action = e.target.value;
+                            newSecs[i].action = e.target.value as 'delete' | 'keep' | 'restore';
                             setPendingStructureData({...pendingStructureData, missingSections: newSecs});
                           }}>
                             <option value="delete">حذف القسم بجميع مواده من هذا التقدير</option>
@@ -1051,7 +1141,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
                           </div>
                           <select className="w-full md:w-auto p-2 border rounded outline-none text-sm" value={item.action} onChange={e => {
                             const newItems = [...pendingStructureData.missingItems];
-                            newItems[i].action = e.target.value;
+                            newItems[i].action = e.target.value as 'delete' | 'keep' | 'restore';
                             setPendingStructureData({...pendingStructureData, missingItems: newItems});
                           }}>
                             <option value="delete">حذف البند ومواده من هذا التقدير</option>
@@ -1347,7 +1437,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
           if (!mat) return null;
           const w = worksOf.find(w => w.id === mat.worksOf);
           const masterMat = findMasterMaterial(mat);
-          const currentTotal = mat.qty * Number(priceModal.price);
+          const currentTotal = Number(mat.qty || 0) * Number(priceModal.price || 0);
 
           const handleSaveLocal = () => {
             const updatedMaterials = materials.map(m => m.id === mat.id ? { ...m, price: Number(priceModal.price) } : m);
@@ -1452,7 +1542,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
         <AttachmentsGalleryModal
           isOpen={isGalleryOpen}
           onClose={() => setIsGalleryOpen(false)}
-          images={attachments}
+          images={attachments.filter((a): a is AttachmentItem & { data: string } => Boolean(a.data))}
           initialIndex={galleryIndex}
           title={editingEstimate?.desc ? `مرفقات: ${editingEstimate.desc}` : 'معاينة المرفقات'}
         />

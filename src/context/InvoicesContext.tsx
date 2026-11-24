@@ -1,19 +1,19 @@
 import React, { createContext, useContext } from 'react';
 import { useDatabaseCollection } from '../hooks/useDatabaseCollection';
-import { useDatabaseObject } from '../hooks/useDatabaseObject';
+import type { Invoice } from '../types';
 
 interface InvoicesContextType {
-  invoices: any[];
-  setInvoices: React.Dispatch<React.SetStateAction<any[]>>;
-  deletedInvoices: any[];
-  setDeletedInvoices: React.Dispatch<React.SetStateAction<any[]>>;
+  invoices: Invoice[];
+  setInvoices: React.Dispatch<React.SetStateAction<Invoice[]>>;
+  deletedInvoices: Invoice[];
+  setDeletedInvoices: React.Dispatch<React.SetStateAction<Invoice[]>>;
 }
 
 const InvoicesContext = createContext<InvoicesContextType | undefined>(undefined);
 
 export const InvoicesProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [invoices, setInvoices] = useDatabaseCollection<any>('invoices', []);
-  const [deletedInvoices, setDeletedInvoices] = useDatabaseCollection<any>('deleted_invoices', []);
+  const [invoices, setInvoices] = useDatabaseCollection<Invoice>('invoices', []);
+  const [deletedInvoices, setDeletedInvoices] = useDatabaseCollection<Invoice>('deleted_invoices', []);
 
   return (
     <InvoicesContext.Provider value={{ invoices, setInvoices, deletedInvoices, setDeletedInvoices }}>

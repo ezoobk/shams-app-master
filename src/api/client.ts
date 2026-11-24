@@ -8,9 +8,11 @@
  * - يدعم المزامنة اللحظية عبر Server-Sent Events (SSE).
  */
 
+import type { User, AuditLogEntry, AttachmentItem, WorkOrder, HRSyncStats } from '../types';
+
 function resolveApiBaseUrl(): string {
   // 1. الأولوية القصوى لمتغير البيئة في بيئة السحابة والإنتاج (SaaS Deployment)
-  const envUrl = (import.meta as any).env?.VITE_API_URL;
+  const envUrl = import.meta.env?.VITE_API_URL;
   if (envUrl && typeof envUrl === 'string' && envUrl.trim() !== '') {
     return envUrl.trim().replace(/\/+$/, '');
   }
@@ -60,16 +62,22 @@ export function getAuthToken(): string | null {
 export const isAuthenticated = (): boolean => !!getAuthToken();
 
 // ─── Unified Response Type ─────────────────────────────────────────────────
-export interface ApiResult<T = any> {
+export interface ApiResult<T = unknown> {
   success: boolean;
   data?: T;
   error?: string;
   status?: number;
-  [key: string]: any;
+  aborted?: boolean;
+  user?: User;
+  token?: string;
+  id?: string;
+  backupFolder?: string;
+  config?: BackupConfig;
+  [key: string]: unknown;
 }
 
 // ─── In-flight GET Deduplication Map ───────────────────────────────────────
-const inFlightGetRequests = new Map<string, Promise<ApiResult<any>>>();
+const inFlightGetRequests = new Map<string, Promise<ApiResult<unknown>>>();
 
 // ─── Network Error Handler ──────────────────────────────────────────────────
 async function safeFetch<T>(url: string, options?: RequestInit, retryCount = 0): Promise<ApiResult<T>> {
@@ -134,20 +142,22 @@ async function safeFetch<T>(url: string, options?: RequestInit, retryCount = 0):
         return { success: false, error: errorMsg, status: response.status };
       }
       return await response.json();
-    } catch (err: any) {
+    } catch (err: unknown) {
       clearTimeout(timeout);
       if (externalSignal) {
         externalSignal.removeEventListener('abort', onExternalAbort);
       }
-      if (err.name === 'AbortError') {
+      const errName = err instanceof Error ? err.name : '';
+      const errMessage = err instanceof Error ? err.message : String(err);
+      if (errName === 'AbortError') {
         if (callerAborted || externalSignal?.aborted) {
           return { success: false, aborted: true, error: '' };
         }
         console.error(`[API] Request timed out: ${url}`);
         return { success: false, error: 'انتهت مهلة الاتصال بالخادم (timeout). تحقق من الشبكة.' };
       }
-      console.error(`[API] Network error on ${url}:`, err.message);
-      return { success: false, error: `خطأ في الاتصال بالخادم: ${err.message}` };
+      console.error(`[API] Network error on ${url}:`, errMessage);
+      return { success: false, error: `خطأ في الاتصال بالخادم: ${errMessage}` };
     }
   })();
 
@@ -167,9 +177,9 @@ export async function getPublicBranding(): Promise<ApiResult<{ companyName?: str
 }
 
 /** التحقق من صحة جلسة المستخدم الحالية من الخادم */
-export async function getAuthMe(): Promise<ApiResult<{ user: any }>> {
-  const res = await safeFetch<any>(`${API_BASE_URL}/api/auth/me`);
-  const user = res.data?.user || (res as any).user;
+export async function getAuthMe(): Promise<ApiResult<{ user: User }>> {
+  const res = await safeFetch<{ user?: User }>(`${API_BASE_URL}/api/auth/me`);
+  const user = res.data?.user || res.user;
   if (res.success && user) {
     return { success: true, data: { user } };
   }
@@ -177,14 +187,14 @@ export async function getAuthMe(): Promise<ApiResult<{ user: any }>> {
 }
 
 /** تسجيل الدخول واستلام رمز JWT */
-export async function apiLogin(username: string, password: string): Promise<ApiResult<{ token: string; user: any }>> {
-  const res = await safeFetch<any>(`${API_BASE_URL}/api/auth/login`, {
+export async function apiLogin(username: string, password: string): Promise<ApiResult<{ token: string; user: User }>> {
+  const res = await safeFetch<{ token?: string; user?: User }>(`${API_BASE_URL}/api/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username, password })
   });
-  const token = res.data?.token || (res as any).token;
-  const user = res.data?.user || (res as any).user;
+  const token = res.data?.token || res.token;
+  const user = res.data?.user || res.user;
   if (res.success && token && user) {
     setAuthToken(token);
     return { success: true, data: { token, user } };
@@ -200,22 +210,22 @@ export async function getCollection<T>(table: string): Promise<ApiResult<T[]>> {
 }
 
 /** جلب سجل تدقيق مفرد بكامل بياناته وتفاصيل التراجع */
-export async function getAuditLog(id: string): Promise<ApiResult<any>> {
-  return safeFetch<any>(`${API_BASE_URL}/api/collection/audit_logs/${id}`);
+export async function getAuditLog(id: string): Promise<ApiResult<AuditLogEntry>> {
+  return safeFetch<AuditLogEntry>(`${API_BASE_URL}/api/collection/audit_logs/${id}`);
 }
 
 /** جلب مرفقات تقدير عند الطلب بكامل صورها */
-export async function getEstimateAttachments(id: string | number): Promise<ApiResult<any[]>> {
-  return safeFetch<any[]>(`${API_BASE_URL}/api/estimates/${id}/attachments`);
+export async function getEstimateAttachments(id: string | number): Promise<ApiResult<AttachmentItem[]>> {
+  return safeFetch<AttachmentItem[]>(`${API_BASE_URL}/api/estimates/${id}/attachments`);
 }
 
 /** جلب أمر تصنيع مفرد بكامل بنوده ومرفقاته */
-export async function getWorkOrder(id: string): Promise<ApiResult<any>> {
-  return safeFetch<any>(`${API_BASE_URL}/api/work_orders/${id}`);
+export async function getWorkOrder(id: string): Promise<ApiResult<WorkOrder>> {
+  return safeFetch<WorkOrder>(`${API_BASE_URL}/api/work_orders/${id}`);
 }
 
 /** حفظ/تحديث عناصر في مجموعة */
-export async function bulkUpsert(table: string, items: any[]): Promise<ApiResult> {
+export async function bulkUpsert<T = unknown>(table: string, items: T[]): Promise<ApiResult> {
   if (!items || items.length === 0) return { success: true };
   return safeFetch(`${API_BASE_URL}/api/collection/${table}/upsert`, {
     method: 'POST',
@@ -240,7 +250,7 @@ export async function getObject<T>(key: string): Promise<ApiResult<T>> {
 }
 
 /** حفظ كائن في جدول store بمفتاحه */
-export async function setObject(key: string, value: any): Promise<ApiResult> {
+export async function setObject<T = unknown>(key: string, value: T): Promise<ApiResult> {
   return safeFetch(`${API_BASE_URL}/api/store/${encodeURIComponent(key)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -256,7 +266,7 @@ export async function getMigrationStatus(): Promise<boolean> {
 
 /** فحص الاتصال بالخادم */
 export async function checkServerHealth(): Promise<boolean> {
-  const res = await safeFetch<any>(`${API_BASE_URL}/api/health`);
+  const res = await safeFetch<Record<string, unknown>>(`${API_BASE_URL}/api/health`);
   return res.success;
 }
 
@@ -267,17 +277,18 @@ export async function requestNextId(
   extraText = '',
   yearOverride?: number
 ): Promise<ApiResult<string>> {
-  const res = await safeFetch<any>(`${API_BASE_URL}/api/generate-id`, {
+  const res = await safeFetch<{ id?: string; error?: string } | string>(`${API_BASE_URL}/api/generate-id`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ type, customerName, extraText, yearOverride }),
   });
 
-  const generatedId = res?.id || res?.data?.id || (typeof res?.data === 'string' ? res.data : undefined);
+  const dataObj = typeof res.data === 'object' && res.data !== null ? res.data : undefined;
+  const generatedId = res?.id || dataObj?.id || (typeof res?.data === 'string' ? res.data : undefined);
   if (res && res.success && generatedId) {
     return { success: true, data: generatedId };
   }
-  return { success: false, error: res?.error || (res?.data && res?.data?.error) || 'تعذر حجز الرقم الإشاري من الخادم الرئيسي' };
+  return { success: false, error: res?.error || dataObj?.error || 'تعذر حجز الرقم الإشاري من الخادم الرئيسي' };
 }
 
 /** الاشتراك في التحديثات اللحظية لقاعدة البيانات عبر SSE */
@@ -355,12 +366,13 @@ export interface BackupConfig {
 }
 
 export async function fetchBackupsList(): Promise<ApiResult<{ data: BackupItem[]; backupFolder: string; config: BackupConfig }>> {
-  const res: any = await safeFetch(`${API_BASE_URL}/api/backups`);
+  const res = await safeFetch<BackupItem[] | { data?: BackupItem[]; backupFolder?: string; config?: BackupConfig }>(`${API_BASE_URL}/api/backups`);
   
   if (res && res.success) {
-    const list = Array.isArray(res.data) ? res.data : (Array.isArray(res.data?.data) ? res.data.data : []);
-    const folder = res.backupFolder || res.data?.backupFolder || '';
-    const config = res.config || res.data?.config || {};
+    const payloadObj = res.data && !Array.isArray(res.data) ? res.data : undefined;
+    const list = Array.isArray(res.data) ? res.data : (Array.isArray(payloadObj?.data) ? payloadObj.data : []);
+    const folder = res.backupFolder || payloadObj?.backupFolder || '';
+    const config = res.config || payloadObj?.config || { autoBackupEnabled: false, time1: '02:00', time2: '14:00' };
     return {
       success: true,
       data: {
@@ -370,24 +382,32 @@ export async function fetchBackupsList(): Promise<ApiResult<{ data: BackupItem[]
       }
     };
   }
-  return res || { success: false, error: 'تعذر جلب قائمة النسخ الاحتياطية' };
+  return { success: false, error: res?.error || 'تعذر جلب قائمة النسخ الاحتياطية' };
 }
 
 export async function createNewBackup(type: 'manual' | 'auto' = 'manual'): Promise<ApiResult<BackupItem>> {
-  const res: any = await safeFetch(`${API_BASE_URL}/api/backups/create`, {
+  const res = await safeFetch<BackupItem>(`${API_BASE_URL}/api/backups/create`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ type })
   });
   
   if (res && res.success) {
-    const item = res.data || res;
+    const item: BackupItem = res.data || {
+      id: String(res.id || ''),
+      fileName: String(res.fileName || ''),
+      filePath: String(res.filePath || ''),
+      size: Number(res.size || 0),
+      sizeFormatted: String(res.sizeFormatted || ''),
+      createdAt: String(res.createdAt || ''),
+      type,
+    };
     return {
       success: true,
       data: item
     };
   }
-  return res || { success: false, error: 'فشل إنشاء النسخة الاحتياطية' };
+  return { success: false, error: res?.error || 'فشل إنشاء النسخة الاحتياطية' };
 }
 
 export async function restoreBackupFile(fileName: string): Promise<ApiResult> {
@@ -458,7 +478,25 @@ export async function exportBackupFile(fileName: string): Promise<ApiResult> {
 
 // ─── ZKTeco Biometric API ───────────────────────────────────────────────────
 
-export async function zkTestConnection(options?: string | { mode?: 'direct' | 'file'; ip?: string; port?: number; path?: string }): Promise<ApiResult<any>> {
+export interface ZKTecoSyncResponse {
+  insertedLogsCount?: number;
+  totalUsers?: number;
+  activeUsersCount?: number;
+  connectionMode?: string;
+  device?: { serialNumber?: string };
+  upsertedUsersCount?: number;
+  purgedUsersCount?: number;
+  deactivatedUsersCount?: number;
+  [key: string]: unknown;
+}
+
+export interface ZKTecoStatsResponse {
+  stats?: HRSyncStats;
+  lastSync?: string;
+  [key: string]: unknown;
+}
+
+export async function zkTestConnection(options?: string | { mode?: 'direct' | 'file'; ip?: string; port?: number; path?: string }): Promise<ApiResult<Record<string, unknown>>> {
   let query = '';
   if (typeof options === 'string') {
     query = `?path=${encodeURIComponent(options)}`;
@@ -470,7 +508,7 @@ export async function zkTestConnection(options?: string | { mode?: 'direct' | 'f
     if (options.path) params.set('path', options.path);
     query = `?${params.toString()}`;
   }
-  return safeFetch(`${API_BASE_URL}/api/zkteco/test${query}`);
+  return safeFetch<Record<string, unknown>>(`${API_BASE_URL}/api/zkteco/test${query}`);
 }
 
 export async function zkSyncAttendance(options?: {
@@ -483,16 +521,16 @@ export async function zkSyncAttendance(options?: {
   purgeMissing?: boolean;
   logsOnly?: boolean;
   syncEmployees?: boolean;
-}): Promise<ApiResult<any>> {
-  return safeFetch(`${API_BASE_URL}/api/zkteco/sync`, {
+}): Promise<ApiResult<ZKTecoSyncResponse> & ZKTecoSyncResponse> {
+  return safeFetch<ZKTecoSyncResponse>(`${API_BASE_URL}/api/zkteco/sync`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(options || {})
-  });
+  }) as Promise<ApiResult<ZKTecoSyncResponse> & ZKTecoSyncResponse>;
 }
 
-export async function zkGetStats(): Promise<ApiResult<any>> {
-  return safeFetch(`${API_BASE_URL}/api/zkteco/stats`);
+export async function zkGetStats(): Promise<ApiResult<ZKTecoStatsResponse>> {
+  return safeFetch<ZKTecoStatsResponse>(`${API_BASE_URL}/api/zkteco/stats`);
 }
 
 export { API_BASE_URL };

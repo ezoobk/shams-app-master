@@ -1,27 +1,34 @@
-import React, { useState, useEffect, useRef } from 'react'; 
+import { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useEstimates } from '../../context/EstimatesContext';
 import { useSettings } from '../../context/SettingsContext';
 import { usePrint } from '../../context/PrintContext';
-import { useMaterials } from '../../context/MaterialsContext';
 import { useCustomers } from '../../context/CustomersContext';
 import { useWorkOrders } from '../../context/WorkOrdersContext';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
-import { Calculator, Plus, Trash2, Edit, Save, FileText, Check, Printer, X, Eye, EyeOff, LayoutDashboard, Database, Tags, ArrowUp, ArrowDown, Grid, List, Search, ShoppingCart, Factory, FilterX, Paperclip, ChevronRight, ChevronLeft, Download, RefreshCw } from 'lucide-react';
-import { formatCurrency, numberToArabicWords, parseDateSafely } from '../../utils/formatters';
+import { Plus, Trash2, Edit, FileText, Printer, X, ArrowUp, ArrowDown, Grid, List, Search, ShoppingCart, Factory, FilterX, Paperclip, ChevronRight, ChevronLeft, Download, RefreshCw } from 'lucide-react';
+import { formatCurrency, parseDateSafely } from '../../utils/formatters';
 import { CustomerSelect } from '../../components/ui/CustomerSelect';
 import { logAudit } from '../../context/AuditLogContext';
 import { getEstimateAttachments } from '../../api/client';
+import type { Estimate, AttachmentItem, WorkOrder, Invoice } from '../../types';
 
-export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEditingInvoice }: any) => {
-    const { estimates, setEstimates, estimateCategories, cart, setCart, setEditingEstimate, setEditingContext } = useEstimates();
+interface EstimatesViewProps {
+  setViewState: (state: string, targetTab?: string) => void;
+  setActiveTab: (tab: string) => void;
+  setTabStates: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+  setEditingInvoice: (inv: Invoice | null) => void;
+}
+
+export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEditingInvoice }: EstimatesViewProps) => {
+    const { estimates, setEstimates, estimateCategories, cart, setCart, setEditingEstimate } = useEstimates();
     const { generateId } = useSettings();
     const { workOrders, setWorkOrders } = useWorkOrders();
     const { customers } = useCustomers();
     const { hasPermission, currentUser } = useAuth();
     const { setPrintData } = usePrint();
-    const [viewMode, setViewMode] = useLocalStorage('shams_estimates_view_mode', 'card');
-    const [viewingAttachmentsFor, setViewingAttachmentsFor] = useState<any>(null);
+    const [viewMode, setViewMode] = useLocalStorage<'card' | 'table'>('shams_estimates_view_mode', 'card');
+    const [viewingAttachmentsFor, setViewingAttachmentsFor] = useState<Estimate | null>(null);
     const [activeAttachmentIndex, setActiveAttachmentIndex] = useState<number>(0);
     const [isLoadingAttachments, setIsLoadingAttachments] = useState(false);
     const [searchTerm, setSearchTerm] = useLocalStorage('est_searchTerm', '');
@@ -64,11 +71,11 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
       return () => document.removeEventListener('keydown', handler);
     }, [cart, viewingAttachmentsFor]);
 
-    const handleOpenAttachments = async (est: any) => {
+    const handleOpenAttachments = async (est: Estimate) => {
       setActiveAttachmentIndex(0);
       setViewingAttachmentsFor(est);
       const atts = est.attachments || [];
-      if (atts.length > 0 && atts.some((a: any) => a.hasData && !a.data)) {
+      if (atts.length > 0 && atts.some((a: AttachmentItem) => a.hasData && !a.data)) {
         setIsLoadingAttachments(true);
         try {
           const res = await getEstimateAttachments(est.id);
@@ -86,10 +93,10 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
       }
     };
 
-    const handleEditEstimate = async (est: any) => {
+    const handleEditEstimate = async (est: Estimate) => {
       const atts = est.attachments || [];
-      let targetEst = est;
-      if (atts.length > 0 && atts.some((a: any) => a.hasData && !a.data)) {
+      let targetEst: Estimate = est;
+      if (atts.length > 0 && atts.some((a: AttachmentItem) => a.hasData && !a.data)) {
         try {
           const res = await getEstimateAttachments(est.id);
           if (res.success && res.data) {
@@ -104,7 +111,7 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
       window.scrollTo(0, 0);
     };
 
-    const getEstimateDate = (e: any) => {
+    const getEstimateDate = (e: Estimate) => {
       return parseDateSafely(e.date || e.lastUpdated || e.id);
     };
 
@@ -155,13 +162,13 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
       currentPage * rowsPerPage
     );
 
-    const addToCart = (estimate) => {
+    const addToCart = (estimate: Estimate) => {
       const existing = cart.find(c => c.id === estimate.id);
       if (existing) setCart(cart.map(c => c.id === estimate.id ? { ...c, requestedQty: c.requestedQty + 1 } : c));
       else setCart([...cart, { ...JSON.parse(JSON.stringify(estimate)), requestedQty: 1 }]);
     };
 
-    const handleDeleteEstimate = (est: any) => {
+    const handleDeleteEstimate = (est: Estimate) => {
       if (!hasPermission('estimates', 'delete')) return alert('ليس لديك صلاحية للحذف');
       if (window.confirm('هل أنت متأكد من حذف هذا التقدير؟')) {
         setEstimates(estimates.filter(e => e.id !== est.id));
@@ -180,7 +187,7 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
     const handleCreateWorkOrder = () => {
       if (!hasPermission('workOrders', 'create')) return alert('ليس لديك صلاحية لإنشاء أوامر تصنيع.');
       if (cart.length === 0) return;
-      const newWOs = [];
+      const newWOs: WorkOrder[] = [];
       cart.forEach(cartItem => {
         for (let i = 0; i < cartItem.requestedQty; i++) {
           newWOs.push({
@@ -217,7 +224,9 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
 
       const customer = customers.find(c => c.id === proformaCustomer);
       const subtotal = cart.reduce((sum, item) => sum + (item.sellPrice * item.requestedQty), 0);
-      const newInvoice = {
+      const newInvoice: Invoice = {
+        id: '',
+        date: '',
         isDraft: true,
         type: 'مبدئية',
         customerName: customer?.name || proformaCustomer,
@@ -710,7 +719,7 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
                 className="flex items-center justify-center gap-2.5 overflow-x-auto py-2 px-4 bg-slate-900/70 border border-slate-700/50 rounded-xl backdrop-blur-sm shrink-0 z-10 max-w-2xl mx-auto scrollbar-thin"
                 onClick={e => e.stopPropagation()}
               >
-                {list.map((att: any, idx: number) => {
+                {list.map((att: AttachmentItem, idx: number) => {
                   const isImg = att.type?.startsWith('image/') || (att.data && att.data.startsWith('data:image'));
                   const isActive = idx === activeAttachmentIndex;
                   return (

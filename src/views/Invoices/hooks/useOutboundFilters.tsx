@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react';
 import { useLocalStorage } from '../../../hooks/useLocalStorage';
 import type { Invoice, ShippingOrder, OutboundGeneralRecord, SortConfig, InvoiceItem, Letter } from '../types';

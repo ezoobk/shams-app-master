@@ -39,6 +39,7 @@ import { usePurchases } from '../../context/PurchasesContext';
 import { useMaterials } from '../../context/MaterialsContext';
 import { useEstimates } from '../../context/EstimatesContext';
 import type { PrintStatsRecord } from '../../hooks/usePrintManager';
+import type { Invoice } from '../../types';
 
 export interface AppRouterProps {
   activeTab: string;
@@ -46,12 +47,12 @@ export interface AppRouterProps {
   isPermitted: boolean;
   hasPermission: (resource: string, action: string) => boolean;
   viewState: string;
-  setViewState: (state: any, targetTab?: any) => void;
+  setViewState: (state: string, targetTab?: string) => void;
   setTabStates: React.Dispatch<React.SetStateAction<Record<string, string>>>;
-  editingInvoice: any;
-  setEditingInvoice: (inv: any) => void;
-  selectedWorkId: any;
-  setSelectedWorkId: (id: any) => void;
+  editingInvoice: import('../../types').Invoice | null;
+  setEditingInvoice: (inv: import('../../types').Invoice | null) => void;
+  selectedWorkId: string | null;
+  setSelectedWorkId: (id: string | null) => void;
   purchasesSubTab: 'invoices' | 'suppliers';
   setPurchasesSubTab: (sub: 'invoices' | 'suppliers') => void;
   customersSubTab: 'customers' | 'drivers';
@@ -131,7 +132,7 @@ export const AppRouter: React.FC<AppRouterProps> = ({
                   : []),
               ]}
               activeTab={!hasPermission('estimates', 'view') ? 'categories' : estimatesSubTab}
-              onChange={(id) => setEstimatesSubTab(id as any)}
+              onChange={(id) => setEstimatesSubTab(id as 'estimates' | 'categories')}
               title="التقديرات والعروض"
               description="إدارة عروض الأسعار والتصنيفات"
             />
@@ -156,7 +157,7 @@ export const AppRouter: React.FC<AppRouterProps> = ({
         {activeTab === 'workOrders' && viewState !== 'calculator' && (
           <WorkOrdersView
             setViewState={setViewState}
-            setEditingInvoice={setEditingInvoice}
+            setEditingInvoice={(inv: unknown) => setEditingInvoice(inv as Invoice | null)}
             setActiveTab={setActiveTab}
             setTabStates={setTabStates}
           />
@@ -192,7 +193,7 @@ export const AppRouter: React.FC<AppRouterProps> = ({
                   : []),
               ]}
               activeTab={!hasPermission('purchases', 'view') ? 'suppliers' : purchasesSubTab}
-              onChange={(id) => setPurchasesSubTab(id as any)}
+              onChange={(id) => setPurchasesSubTab(id as 'invoices' | 'suppliers')}
               title="المشتريات والتوريد"
               description="سجل فواتير المشتريات ودليل الموردين والشركات"
             />
@@ -227,7 +228,7 @@ export const AppRouter: React.FC<AppRouterProps> = ({
                   : []),
               ]}
               activeTab={!hasPermission('customers', 'view') ? 'drivers' : customersSubTab}
-              onChange={(id) => setCustomersSubTab(id as any)}
+              onChange={(id) => setCustomersSubTab(id as 'customers' | 'drivers')}
               title="العملاء والنقل"
               description="دليل العملاء وبيانات السائقين ووسائل النقل"
             />
@@ -253,7 +254,7 @@ export const AppRouter: React.FC<AppRouterProps> = ({
                   : []),
               ]}
               activeTab={!hasPermission('materials', 'view') ? 'worksOf' : materialsSubTab}
-              onChange={(id) => setMaterialsSubTab(id as any)}
+              onChange={(id) => setMaterialsSubTab(id as 'materials' | 'worksOf')}
               title="المواد والأصناف"
               description="تسعير المواد وتهيئة أقسام وبنود الأعمال"
             />

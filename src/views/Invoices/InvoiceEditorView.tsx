@@ -4,17 +4,17 @@ import { useWorkOrders } from '../../context/WorkOrdersContext';
 import { useEstimates } from '../../context/EstimatesContext';
 import { useMaterials } from '../../context/MaterialsContext';
 import { useSettings } from '../../context/SettingsContext';
-import { usePrint } from '../../context/PrintContext';
 import { useCustomers } from '../../context/CustomersContext';
 import { useShippingOrders } from '../../context/ShippingOrdersContext';
 import { formatCurrency } from '../../utils/formatters';
-import { FileText, Save, X, Trash2, Plus, Printer, Check, FileEdit, Copy, Package, Factory, SlidersHorizontal, Loader2, AlertCircle, ChevronUp, ChevronDown, FileSignature, Stamp, UserPlus, Phone, User } from 'lucide-react';
+import { FileText, Save, X, Trash2, Plus, Check, FileEdit, Copy, Package, Factory, SlidersHorizontal, Loader2, AlertCircle, ChevronUp, ChevronDown, FileSignature, UserPlus, Phone, User as UserIcon } from 'lucide-react';
 import { bulkUpsert, apiCalculateInvoice } from '../../api/client';
 import { useDatabaseObject } from '../../hooks/useDatabaseObject';
 import { ClausesTransferModal } from './ClausesTransferModal';
 import { InvoiceItemPickerModal } from './InvoiceItemPickerModal';
 import { logAudit } from '../../context/AuditLogContext';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth, type User } from '../../context/AuthContext';
+import type { Invoice, InvoiceItem, MasterMaterial, Estimate, WorkOrderItem } from '../../types';
 
 const DEFAULT_TERMS = [
   'مدة الضمان سنة كاملة ضد عيوب التصنيع.',
@@ -140,25 +140,31 @@ const ClausesDisplayCard = ({
   );
 };
 
-export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewState, setActiveTab }: any) => {
+export interface InvoiceEditorViewProps {
+  editingInvoice: Invoice;
+  setEditingInvoice: (inv: Invoice | null) => void;
+  setViewState: (state: string, targetTab?: string) => void;
+  setActiveTab?: (tab: string) => void;
+}
+
+export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewState, setActiveTab }: InvoiceEditorViewProps) => {
     const { currentUser, users } = useAuth();
-    const [savedNotes, setSavedNotes] = useDatabaseObject('shams_savedNotes', []);
-    const [savedTerms, setSavedTerms] = useDatabaseObject('shams_savedTerms', []);
+    const [savedNotes, setSavedNotes] = useDatabaseObject<string[]>('shams_savedNotes', []);
+    const [savedTerms, setSavedTerms] = useDatabaseObject<string[]>('shams_savedTerms', []);
     const { invoices, setInvoices } = useInvoices();
     const { workOrders, setWorkOrders } = useWorkOrders();
     const { estimates, estimateCategories } = useEstimates();
     const { masterMaterials } = useMaterials();
-    const { generateId, generateIdAsync, appSettings } = useSettings();
-    const { setPrintData } = usePrint();
+    const { generateIdAsync } = useSettings();
     const { customers, setCustomers } = useCustomers();
     const { shippingOrders } = useShippingOrders();
-    const [inv, setInv] = useState(() => {
-      const initial = JSON.parse(JSON.stringify(editingInvoice));
+    const [inv, setInv] = useState<Invoice>(() => {
+      const initial = JSON.parse(JSON.stringify(editingInvoice)) as Invoice;
       const isNewInvoice = Boolean(initial.isDraft || !initial.id);
 
       // إذا كانت الفاتورة مسودة أو جديدة، نتأكد من تصفير ملاحظات البنود لتبدأ فارغة ويقوم المستخدم بتعبئتها
       if (isNewInvoice && Array.isArray(initial.items)) {
-        initial.items = initial.items.map((item: any) => ({
+        initial.items = initial.items.map((item: InvoiceItem) => ({
           ...item,
           notes: initial.isDraft && !initial.id ? '' : (item.notes || '')
         }));
@@ -175,7 +181,7 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
             stamp: currentUser.stamp || ''
           };
         } else if (initial.createdBy) {
-          const matched = (users || []).find((u: any) => u.id === initial.createdBy.id || u.displayName === initial.createdBy.name) || currentUser;
+          const matched = (users || []).find((u: User) => u.id === initial.createdBy?.id || u.displayName === initial.createdBy?.name) || currentUser;
           if (matched) {
             initial.createdBy.signature = initial.createdBy.signature || matched.signature || '';
             initial.createdBy.stamp = initial.createdBy.stamp || matched.stamp || '';
@@ -185,9 +191,9 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
       } else {
         // فاتورة سابقة محفوظة: نُحافظ تماماً على المنشئ الأصلي ولا يتم تبديله بالمستخدم الحالي
         if (initial.createdBy) {
-          const originalCreator = (users || []).find((u: any) => 
-            (initial.createdBy.id && u.id === initial.createdBy.id) || 
-            (initial.createdBy.name && (u.displayName === initial.createdBy.name || u.username === initial.createdBy.name))
+          const originalCreator = (users || []).find((u: User) => 
+            (initial.createdBy?.id && u.id === initial.createdBy.id) || 
+            (initial.createdBy?.name && (u.displayName === initial.createdBy.name || u.username === initial.createdBy.name))
           );
           if (originalCreator) {
             initial.createdBy = {
@@ -393,11 +399,11 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
       };
     }, [inv.items, inv.discount, inv.discountType, inv.discountValue]);
 
-    const handleItemChange = (index, field, value) => {
+    const handleItemChange = (index: number, field: keyof InvoiceItem, value: string | number) => {
       const newItems = [...inv.items];
       newItems[index] = { 
         ...newItems[index], 
-        [field]: (field === 'desc' || field === 'unit' || field === 'notes') ? value : Number(value) 
+        [field]: (field === 'desc' || field === 'unit' || field === 'notes') ? String(value) : Number(value) 
       };
       setInv({ ...inv, items: newItems });
     };
@@ -414,7 +420,7 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
       setInv({ ...inv, items: newItems });
     };
 
-    const handleRemoveItem = (index) => {
+    const handleRemoveItem = (index: number) => {
       const newItems = [...inv.items];
       newItems.splice(index, 1);
       setInv({ ...inv, items: newItems });
@@ -431,7 +437,7 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
     };
 
     // Handlers for adding items from the Pop-up Modal
-    const handleAddMaterialItem = (mat: any) => {
+    const handleAddMaterialItem = (mat: MasterMaterial) => {
       setInv(prev => ({
         ...prev,
         items: [
@@ -449,8 +455,8 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
       }));
     };
 
-    const handleAddMultipleMaterials = (mats: any[]) => {
-      const newItems = mats.map(mat => ({
+    const handleAddMultipleMaterials = (mats: MasterMaterial[]) => {
+      const newItems: InvoiceItem[] = mats.map(mat => ({
         isMaterial: true,
         materialId: mat.id,
         desc: mat.name,
@@ -465,9 +471,9 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
       }));
     };
 
-    const handleAddEstimateOrProductItem = (item: any) => {
-      const newItem = {
-        ...JSON.parse(JSON.stringify(item)),
+    const handleAddEstimateOrProductItem = (item: Estimate | (WorkOrderItem & { woId?: string })) => {
+      const newItem: InvoiceItem = {
+        ...(JSON.parse(JSON.stringify(item)) as InvoiceItem),
         notes: '',
         requestedQty: 1
       };
@@ -477,9 +483,9 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
       }));
     };
 
-    const handleAddMultipleEstimatesOrProducts = (itemsToAdd: any[]) => {
-      const newItems = itemsToAdd.map(item => ({
-        ...JSON.parse(JSON.stringify(item)),
+    const handleAddMultipleEstimatesOrProducts = (itemsToAdd: Array<Estimate | (WorkOrderItem & { woId?: string })>) => {
+      const newItems: InvoiceItem[] = itemsToAdd.map(item => ({
+        ...(JSON.parse(JSON.stringify(item)) as InvoiceItem),
         notes: '',
         requestedQty: 1
       }));
@@ -494,12 +500,12 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
       const existingIds = new Set(
         inv.items
           .filter(it => it.isMaterial && it.materialId != null)
-          .map(it => it.materialId.toString())
+          .map(it => String(it.materialId))
       );
       const existingNames = new Set(
         inv.items
           .filter(it => it.isMaterial && it.desc)
-          .map(it => it.desc.trim().toLowerCase())
+          .map(it => (it.desc || '').trim().toLowerCase())
       );
 
       return masterMaterials.filter(m =>
@@ -514,7 +520,7 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
         const existingIds = new Set(
           inv.items
             .filter(it => it.id != null)
-            .map(it => it.id.toString())
+            .map(it => String(it.id))
         );
         const existingKeys = new Set(
           inv.items.map(it => `${it.desc}_${it.chassis}_${it.sellPrice}`)
@@ -641,8 +647,8 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
         }
 
         if (inv.type === 'نهائية') {
-          const originalSNs = (editingInvoice.isDraft ? [] : editingInvoice.items).map(i => i.serialNumber).filter(Boolean);
-          const currentSNs = finalInvoiceData.items.map(i => i.serialNumber).filter(Boolean);
+          const originalSNs = (editingInvoice.isDraft ? [] : editingInvoice.items).map(i => i.serialNumber).filter((sn): sn is string => Boolean(sn));
+          const currentSNs = finalInvoiceData.items.map(i => i.serialNumber).filter((sn): sn is string => Boolean(sn));
           const toReady = originalSNs.filter(sn => !currentSNs.includes(sn));
           const toSold = currentSNs.filter(sn => !originalSNs.includes(sn));
 
@@ -664,9 +670,9 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
         if (editingInvoice?.sourceTab && setActiveTab) {
           setActiveTab(editingInvoice.sourceTab);
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error('[InvoiceEditorView] Save error:', err);
-        const msg = err.message || 'حدث خطأ غير متوقع أثناء الاتصال بالخادم الرئيسي.';
+        const msg = err instanceof Error ? err.message : 'حدث خطأ غير متوقع أثناء الاتصال بالخادم الرئيسي.';
         setSaveError(msg);
         alert(`⚠️ تنبيه أمان الفواتير:\n${msg}\n\nلم يتم إغلاق الفاتورة وبياناتك محفوظة في هذه النافذة دون أي فقدان. يرجى التحقق من الاتصال بالشبكة وإعادة المحاولة.`);
       } finally {
@@ -815,7 +821,7 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
                             <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold ${
                               isSelected ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'
                             }`}>
-                              <User className="w-4 h-4" />
+                              <UserIcon className="w-4 h-4" />
                             </div>
                             <div>
                               <div className="text-sm font-bold flex items-center gap-2">
@@ -937,14 +943,14 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6 mb-6">
           <ClausesDisplayCard
             label="ملاحظات الفاتورة"
-            value={inv.notes}
+            value={inv.notes || ''}
             onChange={val => setInv({ ...inv, notes: val })}
             onOpenModal={() => setClauseModalType('notes')}
             placeholder="أضف أي ملاحظات إضافية هنا..."
           />
           <ClausesDisplayCard
             label="الشروط والأحكام"
-            value={inv.terms}
+            value={inv.terms || ''}
             onChange={val => setInv({ ...inv, terms: val })}
             onOpenModal={() => setClauseModalType('terms')}
             placeholder="مثال: الضمان، شروط الدفع، الخ..."
@@ -1294,16 +1300,30 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
           </div>
 
           {/* Item Picker Modal (Materials or Estimates/Ready Products) */}
-          <InvoiceItemPickerModal
-            isOpen={itemPickerType !== null}
-            onClose={() => setItemPickerType(null)}
-            type={itemPickerType || 'materials'}
-            invoiceType={inv.type}
-            availableItems={itemPickerType === 'materials' ? availableMaterials : availableEstimatesOrProducts}
-            onAddSingle={itemPickerType === 'materials' ? handleAddMaterialItem : handleAddEstimateOrProductItem}
-            onAddMultiple={itemPickerType === 'materials' ? handleAddMultipleMaterials : handleAddMultipleEstimatesOrProducts}
-            estimateCategories={estimateCategories}
-          />
+          {itemPickerType === 'materials' && (
+            <InvoiceItemPickerModal<MasterMaterial>
+              isOpen={true}
+              onClose={() => setItemPickerType(null)}
+              type="materials"
+              invoiceType={inv.type === 'نهائية' ? 'نهائية' : 'مبدئية'}
+              availableItems={availableMaterials}
+              onAddSingle={handleAddMaterialItem}
+              onAddMultiple={handleAddMultipleMaterials}
+              estimateCategories={estimateCategories}
+            />
+          )}
+          {itemPickerType === 'estimatesOrProducts' && (
+            <InvoiceItemPickerModal<Estimate | (WorkOrderItem & { woId?: string })>
+              isOpen={true}
+              onClose={() => setItemPickerType(null)}
+              type="estimatesOrProducts"
+              invoiceType={inv.type === 'نهائية' ? 'نهائية' : 'مبدئية'}
+              availableItems={availableEstimatesOrProducts}
+              onAddSingle={handleAddEstimateOrProductItem}
+              onAddMultiple={handleAddMultipleEstimatesOrProducts}
+              estimateCategories={estimateCategories}
+            />
+          )}
         </div>
 
         {/* --- Bottom Summary & Action Bar --- */}
@@ -1340,7 +1360,7 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
                   step="any"
                   className="w-full sm:w-32 p-1.5 bg-slate-950 border border-slate-600 focus:border-red-400 focus:ring-1 focus:ring-red-400 rounded-md outline-none font-bold text-red-400 text-sm sm:text-base dir-ltr text-center transition-colors" 
                   value={inv.discount || ''} 
-                  onChange={e => setInv({ ...inv, discount: e.target.value })} 
+                  onChange={e => setInv({ ...inv, discount: Number(e.target.value) || 0 })} 
                   placeholder="0" 
                 />
                 <span className="text-xs text-slate-400 font-bold shrink-0">د.ل</span>

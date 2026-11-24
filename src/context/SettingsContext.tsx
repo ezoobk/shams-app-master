@@ -1,16 +1,15 @@
 import React, { createContext, useContext, useRef } from 'react';
-import { useDatabaseCollection } from '../hooks/useDatabaseCollection';
 import { useDatabaseObject } from '../hooks/useDatabaseObject';
-import type { AppSettings } from '../types';
+import type { AppSettings, PurchaseInvoice, Invoice, Letter, ShippingOrder, WorkOrder } from '../types';
 
 import { getCollection, requestNextId } from '../api/client';
 
 interface SettingsContextType {
   appSettings: AppSettings;
   setAppSettings: (settings: AppSettings | ((prev: AppSettings) => AppSettings)) => void;
-  idCounters: any;
-  setIdCounters: (counters: any | ((prev: any) => any)) => void;
-  idCountersRef: React.MutableRefObject<any>;
+  idCounters: Record<string, number>;
+  setIdCounters: (counters: Record<string, number> | ((prev: Record<string, number>) => Record<string, number>)) => void;
+  idCountersRef: React.MutableRefObject<Record<string, number>>;
   generateId: (type: string, customerName?: string, extraText?: string, yearOverride?: number) => string;
   generateIdAsync: (type: string, customerName?: string, extraText?: string, yearOverride?: number) => Promise<string>;
   auditAndHealCounters: (triggerTable?: string) => Promise<void>;
@@ -58,7 +57,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
       // 1. Purchase Invoices: ONLY audits 'pinv'
       if (!triggerTable || triggerTable === 'purchase_invoices') {
-        const pinvRes = await getCollection<any>('purchase_invoices');
+        const pinvRes = await getCollection<PurchaseInvoice>('purchase_invoices');
         let maxPinv = 0;
         if (pinvRes.success && Array.isArray(pinvRes.data)) {
           for (const p of pinvRes.data) {
@@ -82,9 +81,9 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       // 2. Outbound Invoices, Letters & Shipping Orders: ONLY audits 'ref'
       if (!triggerTable || triggerTable === 'invoices' || triggerTable === 'letters' || triggerTable === 'shipping_orders') {
         const [invRes, letRes, shpRes] = await Promise.all([
-          getCollection<any>('invoices'),
-          getCollection<any>('letters'),
-          getCollection<any>('shipping_orders'),
+          getCollection<Invoice>('invoices'),
+          getCollection<Letter>('letters'),
+          getCollection<ShippingOrder>('shipping_orders'),
         ]);
         let maxRef = 0;
         if (invRes.success && Array.isArray(invRes.data)) {
@@ -131,7 +130,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
       // 3. Work Orders & Serial Numbers: ONLY audits 'wo' & 'sn'
       if (!triggerTable || triggerTable === 'work_orders') {
-        const woRes = await getCollection<any>('work_orders');
+        const woRes = await getCollection<WorkOrder>('work_orders');
         let maxWo = 0;
         let maxSn = 0;
         if (woRes.success && Array.isArray(woRes.data)) {
@@ -181,8 +180,8 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
 
       if (changed) {
-        idCountersRef.current = current as any;
-        setIdCounters(current as any);
+        idCountersRef.current = current;
+        setIdCounters(current);
       }
     } catch (err) {
       console.error('[SettingsContext] Failed to audit counters:', err);
@@ -275,9 +274,10 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         return generateId(type, customerName, extraText, yearOverride);
       }
       throw new Error(res.error || 'تعذر حجز الرقم الإشاري من الجهاز الرئيسي. يرجى التحقق من الشبكة.');
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (import.meta.env?.DEV) {
-        console.warn('[SettingsContext] DEV fallback for ID generation on error:', err.message);
+        const message = err instanceof Error ? err.message : String(err);
+        console.warn('[SettingsContext] DEV fallback for ID generation on error:', message);
         return generateId(type, customerName, extraText, yearOverride);
       }
       throw err;

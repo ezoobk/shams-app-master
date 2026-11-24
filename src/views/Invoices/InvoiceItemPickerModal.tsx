@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   X,
   Search,
@@ -16,18 +16,41 @@ import {
 } from 'lucide-react';
 import { formatCurrency, parseDateSafely } from '../../utils/formatters';
 
-interface InvoiceItemPickerModalProps {
+export interface PickerItemBase {
+  id?: string | number;
+  name?: string;
+  shortName?: string;
+  unit?: string;
+  defaultPrice?: number;
+  worksOfIds?: string[];
+  desc?: string;
+  chassis?: string;
+  length?: string | number;
+  width?: string | number;
+  height?: string | number;
+  sellPrice?: number;
+  categoryId?: string;
+  serialNumber?: string;
+  mfgStatus?: string;
+  status?: string;
+  notes?: string;
+  woId?: string;
+  date?: string;
+  lastUpdated?: string;
+}
+
+interface InvoiceItemPickerModalProps<T extends PickerItemBase = PickerItemBase> {
   isOpen: boolean;
   onClose: () => void;
   type: 'materials' | 'estimatesOrProducts';
   invoiceType: 'مبدئية' | 'نهائية';
-  availableItems: any[];
-  onAddSingle: (item: any) => void;
-  onAddMultiple: (items: any[]) => void;
+  availableItems: T[];
+  onAddSingle: (item: T) => void;
+  onAddMultiple: (items: T[]) => void;
   estimateCategories?: { id: string; name: string }[];
 }
 
-export const InvoiceItemPickerModal: React.FC<InvoiceItemPickerModalProps> = ({
+export function InvoiceItemPickerModal<T extends PickerItemBase>({
   isOpen,
   onClose,
   type,
@@ -36,7 +59,7 @@ export const InvoiceItemPickerModal: React.FC<InvoiceItemPickerModalProps> = ({
   onAddSingle,
   onAddMultiple,
   estimateCategories = []
-}) => {
+}: InvoiceItemPickerModalProps<T>) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedUnit, setSelectedUnit] = useState<string>('all');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -80,10 +103,10 @@ export const InvoiceItemPickerModal: React.FC<InvoiceItemPickerModalProps> = ({
   }, [availableItems, type]);
 
   // Helper to get item's unique key for selection
-  const getItemKey = (item: any): string | number => {
-    if (type === 'materials') return item.id;
+  const getItemKey = (item: T): string | number => {
+    if (type === 'materials') return item.id ?? '';
     if (invoiceType === 'مبدئية') return item.id || `${item.desc}_${item.chassis}`;
-    return item.serialNumber || item.id;
+    return item.serialNumber || item.id || '';
   };
 
   // Filtered items
@@ -135,13 +158,13 @@ export const InvoiceItemPickerModal: React.FC<InvoiceItemPickerModalProps> = ({
 
     // Date sorting (Default: lastUpdated descending)
     result = [...result].sort((a, b) => {
-      const getTimestamp = (item: any, mode: 'lastUpdated' | 'dateDesc' | 'dateAsc') => {
+      const getTimestamp = (item: T, mode: 'lastUpdated' | 'dateDesc' | 'dateAsc') => {
         if (mode === 'lastUpdated') {
           const val = item.lastUpdated || item.date || item.id;
-          return parseDateSafely(val).getTime();
+          return parseDateSafely(String(val || '')).getTime();
         } else {
           const val = item.date || item.id || item.lastUpdated;
-          return parseDateSafely(val).getTime();
+          return parseDateSafely(String(val || '')).getTime();
         }
       };
 
@@ -192,7 +215,7 @@ export const InvoiceItemPickerModal: React.FC<InvoiceItemPickerModalProps> = ({
   };
 
   // Add single item handler
-  const handleAddSingleClick = (item: any) => {
+  const handleAddSingleClick = (item: T) => {
     const key = getItemKey(item);
     setAddedIds(prev => new Set(prev).add(key));
     onAddSingle(item);
@@ -327,7 +350,7 @@ export const InvoiceItemPickerModal: React.FC<InvoiceItemPickerModalProps> = ({
             </span>
             <select
               value={sortBy}
-              onChange={e => setSortBy(e.target.value as any)}
+              onChange={e => setSortBy(e.target.value as 'lastUpdated' | 'dateDesc' | 'dateAsc')}
               className="text-xs py-2 px-3 bg-slate-50 border border-slate-300 rounded-xl text-slate-700 font-bold focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
             >
               <option value="lastUpdated">الأحدث حسب آخر تحديث (افتراضي)</option>
@@ -431,8 +454,8 @@ export const InvoiceItemPickerModal: React.FC<InvoiceItemPickerModalProps> = ({
                               </span>
                             </div>
                             <div className="text-xs text-slate-500 mt-1 flex items-center gap-3">
-                              <span>السعر الافتراضي: <strong className="text-slate-700 font-bold font-mono">{formatCurrency(item.defaultPrice)} د.ل</strong></span>
-                              {item.worksOfIds?.length > 0 && (
+                              <span>السعر الافتراضي: <strong className="text-slate-700 font-bold font-mono">{formatCurrency(item.defaultPrice || 0)} د.ل</strong></span>
+                              {(item.worksOfIds?.length ?? 0) > 0 && (
                                 <span className="text-slate-400">• مرتبطة بأعمال تصنيع</span>
                               )}
                             </div>
@@ -458,7 +481,7 @@ export const InvoiceItemPickerModal: React.FC<InvoiceItemPickerModalProps> = ({
                                   الأبعاد: {item.length}×{item.width}×{item.height} م
                                 </span>
                               )}
-                              <span>سعر البيع: <strong className="text-emerald-700 font-bold font-mono">{formatCurrency(item.sellPrice)} د.ل</strong></span>
+                              <span>سعر البيع: <strong className="text-emerald-700 font-bold font-mono">{formatCurrency(item.sellPrice || 0)} د.ل</strong></span>
                               {(item.date || item.lastUpdated) && (
                                 <div className="flex items-center gap-2">
                                   {item.date && (
@@ -513,13 +536,13 @@ export const InvoiceItemPickerModal: React.FC<InvoiceItemPickerModalProps> = ({
                               {item.notes && (
                                 <span>ملاحظات: <strong className="text-slate-600">{item.notes}</strong></span>
                               )}
-                              {item.sellPrice > 0 && (
-                                <span>سعر البيع: <strong className="text-slate-700 font-bold font-mono">{formatCurrency(item.sellPrice)} د.ل</strong></span>
+                              {(item.sellPrice ?? 0) > 0 && (
+                                <span>سعر البيع: <strong className="text-slate-700 font-bold font-mono">{formatCurrency(item.sellPrice || 0)} د.ل</strong></span>
                               )}
                               {(item.date || item.lastUpdated) && (
                                 <span className="text-slate-400 flex items-center gap-1">
                                   <Calendar className="w-3 h-3" />
-                                  {parseDateSafely(item.lastUpdated || item.date).toLocaleDateString('ar-LY')}
+                                  {parseDateSafely(item.lastUpdated || item.date || '').toLocaleDateString('ar-LY')}
                                 </span>
                               )}
                             </div>
@@ -531,8 +554,8 @@ export const InvoiceItemPickerModal: React.FC<InvoiceItemPickerModalProps> = ({
                     {/* Price & Single Add Action */}
                     <div className="flex items-center gap-3 self-end sm:self-center flex-shrink-0">
                       <div className="text-left font-mono font-bold text-sm text-slate-800">
-                        {isMaterialType && formatCurrency(item.defaultPrice) + ' د.ل'}
-                        {isEstimateType && formatCurrency(item.sellPrice) + ' د.ل'}
+                        {isMaterialType && formatCurrency(item.defaultPrice || 0) + ' د.ل'}
+                        {isEstimateType && formatCurrency(item.sellPrice || 0) + ' د.ل'}
                         {isReadyProductType && (item.sellPrice ? formatCurrency(item.sellPrice) + ' د.ل' : '')}
                       </div>
 
@@ -605,4 +628,4 @@ export const InvoiceItemPickerModal: React.FC<InvoiceItemPickerModalProps> = ({
       </div>
     </div>
   );
-};
+}

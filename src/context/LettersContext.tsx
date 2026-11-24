@@ -1,6 +1,5 @@
 import React, { createContext, useContext } from 'react';
 import { useDatabaseCollection } from '../hooks/useDatabaseCollection';
-import { useDatabaseObject } from '../hooks/useDatabaseObject';
 import type { Letter } from '../types';
 
 interface LettersContextType {

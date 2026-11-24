@@ -21,7 +21,7 @@ import { ShippingOrdersTable } from './components/ShippingOrdersTable';
 import { ShippingOrderModal } from './components/ShippingOrderModal';
 import { NewShippingCustomerModal } from './components/NewShippingCustomerModal';
 import { ShippingPrintPromptModal } from './components/ShippingPrintPromptModal';
-import type { Invoice, Letter, AppUser, WorkOrder } from './types';
+import type { Invoice, AppUser, WorkOrder } from './types';
 
 export interface OutboundLogViewProps {
   setEditingInvoice: (inv: Invoice | null) => void;

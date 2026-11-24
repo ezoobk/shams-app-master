@@ -1,16 +1,16 @@
 import React, { createContext, useContext } from 'react';
 import { useDatabaseCollection } from '../hooks/useDatabaseCollection';
-import { useDatabaseObject } from '../hooks/useDatabaseObject';
+import type { ShippingOrder } from '../types';
 
 interface ShippingOrdersContextType {
-  shippingOrders: any[];
-  setShippingOrders: React.Dispatch<React.SetStateAction<any[]>>;
+  shippingOrders: ShippingOrder[];
+  setShippingOrders: React.Dispatch<React.SetStateAction<ShippingOrder[]>>;
 }
 
 const ShippingOrdersContext = createContext<ShippingOrdersContextType | undefined>(undefined);
 
 export const ShippingOrdersProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [shippingOrders, setShippingOrders] = useDatabaseCollection<any>('shipping_orders', []);
+  const [shippingOrders, setShippingOrders] = useDatabaseCollection<ShippingOrder>('shipping_orders', []);
 
   return (
     <ShippingOrdersContext.Provider value={{ shippingOrders, setShippingOrders }}>

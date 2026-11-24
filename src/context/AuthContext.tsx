@@ -2,6 +2,8 @@ import React, { createContext, useContext, useState, useEffect, useRef, useCallb
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { apiLogin, setAuthToken, getAuthToken, getAuthMe, getCollection, bulkUpsert, bulkDelete } from '../api/client';
 
+import type { User } from '../types';
+
 export const PAGE_PERMISSIONS: Record<string, { label: string, actions: string[] }> = {
   dashboard:          { 
     label: 'لوحة التحكم', 
@@ -68,18 +70,7 @@ export const ACTION_LABELS: Record<string, string> = {
 // Legacy fallback for ALL_PAGES exports mapping
 export const ALL_PAGES = Object.keys(PAGE_PERMISSIONS).map(id => ({ id, label: PAGE_PERMISSIONS[id].label }));
 
-export type User = {
-  id: string;
-  username: string;
-  displayName: string;
-  password: string;
-  role: 'admin' | 'user';
-  jobTitle?: string;
-  signature?: string;
-  stamp?: string;
-  allowedPages?: string[]; // Legacy fallback
-  permissions: Record<string, string[]>;
-};
+export type { User };
 
 type AuthContextType = {
   currentUser: User | null;
@@ -99,18 +90,6 @@ type AuthContextType = {
 };
 
 const AuthContext = createContext<AuthContextType>(null!);
-
-const DEFAULT_ADMIN: User = {
-  id: 'admin-root',
-  username: 'admin',
-  displayName: 'المدير',
-  password: 'admin123',
-  role: 'admin',
-  jobTitle: 'المدير العام',
-  signature: '',
-  stamp: '',
-  permissions: Object.keys(PAGE_PERMISSIONS).reduce((acc, key) => ({ ...acc, [key]: PAGE_PERMISSIONS[key].actions }), {}),
-};
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [currentUser, setCurrentUser] = useLocalStorage<User | null>('shams_current_user', null);
@@ -315,7 +294,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const login = async (username: string, password: string): Promise<{ success: boolean; error?: string }> => {
     try {
       const res = await apiLogin(username.trim(), password);
-      const user = res.data?.user || (res as any)?.user;
+      const user = res.data?.user || res.user;
       if (res.success && user) {
         let finalUser: User = user;
 
@@ -356,9 +335,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         return { success: true };
       }
       return { success: false, error: res.error || 'اسم المستخدم أو كلمة المرور غير صحيحة' };
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('[AuthContext] Login API call error:', err);
-      return { success: false, error: err?.message || 'حدث خطأ في الاتصال بالخادم أثناء تسجيل الدخول' };
+      const message = err instanceof Error ? err.message : undefined;
+      return { success: false, error: message || 'حدث خطأ في الاتصال بالخادم أثناء تسجيل الدخول' };
     }
   };
 

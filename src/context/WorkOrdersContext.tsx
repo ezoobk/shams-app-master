@@ -1,16 +1,16 @@
 import React, { createContext, useContext } from 'react';
 import { useDatabaseCollection } from '../hooks/useDatabaseCollection';
-import { useDatabaseObject } from '../hooks/useDatabaseObject';
+import type { WorkOrder } from '../types';
 
 interface WorkOrdersContextType {
-  workOrders: any[];
-  setWorkOrders: React.Dispatch<React.SetStateAction<any[]>>;
+  workOrders: WorkOrder[];
+  setWorkOrders: React.Dispatch<React.SetStateAction<WorkOrder[]>>;
 }
 
 const WorkOrdersContext = createContext<WorkOrdersContextType | undefined>(undefined);
 
 export const WorkOrdersProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [workOrders, setWorkOrders] = useDatabaseCollection<any>('work_orders', []);
+  const [workOrders, setWorkOrders] = useDatabaseCollection<WorkOrder>('work_orders', []);
 
   return (
     <WorkOrdersContext.Provider value={{ workOrders, setWorkOrders }}>

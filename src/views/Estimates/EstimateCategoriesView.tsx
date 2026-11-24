@@ -1,23 +1,13 @@
-import React, { useState, useEffect, useRef } from 'react'; 
+import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useEstimates } from '../../context/EstimatesContext';
-import { useSettings } from '../../context/SettingsContext';
-import { usePrint } from '../../context/PrintContext';
-import { useMaterials } from '../../context/MaterialsContext';
-import { useCustomers } from '../../context/CustomersContext';
-import { Calculator, Plus, Trash2, Edit, Save, FileText, Check, Printer, X, Eye, EyeOff, LayoutDashboard, Database, Tags, ArrowUp, ArrowDown } from 'lucide-react';
-import { formatCurrency, numberToArabicWords } from '../../utils/formatters';
-import { CustomerSelect } from '../../components/ui/CustomerSelect';
+import { Plus, Trash2, Edit, Tags } from 'lucide-react';
 
 export const EstimateCategoriesView = () => {
-    const { estimates, setEstimates, estimateCategories, setEstimateCategories, cart, setCart, editingEstimate, setEditingEstimate, editingContext, setEditingContext, calculatorDraftRef } = useEstimates();
+    const { estimates, estimateCategories, setEstimateCategories } = useEstimates();
     const { hasPermission } = useAuth();
-    const { appSettings, setAppSettings, idCountersRef, generateId } = useSettings();
-    const { printData, setPrintData } = usePrint();
-    const { masterMaterials, setMasterMaterials, worksOf, setWorksOf, masterItems, setMasterItems } = useMaterials();
-    const { customers, setCustomers } = useCustomers();
     const [catName, setCatName] = useState('');
-    const [editingId, setEditingId] = useState(null);
+    const [editingId, setEditingId] = useState<string | null>(null);
     const [editName, setEditName] = useState('');
 
     const addCategory = () => { 
@@ -27,7 +17,7 @@ export const EstimateCategoriesView = () => {
       setCatName('');
     };
 
-    const saveEdit = (id) => { 
+    const saveEdit = (id: string) => { 
       if (!hasPermission('estimateCategories', 'edit')) return alert('ليس لديك صلاحية للتعديل');
       if (!editName.trim()) return;
       setEstimateCategories(estimateCategories.map(c => c.id === id ? { ...c, name: editName.trim() } : c));
@@ -35,7 +25,7 @@ export const EstimateCategoriesView = () => {
       setEditName('');
     };
 
-    const deleteCategory = (id) => { 
+    const deleteCategory = (id: string) => { 
       if (!hasPermission('estimateCategories', 'delete')) return alert('ليس لديك صلاحية للحذف');
       if (estimates.some(e => e.categoryId === id)) {
         alert('لا يمكن حذف هذا التصنيف لأنه مستخدم في تقديرات سابقة. قم بتغيير تصنيف التقديرات المرتبطة به أولاً.');

@@ -3,46 +3,21 @@ import { useDatabaseCollection } from '../hooks/useDatabaseCollection';
 import { useAuth } from './AuthContext';
 import { getCollection, bulkUpsert, bulkDelete, getAuditLog } from '../api/client';
 import { formatCurrency } from '../utils/formatters';
+import type {
+  AuditActionType,
+  AuditLogEntry,
+  LogActivityParams,
+  AuditStateSnapshot,
+  Invoice,
+  InvoiceItem,
+  WorkOrder,
+  WorkOrderItem,
+  ShippingOrder,
+  ShippingOrderItem,
+  Estimate,
+} from '../types';
 
-export type AuditActionType = 'create' | 'edit' | 'delete' | 'print' | 'status_change' | 'login' | 'export';
-
-export interface AuditLogEntry {
-  id: string;
-  timestamp: string; // ISO String
-  userId: string;
-  userName: string;
-  userDisplayName: string;
-  userRole?: string;
-  actionType: AuditActionType;
-  entityType: string;
-  entityId?: string;
-  title: string;
-  details?: string;
-
-  // Snapshot Rollback / Undo support
-  targetCollection?: string; // e.g. 'work_orders', 'estimates', 'invoices', 'shipping_orders', 'users'
-  previousState?: any; // Snapshot before action
-  nextState?: any; // Snapshot after action
-  isReverted?: boolean;
-  revertedAt?: string;
-  revertedBy?: string;
-}
-
-export interface LogActivityParams {
-  actionType: AuditActionType;
-  entityType: string;
-  entityId?: string;
-  title: string;
-  details?: string;
-  userId?: string;
-  userName?: string;
-  userDisplayName?: string;
-
-  // Snapshot Rollback fields
-  targetCollection?: string;
-  previousState?: any;
-  nextState?: any;
-}
+export type { AuditActionType, AuditLogEntry, LogActivityParams };
 
 interface AuditLogContextType {
   logs: AuditLogEntry[];
@@ -59,47 +34,53 @@ export const logAudit = (entry: LogActivityParams) => {
   window.dispatchEvent(new CustomEvent('shams-audit-log', { detail: entry }));
 };
 
-const normalizeLogEntry = (entry: any): AuditLogEntry => {
-  if (!entry) return entry;
-  let parsed = entry;
+type RawAuditLog = Partial<AuditLogEntry> & {
+  id?: string | number;
+  data?: string | (Partial<AuditLogEntry> & Record<string, unknown>);
+};
+
+const normalizeLogEntry = (entry: RawAuditLog): AuditLogEntry => {
+  if (!entry) return entry as AuditLogEntry;
+  let parsed: Partial<AuditLogEntry> & Record<string, unknown> = { ...entry };
   if (entry.data) {
     if (typeof entry.data === 'string') {
       try {
-        parsed = { ...entry, ...JSON.parse(entry.data) };
+        parsed = { ...entry, ...(JSON.parse(entry.data) as Record<string, unknown>) };
       } catch {
-        parsed = entry;
+        parsed = { ...entry };
       }
     } else if (typeof entry.data === 'object') {
       parsed = { ...entry, ...entry.data };
     }
   }
-  const result: any = {
+  const result: AuditLogEntry & { data?: unknown } = {
     ...parsed,
-    id: String(parsed.id || entry.id),
-    timestamp: parsed.timestamp || entry.timestamp || new Date().toISOString(),
-    userId: parsed.userId || 'admin-root',
-    userName: parsed.userName || 'admin',
-    userDisplayName: parsed.userDisplayName || 'المدير',
-    userRole: parsed.userRole || 'admin',
-    actionType: parsed.actionType || 'create',
-    entityType: parsed.entityType || 'عام',
+    id: String(parsed.id || entry.id || ''),
+    timestamp: String(parsed.timestamp || entry.timestamp || new Date().toISOString()),
+    userId: String(parsed.userId || 'admin-root'),
+    userName: String(parsed.userName || 'admin'),
+    userDisplayName: String(parsed.userDisplayName || 'المدير'),
+    userRole: parsed.userRole ? String(parsed.userRole) : 'admin',
+    actionType: (parsed.actionType as AuditActionType) || 'create',
+    entityType: String(parsed.entityType || 'عام'),
     entityId: parsed.entityId ? String(parsed.entityId) : undefined,
-    title: parsed.title || '--',
-    details: parsed.details || '',
-    targetCollection: parsed.targetCollection,
-    previousState: parsed.previousState,
-    nextState: parsed.nextState,
-    isReverted: !!parsed.isReverted,
-    revertedAt: parsed.revertedAt,
-    revertedBy: parsed.revertedBy
+    title: String(parsed.title || '--'),
+    details: String(parsed.details || ''),
+    targetCollection: parsed.targetCollection ? String(parsed.targetCollection) : undefined,
+    previousState: parsed.previousState as AuditStateSnapshot | null | undefined,
+    nextState: parsed.nextState as AuditStateSnapshot | null | undefined,
+    hasPreviousState: Boolean(parsed.hasPreviousState),
+    isReverted: Boolean(parsed.isReverted),
+    revertedAt: parsed.revertedAt ? String(parsed.revertedAt) : undefined,
+    revertedBy: parsed.revertedBy ? String(parsed.revertedBy) : undefined
   };
   delete result.data;
-  return result as AuditLogEntry;
+  return result;
 };
 
 export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { currentUser } = useAuth();
-  const [rawLogs, setRawLogs, isLoading] = useDatabaseCollection<any>('audit_logs', []);
+  const [rawLogs, setRawLogs, isLoading] = useDatabaseCollection<RawAuditLog>('audit_logs', []);
   const isBootstrapped = useRef(false);
 
   const logs = useMemo(() => {
@@ -126,7 +107,7 @@ export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         if (rawInvs) {
           const invs = JSON.parse(rawInvs);
           if (Array.isArray(invs)) {
-            invs.slice(0, 50).forEach((inv: any) => {
+            invs.slice(0, 50).forEach((inv: Invoice) => {
               initialLogs.push({
                 id: `init-inv-${inv.id}`,
                 timestamp: inv.date || new Date().toISOString(),
@@ -151,8 +132,8 @@ export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         if (rawWOs) {
           const wos = JSON.parse(rawWOs);
           if (Array.isArray(wos)) {
-            wos.slice(0, 50).forEach((wo: any) => {
-              const descs = (wo.items || []).map((i: any) => i.desc).filter(Boolean).join('، ');
+            wos.slice(0, 50).forEach((wo: WorkOrder) => {
+              const descs = (wo.items || []).map((i: WorkOrderItem) => i.desc).filter(Boolean).join('، ');
               initialLogs.push({
                 id: `init-wo-${wo.id}`,
                 timestamp: wo.date || new Date().toISOString(),
@@ -177,7 +158,7 @@ export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         if (rawSOs) {
           const sos = JSON.parse(rawSOs);
           if (Array.isArray(sos)) {
-            sos.slice(0, 50).forEach((so: any) => {
+            sos.slice(0, 50).forEach((so: ShippingOrder) => {
               initialLogs.push({
                 id: `init-so-${so.id}`,
                 timestamp: so.date || new Date().toISOString(),
@@ -202,7 +183,7 @@ export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         if (rawEsts) {
           const ests = JSON.parse(rawEsts);
           if (Array.isArray(ests)) {
-            ests.slice(0, 50).forEach((est: any) => {
+            ests.slice(0, 50).forEach((est: Estimate) => {
               initialLogs.push({
                 id: `init-est-${est.id}`,
                 timestamp: est.date || new Date().toISOString(),
@@ -275,14 +256,15 @@ export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   // Rollback / Undo implementation
   const revertAction = async (logId: string): Promise<{ success: boolean; message: string }> => {
-    let log = logs.find((l: AuditLogEntry) => l.id === logId);
-    if (!log) {
+    const foundLog = logs.find((l: AuditLogEntry) => l.id === logId);
+    if (!foundLog) {
       return { success: false, message: 'سجل الحركة غير موجود.' };
     }
+    let log: AuditLogEntry = foundLog;
     if (log.isReverted) {
       return { success: false, message: 'تم التراجع عن هذه الحركة مسبقاً.' };
     }
-    if (!log.previousState && (log as any).hasPreviousState) {
+    if (!log.previousState && log.hasPreviousState) {
       try {
         const fullRes = await getAuditLog(logId);
         if (fullRes.success && fullRes.data) {
@@ -303,20 +285,20 @@ export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       if (table === 'work_orders') {
         if (log.actionType === 'create') {
           // Check if any items in this work order have been sold or shipped
-          const woRes = await getCollection<any>('work_orders');
+          const woRes = await getCollection<WorkOrder>('work_orders');
           const allWos = woRes.data || [];
           const targetWo = allWos.find(w => String(w.id) === String(log.entityId));
           if (!targetWo) {
             return { success: false, message: 'أمر التصنيع غير موجود في النظام (ربما تم إلغاؤه بالفعل).' };
           }
 
-          const invRes = await getCollection<any>('invoices');
+          const invRes = await getCollection<Invoice>('invoices');
           const allInvs = invRes.data || [];
-          const shpRes = await getCollection<any>('shipping_orders');
+          const shpRes = await getCollection<ShippingOrder>('shipping_orders');
           const allShps = shpRes.data || [];
 
-          const sns = (targetWo.items || []).map((i: any) => i.serialNumber).filter(Boolean);
-          const linkedInv = allInvs.find(inv => (inv.items || []).some((i: any) => sns.includes(i.serialNumber)));
+          const sns = (targetWo.items || []).map((i: WorkOrderItem) => i.serialNumber).filter((sn): sn is string => Boolean(sn));
+          const linkedInv = allInvs.find(inv => (inv.items || []).some((i: InvoiceItem) => i.serialNumber ? sns.includes(i.serialNumber) : false));
           if (linkedInv) {
             return {
               success: false,
@@ -324,7 +306,7 @@ export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             };
           }
 
-          const linkedShp = allShps.find(shp => (shp.items || []).some((i: any) => sns.includes(i.serialNumber)));
+          const linkedShp = allShps.find(shp => (shp.items || []).some((i: ShippingOrderItem) => i.serialNumber ? sns.includes(i.serialNumber) : false));
           if (linkedShp) {
             return {
               success: false,
@@ -354,17 +336,18 @@ export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           window.dispatchEvent(new CustomEvent('shams-db-change', { detail: 'work_orders' }));
         } 
         else if (log.actionType === 'status_change') {
-          if (!log.previousState?.woId || !log.previousState?.serialNumber) {
+          const prevStatus = log.previousState as { woId?: string | number; serialNumber?: string; mfgStatus?: string } | null | undefined;
+          if (!prevStatus?.woId || !prevStatus?.serialNumber) {
             return { success: false, message: 'بيانات استعادة الحالة غير مكتملة.' };
           }
-          const woRes = await getCollection<any>('work_orders');
+          const woRes = await getCollection<WorkOrder>('work_orders');
           const allWos = woRes.data || [];
-          const targetWo = allWos.find(w => String(w.id) === String(log.previousState.woId));
+          const targetWo = allWos.find(w => String(w.id) === String(prevStatus.woId));
           if (!targetWo) return { success: false, message: 'أمر التصنيع غير موجود.' };
 
-          const updatedItems = (targetWo.items || []).map((item: any) => {
-            if (item.serialNumber === log.previousState.serialNumber) {
-              return { ...item, mfgStatus: log.previousState.mfgStatus };
+          const updatedItems = (targetWo.items || []).map((item: WorkOrderItem) => {
+            if (item.serialNumber === prevStatus.serialNumber) {
+              return { ...item, mfgStatus: prevStatus.mfgStatus };
             }
             return item;
           });
@@ -378,17 +361,17 @@ export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       else if (table === 'invoices') {
         if (log.actionType === 'create') {
           // If invoice is final, release its products back to ready status in work orders
-          const invRes = await getCollection<any>('invoices');
+          const invRes = await getCollection<Invoice>('invoices');
           const targetInv = (invRes.data || []).find(i => String(i.id) === String(log.entityId));
           if (targetInv && targetInv.type === 'نهائية') {
-            const sns = (targetInv.items || []).map((i: any) => i.serialNumber).filter(Boolean);
+            const sns = (targetInv.items || []).map((i: InvoiceItem) => i.serialNumber).filter((sn): sn is string => Boolean(sn));
             if (sns.length > 0) {
-              const woRes = await getCollection<any>('work_orders');
+              const woRes = await getCollection<WorkOrder>('work_orders');
               const allWos = woRes.data || [];
-              const updatedWos: any[] = [];
+              const updatedWos: WorkOrder[] = [];
               allWos.forEach(wo => {
                 let changed = false;
-                const newItems = (wo.items || []).map((wi: any) => {
+                const newItems = (wo.items || []).map((wi: WorkOrderItem) => {
                   if (wi.serialNumber && sns.includes(wi.serialNumber)) {
                     changed = true;
                     return { ...wi, status: wi.mfgStatus || 'جاهز' };
@@ -409,27 +392,29 @@ export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           window.dispatchEvent(new CustomEvent('shams-db-change', { detail: 'invoices' }));
         }
         else if (log.actionType === 'edit') {
-          if (!log.previousState) return { success: false, message: 'لا توجد بيانات سابقة محفوظة للفاتورة.' };
-          const upRes = await bulkUpsert('invoices', [log.previousState]);
+          const prevInv = log.previousState as Invoice | null | undefined;
+          if (!prevInv) return { success: false, message: 'لا توجد بيانات سابقة محفوظة للفاتورة.' };
+          const upRes = await bulkUpsert('invoices', [prevInv]);
           if (!upRes.success) throw new Error(upRes.error);
           window.dispatchEvent(new CustomEvent('shams-db-change', { detail: 'invoices' }));
         }
         else if (log.actionType === 'delete') {
           // Restore from deleted_invoices back to invoices
-          if (!log.previousState) return { success: false, message: 'لا توجد بيانات سابقة محفوظة للفاتورة.' };
+          const prevInv = log.previousState as Invoice | null | undefined;
+          if (!prevInv) return { success: false, message: 'لا توجد بيانات سابقة محفوظة للفاتورة.' };
           await bulkDelete('deleted_invoices', [log.entityId!]);
-          await bulkUpsert('invoices', [log.previousState]);
+          await bulkUpsert('invoices', [prevInv]);
 
           // If final invoice, re-mark products as sold
-          if (log.previousState.type === 'نهائية') {
-            const sns = (log.previousState.items || []).map((i: any) => i.serialNumber).filter(Boolean);
+          if (prevInv.type === 'نهائية') {
+            const sns = (prevInv.items || []).map((i: InvoiceItem) => i.serialNumber).filter((sn): sn is string => Boolean(sn));
             if (sns.length > 0) {
-              const woRes = await getCollection<any>('work_orders');
+              const woRes = await getCollection<WorkOrder>('work_orders');
               const allWos = woRes.data || [];
-              const updatedWos: any[] = [];
+              const updatedWos: WorkOrder[] = [];
               allWos.forEach(wo => {
                 let changed = false;
-                const newItems = (wo.items || []).map((wi: any) => {
+                const newItems = (wo.items || []).map((wi: WorkOrderItem) => {
                   if (wi.serialNumber && sns.includes(wi.serialNumber)) {
                     changed = true;
                     return { ...wi, status: 'مباع' };
@@ -453,17 +438,18 @@ export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       // ── 3. Shipping Orders Reversal ────────────────────────────────────────
       else if (table === 'shipping_orders') {
         if (log.actionType === 'create') {
-          const shpRes = await getCollection<any>('shipping_orders');
+          const shpRes = await getCollection<ShippingOrder>('shipping_orders');
           const targetShp = (shpRes.data || []).find(s => String(s.id) === String(log.entityId));
-          const itemsSource = targetShp?.items || log.nextState?.items || [];
-          const sns = itemsSource.map((i: any) => (i.serialNumber || i.sn)?.trim()).filter(Boolean);
+          const nextSo = log.nextState as ShippingOrder | null | undefined;
+          const itemsSource: ShippingOrderItem[] = targetShp?.items || nextSo?.items || [];
+          const sns = itemsSource.map((i: ShippingOrderItem) => (i.serialNumber || i.sn)?.trim()).filter((sn): sn is string => Boolean(sn));
           if (sns.length > 0) {
-            const woRes = await getCollection<any>('work_orders');
+            const woRes = await getCollection<WorkOrder>('work_orders');
             const allWos = woRes.data || [];
-            const updatedWos: any[] = [];
+            const updatedWos: WorkOrder[] = [];
             allWos.forEach(wo => {
               let changed = false;
-              const newItems = (wo.items || []).map((wi: any) => {
+              const newItems = (wo.items || []).map((wi: WorkOrderItem) => {
                 const sn = wi.serialNumber?.trim();
                 if (sn && sns.includes(sn)) {
                   changed = true;
@@ -487,21 +473,23 @@ export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           window.dispatchEvent(new CustomEvent('shams-db-change', { detail: 'shipping_orders' }));
         }
         else if (log.actionType === 'edit') {
-          if (!log.previousState) return { success: false, message: 'لا توجد بيانات سابقة محفوظة لأمر النقل.' };
-          const upRes = await bulkUpsert('shipping_orders', [log.previousState]);
+          const prevSo = log.previousState as ShippingOrder | null | undefined;
+          const nextSo = log.nextState as ShippingOrder | null | undefined;
+          if (!prevSo) return { success: false, message: 'لا توجد بيانات سابقة محفوظة لأمر النقل.' };
+          const upRes = await bulkUpsert('shipping_orders', [prevSo]);
           if (!upRes.success) throw new Error(upRes.error);
 
           // مزامنة حالة المنتجات في أوامر التصنيع مع الحالة السابقة لأمر النقل
-          const prevSns = (log.previousState.items || []).map((i: any) => (i.serialNumber || i.sn)?.trim()).filter(Boolean);
-          const nextSns = (log.nextState?.items || []).map((i: any) => (i.serialNumber || i.sn)?.trim()).filter(Boolean);
+          const prevSns = (prevSo.items || []).map((i: ShippingOrderItem) => (i.serialNumber || i.sn)?.trim()).filter((sn): sn is string => Boolean(sn));
+          const nextSns = (nextSo?.items || []).map((i: ShippingOrderItem) => (i.serialNumber || i.sn)?.trim()).filter((sn): sn is string => Boolean(sn));
           const removedInRevert = nextSns.filter((s: string) => !prevSns.includes(s));
 
-          const woRes = await getCollection<any>('work_orders');
+          const woRes = await getCollection<WorkOrder>('work_orders');
           const allWos = woRes.data || [];
-          const updatedWos: any[] = [];
+          const updatedWos: WorkOrder[] = [];
           allWos.forEach(wo => {
             let changed = false;
-            const newItems = (wo.items || []).map((wi: any) => {
+            const newItems = (wo.items || []).map((wi: WorkOrderItem) => {
               const sn = wi.serialNumber?.trim();
               if (sn && removedInRevert.includes(sn)) {
                 changed = true;
@@ -515,8 +503,8 @@ export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ chil
                 return {
                   ...wi,
                   shippingStatus: 'منقولة',
-                  shippingOrderId: log.previousState.id,
-                  shippingOrderDate: log.previousState.date
+                  shippingOrderId: prevSo.id,
+                  shippingOrderDate: prevSo.date
                 };
               }
               return wi;
@@ -531,24 +519,25 @@ export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           window.dispatchEvent(new CustomEvent('shams-db-change', { detail: 'shipping_orders' }));
         }
         else if (log.actionType === 'delete') {
-          if (!log.previousState) return { success: false, message: 'لا توجد بيانات سابقة محفوظة لأمر النقل.' };
-          await bulkUpsert('shipping_orders', [log.previousState]);
-          const sns = (log.previousState.items || []).map((i: any) => (i.serialNumber || i.sn)?.trim()).filter(Boolean);
+          const prevSo = log.previousState as ShippingOrder | null | undefined;
+          if (!prevSo) return { success: false, message: 'لا توجد بيانات سابقة محفوظة لأمر النقل.' };
+          await bulkUpsert('shipping_orders', [prevSo]);
+          const sns = (prevSo.items || []).map((i: ShippingOrderItem) => (i.serialNumber || i.sn)?.trim()).filter((sn): sn is string => Boolean(sn));
           if (sns.length > 0) {
-            const woRes = await getCollection<any>('work_orders');
+            const woRes = await getCollection<WorkOrder>('work_orders');
             const allWos = woRes.data || [];
-            const updatedWos: any[] = [];
+            const updatedWos: WorkOrder[] = [];
             allWos.forEach(wo => {
               let changed = false;
-              const newItems = (wo.items || []).map((wi: any) => {
+              const newItems = (wo.items || []).map((wi: WorkOrderItem) => {
                 const sn = wi.serialNumber?.trim();
                 if (sn && sns.includes(sn)) {
                   changed = true;
                   return { 
                     ...wi, 
                     shippingStatus: 'منقولة',
-                    shippingOrderId: log.previousState.id,
-                    shippingOrderDate: log.previousState.date
+                    shippingOrderId: prevSo.id,
+                    shippingOrderDate: prevSo.date
                   };
                 }
                 return wi;
@@ -600,9 +589,10 @@ export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       });
 
       return { success: true, message: `تم التراجع عن حركة "${log.title}" بنجاح!` };
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error during action reversal:', err);
-      return { success: false, message: `فشل التراجع: ${err.message || 'حدث خطأ غير متوقع'}` };
+      const message = err instanceof Error ? err.message : 'حدث خطأ غير متوقع';
+      return { success: false, message: `فشل التراجع: ${message}` };
     }
   };
 

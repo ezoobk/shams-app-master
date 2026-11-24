@@ -1,3 +1,24 @@
+export interface AttachmentItem {
+  name: string;
+  type: string;
+  size?: number;
+  data?: string;
+  hasData?: boolean;
+}
+
+export interface User {
+  id: string;
+  username: string;
+  displayName: string;
+  password: string;
+  role: 'admin' | 'user';
+  jobTitle?: string;
+  signature?: string;
+  stamp?: string;
+  allowedPages?: string[];
+  permissions: Record<string, string[]>;
+}
+
 export interface Customer {
   id: string;
   name: string;
@@ -21,18 +42,20 @@ export interface MasterMaterial {
   defaultPrice: number;
   price?: number;
   unit: string;
-  worksOfIds?: any[];
+  worksOfIds?: string[];
 }
 
 export interface WorksOf {
   id: string;
   name: string;
+  orderIndex?: number;
 }
 
 export interface MasterItem {
   id: string;
   worksOfId: string;
   name: string;
+  orderIndex?: number;
 }
 
 export interface EstimateCategory {
@@ -40,21 +63,72 @@ export interface EstimateCategory {
   name: string;
 }
 
-export interface Estimate {
-  id: string;
-  date: string;
+export interface EstimateMaterial {
+  id: number | string;
+  itemName?: string;
+  name: string;
+  fullName?: string;
+  qty: number | string;
+  unit?: string;
+  worksOf?: string;
+  price: number | string;
+  masterId?: number | string | null;
+  isVisible?: boolean;
+}
+
+export interface EstimateSpecItem {
+  label?: string;
+  value?: string;
+  [key: string]: unknown;
+}
+
+export interface EstimateSpecsDraft {
   desc: string;
   chassis: string;
   length: number | string;
   width: number | string;
   height: number | string;
+  notes: string;
+  categoryId: string;
+}
+
+export interface Estimate {
+  id: string;
+  date: string;
+  lastUpdated?: string;
+  desc: string;
+  chassis: string;
+  length: number | string;
+  width: number | string;
+  height: number | string;
+  notes?: string;
   sellPrice: number;
   totalCost: number;
-  profitPercentage: number;
-  materials: any[];
-  specs: any[];
-  attachments?: any[];
+  profit?: number;
+  profitPercentage: number | string;
+  materials: EstimateMaterial[];
+  specs?: EstimateSpecItem[];
+  attachments?: AttachmentItem[];
   categoryId?: string;
+}
+
+export interface EstimateCartItem extends Estimate {
+  requestedQty: number;
+}
+
+export interface EstimateEditingContext {
+  type: 'workOrder' | 'estimate';
+  woId?: string;
+}
+
+export interface EstimateCalculatorDraft {
+  estimateId: string | null;
+  specs: EstimateSpecsDraft;
+  materials: EstimateMaterial[];
+  sellPrice: number | string;
+  profitPercentage: number | string;
+  attachments: AttachmentItem[];
+  initialStateStr: string;
 }
 
 export interface WorkOrderSectionStatus {
@@ -67,18 +141,21 @@ export interface WorkOrderSectionStatus {
 }
 
 export interface WorkOrderItem {
-  id?: string;
+  id?: string | number;
   desc: string;
   serialNumber: string;
+  sn?: string;
   chassis: string;
   length: number | string;
   width: number | string;
   height: number | string;
   notes?: string;
-  materials: any[];
-  attachments?: any[];
+  materials: EstimateMaterial[];
+  attachments?: AttachmentItem[];
   mfgStatus?: string;
   status?: string;
+  saleStatus?: string;
+  isSold?: boolean;
   shippingStatus?: string;
   completedAt?: string;
   completionDays?: number;
@@ -88,23 +165,71 @@ export interface WorkOrderItem {
   cost?: number;
   totalCost?: number;
   sellPrice?: number;
+  profit?: number;
+  profitPercentage?: number | string;
+  categoryId?: string;
   customerName?: string;
   date?: string;
+  lastUpdated?: string;
+  woId?: string;
+}
+
+export interface EditableEstimateItem {
+  id?: string | number;
+  date?: string;
+  lastUpdated?: string;
+  desc?: string;
+  chassis?: string;
+  length?: number | string;
+  width?: number | string;
+  height?: number | string;
+  notes?: string;
+  sellPrice?: number;
+  totalCost?: number;
+  cost?: number;
+  profit?: number;
+  profitPercentage?: number | string;
+  materials?: EstimateMaterial[] | unknown[];
+  specs?: EstimateSpecItem[];
+  attachments?: Array<AttachmentItem | { name?: string; type?: string; size?: number; data?: string; hasData?: boolean }>;
+  categoryId?: string;
+  customerName?: string;
+  serialNumber?: string;
+  sn?: string;
+  mfgStatus?: string;
+  status?: string;
+  saleStatus?: string;
+  isSold?: boolean;
+  shippingStatus?: string;
+  completedAt?: string;
+  completionDays?: number;
+  sectionStatuses?: WorkOrderSectionStatus[];
+  shippingOrderId?: string;
+  shippingOrderDate?: string;
+  woId?: string;
+  _woId?: string;
+  _woDate?: string;
 }
 
 export interface WorkOrder {
   id: string;
   date: string;
+  customerName?: string;
   items: WorkOrderItem[];
   notes?: string;
-  attachments?: any[];
+  attachments?: AttachmentItem[];
+  status?: string;
 }
 
 export interface InvoiceItem {
-  id?: string;
-  desc: string;
+  id?: string | number;
+  desc?: string;
+  name?: string;
   isCustom?: boolean;
   isMaterial?: boolean;
+  materialId?: string | number;
+  estimateId?: string;
+  woId?: string;
   unit?: string;
   notes?: string;
   chassis?: string;
@@ -112,14 +237,32 @@ export interface InvoiceItem {
   width?: number | string;
   height?: number | string;
   serialNumber?: string;
+  sn?: string;
   serialNumbers?: string[];
   mfgStatus?: string;
+  status?: string;
+  saleStatus?: string;
+  shippingStatus?: string;
   specialty?: string;
   technicianName?: string;
-  sellPrice: number;
-  requestedQty: number;
-  materials?: any[];
-  attachments?: any[];
+  sellPrice?: number;
+  unitPrice?: number;
+  requestedQty?: number;
+  qty?: number;
+  total?: number;
+  date?: string;
+  lastUpdated?: string;
+  materials?: EstimateMaterial[];
+  attachments?: AttachmentItem[];
+}
+
+export interface InvoiceCreator {
+  id?: string;
+  name?: string;
+  displayName?: string;
+  jobTitle?: string;
+  signature?: string;
+  stamp?: string;
 }
 
 export interface Invoice {
@@ -127,19 +270,36 @@ export interface Invoice {
   date: string;
   customerName: string;
   customerId?: string;
-  type: 'مبدئية' | 'نهائية' | 'إنتاجية';
+  type: 'مبدئية' | 'نهائية' | 'إنتاجية' | string;
   items: InvoiceItem[];
   total: number;
   discount: number;
+  discountType?: 'percent' | 'fixed';
+  discountValue?: number;
   netTotal: number;
+  totalAmount?: number;
+  remainingAmount?: number;
   notes?: string;
   terms?: string;
+  sourceTab?: string;
+  isDraft?: boolean;
+  isMaterialsInvoice?: boolean;
+  deletedAt?: string;
+  createdBy?: InvoiceCreator;
+  attachments?: AttachmentItem[];
 }
+
+export interface LetterTableContent {
+  headers: string[];
+  rows: string[][];
+}
+
+export type LetterBlockContent = string | string[] | LetterTableContent;
 
 export interface LetterBlock {
   id: string;
   type: 'header' | 'text' | 'list' | 'table';
-  content: any;
+  content: LetterBlockContent;
 }
 
 export interface Letter {
@@ -171,14 +331,140 @@ export interface AppSettings {
   website: string;
   logoBase64: string | null;
   outboundLogPath: string | null;
-  printScale?: number; // scale percentage: 80, 85, 90 (default), 95, 100
+  printScale?: number;
+}
+
+export type PrintDocumentType =
+  | 'INVOICE'
+  | 'WORK_ORDER'
+  | 'ESTIMATE'
+  | 'LETTER'
+  | 'SHIPPING_ORDER'
+  | 'PURCHASE_INVOICE'
+  | 'HR_TIMECARD'
+  | 'HR_PAYROLL'
+  | 'HR_PAYSLIPS'
+  | 'HR_SETTLEMENT'
+  | 'HR_OVERTIME_DAILY';
+
+export interface PrintPayload {
+  id?: string | number;
+  refNumber?: string | number;
+  date?: string;
+  month?: string;
+  startDate?: string;
+  endDate?: string;
+  customerName?: string;
+  supplierName?: string;
+  invoiceNumber?: string;
+  driverName?: string;
+  destination?: string;
+  subject?: string;
+  to?: string;
+  desc?: string;
+  sellPrice?: number;
+  totalAmount?: number;
+  netTotal?: number;
+  items?: Array<{
+    id?: string | number;
+    serialNumber?: string;
+    desc?: string;
+    isCustom?: boolean;
+    materials?: Array<{ isVisible?: boolean }>;
+    attachments?: AttachmentItem[];
+    [key: string]: unknown;
+  }>;
+  attachments?: AttachmentItem[];
+  employee?: HREmployee;
+  slips?: Array<{
+    employee?: HREmployee;
+    item?: HRPayrollItem;
+    [key: string]: unknown;
+  }>;
+  settlement?: HREndOfServiceSettlement;
+  totals?: Record<string, number>;
+  notes?: string;
+  payoutDate?: string;
+  paymentMethod?: string;
+  generatedAt?: string;
+  printedBy?: string;
+  dayInfo?: Record<string, unknown>;
+  periods?: HRDetectedOvertimePeriod[];
+  stats?: Record<string, unknown>;
+  dailyDetails?: HRDayAttendanceAnalysis[];
+  transactions?: HRTransaction[];
+  [key: string]: unknown;
 }
 
 export interface PrintData {
-  type: 'INVOICE' | 'WORK_ORDER' | 'ESTIMATE' | 'LETTER' | 'SHIPPING_ORDER' | 'PURCHASE_INVOICE';
-  data: any;
+  type: PrintDocumentType | string;
+  data: unknown;
   silentExport?: boolean;
   excludeAttachments?: boolean;
+}
+
+export interface HRSyncStats {
+  lastSyncAt?: string;
+  insertedLogsCount?: number;
+  usersCount?: number;
+  path?: string;
+  connectionMode?: 'direct' | 'file' | string;
+  ip?: string;
+  serialNumber?: string;
+  lastError?: string;
+  lastErrorAt?: string;
+}
+
+export interface PrintStatsRecord {
+  count: number;
+  lastPrintedAt?: string;
+  lastPrintedBy?: string;
+}
+
+export type AuditActionType = 'create' | 'edit' | 'delete' | 'print' | 'status_change' | 'login' | 'logout' | 'export';
+
+export type AuditStateSnapshot = object;
+
+export interface AuditLogEntry {
+  id: string;
+  timestamp: string;
+  userId: string;
+  userName: string;
+  userDisplayName: string;
+  userRole?: string;
+  actionType: AuditActionType;
+  entityType: string;
+  entityId?: string;
+  title: string;
+  details?: string;
+  targetCollection?: string;
+  previousState?: AuditStateSnapshot | null;
+  nextState?: AuditStateSnapshot | null;
+  hasPreviousState?: boolean;
+  isReverted?: boolean;
+  revertedAt?: string;
+  revertedBy?: string;
+}
+
+export interface LogActivityParams {
+  actionType: AuditActionType;
+  entityType: string;
+  entityId?: string;
+  title: string;
+  details?: string;
+  userId?: string;
+  userName?: string;
+  userDisplayName?: string;
+  targetCollection?: string;
+  previousState?: AuditStateSnapshot | null;
+  nextState?: AuditStateSnapshot | null;
+}
+
+export interface BackupStats {
+  totalBackups: number;
+  lastBackupAt?: string | null;
+  lastBackupSize?: number;
+  backupFolder?: string;
 }
 
 export interface Supplier {
@@ -200,6 +486,14 @@ export interface PurchaseItem {
   notes?: string;
 }
 
+export interface PurchaseAttachment {
+  name: string;
+  type: string;
+  size?: number;
+  data: string;
+  hasData?: boolean;
+}
+
 export interface PurchaseInvoice {
   id: string;
   date: string;
@@ -210,8 +504,9 @@ export interface PurchaseInvoice {
   total: number;
   discount: number;
   netTotal: number;
+  totalAmount?: number;
   notes?: string;
-  attachments?: Array<{ name: string; type: string; data: string }>;
+  attachments?: PurchaseAttachment[];
   status?: 'completed' | 'draft';
   createdBy?: string;
   createdById?: string;
@@ -227,8 +522,8 @@ export type HRLeaveType = 'paid' | 'unpaid' | 'sick' | 'permission';
 export interface HRShift {
   id: string;
   name: string;
-  startTime: string; // "HH:mm"
-  endTime: string;   // "HH:mm"
+  startTime: string;
+  endTime: string;
   lateGraceMinutes: number;
   earlyGraceMinutes: number;
   minOvertimeMinutes?: number;
@@ -255,15 +550,15 @@ export interface HREmployee {
   jobTitle?: string;
   shiftId?: string;
   shiftIds?: string[];
-  isZkLinked?: boolean; // هل الموظف مربوط بجهاز البصمة أم لا (افتراضي: true، وإذا كان false فهو موظف يدوي غير مربوط بالجهاز)
-  attendanceMode?: 'biometric' | 'auto_present' | 'manual' | 'overtime_only'; // آلية احتساب الدوام (بصمة كاملة / دوام كامل معتمد تلقائياً / يدوي بالأيام / بصمة للإضافي فقط)
-  salaryType: HRSalaryType; // 'monthly' | 'daily'
-  basicSalary: number;      // شهري
-  dailyRate: number;        // يومية
+  isZkLinked?: boolean;
+  attendanceMode?: 'biometric' | 'auto_present' | 'manual' | 'overtime_only';
+  salaryType: HRSalaryType;
+  basicSalary: number;
+  dailyRate: number;
   hourlyRate?: number;
-  overtimeMode: HROvertimeMode; // 'general' | 'percent' | 'fixed'
-  overtimePercent: number;      // e.g. 125, 150
-  overtimeFixedAmount: number;  // د.ل / ساعة
+  overtimeMode: HROvertimeMode;
+  overtimePercent: number;
+  overtimeFixedAmount: number;
   hireDate?: string;
   terminationDate?: string;
   terminationReason?: string;
@@ -275,8 +570,8 @@ export interface HRAttendanceLog {
   id: string;
   userId: string;
   badgeNumber?: string;
-  checkTime: string; // "YYYY-MM-DD HH:mm:ss"
-  checkType: string; // 'I' | 'O'
+  checkTime: string;
+  checkType: string;
   verifyCode?: string;
   sn?: string;
   source?: 'zkteco' | 'zkteco_direct' | 'manual' | 'system' | string;
@@ -290,7 +585,7 @@ export interface HRTransaction {
   type: HRTransactionType;
   amount: number;
   date: string;
-  month?: string; // "YYYY-MM"
+  month?: string;
   reason?: string;
   status: 'pending' | 'settled' | 'cancelled';
   createdBy?: string;
@@ -335,13 +630,13 @@ export interface HRPayrollItem {
   allowances: number;
   advances: number;
   deductions: number;
-  earnedSalary: number; // الراتب المستحق قبل الخصومات
-  netSalary: number;    // صافي الراتب المستحق للصرف
-  isSettledOffCycle?: boolean;        // هل تم تصفية مستحقات الموظف بمخالصة فردية
-  settlementId?: string;             // معرّف المخالصة
-  settlementDate?: string;           // تاريخ المخالصة
-  settlementAmountPaid?: number;     // المبلغ المصروف بالفعل في المخالصة
-  currentPayableNet?: number;        // الصافي المستحق للصرف حالياً في هذا المسير (0 إذا صُرف بمخالصة)
+  earnedSalary: number;
+  netSalary: number;
+  isSettledOffCycle?: boolean;
+  settlementId?: string;
+  settlementDate?: string;
+  settlementAmountPaid?: number;
+  currentPayableNet?: number;
   notes?: string;
 }
 
@@ -352,10 +647,10 @@ export interface HREndOfServiceSettlement {
   badgeNumber?: string;
   deptName?: string;
   jobTitle?: string;
-  settlementDate: string; // YYYY-MM-DD
-  month: string;          // YYYY-MM
-  startDate: string;      // YYYY-MM-DD
-  endDate: string;        // YYYY-MM-DD
+  settlementDate: string;
+  month: string;
+  startDate: string;
+  endDate: string;
   reason: 'resignation' | 'termination' | 'contract_end' | 'mutual_agreement' | 'other' | string;
   reasonDetails?: string;
   salaryType: HRSalaryType;
@@ -367,8 +662,8 @@ export interface HREndOfServiceSettlement {
   overtimeAmount: number;
   bonuses: number;
   allowances: number;
-  leaveBalancePayout: number;    // تعويض رصيد الإجازات
-  endOfServiceGratuity: number;  // مكافأة نهاية الخدمة
+  leaveBalancePayout: number;
+  endOfServiceGratuity: number;
   totalAdditions: number;
   lateMinutes: number;
   earlyMinutes: number;
@@ -388,7 +683,7 @@ export interface HREndOfServiceSettlement {
 
 export interface HRPayrollRecord {
   id: string;
-  month: string; // "YYYY-MM"
+  month: string;
   startDate?: string;
   endDate?: string;
   generatedAt: string;
@@ -452,15 +747,15 @@ export interface HROvertimeRecord {
   employeeId: string;
   employeeName: string;
   badgeNumber?: string;
-  date: string; // "YYYY-MM-DD"
+  date: string;
   periodType: HROvertimePeriodType;
-  periodLabel: string; // e.g. "إضافي قبل الدوام (دخول مبكر)"
-  punchRange: string;  // e.g. "07:18 - 08:30"
+  periodLabel: string;
+  punchRange: string;
   actualMinutes: number;
-  hours: number;       // e.g. 1.2
+  hours: number;
   hourlyRate: number;
   overtimeRate: number;
-  amount: number;      // e.g. 24.00
+  amount: number;
   status: 'pending' | 'approved' | 'rejected';
   reason?: string;
   rejectionReason?: string;
@@ -532,7 +827,7 @@ export interface ShippingOrder {
   destination: string;
   customerName: string;
   items: ShippingOrderItem[];
-  attachments?: Array<{ name: string; type: string; size?: number; data?: string }>;
+  attachments?: AttachmentItem[];
   issuedBy?: ShippingOrderIssuedBy;
 }
 
@@ -558,5 +853,3 @@ export interface HRSettings {
   autoSyncEnabled: boolean;
   weekendDays: string[];
 }
-
-
