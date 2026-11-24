@@ -51,12 +51,12 @@ export function useRealtimeSync(): UseRealtimeSyncReturn {
     let intervalId: ReturnType<typeof setInterval> | undefined;
     let cleanupSync: (() => void) | undefined;
 
-    // Check server connectivity once on mount and every 5 seconds
+    // Check server connectivity once on mount and periodically every 15 seconds
     checkServerHealth().then((online) => setServerOnline(online));
     intervalId = setInterval(async () => {
       const online = await checkServerHealth();
       setServerOnline(online);
-    }, 5000);
+    }, 15000);
 
     cleanupSync = setupRealtimeSync();
 

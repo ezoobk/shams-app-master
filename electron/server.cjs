@@ -191,20 +191,41 @@ function createApiServer() {
 
   app.use(cors(corsOptions));
 
-  // 3. Global Rate Limiter: 150 requests per minute per IP
+  // 3. Global Rate Limiter: realistic for SPA & SaaS workloads (600-1000 req/min in prod, high in dev)
   const globalLimiter = rateLimit({
     windowMs: 60 * 1000,
-    max: 150,
+    max: isProd ? 1000 : 10000,
     standardHeaders: true,
     legacyHeaders: false,
-    message: { success: false, error: 'تم تجاوز الحد المسموح من الطلبات، يرجى المحاولة بعد دقيقة' }
+    skip: (req) => {
+      const p = (req.originalUrl || req.path).split('?')[0];
+      return p === '/api/health' || p === '/api/events' || p === '/api/migration-status';
+    },
+    keyGenerator: (req) => {
+      // 1. Authenticated user ID (if already verified on req.user)
+      if (req.user?.id) return `user_${req.user.id}`;
+      // 2. Decode user from Bearer header if available
+      const authHeader = req.headers.authorization;
+      if (authHeader && authHeader.startsWith('Bearer ')) {
+        try {
+          const token = authHeader.substring(7).trim();
+          const decoded = jwt.decode(token);
+          if (decoded && (decoded.id || decoded.userId || decoded.username)) {
+            return `user_${decoded.id || decoded.userId || decoded.username}`;
+          }
+        } catch (e) {}
+      }
+      // 3. Fallback to IP address (differentiating clients behind reverse proxy or NAT)
+      return req.ip || req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown_client';
+    },
+    message: { success: false, error: 'تم تجاوز الحد المسموح من الطلبات، يرجى المحاولة بعد قليل' }
   });
   app.use('/api/', globalLimiter);
 
-  // 4. Strict Rate Limiter for Authentication: 10 attempts per minute
+  // 4. Strict Rate Limiter for Authentication: 15 attempts per minute
   const authLimiter = rateLimit({
     windowMs: 60 * 1000,
-    max: 10,
+    max: 15,
     standardHeaders: true,
     legacyHeaders: false,
     message: { success: false, error: 'تم تجاوز الحد المسموح لمحاولات تسجيل الدخول، يرجى المحاولة بعد دقيقة' }

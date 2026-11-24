@@ -64,47 +64,78 @@ export interface ApiResult<T = any> {
   success: boolean;
   data?: T;
   error?: string;
+  status?: number;
   [key: string]: any;
 }
 
+// ─── In-flight GET Deduplication Map ───────────────────────────────────────
+const inFlightGetRequests = new Map<string, Promise<ApiResult<any>>>();
+
 // ─── Network Error Handler ──────────────────────────────────────────────────
-async function safeFetch<T>(url: string, options?: RequestInit): Promise<ApiResult<T>> {
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 30000); // 30s timeout
+async function safeFetch<T>(url: string, options?: RequestInit, retryCount = 0): Promise<ApiResult<T>> {
+  const method = (options?.method || 'GET').toUpperCase();
+  const isGet = method === 'GET';
 
-    // Inject Authorization header if token exists
-    const headers = new Headers(options?.headers || {});
-    const token = getAuthToken();
-    if (token && !headers.has('Authorization')) {
-      headers.set('Authorization', `Bearer ${token}`);
-    }
-
-    const response = await fetch(url, { ...options, headers, signal: controller.signal });
-    clearTimeout(timeout);
-    if (!response.ok) {
-      const isAuthLoginRoute = url.includes('/api/auth/login');
-      if (response.status === 401 && !isAuthLoginRoute && token && typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('shams-unauthorized'));
-      }
-      const text = await response.text();
-      let errorMsg = `HTTP ${response.status}: ${text}`;
-      try {
-        const parsed = JSON.parse(text);
-        if (parsed.error) errorMsg = parsed.error;
-      } catch (e) {}
-      console.error(`[API] HTTP ${response.status} on ${url}:`, errorMsg);
-      return { success: false, error: errorMsg };
-    }
-    return await response.json();
-  } catch (err: any) {
-    if (err.name === 'AbortError') {
-      console.error(`[API] Request timed out: ${url}`);
-      return { success: false, error: 'انتهت مهلة الاتصال بالخادم (timeout). تحقق من الشبكة.' };
-    }
-    console.error(`[API] Network error on ${url}:`, err.message);
-    return { success: false, error: `خطأ في الاتصال بالخادم: ${err.message}` };
+  // If this is an in-flight GET request, reuse the existing promise to prevent duplicate concurrent network calls
+  if (isGet && inFlightGetRequests.has(url)) {
+    return inFlightGetRequests.get(url) as Promise<ApiResult<T>>;
   }
+
+  const fetchPromise = (async (): Promise<ApiResult<T>> => {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 30000); // 30s timeout
+
+      // Inject Authorization header if token exists
+      const headers = new Headers(options?.headers || {});
+      const token = getAuthToken();
+      if (token && !headers.has('Authorization')) {
+        headers.set('Authorization', `Bearer ${token}`);
+      }
+
+      const response = await fetch(url, { ...options, headers, signal: controller.signal });
+      clearTimeout(timeout);
+      if (!response.ok) {
+        // If 429 Too Many Requests on a safe GET, retry after backoff
+        if (response.status === 429 && isGet && retryCount < 2) {
+          const backoff = 600 * (retryCount + 1);
+          console.warn(`[API] 429 rate limit on ${url}, retrying in ${backoff}ms (attempt ${retryCount + 1})...`);
+          await new Promise((resolve) => setTimeout(resolve, backoff));
+          return safeFetch<T>(url, options, retryCount + 1);
+        }
+
+        const isAuthLoginRoute = url.includes('/api/auth/login');
+        if (response.status === 401 && !isAuthLoginRoute && token && typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('shams-unauthorized'));
+        }
+        const text = await response.text();
+        let errorMsg = `HTTP ${response.status}: ${text}`;
+        try {
+          const parsed = JSON.parse(text);
+          if (parsed.error) errorMsg = parsed.error;
+        } catch (e) {}
+        console.error(`[API] HTTP ${response.status} on ${url}:`, errorMsg);
+        return { success: false, error: errorMsg, status: response.status };
+      }
+      return await response.json();
+    } catch (err: any) {
+      if (err.name === 'AbortError') {
+        console.error(`[API] Request timed out: ${url}`);
+        return { success: false, error: 'انتهت مهلة الاتصال بالخادم (timeout). تحقق من الشبكة.' };
+      }
+      console.error(`[API] Network error on ${url}:`, err.message);
+      return { success: false, error: `خطأ في الاتصال بالخادم: ${err.message}` };
+    }
+  })();
+
+  if (isGet) {
+    inFlightGetRequests.set(url, fetchPromise);
+    fetchPromise.finally(() => {
+      inFlightGetRequests.delete(url);
+    });
+  }
+
+  return fetchPromise;
 }
 
 /** جلب بيانات الهوية البصرية العامة لشاشة تسجيل الدخول */

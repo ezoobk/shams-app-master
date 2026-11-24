@@ -16,7 +16,7 @@ export function useDatabaseObject<T>(
   // ── Initial Load & Real-time Listeners ─────────────────────────────────────
   useEffect(() => {
     let mounted = true;
-    const loadData = async () => {
+    const loadData = async (attempt = 0) => {
       if (!isAuthenticated()) {
         if (mounted) setIsLoading(false);
         return;
@@ -27,13 +27,31 @@ export function useDatabaseObject<T>(
         if (mounted && res.success && res.data !== null && res.data !== undefined) {
           setData(res.data);
           dataRef.current = res.data;
-        } else if (mounted && !res.success) {
+          setIsLoading(false);
+          isInitialized.current = true;
+        } else if (mounted) {
+          const isRateLimited = res.status === 429 || (res.error && res.error.includes('429'));
+          if ((isRateLimited || !res.success) && attempt < 2) {
+            const delay = isRateLimited ? 1000 * (attempt + 1) : 600;
+            console.warn(`[useDatabaseObject] Retrying load for "${keyName}" in ${delay}ms (attempt ${attempt + 1})...`);
+            setTimeout(() => {
+              if (mounted) loadData(attempt + 1);
+            }, delay);
+            return;
+          }
           console.error(`[useDatabaseObject] Failed to load "${keyName}":`, res.error);
+          setIsLoading(false);
+          isInitialized.current = true;
         }
       } catch (err) {
-        console.error(`[useDatabaseObject] Unexpected error loading "${keyName}":`, err);
-      } finally {
         if (mounted) {
+          if (attempt < 2) {
+            setTimeout(() => {
+              if (mounted) loadData(attempt + 1);
+            }, 800);
+            return;
+          }
+          console.error(`[useDatabaseObject] Unexpected error loading "${keyName}":`, err);
           setIsLoading(false);
           isInitialized.current = true;
         }

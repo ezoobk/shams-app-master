@@ -17,7 +17,7 @@ export function useDatabaseCollection<T extends { id?: string | number }>(
   // ── Initial Load & Real-time Listeners ─────────────────────────────────────
   useEffect(() => {
     let mounted = true;
-    const loadData = async () => {
+    const loadData = async (attempt = 0) => {
       if (!isAuthenticated()) {
         if (mounted) setIsLoading(false);
         return;
@@ -28,7 +28,7 @@ export function useDatabaseCollection<T extends { id?: string | number }>(
         if (mounted && res.success && res.data) {
           if (res.data.length === 0 && initialValue && initialValue.length > 0) {
             // Persist defaults to database immediately so they are never lost on subsequent adds
-            bulkUpsert(tableName, initialValue).catch(err => {
+            bulkUpsert(tableName, initialValue).catch((err) => {
               console.error(`[useDatabaseCollection] Failed to seed initialValue for "${tableName}":`, err);
             });
             setData(initialValue);
@@ -37,13 +37,38 @@ export function useDatabaseCollection<T extends { id?: string | number }>(
             setData(res.data);
             dataRef.current = res.data;
           }
-        } else if (mounted && !res.success) {
+          setIsLoading(false);
+          isInitialized.current = true;
+        } else if (mounted) {
+          const isRateLimited = res.status === 429 || (res.error && res.error.includes('429'));
+          if ((isRateLimited || !res.success) && attempt < 2) {
+            const delay = isRateLimited ? 1000 * (attempt + 1) : 600;
+            console.warn(`[useDatabaseCollection] Retrying load for "${tableName}" in ${delay}ms (attempt ${attempt + 1})...`);
+            setTimeout(() => {
+              if (mounted) loadData(attempt + 1);
+            }, delay);
+            return;
+          }
           console.error(`[useDatabaseCollection] Failed to load "${tableName}":`, res.error);
+          setIsLoading(false);
+          isInitialized.current = true;
+          if (isRateLimited && typeof window !== 'undefined') {
+            window.dispatchEvent(
+              new CustomEvent('shams-sync-failed', {
+                detail: { error: `تم تجاوز معدل الطلبات أثناء تحميل جدول ${tableName}. جاري إعادة المحاولة...` },
+              })
+            );
+          }
         }
       } catch (err) {
-        console.error(`[useDatabaseCollection] Unexpected error loading "${tableName}":`, err);
-      } finally {
         if (mounted) {
+          if (attempt < 2) {
+            setTimeout(() => {
+              if (mounted) loadData(attempt + 1);
+            }, 800);
+            return;
+          }
+          console.error(`[useDatabaseCollection] Unexpected error loading "${tableName}":`, err);
           setIsLoading(false);
           isInitialized.current = true;
         }
