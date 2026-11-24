@@ -1,6 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import { isLogMatchingEmployee } from '../../src/context/HRContext';
 import {
+  isLogMatchingEmployee as serverIsLogMatchingEmployee,
+  analyzeDayAttendance,
+  analyzeMonthAttendance,
+  buildAttendanceLogsIndex,
+} from '../../server/services/attendance/index';
+import {
+  calculateEmployeePayroll,
+  calculateSettlementComputation,
+} from '../../server/services/payrollService';
+import {
   FIXTURE_HR_SETTINGS,
   FIXTURE_SHIFTS,
   FIXTURE_EMPLOYEES,
@@ -478,4 +488,206 @@ describe('T0.5.3: HR & Payroll Characterization Tests', () => {
       expect(p.netSalary).toBe(net);
     });
   });
+
+  // ─── 11. Server Services Parity: Attendance & Payroll (T1.5A) ─────────────
+  describe('Server Services Parity: Attendance & Payroll', () => {
+    it('should verify server isLogMatchingEmployee matches HRContext version 100%', () => {
+      const logs = FIXTURE_ATTENDANCE_LOGS;
+      const emps = FIXTURE_EMPLOYEES;
+
+      for (const emp of emps) {
+        for (const log of logs) {
+          const clientMatch = isLogMatchingEmployee(log, emp);
+          const serverMatch = serverIsLogMatchingEmployee(log, emp);
+          expect(serverMatch).toBe(clientMatch);
+        }
+      }
+    });
+
+    it('should verify analyzeDayAttendance for auto_present employee', () => {
+      const autoEmp = FIXTURE_EMPLOYEES.find(e => e.attendanceMode === 'auto_present')!;
+      const logsIndex = buildAttendanceLogsIndex(FIXTURE_ATTENDANCE_LOGS);
+
+      const result = analyzeDayAttendance({
+        dateStr: '2026-11-01', // Sunday (workday)
+        emp: autoEmp,
+        shifts: FIXTURE_SHIFTS,
+        logsIndex,
+        leaves: FIXTURE_HR_LEAVES,
+        overtimeRecords: FIXTURE_OVERTIME_RECORDS,
+        hrSettings: FIXTURE_HR_SETTINGS,
+      });
+
+      expect(result.status).toBe('present');
+      expect(result.workedHours).toBe(8);
+      expect(result.scheduledHours).toBe(8);
+      expect(result.lateMinutes).toBe(0);
+      expect(result.earlyMinutes).toBe(0);
+    });
+
+    it('should verify analyzeDayAttendance for weekend day', () => {
+      const emp = FIXTURE_EMPLOYEES[0];
+      const logsIndex = buildAttendanceLogsIndex([]);
+
+      const result = analyzeDayAttendance({
+        dateStr: '2026-11-06', // Friday (weekend)
+        emp,
+        shifts: FIXTURE_SHIFTS,
+        logsIndex,
+        leaves: FIXTURE_HR_LEAVES,
+        overtimeRecords: [],
+        hrSettings: FIXTURE_HR_SETTINGS,
+      });
+
+      expect(result.status).toBe('weekend');
+      expect(result.workedHours).toBe(0);
+    });
+
+    it('should verify analyzeDayAttendance for approved leave day', () => {
+      const emp = FIXTURE_EMPLOYEES[0];
+      const logsIndex = buildAttendanceLogsIndex([]);
+
+      const result = analyzeDayAttendance({
+        dateStr: '2026-11-12', // Approved leave in FIXTURE_HR_LEAVES
+        emp,
+        shifts: FIXTURE_SHIFTS,
+        logsIndex,
+        leaves: FIXTURE_HR_LEAVES,
+        overtimeRecords: [],
+        hrSettings: FIXTURE_HR_SETTINGS,
+      });
+
+      expect(result.status).toBe('leave');
+      expect(result.workedHours).toBe(0);
+    });
+
+    it('should verify analyzeMonthAttendance returns month analysis with days list', () => {
+      const emp = FIXTURE_EMPLOYEES[0];
+      const logsIndex = buildAttendanceLogsIndex(FIXTURE_ATTENDANCE_LOGS);
+
+      const monthResult = analyzeMonthAttendance({
+        yearMonthStr: '2026-11',
+        emp,
+        shifts: FIXTURE_SHIFTS,
+        logsIndex,
+        leaves: FIXTURE_HR_LEAVES,
+        overtimeRecords: FIXTURE_OVERTIME_RECORDS,
+        hrSettings: FIXTURE_HR_SETTINGS,
+      });
+
+      expect(monthResult.dailyDetails.length).toBe(30); // November has 30 days
+      expect(monthResult.expectedDays).toBeGreaterThan(0);
+      expect(monthResult.actualWorkDays).toBeGreaterThanOrEqual(0);
+      expect(monthResult.leaveDays).toBe(2); // 2 days of leave in fixtures
+    });
+
+    it('should verify calculateEmployeePayroll produces valid Libyan salary structure', () => {
+      const emp = FIXTURE_EMPLOYEES[0];
+      const logsIndex = buildAttendanceLogsIndex(FIXTURE_ATTENDANCE_LOGS);
+
+      const monthData = analyzeMonthAttendance({
+        yearMonthStr: '2026-11',
+        emp,
+        shifts: FIXTURE_SHIFTS,
+        logsIndex,
+        leaves: FIXTURE_HR_LEAVES,
+        overtimeRecords: FIXTURE_OVERTIME_RECORDS,
+        hrSettings: FIXTURE_HR_SETTINGS,
+      });
+
+      const payrollItem = calculateEmployeePayroll({
+        emp,
+        yearMonthStr: '2026-11',
+        monthData,
+        transactions: FIXTURE_HR_TRANSACTIONS,
+        settlements: [],
+        hrSettings: FIXTURE_HR_SETTINGS,
+      });
+
+      expect(payrollItem.employeeId).toBe(emp.id);
+      expect(payrollItem.baseSalaryOrRate).toBe(emp.basicSalary);
+      expect(payrollItem.netSalary).toBeDefined();
+      expect(typeof payrollItem.netSalary).toBe('number');
+      expect(payrollItem.currentPayableNet).toBe(payrollItem.netSalary);
+    });
+
+    it('should verify calculateSettlementComputation matches end-of-service settlement fixture', () => {
+      const s = FIXTURE_END_OF_SERVICE_SETTLEMENT;
+      const emp5: HREmployee = {
+        id: s.employeeId,
+        name: s.employeeName,
+        badgeNumber: s.badgeNumber,
+        deptName: s.deptName,
+        jobTitle: s.jobTitle,
+        salaryType: s.salaryType || 'monthly',
+        basicSalary: s.baseSalaryOrRate,
+        dailyRate: 90,
+        hourlyRate: 11.25,
+        overtimeMode: 'percent',
+        overtimePercent: 125,
+        overtimeFixedAmount: 0,
+        isActive: false,
+        terminationDate: s.terminationDate,
+      };
+
+      // Month data matching the settlement fixture
+      const monthData = {
+        dailyDetails: [],
+        expectedDays: 26,
+        actualWorkDays: 16,
+        absentDays: 10,
+        leaveDays: 0,
+        totalWorkedHours: 128,
+        totalLateMinutes: 20,
+        totalEarlyMinutes: 0,
+        totalOvertimeHours: 4.0,
+      };
+
+      const result = calculateSettlementComputation({
+        emp: emp5,
+        month: s.month,
+        terminationDate: s.terminationDate,
+        startDate: s.startDate,
+        monthData,
+        transactions: [
+          {
+            id: 'TX-ADV-5',
+            employeeId: s.employeeId,
+            type: 'advance',
+            amount: 200,
+            month: '2026-11',
+            status: 'approved',
+          },
+          {
+            id: 'TX-BON-5',
+            employeeId: s.employeeId,
+            type: 'bonus',
+            amount: 100,
+            month: '2026-11',
+            status: 'approved',
+          },
+          {
+            id: 'TX-ALL-5',
+            employeeId: s.employeeId,
+            type: 'allowance',
+            amount: 50,
+            month: '2026-11',
+            status: 'approved',
+          },
+        ],
+        hrSettings: FIXTURE_HR_SETTINGS,
+        leaveBalanceDays: 4,
+        endOfServiceGratuity: s.endOfServiceGratuity,
+        otherDeductions: 50,
+        notes: s.notes,
+      });
+
+      expect(result.earnedSalary).toBe(s.earnedSalary);
+      expect(result.leaveBalancePayout).toBe(s.leaveBalancePayout);
+      expect(result.endOfServiceGratuity).toBe(s.endOfServiceGratuity);
+      expect(result.otherDeductions).toBe(50);
+      expect(result.netPayable).toBeCloseTo(s.netPayable, 1);
+    });
+  });
 });
+

@@ -12,6 +12,7 @@ import type {
   HRDayAttendanceAnalysis,
   HRSalaryType,
   HROvertimeMode,
+  HRSettings,
   HREndOfServiceSettlement,
   HROvertimeRecord,
   HROvertimePeriodType,
@@ -19,28 +20,7 @@ import type {
 } from '../types';
 import { zkTestConnection, zkSyncAttendance, zkGetStats } from '../api/client';
 
-export interface HRSettings {
-  zkConnectionMode?: 'direct' | 'file';
-  zkDeviceIp?: string;
-  zkDevicePort?: number;
-  zktecoDbPath: string;
-  defaultShiftId: string;
-  generalOvertimeMode: 'percent' | 'fixed';
-  generalOvertimePercent: number; // e.g. 125 (1.25x)
-  generalOvertimeFixedRate: number; // e.g. 15 د.ل
-  overtimeThresholdScope?: 'per_period' | 'daily_total'; // نطاق تطبيق الحد الأدنى: لكل وردية مستقلة أو إجمالي اليوم
-  minOvertimeMinutes?: number; // الحد الأدنى لاحتساب الإضافي بالدقائق (أقل من ذلك يُهمل)
-  maxDailyOvertimeHours?: number; // الحد الأقصى للإضافي اليومي بالساعات
-  maxMonthlyOvertimeHours?: number; // الحد الأقصى للإضافي الشهري بالساعات (0 لعدم التحديد)
-  missingPunchPenaltyEnabled?: boolean; // تفعيل خصم عدم وجود البصمة
-  missingPunchPenaltyHours?: number; // عدد ساعات التأخير المحتسبة عند عدم وجود البصمة (الافتراضي: 3 ساعات)
-  missingPunchApplyMode?: 'per_punch' | 'per_day'; // احتساب الخصم لكل بصمة مفقودة أو مرة واحدة لكل يوم به بصمة ناقصة
-  missingPunchIncludeBreakPunches?: boolean; // شمول بصمات استراحة الغداء بالخصم في الورديات المنقسمة
-  workDaysPerMonth: number; // e.g. 26
-  standardHoursPerDay: number; // e.g. 8
-  autoSyncEnabled: boolean;
-  weekendDays: string[]; // e.g. ["Friday"]
-}
+export type { HRSettings } from '../types';
 
 const DEFAULT_HR_SETTINGS: HRSettings = {
   zkConnectionMode: 'direct',

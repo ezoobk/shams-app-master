@@ -536,4 +536,27 @@ export interface ShippingOrder {
   issuedBy?: ShippingOrderIssuedBy;
 }
 
+export interface HRSettings {
+  zkConnectionMode?: 'direct' | 'file';
+  zkDeviceIp?: string;
+  zkDevicePort?: number;
+  zktecoDbPath: string;
+  defaultShiftId: string;
+  generalOvertimeMode: 'percent' | 'fixed';
+  generalOvertimePercent: number;
+  generalOvertimeFixedRate: number;
+  overtimeThresholdScope?: 'per_period' | 'daily_total';
+  minOvertimeMinutes?: number;
+  maxDailyOvertimeHours?: number;
+  maxMonthlyOvertimeHours?: number;
+  missingPunchPenaltyEnabled?: boolean;
+  missingPunchPenaltyHours?: number;
+  missingPunchApplyMode?: 'per_punch' | 'per_day';
+  missingPunchIncludeBreakPunches?: boolean;
+  workDaysPerMonth: number;
+  standardHoursPerDay: number;
+  autoSyncEnabled: boolean;
+  weekendDays: string[];
+}
+
 

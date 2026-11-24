@@ -7,6 +7,14 @@ import {
   parseDateSafely
 } from '../../src/utils/formatters';
 import {
+  calculateInvoiceTotals,
+  numberToArabicWords as serverNumberToArabicWords
+} from '../../server/services/invoiceService';
+import {
+  calculateEstimateCost,
+  calculateEstimatePricing
+} from '../../server/services/estimateService';
+import {
   getSafeAmount,
   isWithinDateRange,
   getMonthKey,
@@ -354,4 +362,76 @@ describe('T0.5.2: Invoices, Arabic Tafqeet & Estimates Characterization Tests', 
       expect(computedPct).toBeCloseTo(28.0, 5);
     });
   });
+
+  // ─── 8. Server Services Contract Parity (T1.5A) ───────────────────────────
+  describe('Server Service Contract Parity: Invoices & Estimates', () => {
+    it('should verify calculateInvoiceTotals matches final invoice fixture', () => {
+      const inv = FIXTURE_INVOICE_FINAL;
+      const result = calculateInvoiceTotals({
+        items: inv.items,
+        discountType: inv.discountType || 'fixed',
+        discountValue: inv.discountValue ?? inv.discount
+      });
+
+      expect(result.subtotal).toBe(inv.total);
+      expect(result.discount).toBe(inv.discount);
+      expect(result.netTotal).toBe(inv.netTotal);
+      expect(result.tafqeet).toContain('دينار ليبي');
+    });
+
+    it('should verify calculateInvoiceTotals with percent discount', () => {
+      const result = calculateInvoiceTotals({
+        items: [{ sellPrice: 200, requestedQty: 5 }],
+        discountType: 'percent',
+        discountValue: 10
+      });
+      // subtotal = 1000, 10% = 100, netTotal = 900
+      expect(result.subtotal).toBe(1000);
+      expect(result.discount).toBe(100);
+      expect(result.netTotal).toBe(900);
+      expect(result.tafqeet).toBe('فقط تسعمائة دينار ليبي لا غير');
+    });
+
+    it('should verify server numberToArabicWords matches client formatter 100%', () => {
+      for (const testCase of FIXTURE_TAFQEET_CASES) {
+        const clientResult = numberToArabicWords(testCase.amount);
+        const serverResult = serverNumberToArabicWords(testCase.amount);
+        expect(serverResult).toBe(clientResult);
+      }
+    });
+
+    it('should verify calculateEstimateCost matches estimate fixture', () => {
+      const est = FIXTURE_ESTIMATE_CALCULATION;
+      const cost = calculateEstimateCost(est.materials);
+      expect(cost).toBe(est.totalCost);
+      expect(cost).toBe(625);
+    });
+
+    it('should verify calculateEstimatePricing matches profitPercentage calculation', () => {
+      const est = FIXTURE_ESTIMATE_CALCULATION;
+      const pricing = calculateEstimatePricing({
+        materials: est.materials,
+        profitPercentage: est.profitPercentage
+      });
+
+      expect(pricing.totalCost).toBe(625);
+      expect(pricing.sellPrice).toBe(800);
+      expect(pricing.profit).toBe(175);
+      expect(pricing.profitPercentage).toBe(28);
+    });
+
+    it('should verify calculateEstimatePricing matches target sellPrice calculation', () => {
+      const est = FIXTURE_ESTIMATE_CALCULATION;
+      const pricing = calculateEstimatePricing({
+        materials: est.materials,
+        sellPrice: 800
+      });
+
+      expect(pricing.totalCost).toBe(625);
+      expect(pricing.sellPrice).toBe(800);
+      expect(pricing.profit).toBe(175);
+      expect(pricing.profitPercentage).toBe(28);
+    });
+  });
 });
+

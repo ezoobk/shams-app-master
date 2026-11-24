@@ -197,6 +197,7 @@ function createApiServer() {
     max: isProd ? 1000 : 10000,
     standardHeaders: true,
     legacyHeaders: false,
+    validate: { keyGeneratorIpFallback: false },
     skip: (req) => {
       const p = (req.originalUrl || req.path).split('?')[0];
       return p === '/api/health' || p === '/api/events' || p === '/api/migration-status';
@@ -1186,6 +1187,25 @@ function createApiServer() {
       res.status(500).json({ success: false, error: err.message });
     }
   });
+
+  // ── Server Services Layer (T1.5) ──────────────────────────────────────────
+  try {
+    const { createJiti } = require('jiti');
+    const rootDir = path.resolve(__dirname, '..');
+    const jiti = createJiti(rootDir);
+    const { createAttendanceRouter } = jiti(path.join(rootDir, 'server/routes/attendanceRoutes.ts'));
+    const { createPayrollRouter } = jiti(path.join(rootDir, 'server/routes/payrollRoutes.ts'));
+    const { createInvoiceRouter } = jiti(path.join(rootDir, 'server/routes/invoiceRoutes.ts'));
+    const { createEstimateRouter } = jiti(path.join(rootDir, 'server/routes/estimateRoutes.ts'));
+
+    app.use('/api/attendance', createAttendanceRouter({ getDb, hydrateRows }));
+    app.use('/api/payroll', createPayrollRouter({ getDb, hydrateRows }));
+    app.use('/api/invoices', createInvoiceRouter());
+    app.use('/api/estimates', createEstimateRouter());
+    console.log('[API Server] Server Services Layer mounted (/api/attendance, /api/payroll, /api/invoices, /api/estimates)');
+  } catch (err) {
+    console.error('[API Server] Failed to mount Server Services Layer:', err.message);
+  }
 
   // ── SPA Fallback ─────────────────────────────────────────────────────────────
   // Redirect all other requests to index.html for React Router (if used)
