@@ -41,13 +41,17 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     printScale: 90
   });
 
-  const [idCounters, setIdCounters] = useDatabaseObject('shams_idCounters', DEFAULT_COUNTERS);
+  const [idCounters, setIdCounters, isCountersLoading] = useDatabaseObject<Record<string, number>>('shams_idCounters', DEFAULT_COUNTERS);
   
   // We sync the state to a ref for synchronous access in generateId
   const idCountersRef = useRef(idCounters);
+  const hasLoadedInitialCounters = useRef(false);
   
   // Targeted audit and heal: each entity only updates its OWN counter
   const auditAndHealCounters = React.useCallback(async (triggerTable?: string) => {
+    if (isCountersLoading || !hasLoadedInitialCounters.current) {
+      return;
+    }
     try {
       const current = { ...(idCountersRef.current || {}) };
       let changed = false;
@@ -67,8 +71,10 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           }
         }
         const minSafePinv = maxPinv + 1;
-        if (typeof current.pinv !== 'number' || isNaN(current.pinv) || current.pinv < minSafePinv) {
-          current.pinv = minSafePinv;
+        const currentPinv = parseInt(String(current.pinv), 10) || 1;
+        const safePinv = Math.max(currentPinv, minSafePinv);
+        if (safePinv > currentPinv) {
+          current.pinv = safePinv;
           changed = true;
         }
       }
@@ -115,8 +121,10 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           }
         }
         const minSafeRef = maxRef + 1;
-        if (typeof current.ref !== 'number' || isNaN(current.ref) || current.ref < minSafeRef) {
-          current.ref = minSafeRef;
+        const currentRef = parseInt(String(current.ref), 10) || 1;
+        const safeRef = Math.max(currentRef, minSafeRef);
+        if (safeRef > currentRef) {
+          current.ref = safeRef;
           changed = true;
         }
       }
@@ -157,12 +165,17 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }
         const minSafeWo = maxWo + 1;
         const minSafeSn = maxSn + 1;
-        if (typeof current.wo !== 'number' || isNaN(current.wo) || current.wo < minSafeWo) {
-          current.wo = minSafeWo;
+        const currentWo = parseInt(String(current.wo), 10) || 1;
+        const currentSn = parseInt(String(current.sn), 10) || 1;
+        const safeWo = Math.max(currentWo, minSafeWo);
+        const safeSn = Math.max(currentSn, minSafeSn);
+
+        if (safeWo > currentWo) {
+          current.wo = safeWo;
           changed = true;
         }
-        if (typeof current.sn !== 'number' || isNaN(current.sn) || current.sn < minSafeSn) {
-          current.sn = minSafeSn;
+        if (safeSn > currentSn) {
+          current.sn = safeSn;
           changed = true;
         }
       }
@@ -174,17 +187,22 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     } catch (err) {
       console.error('[SettingsContext] Failed to audit counters:', err);
     }
-  }, [setIdCounters]);
+  }, [setIdCounters, isCountersLoading]);
 
   // Keep ref updated when DB changes (from SSE or initial load)
   React.useEffect(() => {
     if (!idCounters) return;
     idCountersRef.current = { ...idCounters };
-  }, [idCounters]);
+    if (!isCountersLoading) {
+      hasLoadedInitialCounters.current = true;
+    }
+  }, [idCounters, isCountersLoading]);
 
   // Run initial full audit on mount and listen to table-specific db changes
   React.useEffect(() => {
-    auditAndHealCounters();
+    if (!isCountersLoading && hasLoadedInitialCounters.current) {
+      auditAndHealCounters();
+    }
 
     const handleDbChange = (e: Event) => {
       const customEvent = e as CustomEvent<string>;
@@ -195,7 +213,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     };
     window.addEventListener('shams-db-change', handleDbChange);
     return () => window.removeEventListener('shams-db-change', handleDbChange);
-  }, [auditAndHealCounters]);
+  }, [auditAndHealCounters, isCountersLoading]);
 
   const currentYear = new Date().getFullYear();
 
