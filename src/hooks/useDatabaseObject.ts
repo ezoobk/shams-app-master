@@ -24,9 +24,15 @@ export function useDatabaseObject<T>(
 
       try {
         const res = await getObject<T>(keyName);
-        if (mounted && res.success && res.data !== null && res.data !== undefined) {
-          setData(res.data);
-          dataRef.current = res.data;
+        if (mounted && res.success) {
+          if (res.data !== null && res.data !== undefined) {
+            setData(res.data);
+            dataRef.current = res.data;
+          } else {
+            // Key does not exist in store yet: use initialValue as intended default
+            setData(initialValue);
+            dataRef.current = initialValue;
+          }
           setIsLoading(false);
           isInitialized.current = true;
         } else if (mounted) {

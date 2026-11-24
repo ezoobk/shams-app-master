@@ -204,14 +204,14 @@ function createApiServer() {
     keyGenerator: (req) => {
       // 1. Authenticated user ID (if already verified on req.user)
       if (req.user?.id) return `user_${req.user.id}`;
-      // 2. Decode user from Bearer header if available
+      // 2. Cryptographically verify Bearer token with JWT_SECRET (prevent spoofed user IDs)
       const authHeader = req.headers.authorization;
       if (authHeader && authHeader.startsWith('Bearer ')) {
         try {
           const token = authHeader.substring(7).trim();
-          const decoded = jwt.decode(token);
-          if (decoded && (decoded.id || decoded.userId || decoded.username)) {
-            return `user_${decoded.id || decoded.userId || decoded.username}`;
+          const verified = jwt.verify(token, JWT_SECRET);
+          if (verified && (verified.id || verified.userId || verified.username)) {
+            return `user_${verified.id || verified.userId || verified.username}`;
           }
         } catch (e) {}
       }
