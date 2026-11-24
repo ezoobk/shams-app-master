@@ -1,0 +1,274 @@
+import { useState } from 'react';
+import { formatShippingOrderId, persistShippingOrder } from '../services/shippingOrderService';
+import { useShippingCustomerSelect } from './useShippingCustomerSelect';
+import { useFactoryProducts } from './useFactoryProducts';
+import type {
+  ShippingOrder,
+  ShippingOrderItem,
+  ShippingOrderDriver,
+  Customer,
+  WorkOrder,
+  Invoice,
+  AppUser,
+} from '../types';
+
+export interface UseShippingOrderFormProps {
+  shippingOrders: ShippingOrder[];
+  setShippingOrders: React.Dispatch<React.SetStateAction<ShippingOrder[]>>;
+  workOrders: WorkOrder[];
+  setWorkOrders: React.Dispatch<React.SetStateAction<WorkOrder[]>>;
+  invoices: Invoice[];
+  currentUser: AppUser | null;
+  users: AppUser[];
+  customers: Customer[];
+  setCustomers: React.Dispatch<React.SetStateAction<Customer[]>>;
+  drivers: ShippingOrderDriver[];
+  generateIdAsync: (type: string, prefix?: string) => Promise<string>;
+  hasPermission: (resource: string, action: string) => boolean;
+  handlePrintShippingOrder: (so: ShippingOrder) => void;
+}
+
+export function useShippingOrderForm({
+  shippingOrders,
+  setShippingOrders,
+  workOrders,
+  setWorkOrders,
+  invoices,
+  currentUser,
+  users,
+  customers,
+  setCustomers,
+  generateIdAsync,
+  hasPermission,
+  handlePrintShippingOrder,
+}: UseShippingOrderFormProps) {
+  const [editingShippingOrder, setEditingShippingOrder] = useState<ShippingOrder | null>(null);
+  const [isSavingShipping, setIsSavingShipping] = useState<boolean>(false);
+
+  const customerSelect = useShippingCustomerSelect({
+    customers,
+    setCustomers,
+    editingShippingOrder,
+    setEditingShippingOrder,
+  });
+
+  const factoryProducts = useFactoryProducts({
+    editingShippingOrder,
+    setEditingShippingOrder,
+    workOrders,
+    shippingOrders,
+    invoices,
+  });
+
+  const handleAddNewRow = () => {
+    const currentCust = (editingShippingOrder?.customerName || '').trim();
+    const newRow: ShippingOrderItem = {
+      serialNumber: `SN-${Date.now().toString().slice(-6)}`,
+      desc: '',
+      chassis: '',
+      length: '',
+      width: '',
+      height: '',
+      contents: '',
+      customerName: currentCust,
+    };
+    setEditingShippingOrder((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        items: [...(prev.items || []), newRow],
+      };
+    });
+  };
+
+  const handleItemChange = (
+    index: number,
+    field: keyof ShippingOrderItem,
+    value: string
+  ) => {
+    setEditingShippingOrder((prev) => {
+      if (!prev || !prev.items) return prev;
+      const newItems = [...prev.items];
+      newItems[index] = {
+        ...newItems[index],
+        [field]: value,
+      };
+      return { ...prev, items: newItems };
+    });
+  };
+
+  const openEditShippingOrder = (so: ShippingOrder) => {
+    const matchingUser = users?.find(
+      (u) => u.id === so.issuedBy?.id || u.displayName === so.issuedBy?.name
+    );
+    const issuedBy =
+      so.issuedBy ||
+      (matchingUser
+        ? {
+            id: matchingUser.id,
+            name: matchingUser.displayName,
+            jobTitle: matchingUser.jobTitle || 'مسؤول الحركة والتسليم',
+            signature: matchingUser.signature || '',
+            stamp: matchingUser.stamp || '',
+          }
+        : currentUser
+        ? {
+            id: currentUser.id,
+            name: currentUser.displayName,
+            jobTitle: currentUser.jobTitle || 'مسؤول الحركة والتسليم',
+            signature: currentUser.signature || '',
+            stamp: currentUser.stamp || '',
+          }
+        : undefined);
+
+    const hasFactoryItems = (so.items || []).some((i) => {
+      const sn = (i.serialNumber || i.sn)?.trim();
+      return (
+        i.workOrderId ||
+        workOrders.some((wo) =>
+          (wo.items || []).some(
+            (wi) => (wi.serialNumber || wi.sn)?.trim() === sn
+          )
+        )
+      );
+    });
+
+    const originalId = so.id;
+    const targetCustomer = so.customerName || '';
+    const formattedId = formatShippingOrderId(so.id, targetCustomer, so.date);
+
+    setEditingShippingOrder({
+      ...so,
+      id: formattedId,
+      _originalId: originalId,
+      _isNew: false,
+      _isCustomOrder:
+        so._isCustomOrder !== undefined ? Boolean(so._isCustomOrder) : !hasFactoryItems,
+      issuedBy,
+      _originalSNs: (so.items || [])
+        .map((i) => i.serialNumber)
+        .filter((s): s is string => Boolean(s)),
+      items: (so.items || []).map((i) => ({ ...i })),
+      attachments: (so.attachments || []).map((a) => ({ ...a })),
+    });
+    factoryProducts.setShowAddProducts(false);
+    factoryProducts.setProductSearch('');
+  };
+
+  const handleShippingOrderFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    files.forEach((file) => {
+      if (!file.type.startsWith('image/')) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        if (ev.target?.result) {
+          setEditingShippingOrder((prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              attachments: [
+                ...(prev.attachments || []),
+                { name: file.name, type: file.type, data: ev.target!.result as string },
+              ],
+            };
+          });
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+    e.target.value = '';
+  };
+
+  const removeShippingOrderAttachment = (index: number) => {
+    setEditingShippingOrder((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        attachments: (prev.attachments || []).filter((_, i) => i !== index),
+      };
+    });
+  };
+
+  const handleCreateShippingOrder = async () => {
+    if (!hasPermission('invoices', 'create')) {
+      alert('ليس لديك صلاحية لإنشاء أوامر النقل.');
+      return;
+    }
+
+    let newId = '';
+    try {
+      newId = await generateIdAsync('shp', '');
+    } catch {
+      newId = `shp-${Date.now().toString().slice(-6)}`;
+    }
+
+    const issuedBy = currentUser
+      ? {
+          id: currentUser.id,
+          name: currentUser.displayName,
+          jobTitle: currentUser.jobTitle || 'مسؤول الحركة والتسليم',
+          signature: currentUser.signature || '',
+          stamp: currentUser.stamp || '',
+        }
+      : undefined;
+
+    setEditingShippingOrder({
+      id: newId,
+      _originalId: newId,
+      _isNew: true,
+      _isCustomOrder: false,
+      date: new Date().toISOString(),
+      driver: null,
+      destination: '',
+      customerName: '',
+      items: [],
+      attachments: [],
+      issuedBy,
+      _originalSNs: [],
+    });
+    factoryProducts.setShowAddProducts(true);
+    factoryProducts.setProductSearch('');
+  };
+
+  const handleSaveShippingOrder = async () => {
+    if (!editingShippingOrder) return;
+    setIsSavingShipping(true);
+    try {
+      const { savedOrder, isNew } = await persistShippingOrder({
+        editingShippingOrder,
+        currentUser,
+        workOrders,
+        shippingOrders,
+        invoices,
+        setWorkOrders,
+        setShippingOrders,
+      });
+
+      setEditingShippingOrder(null);
+      if (isNew && window.confirm('تم إنشاء وحفظ أمر النقل بنجاح! هل ترغب في طباعته الآن؟')) {
+        handlePrintShippingOrder(savedOrder);
+      }
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : 'خطأ غير معروف';
+      console.error('Error saving shipping order:', err);
+      alert(`حدث خطأ أثناء حفظ أمر النقل: ${errMsg}`);
+    } finally {
+      setIsSavingShipping(false);
+    }
+  };
+
+  return {
+    editingShippingOrder,
+    setEditingShippingOrder,
+    isSavingShipping,
+    handleAddNewRow,
+    handleItemChange,
+    openEditShippingOrder,
+    handleCreateShippingOrder,
+    handleShippingOrderFileUpload,
+    removeShippingOrderAttachment,
+    handleSaveShippingOrder,
+    customerSelect,
+    factoryProducts,
+  };
+}
