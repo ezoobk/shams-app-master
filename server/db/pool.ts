@@ -7,11 +7,11 @@ types.setTypeParser(1082, (val: string) => val);
 
 let poolInstance: InstanceType<typeof Pool> | null = null;
 
-function buildPoolConfig(): PoolConfig {
-  const connectionString = process.env.DATABASE_URL?.trim();
+function buildPoolConfig(connectionStringOverride?: string): PoolConfig {
+  const connectionString = (connectionStringOverride ?? process.env.DATABASE_URL)?.trim();
   if (!connectionString) {
     throw new Error(
-      '[DB] متغير البيئة DATABASE_URL مفقود. يرجى ضبطه في .env (مثال: postgresql://postgres:password@127.0.0.1:5432/shams_saas).'
+      '[DB] متغير البيئة DATABASE_URL مفقود. يرجى ضبطه في .env (مثال: postgresql://shams_app:password@127.0.0.1:5432/shams_saas).'
     );
   }
 
@@ -29,14 +29,22 @@ function buildPoolConfig(): PoolConfig {
 }
 
 /**
- * Returns the singleton PostgreSQL connection pool.
+ * Creates a standalone PostgreSQL Pool (used by migration/verification tooling or custom callers).
+ */
+export function createPool(connectionStringOverride?: string): InstanceType<typeof Pool> {
+  const pool = new Pool(buildPoolConfig(connectionStringOverride));
+  pool.on('error', (err: Error) => {
+    console.error('[DB] Unexpected PostgreSQL idle client error:', err.message);
+  });
+  return pool;
+}
+
+/**
+ * Returns the singleton PostgreSQL connection pool bound to DATABASE_URL.
  */
 export function getPool(): InstanceType<typeof Pool> {
   if (!poolInstance) {
-    poolInstance = new Pool(buildPoolConfig());
-    poolInstance.on('error', (err: Error) => {
-      console.error('[DB] Unexpected PostgreSQL idle client error:', err.message);
-    });
+    poolInstance = createPool();
   }
   return poolInstance;
 }
