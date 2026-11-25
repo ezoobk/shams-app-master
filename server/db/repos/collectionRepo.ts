@@ -118,6 +118,55 @@ async function mergeMissingEstimateAttachments(id: string, incoming: unknown): P
   });
 }
 
+async function mergeMissingWorkOrderAttachments(id: string, incomingItems: unknown): Promise<unknown> {
+  if (!Array.isArray(incomingItems)) return incomingItems;
+  const needsMerge = incomingItems.some(
+    (it) =>
+      typeof it === 'object' &&
+      it !== null &&
+      Array.isArray((it as ApiRecord).attachments) &&
+      ((it as ApiRecord).attachments as unknown[]).some(
+        (a) => typeof a === 'object' && a !== null && (a as ApiRecord).hasData && !(a as ApiRecord).data
+      )
+  );
+  if (!needsMerge) return incomingItems;
+
+  const existing = await getById('work_orders', id);
+  const existingItems = existing && Array.isArray(existing.items) ? existing.items : [];
+  if (existingItems.length === 0) return incomingItems;
+
+  const byItemKey = new Map<string, ApiRecord>();
+  for (const it of existingItems) {
+    if (typeof it === 'object' && it !== null) {
+      const rec = it as ApiRecord;
+      const key = String(rec.serialNumber ?? rec.id ?? '');
+      if (key) byItemKey.set(key, rec);
+    }
+  }
+
+  return incomingItems.map((it) => {
+    if (typeof it !== 'object' || it === null) return it;
+    const rec = it as ApiRecord;
+    if (!Array.isArray(rec.attachments)) return it;
+    const match = byItemKey.get(String(rec.serialNumber ?? rec.id ?? ''));
+    if (!match || !Array.isArray(match.attachments)) return it;
+
+    const byAttName = new Map<string, ApiRecord>();
+    for (const att of match.attachments) {
+      if (typeof att === 'object' && att !== null && typeof (att as ApiRecord).name === 'string') {
+        byAttName.set((att as ApiRecord).name as string, att as ApiRecord);
+      }
+    }
+    const mergedAtts = rec.attachments.map((att) => {
+      if (typeof att === 'object' && att !== null && (att as ApiRecord).hasData && !(att as ApiRecord).data) {
+        return byAttName.get(String((att as ApiRecord).name ?? '')) ?? att;
+      }
+      return att;
+    });
+    return { ...rec, attachments: mergedAtts };
+  });
+}
+
 async function prepareItemForUpsert(def: TableDef, item: ApiRecord): Promise<ApiRecord> {
   const prepared: ApiRecord = { ...item };
 
@@ -125,6 +174,8 @@ async function prepareItemForUpsert(def: TableDef, item: ApiRecord): Promise<Api
     const cleanId = String(prepared.id ?? '').replace(/\.0$/, '');
     prepared.id = cleanId;
     prepared.attachments = await mergeMissingEstimateAttachments(cleanId, prepared.attachments);
+  } else if (def.table === 'work_orders') {
+    prepared.items = await mergeMissingWorkOrderAttachments(String(prepared.id ?? ''), prepared.items);
   } else if (def.table === 'letters') {
     const toVal = prepared.to || prepared.customerName || prepared.to_name || null;
     prepared.to_name = toVal;
@@ -151,9 +202,9 @@ async function prepareItemForUpsert(def: TableDef, item: ApiRecord): Promise<Api
     prepared.logDate = prepared.logDate || cleanDateInput(checkRaw) || new Date().toISOString().slice(0, 10);
   } else if (def.table === 'users') {
     const rawPw = typeof prepared.password === 'string' ? prepared.password : '';
-    if (rawPw && BCRYPT_REGEX.test(rawPw)) {
+    if (rawPw.trim() !== '' && BCRYPT_REGEX.test(rawPw)) {
       prepared.passwordHash = rawPw;
-    } else if (rawPw) {
+    } else if (rawPw.trim() !== '') {
       prepared.passwordHash = await bcrypt.hash(rawPw, 12);
     } else {
       const existing = await txQuery<{ password_hash: string }>(
@@ -163,7 +214,7 @@ async function prepareItemForUpsert(def: TableDef, item: ApiRecord): Promise<Api
       prepared.passwordHash =
         existing.rows[0]?.password_hash || (await bcrypt.hash('shams123', 12));
     }
-    const { password: _pw, passwordHash: _ph, ...safeExtra } = prepared;
+    const { password: _pw, passwordHash: _ph, password_hash: _ph2, ...safeExtra } = prepared;
     prepared.data = safeExtra;
   }
 

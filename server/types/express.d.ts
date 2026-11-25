@@ -26,6 +26,7 @@ declare global {
       user?: AuthenticatedUserPayload;
       tenantContext?: TenantContext;
       dbTx?: PoolClient;
+      agentKey?: string;
     }
   }
 }

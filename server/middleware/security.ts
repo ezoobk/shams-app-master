@@ -1,0 +1,143 @@
+import type { Request, Response } from 'express';
+import compression from 'compression';
+import cors, { type CorsOptions } from 'cors';
+import rateLimit from 'express-rate-limit';
+import helmet from 'helmet';
+import { verifyAuthToken } from './auth';
+
+const PRIVATE_172_REGEX = /^172\.(1[6-9]|2[0-9]|3[0-1])\./;
+
+/**
+ * Helmet security headers configured for Vite SPA assets, CORS APIs, and SSE streams.
+ */
+export function buildHelmetMiddleware() {
+  return helmet({
+    contentSecurityPolicy: false,
+    crossOriginEmbedderPolicy: false,
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  });
+}
+
+/**
+ * Dynamic CORS whitelist honoring `ALLOWED_ORIGINS`, local/LAN hosts, and `.shams.com.ly`.
+ */
+export function buildCorsMiddleware() {
+  const corsOptions: CorsOptions = {
+    origin: (origin, callback) => {
+      if (!origin || origin === 'null') {
+        callback(null, true);
+        return;
+      }
+
+      const envOrigins = (process.env.ALLOWED_ORIGINS || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      if (envOrigins.includes(origin)) {
+        callback(null, true);
+        return;
+      }
+
+      try {
+        const host = new URL(origin).hostname;
+        const isLocalOrLan =
+          host === 'localhost' ||
+          host === '127.0.0.1' ||
+          host.startsWith('192.168.') ||
+          host.startsWith('10.') ||
+          PRIVATE_172_REGEX.test(host) ||
+          host.endsWith('.local') ||
+          host.endsWith('.shams.com.ly');
+
+        if (isLocalOrLan) {
+          callback(null, true);
+          return;
+        }
+      } catch {
+        // Invalid origin URL falls through to denial
+      }
+
+      callback(new Error(`CORS Policy: Access denied from origin ${origin}`));
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-Requested-With',
+      'Accept',
+      'Origin',
+      'X-Agent-Key',
+      'X-Tenant-Slug',
+    ],
+  };
+
+  return cors(corsOptions);
+}
+
+/**
+ * Global API rate limiter keying per cryptographically verified JWT user/tenant before IP fallback.
+ */
+export function buildGlobalRateLimiter() {
+  const isProd = process.env.NODE_ENV === 'production';
+
+  return rateLimit({
+    windowMs: 60 * 1000,
+    max: isProd ? 1000 : 10000,
+    standardHeaders: true,
+    legacyHeaders: false,
+    validate: { keyGeneratorIpFallback: false },
+    skip: (req: Request) => {
+      const p = (req.originalUrl || req.path).split('?')[0];
+      return p === '/api/health' || p === '/api/events' || p === '/api/migration-status';
+    },
+    keyGenerator: (req: Request) => {
+      if (req.user?.id) {
+        return `tenant_${req.user.tenantId ?? 'global'}_user_${req.user.id}`;
+      }
+      const authHeader = req.headers.authorization;
+      if (authHeader && authHeader.startsWith('Bearer ')) {
+        const verified = verifyAuthToken(authHeader.slice(7).trim());
+        if (verified?.id) {
+          return `tenant_${verified.tenantId ?? 'global'}_user_${verified.id}`;
+        }
+      }
+      const forwarded = req.headers['x-forwarded-for'];
+      const forwardedIp = Array.isArray(forwarded) ? forwarded[0] : forwarded;
+      return req.ip || forwardedIp || req.socket.remoteAddress || 'unknown_client';
+    },
+    message: { success: false, error: 'تم تجاوز الحد المسموح من الطلبات، يرجى المحاولة بعد قليل' },
+  });
+}
+
+/**
+ * Strict login/auth limiter (`15` attempts per minute by default).
+ */
+export function buildAuthRateLimiter() {
+  const parsedMax = Number.parseInt(process.env.AUTH_RATE_LIMIT_MAX || '15', 10);
+  return rateLimit({
+    windowMs: 60 * 1000,
+    max: Number.isFinite(parsedMax) && parsedMax > 0 ? parsedMax : 15,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      success: false,
+      error: 'تم تجاوز الحد المسموح لمحاولات تسجيل الدخول، يرجى المحاولة بعد دقيقة',
+    },
+  });
+}
+
+/**
+ * HTTP response compression skipping SSE event-stream endpoints so chunks flush immediately.
+ */
+export function buildCompressionMiddleware() {
+  return compression({
+    filter: (req: Request, res: Response) => {
+      if (req.headers.accept === 'text/event-stream' || req.path === '/api/events') {
+        return false;
+      }
+      return compression.filter(req, res);
+    },
+  });
+}

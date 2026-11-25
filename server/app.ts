@@ -1,0 +1,93 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import express, { type Express, type Request, type Response } from 'express';
+import { loadLocalEnvIfPresent } from './db/migrate';
+import { authMiddleware } from './middleware/auth';
+import { apiErrorHandler } from './middleware/routeHelpers';
+import {
+  buildAuthRateLimiter,
+  buildCompressionMiddleware,
+  buildCorsMiddleware,
+  buildGlobalRateLimiter,
+  buildHelmetMiddleware,
+} from './middleware/security';
+import { createAttendanceRouter } from './routes/attendanceRoutes';
+import { createAuthRouter } from './routes/authRoutes';
+import { createCollectionRouter } from './routes/collectionRoutes';
+import { createDesktopBridgeRouter } from './routes/desktopBridgeRoutes';
+import { createEstimateRouter } from './routes/estimateRoutes';
+import { createEventsRouter } from './routes/eventsRoutes';
+import { createInvoiceRouter } from './routes/invoiceRoutes';
+import { createPayrollRouter } from './routes/payrollRoutes';
+import { createPgHrDataReader } from './routes/pgRouteDeps';
+import { withTenantTxRoute } from './middleware/routeHelpers';
+import { createSystemRouter } from './routes/systemRoutes';
+
+export interface CreateServerAppOptions {
+  serveStatic?: boolean;
+  distDir?: string;
+}
+
+/**
+ * Builds the standalone TypeScript Express application backed by PostgreSQL 17 + RLS.
+ */
+export function createServerApp(options: CreateServerAppOptions = {}): Express {
+  loadLocalEnvIfPresent(process.cwd());
+
+  const app = express();
+  const serveStatic = options.serveStatic ?? true;
+  const distPath = options.distDir ?? path.resolve(process.cwd(), 'dist');
+
+  app.use(buildHelmetMiddleware());
+  app.use(buildCorsMiddleware());
+  app.use('/api/', buildGlobalRateLimiter());
+  app.use('/api/auth/', buildAuthRateLimiter());
+  app.use(buildCompressionMiddleware());
+  app.use(express.json({ limit: '50mb' }));
+
+  app.use('/api', authMiddleware);
+
+  // Public, Health, Auth, and Atomic ID generation
+  app.use('/api', createSystemRouter());
+  app.use('/api', createAuthRouter());
+
+  // Isolated tenant SSE hub (deliberately holds zero DB connections)
+  app.use('/api/events', createEventsRouter());
+
+  // Desktop/Electron compatibility bridges & tenant JSON backup export
+  app.use('/api', createDesktopBridgeRouter());
+
+  // Modular calculation & HR services wired to PostgreSQL + RLS adapter
+  const pgHrReader = createPgHrDataReader();
+  app.use(
+    '/api/attendance',
+    createAttendanceRouter({ reader: pgHrReader, wrapRoute: withTenantTxRoute })
+  );
+  app.use(
+    '/api/payroll',
+    createPayrollRouter({ reader: pgHrReader, wrapRoute: withTenantTxRoute })
+  );
+  app.use('/api/invoices', createInvoiceRouter());
+  app.use('/api/estimates', createEstimateRouter());
+
+  // RLS-protected generic collections, store, and document lookups
+  app.use('/api', createCollectionRouter());
+
+  // Prevent unmatched `/api/*` requests from falling through to SPA HTML
+  app.use('/api', (_req: Request, res: Response) => {
+    res.status(404).json({ success: false, error: 'نقطة النهاية غير موجودة (404 API Route Not Found)' });
+  });
+
+  if (serveStatic && fs.existsSync(distPath)) {
+    app.use(express.static(distPath));
+    const indexPath = path.join(distPath, 'index.html');
+    if (fs.existsSync(indexPath)) {
+      app.get(/.*/, (_req: Request, res: Response) => {
+        res.sendFile(indexPath);
+      });
+    }
+  }
+
+  app.use(apiErrorHandler);
+  return app;
+}

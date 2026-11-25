@@ -42,6 +42,8 @@
     "test:watch": "vitest",
     "electron:build": "npm run build && electron-builder",
     "smart-build": "node scripts/build.cjs",
+    "server:start": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/index.ts'))\"",
+    "server:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyServerHttp.ts').verifyServerHttpCLI())\"",
     "db:migrate": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/db/migrate.ts').runMigrationsCLI())\"",
     "db:migrate-sqlite": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/db/migrateSqliteToPg.ts').migrateSqliteToPgCLI())\"",
     "db:verify-rls": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/db/verifyRls.ts').verifyRlsCLI())\"",
@@ -72,6 +74,8 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
     "@types/bcrypt": "^6.0.0",
+    "@types/compression": "^1.8.1",
+    "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^24.13.3",

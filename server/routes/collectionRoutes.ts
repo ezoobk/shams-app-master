@@ -1,0 +1,241 @@
+import { Router, type Request, type Response } from 'express';
+import type { CollectionFilterOptions } from '../db/repos/collectionMappings';
+import {
+  deleteFromCollection,
+  getById,
+  getCollection,
+  getCollectionPaginated,
+  getEstimateAttachments,
+  getStoreObject,
+  setStoreObject,
+  upsertCollection,
+} from '../db/repos/collectionRepo';
+import { TABLE_DEFINITIONS } from '../db/repos/tableDefinitions';
+import { withTenantTxRoute } from '../middleware/routeHelpers';
+import { stripUserSecrets } from './authRoutes';
+import { scheduleTenantChangeBroadcast } from './eventsRoutes';
+
+function isAdminRole(role: string | undefined): boolean {
+  return role === 'admin' || role === 'super_admin';
+}
+
+function validateTableParam(rawTable: string | string[] | undefined): string | null {
+  const table = typeof rawTable === 'string' ? rawTable.trim() : '';
+  return table && TABLE_DEFINITIONS[table] ? table : null;
+}
+
+function parseQueryString(val: unknown): string | undefined {
+  if (typeof val !== 'string') return undefined;
+  const trimmed = val.trim();
+  return trimmed || undefined;
+}
+
+function parsePositiveInt(val: unknown): number | undefined {
+  if (typeof val !== 'string' || !val.trim()) return undefined;
+  const parsed = Number.parseInt(val.trim(), 10);
+  return Number.isFinite(parsed) && parsed >= 1 ? parsed : undefined;
+}
+
+function extractFilterOptions(query: Request['query']): CollectionFilterOptions {
+  const sortDirRaw = parseQueryString(query.sortDir)?.toLowerCase();
+  const sortDir = sortDirRaw === 'asc' || sortDirRaw === 'desc' ? sortDirRaw : undefined;
+
+  return {
+    search: parseQueryString(query.search),
+    startDate: parseQueryString(query.startDate),
+    endDate: parseQueryString(query.endDate),
+    type: parseQueryString(query.type),
+    status: parseQueryString(query.status),
+    sortBy: parseQueryString(query.sortBy),
+    sortDir,
+  };
+}
+
+/**
+ * Collection, Store, Estimate attachment, Work Order detail, and Audit Log routes backed strictly by
+ * RLS-enforced PostgreSQL repositories (`collectionRepo`).
+ */
+export function createCollectionRouter(): Router {
+  const router = Router();
+
+  // Specific route before `/collection/:table` so full audit snapshots return on-demand
+  router.get(
+    '/collection/audit_logs/:id',
+    ...withTenantTxRoute(async (req: Request, res: Response) => {
+      const itemId = typeof req.params.id === 'string' ? req.params.id : '';
+      const entry = await getById('audit_logs', itemId);
+      if (!entry) {
+        res.status(404).json({ success: false, error: 'Audit log not found' });
+        return;
+      }
+      res.json({ success: true, data: entry });
+    })
+  );
+
+  router.get(
+    '/collection/:table',
+    ...withTenantTxRoute(async (req: Request, res: Response) => {
+      const table = validateTableParam(req.params.table);
+      if (!table) {
+        res.status(400).json({ success: false, error: `Invalid or disallowed table: "${String(req.params.table)}"` });
+        return;
+      }
+      if (table === 'users' && !isAdminRole(req.user?.role)) {
+        res.status(403).json({
+          success: false,
+          error: 'غير مصرح: صلاحية مدير مطلوبة لعرض المستخدمين',
+        });
+        return;
+      }
+
+      const filters = extractFilterOptions(req.query);
+      const pageParam = parsePositiveInt(req.query.page);
+      const limitParam = parsePositiveInt(req.query.limit);
+
+      if (pageParam !== undefined || limitParam !== undefined) {
+        const paged = await getCollectionPaginated(table, {
+          ...filters,
+          page: pageParam ?? 1,
+          limit: limitParam ?? 50,
+        });
+        const safeItems =
+          table === 'users' ? paged.items.map((item) => stripUserSecrets(item)) : paged.items;
+        res.json({
+          success: true,
+          data: safeItems,
+          items: safeItems,
+          total: paged.total,
+          page: paged.page,
+          limit: paged.limit,
+          totalPages: paged.totalPages,
+        });
+        return;
+      }
+
+      const rows = await getCollection(table, filters);
+      const safeRows = table === 'users' ? rows.map((row) => stripUserSecrets(row)) : rows;
+      res.json({ success: true, data: safeRows });
+    })
+  );
+
+  router.get(
+    '/estimates/:id/attachments',
+    ...withTenantTxRoute(async (req: Request, res: Response) => {
+      const estId = typeof req.params.id === 'string' ? req.params.id : '';
+      const attachments = await getEstimateAttachments(estId);
+      if (attachments === null) {
+        res.status(404).json({ success: false, error: 'Estimate not found' });
+        return;
+      }
+      res.json({ success: true, data: attachments });
+    })
+  );
+
+  router.get(
+    '/work_orders/:id',
+    ...withTenantTxRoute(async (req: Request, res: Response) => {
+      const woId = typeof req.params.id === 'string' ? req.params.id : '';
+      const order = await getById('work_orders', woId);
+      if (!order) {
+        res.status(404).json({ success: false, error: 'Work order not found' });
+        return;
+      }
+      res.json({ success: true, data: order });
+    })
+  );
+
+  router.post(
+    '/collection/:table/upsert',
+    ...withTenantTxRoute(async (req: Request, res: Response) => {
+      const table = validateTableParam(req.params.table);
+      if (!table) {
+        res.status(400).json({ success: false, error: `Invalid or disallowed table: "${String(req.params.table)}"` });
+        return;
+      }
+      if (table === 'users' && !isAdminRole(req.user?.role)) {
+        res.status(403).json({
+          success: false,
+          error: 'غير مصرح: صلاحية مدير مطلوبة لتعديل المستخدمين',
+        });
+        return;
+      }
+
+      const items = req.body;
+      if (!Array.isArray(items) || items.length === 0) {
+        res.json({ success: true });
+        return;
+      }
+
+      const typedItems = items as Array<Record<string, unknown>>;
+      if (table === 'users' && req.user?.role !== 'super_admin') {
+        const escalatesPrivilege = typedItems.some((u) => u && u.role === 'super_admin');
+        if (escalatesPrivilege) {
+          res.status(403).json({
+            success: false,
+            error: 'غير مصرح بإنشاء أو ترقية مستخدم إلى صلاحية مدير المنصة (super_admin)',
+          });
+          return;
+        }
+      }
+
+      await upsertCollection(table, typedItems);
+      scheduleTenantChangeBroadcast(res, req.tenantContext?.tenantId ?? req.user?.tenantId, table);
+      res.json({ success: true });
+    })
+  );
+
+  router.post(
+    '/collection/:table/delete',
+    ...withTenantTxRoute(async (req: Request, res: Response) => {
+      const table = validateTableParam(req.params.table);
+      if (!table) {
+        res.status(400).json({ success: false, error: `Invalid or disallowed table: "${String(req.params.table)}"` });
+        return;
+      }
+      if (table === 'audit_logs') {
+        res.status(403).json({
+          success: false,
+          error: 'غير مصرح: يُمنع حذف سجلات التدقيق (audit_logs)',
+        });
+        return;
+      }
+      if (table === 'users' && !isAdminRole(req.user?.role)) {
+        res.status(403).json({
+          success: false,
+          error: 'غير مصرح: صلاحية مدير مطلوبة لحذف المستخدمين',
+        });
+        return;
+      }
+
+      const ids = (req.body as { ids?: unknown } | undefined)?.ids;
+      if (!Array.isArray(ids) || ids.length === 0) {
+        res.json({ success: true });
+        return;
+      }
+
+      await deleteFromCollection(table, ids as Array<string | number>);
+      scheduleTenantChangeBroadcast(res, req.tenantContext?.tenantId ?? req.user?.tenantId, table);
+      res.json({ success: true });
+    })
+  );
+
+  router.get(
+    '/store/:key',
+    ...withTenantTxRoute(async (req: Request, res: Response) => {
+      const key = typeof req.params.key === 'string' ? req.params.key : '';
+      const val = await getStoreObject(key);
+      res.json({ success: true, data: val });
+    })
+  );
+
+  router.post(
+    '/store/:key',
+    ...withTenantTxRoute(async (req: Request, res: Response) => {
+      const key = typeof req.params.key === 'string' ? req.params.key : '';
+      await setStoreObject(key, req.body);
+      res.json({ success: true });
+    })
+  );
+
+  return router;
+}
