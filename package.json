@@ -43,8 +43,10 @@
     "electron:build": "npm run build && electron-builder",
     "smart-build": "node scripts/build.cjs",
     "db:migrate": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/db/migrate.ts').runMigrationsCLI())\"",
+    "db:migrate-sqlite": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/db/migrateSqliteToPg.ts').migrateSqliteToPgCLI())\"",
     "db:verify-rls": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/db/verifyRls.ts').verifyRlsCLI())\"",
-    "db:verify-tenant-tx": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/db/verifyTenantTx.ts').verifyTenantTxCLI())\""
+    "db:verify-tenant-tx": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/db/verifyTenantTx.ts').verifyTenantTxCLI())\"",
+    "db:verify-repos": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/db/verifyRepos.ts').verifyReposCLI())\""
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
