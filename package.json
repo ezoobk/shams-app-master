@@ -43,7 +43,8 @@
     "electron:build": "npm run build && electron-builder",
     "smart-build": "node scripts/build.cjs",
     "db:migrate": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/db/migrate.ts').runMigrationsCLI())\"",
-    "db:verify-rls": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/db/verifyRls.ts').verifyRlsCLI())\""
+    "db:verify-rls": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/db/verifyRls.ts').verifyRlsCLI())\"",
+    "db:verify-tenant-tx": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/db/verifyTenantTx.ts').verifyTenantTxCLI())\""
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
