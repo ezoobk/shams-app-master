@@ -34,7 +34,10 @@ export interface TenantSubscriptionStatus {
   remainingSeats: number | null;
   features: string[];
   isReadOnly: boolean;
-  readOnlyReason: 'trial_expired' | 'past_due' | 'suspended' | 'cancelled' | null;
+  readOnlyReason: 'trial_expired' | 'subscription_expired' | 'past_due' | 'suspended' | 'cancelled' | null;
+  daysRemaining: number | null;
+  expiryAlertLevel: 'none' | 'expiring_soon' | 'expired';
+  expiryAlertMessage: string | null;
 }
 
 interface PlanDbRow {
@@ -75,20 +78,104 @@ function parseFeaturesList(raw: unknown): string[] {
   return raw.filter((item): item is string => typeof item === 'string');
 }
 
-function evaluateReadOnlyState(
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+interface SubscriptionHealthResult {
+  isReadOnly: boolean;
+  readOnlyReason: TenantSubscriptionStatus['readOnlyReason'];
+  daysRemaining: number | null;
+  expiryAlertLevel: TenantSubscriptionStatus['expiryAlertLevel'];
+  expiryAlertMessage: string | null;
+}
+
+function evaluateSubscriptionHealth(
   status: string,
-  trialEndsAt: string | null
-): { isReadOnly: boolean; readOnlyReason: TenantSubscriptionStatus['readOnlyReason'] } {
+  trialEndsAt: string | null,
+  currentPeriodEnd: string | null
+): SubscriptionHealthResult {
+  const nowMs = Date.now();
+
   if (status === 'past_due' || status === 'suspended' || status === 'cancelled') {
-    return { isReadOnly: true, readOnlyReason: status };
+    return {
+      isReadOnly: true,
+      readOnlyReason: status,
+      daysRemaining: 0,
+      expiryAlertLevel: 'expired',
+      expiryAlertMessage: 'انتهت صلاحية الاشتراك والحساب في وضع القراءة فقط. يرجى التجديد أو الترقية.',
+    };
   }
+
   if (status === 'trial') {
     const endMs = trialEndsAt ? new Date(trialEndsAt).getTime() : NaN;
-    if (!Number.isFinite(endMs) || endMs <= Date.now()) {
-      return { isReadOnly: true, readOnlyReason: 'trial_expired' };
+    if (!Number.isFinite(endMs) || endMs <= nowMs) {
+      return {
+        isReadOnly: true,
+        readOnlyReason: 'trial_expired',
+        daysRemaining: 0,
+        expiryAlertLevel: 'expired',
+        expiryAlertMessage: 'انتهت الفترة التجريبية. الحساب في وضع القراءة فقط حتى تفعيل الباقة.',
+      };
     }
+    const daysRemaining = Math.max(0, Math.ceil((endMs - nowMs) / MS_PER_DAY));
+    const isSoon = daysRemaining <= 3;
+    return {
+      isReadOnly: false,
+      readOnlyReason: null,
+      daysRemaining,
+      expiryAlertLevel: isSoon ? 'expiring_soon' : 'none',
+      expiryAlertMessage: isSoon
+        ? daysRemaining === 0
+          ? 'تنبيه: تنتهي الفترة التجريبية اليوم — يرجى الترقية لتجنب وضع القراءة فقط.'
+          : `تنبيه: متبقي ${daysRemaining} أيام على انتهاء الفترة التجريبية.`
+        : null,
+    };
   }
-  return { isReadOnly: false, readOnlyReason: null };
+
+  // status === 'active'
+  if (!currentPeriodEnd) {
+    return {
+      isReadOnly: false,
+      readOnlyReason: null,
+      daysRemaining: null,
+      expiryAlertLevel: 'none',
+      expiryAlertMessage: null,
+    };
+  }
+
+  const periodEndMs = new Date(currentPeriodEnd).getTime();
+  if (!Number.isFinite(periodEndMs)) {
+    return {
+      isReadOnly: false,
+      readOnlyReason: null,
+      daysRemaining: null,
+      expiryAlertLevel: 'none',
+      expiryAlertMessage: null,
+    };
+  }
+
+  if (periodEndMs <= nowMs) {
+    return {
+      isReadOnly: true,
+      readOnlyReason: 'subscription_expired',
+      daysRemaining: 0,
+      expiryAlertLevel: 'expired',
+      expiryAlertMessage: 'انتهت صلاحية الاشتراك المدفوع. الحساب في وضع القراءة فقط حتى التجديد.',
+    };
+  }
+
+  const daysRemaining = Math.max(0, Math.ceil((periodEndMs - nowMs) / MS_PER_DAY));
+  const isSoon = daysRemaining <= 7;
+  return {
+    isReadOnly: false,
+    readOnlyReason: null,
+    daysRemaining,
+    expiryAlertLevel: isSoon ? 'expiring_soon' : 'none',
+    expiryAlertMessage: isSoon
+      ? daysRemaining === 0
+        ? 'تنبيه: ينتهي الاشتراك اليوم — يرجى التجديد لتجنب التوقف.'
+        : `تنبيه: متبقي ${daysRemaining} أيام على انتهاء صلاحية اشتراكك الحالي.`
+      : null,
+  };
 }
 
 /**
@@ -163,7 +250,9 @@ export async function fetchTenantSubscriptionStatusInTx(
   const maxUsers = row.max_users === null ? null : Number(row.max_users);
   const remainingSeats = maxUsers === null ? null : Math.max(0, maxUsers - activeUsersCount);
   const trialEndsAt = toIsoStringOrNull(row.trial_ends_at);
-  const readOnly = evaluateReadOnlyState(row.status, trialEndsAt);
+  const currentPeriodStart = toIsoStringOrNull(row.current_period_start);
+  const currentPeriodEnd = toIsoStringOrNull(row.current_period_end);
+  const health = evaluateSubscriptionHealth(row.status, trialEndsAt, currentPeriodEnd);
 
   return {
     tenantId: row.tenant_id,
@@ -173,14 +262,17 @@ export async function fetchTenantSubscriptionStatusInTx(
     status: row.status,
     billingCycle: row.billing_cycle,
     trialEndsAt,
-    currentPeriodStart: toIsoStringOrNull(row.current_period_start),
-    currentPeriodEnd: toIsoStringOrNull(row.current_period_end),
+    currentPeriodStart,
+    currentPeriodEnd,
     maxUsers,
     activeUsersCount,
     remainingSeats,
     features: parseFeaturesList(row.features),
-    isReadOnly: readOnly.isReadOnly,
-    readOnlyReason: readOnly.readOnlyReason,
+    isReadOnly: health.isReadOnly,
+    readOnlyReason: health.readOnlyReason,
+    daysRemaining: health.daysRemaining,
+    expiryAlertLevel: health.expiryAlertLevel,
+    expiryAlertMessage: health.expiryAlertMessage,
   };
 }
 

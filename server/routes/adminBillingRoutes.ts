@@ -3,11 +3,13 @@ import { z } from 'zod';
 import { withSuperAdminContext } from '../middleware/routeHelpers';
 import {
   adminApproveReceiptInTx,
-  adminGenerateVouchersInTx,
   adminListReceiptsInTx,
-  adminListVouchersInTx,
   adminRejectReceiptInTx,
 } from '../services/adminBillingService';
+import {
+  adminGenerateVouchersInTx,
+  adminListVouchersInTx,
+} from '../services/adminVoucherService';
 
 const rejectSchema = z.object({
   rejectionReason: z.string().trim().min(3, 'يرجى كتابة سبب واضح للرفض').max(500),

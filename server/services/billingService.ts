@@ -53,6 +53,7 @@ export interface PaymentReceiptView {
   reviewedAt: string | null;
   rejectionReason: string | null;
   periodDays: number;
+  subscriptionInvoiceId?: string | null;
   notes: string | null;
   createdAt: string;
 }
@@ -75,6 +76,7 @@ export interface ReceiptDbRow {
   reviewed_at: string | Date | null;
   rejection_reason: string | null;
   period_days: number;
+  subscription_invoice_id?: string | null;
   notes: string | null;
   created_at: string | Date;
 }
@@ -153,6 +155,7 @@ export async function hydrateReceiptRow(row: ReceiptDbRow): Promise<PaymentRecei
     reviewedAt: toIsoOrNull(row.reviewed_at),
     rejectionReason: row.rejection_reason,
     periodDays: Number(row.period_days) || 30,
+    subscriptionInvoiceId: row.subscription_invoice_id ?? null,
     notes: row.notes,
     createdAt: toIsoOrNull(row.created_at) ?? new Date().toISOString(),
   };
@@ -166,7 +169,8 @@ export async function listTenantReceiptsInTx(): Promise<PaymentReceiptView[]> {
   const res = await txQuery<ReceiptDbRow>(
     `SELECT id, tenant_id, plan_code, billing_cycle, payment_method, bank_name,
             bank_reference, amount, currency, receipt_storage_key, status,
-            reviewed_by, reviewed_at, rejection_reason, period_days, notes, created_at
+            reviewed_by, reviewed_at, rejection_reason, period_days,
+            subscription_invoice_id, notes, created_at
      FROM public.payment_receipts
      ORDER BY created_at DESC
      LIMIT 50`
@@ -276,6 +280,8 @@ export async function submitBankTransferReceiptInTx(input: {
 
 export async function redeemVoucherInTx(userId: string, rawCode: string): Promise<{
   receiptId: string;
+  invoiceId: string;
+  invoiceNumber: string;
   planCode: string;
   billingCycle: BillingCycleType;
   status: string;
@@ -287,6 +293,8 @@ export async function redeemVoucherInTx(userId: string, rawCode: string): Promis
   try {
     const res = await txQuery<{
       receipt_id: string;
+      invoice_id: string;
+      invoice_number: string;
       plan_code: string;
       billing_cycle: string;
       status: string;
@@ -298,6 +306,8 @@ export async function redeemVoucherInTx(userId: string, rawCode: string): Promis
     const row = res.rows[0];
     return {
       receiptId: row.receipt_id,
+      invoiceId: row.invoice_id,
+      invoiceNumber: row.invoice_number,
       planCode: row.plan_code,
       billingCycle: row.billing_cycle as BillingCycleType,
       status: row.status,

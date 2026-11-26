@@ -31,7 +31,36 @@ export interface TenantSubscriptionStatus {
   remainingSeats: number | null;
   features: string[];
   isReadOnly: boolean;
-  readOnlyReason: 'trial_expired' | 'past_due' | 'suspended' | 'cancelled' | null;
+  readOnlyReason: 'trial_expired' | 'subscription_expired' | 'past_due' | 'suspended' | 'cancelled' | null;
+  daysRemaining: number | null;
+  expiryAlertLevel: 'none' | 'expiring_soon' | 'expired';
+  expiryAlertMessage: string | null;
+}
+
+export interface SubscriptionInvoiceView {
+  id: string;
+  tenantId: string;
+  subscriptionId: string | null;
+  invoiceNumber: string;
+  planCode: string;
+  billingCycle: BillingCycle;
+  subtotal: number;
+  discountAmount: number;
+  totalAmount: number;
+  currency: string;
+  status: 'pending' | 'paid' | 'void' | 'failed';
+  issuedAt: string;
+  dueAt: string | null;
+  paidAt: string | null;
+  tenantNameSnapshot: string;
+  tenantSlugSnapshot: string;
+  planNameArSnapshot: string;
+  planNameEnSnapshot: string;
+  periodStart: string | null;
+  periodEnd: string | null;
+  paymentMethod: string;
+  paymentReferenceSnapshot: string | null;
+  notes: string | null;
 }
 
 export interface BankAccountInfo {
@@ -93,12 +122,15 @@ export interface SubmitBankReceiptInput {
 
 export interface VoucherRedeemResult {
   receiptId: string;
+  invoiceId: string;
+  invoiceNumber: string;
   planCode: string;
   billingCycle: BillingCycle;
   status: string;
   periodDays: number;
   currentPeriodEnd: string;
   maxUsers: number | null;
+  invoice: SubscriptionInvoiceView | null;
 }
 
 async function subscriptionRequest<T>(
@@ -165,4 +197,14 @@ export async function submitBankTransferReceipt(
 
 export async function redeemVoucherCode(code: string): Promise<ApiResult<VoucherRedeemResult>> {
   return subscriptionRequest<VoucherRedeemResult>('/api/subscription/vouchers/redeem', 'POST', { code });
+}
+
+export async function fetchSubscriptionInvoices(): Promise<ApiResult<SubscriptionInvoiceView[]>> {
+  return subscriptionRequest<SubscriptionInvoiceView[]>('/api/subscription/invoices');
+}
+
+export async function fetchSubscriptionInvoiceById(
+  id: string
+): Promise<ApiResult<SubscriptionInvoiceView>> {
+  return subscriptionRequest<SubscriptionInvoiceView>(`/api/subscription/invoices/${encodeURIComponent(id)}`);
 }

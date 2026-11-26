@@ -3,14 +3,17 @@ import { Crown, Users, CalendarClock, Check, ShieldCheck } from 'lucide-react';
 import { useSubscription } from '../../context/SubscriptionContext';
 import {
   fetchPaymentMethodsCatalog,
+  fetchSubscriptionInvoices,
   fetchTenantReceipts,
   type BankAccountInfo,
   type BillingCycle,
   type PaymentProviderDescriptor,
   type PaymentReceiptView,
+  type SubscriptionInvoiceView,
 } from '../../api/subscriptionApi';
 import { PaymentMethodsPanel } from './PaymentMethodsPanel';
 import { ReceiptsHistoryCard } from './ReceiptsHistoryCard';
+import { SubscriptionInvoicesCard } from './SubscriptionInvoicesCard';
 
 const FEATURE_LABELS: Record<string, string> = {
   core: 'الفواتير والتقديرات وأوامر العمل',
@@ -36,13 +39,15 @@ export const SubscriptionBillingView: React.FC = () => {
   const [bankAccounts, setBankAccounts] = useState<BankAccountInfo[]>([]);
   const [providers, setProviders] = useState<PaymentProviderDescriptor[]>([]);
   const [receipts, setReceipts] = useState<PaymentReceiptView[]>([]);
+  const [invoices, setInvoices] = useState<SubscriptionInvoiceView[]>([]);
   const [loadingBilling, setLoadingBilling] = useState(true);
 
   const loadBillingData = useCallback(async () => {
     setLoadingBilling(true);
-    const [methodsRes, receiptsRes] = await Promise.all([
+    const [methodsRes, receiptsRes, invoicesRes] = await Promise.all([
       fetchPaymentMethodsCatalog(),
       fetchTenantReceipts(),
+      fetchSubscriptionInvoices(),
     ]);
     if (methodsRes.success && methodsRes.data) {
       setBankAccounts(methodsRes.data.bankAccounts || []);
@@ -50,6 +55,9 @@ export const SubscriptionBillingView: React.FC = () => {
     }
     if (receiptsRes.success && Array.isArray(receiptsRes.data)) {
       setReceipts(receiptsRes.data);
+    }
+    if (invoicesRes.success && Array.isArray(invoicesRes.data)) {
+      setInvoices(invoicesRes.data);
     }
     setLoadingBilling(false);
   }, []);
@@ -214,6 +222,9 @@ export const SubscriptionBillingView: React.FC = () => {
           onActivatedOrSubmitted={handleActivatedOrSubmitted}
         />
       )}
+
+      {/* Official Subscription Invoices */}
+      <SubscriptionInvoicesCard invoices={invoices} loading={loadingBilling} />
 
       {/* History */}
       <ReceiptsHistoryCard receipts={receipts} loading={loadingBilling} />

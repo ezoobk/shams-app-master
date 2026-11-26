@@ -12,6 +12,10 @@ import {
 import { getPaymentProvider, listPaymentProvidersCatalog } from '../services/payments/paymentProvider';
 import { uploadBase64DataUrl, uploadTenantFileBuffer } from '../services/storage/storageService';
 import { TenantStorageError } from '../services/storage/storageTypes';
+import {
+  getTenantSubscriptionInvoiceByIdInTx,
+  listTenantSubscriptionInvoicesInTx,
+} from '../services/subscriptionInvoiceService';
 import { fetchTenantSubscriptionStatusInTx, getPublicPlans } from '../services/subscriptionService';
 
 const submitReceiptSchema = z.object({
@@ -107,6 +111,31 @@ export function createSubscriptionRouter(): Router {
     })
   );
 
+  router.get(
+    '/subscription/invoices',
+    ...withTenantTxRoute(async (_req: Request, res: Response) => {
+      const invoices = await listTenantSubscriptionInvoicesInTx();
+      res.json({ success: true, data: invoices });
+    })
+  );
+
+  router.get(
+    '/subscription/invoices/:id',
+    ...withTenantTxRoute(async (req: Request, res: Response) => {
+      const invoiceId = typeof req.params.id === 'string' ? req.params.id : '';
+      const invoice = await getTenantSubscriptionInvoiceByIdInTx(invoiceId);
+      if (!invoice) {
+        res.status(404).json({
+          success: false,
+          code: 'SUBSCRIPTION_INVOICE_NOT_FOUND',
+          error: 'لم يتم العثور على فاتورة الاشتراك المطلوبة (404).',
+        });
+        return;
+      }
+      res.json({ success: true, data: invoice });
+    })
+  );
+
   // Dedicated read-only exempt upload endpoint enforcing server-side `receipts` category, Magic Bytes & 10MB
   router.post(
     '/subscription/receipts/upload',
@@ -188,7 +217,8 @@ export function createSubscriptionRouter(): Router {
 
       const userId = req.user?.id || 'admin';
       const result = await redeemVoucherInTx(userId, parsed.data.code);
-      res.json({ success: true, data: result });
+      const invoice = await getTenantSubscriptionInvoiceByIdInTx(result.invoiceId);
+      res.json({ success: true, data: { ...result, invoice } });
     })
   );
 

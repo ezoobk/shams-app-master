@@ -28,7 +28,7 @@ export const VoucherRedeemSection: React.FC<VoucherRedeemSectionProps> = ({ onSu
 
       setVoucherCode('');
       await onSuccess(
-        `تم تفعيل باقة (${res.data.planCode.toUpperCase()}) لمدة ${res.data.periodDays} يوماً فوراً بنجاح!`
+        `تم تفعيل باقة (${res.data.planCode.toUpperCase()}) لمدة ${res.data.periodDays} يوماً وإصدار الفاتورة الرسمية (${res.data.invoiceNumber}) بنجاح!`
       );
     } finally {
       setIsRedeeming(false);

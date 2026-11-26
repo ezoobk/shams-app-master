@@ -53,7 +53,8 @@
     "storage:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyStorage.ts').verifyStorageCLI())\"",
     "onboarding:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyOnboarding.ts').verifyOnboardingCLI())\"",
     "quotas:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyQuotas.ts').verifyQuotasCLI())\"",
-    "billing:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyBilling.ts').verifyBillingCLI())\""
+    "billing:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyBilling.ts').verifyBillingCLI())\"",
+    "invoices-sub:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifySubscriptionInvoices.ts').verifySubscriptionInvoicesCLI())\""
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1178.0",
