@@ -31,6 +31,7 @@ const EXPECTED_RLS_TABLES = [
   'hr_payroll_records',
   'hr_settlements',
   'hr_overtime_records',
+  'agent_devices',
 ];
 
 async function expectPgErrorCode(fn: () => Promise<unknown>, expectedCode: string, label: string): Promise<void> {
@@ -70,7 +71,7 @@ export async function verifyRlsIsolation(): Promise<void> {
   const slugB = `rls-verify-b-${runSuffix}`;
 
   try {
-    // 1. Inspect RLS catalog state across all 27 tables + role flags
+    // 1. Inspect RLS catalog state across all 28 tables + role flags
     const rlsMeta = await ownerPool.query<{
       relname: string;
       relrowsecurity: boolean;
@@ -82,7 +83,7 @@ export async function verifyRlsIsolation(): Promise<void> {
        WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname = ANY($1::text[])`,
       [EXPECTED_RLS_TABLES]
     );
-    assert.equal(rlsMeta.rowCount, 27, `Expected 27 RLS tables, found ${rlsMeta.rowCount}`);
+    assert.equal(rlsMeta.rowCount, 28, `Expected 28 RLS tables, found ${rlsMeta.rowCount}`);
     for (const row of rlsMeta.rows) {
       assert.equal(row.relrowsecurity, true, `RLS not enabled on ${row.relname}`);
       assert.equal(row.relforcerowsecurity, true, `FORCE RLS not enabled on ${row.relname}`);
@@ -229,7 +230,7 @@ export async function verifyRlsIsolation(): Promise<void> {
     }
 
     console.log(
-      '[RLS Verify] PASSED: 27/27 tables enforce FORCE RLS, fail-closed without tenant, tenantA isolated from tenantB, cross-tenant insert & DDL/_migrations denied.'
+      '[RLS Verify] PASSED: 28/28 tables enforce FORCE RLS, fail-closed without tenant, tenantA isolated from tenantB, cross-tenant insert & DDL/_migrations denied.'
     );
   } finally {
     // Cleanup seeded test tenants cleanly (cascades to child tables)

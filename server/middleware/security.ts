@@ -181,6 +181,24 @@ export function buildVoucherRedeemRateLimiter() {
 }
 
 /**
+ * Cloud ingestion rate limiter for local biometric agents (`60` requests per minute per IP by default).
+ */
+export function buildAgentRateLimiter() {
+  const parsedMax = Number.parseInt(process.env.AGENT_RATE_LIMIT_MAX || '60', 10);
+  return rateLimit({
+    windowMs: 60 * 1000,
+    max: Number.isFinite(parsedMax) && parsedMax > 0 ? parsedMax : 60,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      success: false,
+      code: 'AGENT_RATE_LIMITED',
+      error: 'تم تجاوز حد طلبات وكيل البصمة (60 طلباً في الدقيقة). يرجى الانتظار قليلاً.',
+    },
+  });
+}
+
+/**
  * HTTP response compression skipping SSE event-stream endpoints so chunks flush immediately.
  */
 export function buildCompressionMiddleware() {

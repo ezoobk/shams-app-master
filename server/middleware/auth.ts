@@ -3,6 +3,7 @@ import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { isValidUuid } from '../db/tenantContext';
 import { consumeEventTicket } from '../routes/eventsRoutes';
+import { lookupActiveAgentDeviceByKey } from '../services/agentDeviceService';
 import type { AuthenticatedUserPayload } from '../types/express';
 
 const DEV_FALLBACK_JWT_SECRET = 'shams-dev-secret-key-change-in-production-2026';
@@ -106,9 +107,75 @@ function extractBearerToken(req: Request): string | null {
   return trimmed || null;
 }
 
+async function authenticateAgentRequest(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const headerKey = Array.isArray(req.headers['x-agent-key'])
+    ? req.headers['x-agent-key'][0]
+    : req.headers['x-agent-key'];
+  const queryKey = typeof req.query.apiKey === 'string' ? req.query.apiKey : '';
+  const providedKey = (typeof headerKey === 'string' ? headerKey : queryKey).trim();
+
+  if (!providedKey) {
+    res.status(401).json({
+      success: false,
+      code: 'AGENT_KEY_MISSING',
+      error: 'مفتاح الوكيل (X-Agent-Key) مطلوب للوصول (401 Unauthorized)',
+    });
+    return;
+  }
+
+  try {
+    const matchedDevice = await lookupActiveAgentDeviceByKey(providedKey);
+    if (matchedDevice && isValidUuid(matchedDevice.tenantId)) {
+      req.agentKey = providedKey;
+      req.agentDeviceId = matchedDevice.deviceId;
+      req.agentDeviceName = matchedDevice.deviceName;
+      req.user = {
+        id: `agent:${matchedDevice.deviceId}`,
+        username: matchedDevice.deviceName,
+        displayName: matchedDevice.deviceName,
+        role: 'agent',
+        tenantId: matchedDevice.tenantId.toLowerCase(),
+      };
+      next();
+      return;
+    }
+
+    // Legacy static env key strictly disallowed in production (used only in non-production compatibility checks)
+    if (process.env.NODE_ENV !== 'production') {
+      const expectedKey = process.env.ZK_AGENT_KEY?.trim() ?? '';
+      const configuredTenantId = process.env.ZK_AGENT_TENANT_ID?.trim() ?? '';
+      if (
+        expectedKey &&
+        configuredTenantId &&
+        isValidUuid(configuredTenantId) &&
+        timingSafeSecretEquals(providedKey, expectedKey)
+      ) {
+        req.agentKey = providedKey;
+        req.user = {
+          id: 'zk-agent',
+          username: 'zk-agent',
+          displayName: 'ZKTeco Local Agent',
+          role: 'agent',
+          tenantId: configuredTenantId.toLowerCase(),
+        };
+        next();
+        return;
+      }
+    }
+
+    res.status(401).json({
+      success: false,
+      code: 'AGENT_UNAUTHORIZED',
+      error: 'مفتاح الوكيل غير صالح أو تم إلغاء تفعيله (401 Unauthorized)',
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 /**
  * Authentication gate for all `/api/*` endpoints.
- * Enforces strict JWT verification, fail-closed `ZK_AGENT_KEY` + `ZK_AGENT_TENANT_ID` agent auth,
+ * Enforces strict JWT verification, DB-backed SHA-256 agent auth strictly scoped to `/api/agent/*`,
  * and authenticated tenant-scoped SSE token extraction.
  */
 export function authMiddleware(req: Request, res: Response, next: NextFunction): void {
@@ -142,41 +209,11 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
   }
 
   if (fullPath.startsWith('/api/agent/')) {
-    const headerKey = Array.isArray(req.headers['x-agent-key'])
-      ? req.headers['x-agent-key'][0]
-      : req.headers['x-agent-key'];
-    const queryKey = typeof req.query.apiKey === 'string' ? req.query.apiKey : '';
-    const providedKey = (typeof headerKey === 'string' ? headerKey : queryKey).trim();
-
-    const expectedKey = process.env.ZK_AGENT_KEY?.trim() ?? '';
-    const configuredTenantId = process.env.ZK_AGENT_TENANT_ID?.trim() ?? '';
-
-    if (
-      !expectedKey ||
-      !configuredTenantId ||
-      !isValidUuid(configuredTenantId) ||
-      !providedKey ||
-      !timingSafeSecretEquals(providedKey, expectedKey)
-    ) {
-      res.status(401).json({
-        success: false,
-        error: 'مفتاح الوكيل أو معرّف المستأجر غير مضبوط أو غير صالح (401 Unauthorized)',
-      });
-      return;
-    }
-
-    req.agentKey = providedKey;
-    req.user = {
-      id: 'zk-agent',
-      username: 'zk-agent',
-      displayName: 'ZKTeco Local Agent',
-      role: 'agent',
-      tenantId: configuredTenantId.toLowerCase(),
-    };
-    next();
+    void authenticateAgentRequest(req, res, next);
     return;
   }
 
+  // Strictly block `X-Agent-Key` or `'agent'` role on any non-agent API route
   const token = extractBearerToken(req);
   if (!token) {
     res.status(401).json({
@@ -186,11 +223,29 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
     return;
   }
 
+  if (req.headers['x-agent-key']) {
+    res.status(403).json({
+      success: false,
+      code: 'AGENT_SCOPE_RESTRICTED',
+      error: 'غير مصرح: مفتاح وكيل البصمة مخصص لمسارات /api/agent/* فقط (403 Forbidden)',
+    });
+    return;
+  }
+
   const decoded = verifyAuthToken(token);
   if (!decoded) {
     res.status(401).json({
       success: false,
       error: 'رمز التوثيق غير صالح أو منتهي الصلاحية. يرجى تسجيل الدخول مجدداً',
+    });
+    return;
+  }
+
+  if (decoded.role === 'agent') {
+    res.status(403).json({
+      success: false,
+      code: 'AGENT_SCOPE_RESTRICTED',
+      error: 'غير مصرح: دور الوكيل محصور بنقاط استقبال البصمة /api/agent/* فقط (403 Forbidden)',
     });
     return;
   }

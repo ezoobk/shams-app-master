@@ -4,6 +4,7 @@ import { TABLE_DEFINITIONS } from '../db/repos/tableDefinitions';
 import { requireTenantContext, txQuery } from '../db/tenantContext';
 import { requireFeature } from '../middleware/quotaGuard';
 import { withTenantTxRoute } from '../middleware/routeHelpers';
+import { getTenantAgentStatsSummaryInTx } from '../services/agentDeviceService';
 import { stripUserSecrets } from './authRoutes';
 
 function isAdminRole(role: string | undefined): boolean {
@@ -54,9 +55,16 @@ export function createDesktopBridgeRouter(): Router {
     ...withTenantTxRoute(async (_req: Request, res: Response) => {
       const stats = await getStoreObject('zk_sync_stats');
       const lastSync = await getStoreObject('zk_last_sync');
+      const agentSummary = await getTenantAgentStatsSummaryInTx();
       res.json({
         success: true,
-        data: { lastSync, stats, directSyncSupported: false, mode: 'cloud_pg' },
+        data: {
+          lastSync,
+          stats,
+          directSyncSupported: false,
+          mode: 'cloud_pg',
+          ...agentSummary,
+        },
       });
     })
   );

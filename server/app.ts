@@ -26,6 +26,7 @@ import { withTenantTxRoute } from './middleware/routeHelpers';
 import { createStorageRouter } from './routes/storageRoutes';
 import { createSubscriptionRouter } from './routes/subscriptionRoutes';
 import { createAdminBillingRouter } from './routes/adminBillingRoutes';
+import { createAgentRouter } from './routes/agentRoutes';
 import { createSystemRouter } from './routes/systemRoutes';
 
 export interface CreateServerAppOptions {
@@ -66,7 +67,8 @@ export function createServerApp(options: CreateServerAppOptions = {}): Express {
   // Tenant-scoped object storage upload, presigning, and HMAC signed delivery
   app.use('/api', createStorageRouter());
 
-  // Desktop/Electron compatibility bridges & tenant JSON backup export
+  // Desktop/Electron compatibility bridges, cloud ZKTeco agent ingestion & tenant JSON backup export
+  app.use('/api', createAgentRouter());
   app.use('/api', createDesktopBridgeRouter());
 
   // Modular calculation & HR services wired to PostgreSQL + RLS adapter

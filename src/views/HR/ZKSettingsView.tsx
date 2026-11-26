@@ -6,6 +6,7 @@ import {
   Clock, DollarSign, Calendar, Save, Check, Wifi, HardDrive, ShieldCheck
 } from 'lucide-react';
 import { zkTestConnection } from '../../api/client';
+import { AgentDevicesCard } from './components/AgentDevicesCard';
 
 interface ZKTestResult {
   success: boolean;
@@ -312,6 +313,9 @@ export const ZKSettingsView: React.FC = () => {
           </p>
         </div>
       </div>
+
+      {/* ── Cloud Local Agent Keys & Heartbeat Monitor ─────────────────── */}
+      <AgentDevicesCard />
 
       {/* ── 2. General Overtime Calculation Rules ─────────────────────────── */}
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-5">

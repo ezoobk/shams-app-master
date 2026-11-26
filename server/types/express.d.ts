@@ -29,6 +29,8 @@ declare global {
       tenantSubscription?: TenantSubscriptionStatus;
       dbTx?: PoolClient;
       agentKey?: string;
+      agentDeviceId?: string;
+      agentDeviceName?: string;
     }
   }
 }

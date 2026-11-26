@@ -623,6 +623,9 @@ export interface ZKTecoStatsResponse {
   lastSync?: string;
   directSyncSupported?: boolean;
   mode?: string;
+  connectedAgentsCount?: number;
+  totalAgentsCount?: number;
+  lastHeartbeatAt?: string | null;
   [key: string]: unknown;
 }
 
