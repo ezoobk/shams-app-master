@@ -40,14 +40,20 @@ export const HRView: React.FC<HRViewProps> = ({ refreshKey }) => {
   }>({ status: 'idle' });
 
   // دالة تنفيذ سحب البصمات
-  const executeSync = async () => {
-    setAutoSyncState({ status: 'syncing' });
-    setShowStatusBanner(true);
+  const executeSync = async (isBackground = false) => {
+    if (!isBackground) {
+      setAutoSyncState({ status: 'syncing' });
+      setShowStatusBanner(true);
+    }
     try {
-      const res = await triggerSync({ logsOnly: true });
+      const res = await triggerSync({
+        logsOnly: true,
+        silentOnAgentRequired: isBackground,
+      });
       if (res.success) {
         const count = res.insertedLogsCount ?? 0;
         const timeStr = new Date().toLocaleTimeString('ar-LY', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        setShowStatusBanner(true);
         setAutoSyncState({
           status: 'success',
           count,
@@ -60,12 +66,22 @@ export const HRView: React.FC<HRViewProps> = ({ refreshKey }) => {
         if (res.inProgress) {
           return;
         }
+        if (isBackground && (res.silent || res.code === 'AGENT_REQUIRED')) {
+          setAutoSyncState({ status: 'idle' });
+          return;
+        }
+        setShowStatusBanner(true);
         setAutoSyncState({
           status: 'error',
           message: res.error || 'تعذر الاتصال بجهاز البصمة'
         });
       }
     } catch (err: unknown) {
+      if (isBackground) {
+        setAutoSyncState({ status: 'idle' });
+        return;
+      }
+      setShowStatusBanner(true);
       setAutoSyncState({
         status: 'error',
         message: (err instanceof Error ? err.message : undefined) || 'حدث خطأ غير متوقع أثناء سحب البصمات'
@@ -73,9 +89,9 @@ export const HRView: React.FC<HRViewProps> = ({ refreshKey }) => {
     }
   };
 
-  // سحب البصمات آلياً في كل مرة يدخل فيها المستخدم على قسم الموارد البشرية
+  // سحب البصمات آلياً عند دخول قسم الموارد البشرية (يتوقف بصمت في وضع الخادم المستقل عند غياب الوكيل)
   useEffect(() => {
-    executeSync();
+    void executeSync(true);
   }, [refreshKey]);
 
   const tabs = [
@@ -148,7 +164,7 @@ export const HRView: React.FC<HRViewProps> = ({ refreshKey }) => {
 
             <button
               type="button"
-              onClick={executeSync}
+              onClick={() => void executeSync(false)}
               disabled={isSyncing}
               className="flex items-center gap-1.5 px-3 py-1 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-bold shadow-2xs transition-all disabled:opacity-50"
               title="إعادة سحب البصمات يدوياً الآن"

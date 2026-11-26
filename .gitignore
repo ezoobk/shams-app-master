@@ -56,3 +56,4 @@ ShamsDatabase.sqlite
 cloudflared*
 *.tmp
 tmp/
+/storage/

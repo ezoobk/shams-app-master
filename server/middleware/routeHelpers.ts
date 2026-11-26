@@ -42,7 +42,15 @@ export function apiErrorHandler(
     return;
   }
 
+  const statusObj = err as { statusCode?: unknown; status?: unknown };
+  const explicitStatus =
+    typeof statusObj?.statusCode === 'number'
+      ? statusObj.statusCode
+      : typeof statusObj?.status === 'number'
+        ? statusObj.status
+        : null;
+
   const msg = err instanceof Error ? err.message : 'Internal Server Error';
-  const status = msg.startsWith('CORS Policy:') ? 403 : 500;
+  const status = explicitStatus ?? (msg.startsWith('CORS Policy:') ? 403 : 500);
   res.status(status).json({ success: false, error: msg });
 }

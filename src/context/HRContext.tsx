@@ -19,7 +19,7 @@ import type {
   HRDetectedOvertimePeriod,
   HRSyncStats,
 } from '../types';
-import { zkSyncAttendance, zkGetStats, type ApiResult } from '../api/client';
+import { zkSyncAttendance, zkGetStats, isAuthenticated, type ApiResult } from '../api/client';
 import type { CalculateSettlementRequest, ServerSettlementResult } from '../api/servicesApi';
 
 export type { HRSettings, HRSyncStats } from '../types';
@@ -74,7 +74,16 @@ interface HRContextType {
     purgeMissing?: boolean;
     logsOnly?: boolean;
     syncEmployees?: boolean;
-  }) => Promise<{ success: boolean; error?: string; inProgress?: boolean; insertedLogsCount?: number; [key: string]: unknown }>;
+    silentOnAgentRequired?: boolean;
+  }) => Promise<{
+    success: boolean;
+    error?: string;
+    code?: string;
+    silent?: boolean;
+    inProgress?: boolean;
+    insertedLogsCount?: number;
+    [key: string]: unknown;
+  }>;
 
   // Shift UI helpers & Server-Backed Calculation Endpoints (Single Source of Truth)
   getEmployeeShift: (emp: HREmployee) => HRShift;
@@ -137,6 +146,8 @@ export const HRProvider: React.FC<{ children: React.ReactNode }> = ({ children }
 
   const [isSyncing, setIsSyncing] = useState(false);
   const isSyncingRef = useRef(false);
+  const agentModeUnsupportedRef = useRef(false);
+  const statsPromiseRef = useRef<Promise<void> | null>(null);
   const [syncStats, setSyncStats] = useState<HRSyncStats | null>(null);
 
   const calculations = useHRCalculations();
@@ -159,13 +170,23 @@ export const HRProvider: React.FC<{ children: React.ReactNode }> = ({ children }
   });
 
   useEffect(() => {
-    zkGetStats()
-      .then(res => {
-        if (res.success && res.data) {
-          setSyncStats(res.data.stats || { lastSyncAt: res.data.lastSync });
-        }
-      })
-      .catch(() => {});
+    const loadStats = () => {
+      if (!isAuthenticated()) return;
+      statsPromiseRef.current = zkGetStats()
+        .then(res => {
+          if (res.success && res.data) {
+            if (res.data.directSyncSupported === false) {
+              agentModeUnsupportedRef.current = true;
+            }
+            setSyncStats(res.data.stats || { lastSyncAt: res.data.lastSync });
+          }
+        })
+        .catch(() => undefined);
+    };
+
+    loadStats();
+    window.addEventListener('shams-auth-changed', loadStats);
+    return () => window.removeEventListener('shams-auth-changed', loadStats);
   }, []);
 
   const triggerSync = async (
@@ -175,8 +196,23 @@ export const HRProvider: React.FC<{ children: React.ReactNode }> = ({ children }
       purgeMissing?: boolean;
       logsOnly?: boolean;
       syncEmployees?: boolean;
+      silentOnAgentRequired?: boolean;
     } = {}
   ) => {
+    if (options.silentOnAgentRequired) {
+      if (statsPromiseRef.current) {
+        await statsPromiseRef.current.catch(() => undefined);
+      }
+      if (agentModeUnsupportedRef.current) {
+        return {
+          success: false,
+          code: 'AGENT_REQUIRED',
+          silent: true,
+          error: 'السحب المباشر غير مفعّل في وضع الخادم المستقل.',
+        };
+      }
+    }
+
     if (isSyncingRef.current) {
       return { success: false, inProgress: true, error: 'عملية سحب البصمات جارية بالفعل...' };
     }
@@ -219,6 +255,11 @@ export const HRProvider: React.FC<{ children: React.ReactNode }> = ({ children }
           }
         }
         calculations.invalidateHRCache();
+      } else if (res.status === 501 || res.code === 'AGENT_REQUIRED') {
+        agentModeUnsupportedRef.current = true;
+        if (options.silentOnAgentRequired) {
+          return { ...res, code: 'AGENT_REQUIRED', silent: true };
+        }
       } else {
         setSyncStats(prev => ({
           ...(prev || {}),

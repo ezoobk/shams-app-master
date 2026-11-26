@@ -48,9 +48,13 @@
     "db:migrate-sqlite": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/db/migrateSqliteToPg.ts').migrateSqliteToPgCLI())\"",
     "db:verify-rls": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/db/verifyRls.ts').verifyRlsCLI())\"",
     "db:verify-tenant-tx": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/db/verifyTenantTx.ts').verifyTenantTxCLI())\"",
-    "db:verify-repos": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/db/verifyRepos.ts').verifyReposCLI())\""
+    "db:verify-repos": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/db/verifyRepos.ts').verifyReposCLI())\"",
+    "db:migrate-storage": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/db/migrateStorageToS3.ts').migrateStorageToS3CLI())\"",
+    "storage:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyStorage.ts').verifyStorageCLI())\""
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1178.0",
+    "@aws-sdk/s3-request-presigner": "^3.1178.0",
     "bcrypt": "^6.0.0",
     "compression": "^1.8.2",
     "cors": "^2.8.6",

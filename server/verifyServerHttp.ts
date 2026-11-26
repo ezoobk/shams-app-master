@@ -35,10 +35,17 @@ async function openSseCapture(
 ): Promise<{ events: Array<Record<string, unknown>>; close: () => void }> {
   const controller = new AbortController();
   const events: Array<Record<string, unknown>> = [];
-  const res = await fetch(`${baseUrl}/api/events?token=${encodeURIComponent(token)}`, {
+
+  const ticketRes = await httpJson(baseUrl, '/api/events/ticket', { method: 'POST' }, token);
+  assert.equal(ticketRes.status, 200);
+  const ticket = String((ticketRes.body.data as { ticket: string }).ticket);
+
+  const res = await fetch(`${baseUrl}/api/events?ticket=${encodeURIComponent(ticket)}`, {
     signal: controller.signal,
   });
   assert.equal(res.status, 200);
+  // Single-use ticket must be rejected if replayed
+  assert.equal((await fetch(`${baseUrl}/api/events?ticket=${encodeURIComponent(ticket)}`)).status, 401);
   const reader = res.body?.getReader();
   assert.ok(reader, 'SSE body stream must be readable');
 

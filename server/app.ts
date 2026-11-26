@@ -21,6 +21,7 @@ import { createInvoiceRouter } from './routes/invoiceRoutes';
 import { createPayrollRouter } from './routes/payrollRoutes';
 import { createPgHrDataReader } from './routes/pgRouteDeps';
 import { withTenantTxRoute } from './middleware/routeHelpers';
+import { createStorageRouter } from './routes/storageRoutes';
 import { createSystemRouter } from './routes/systemRoutes';
 
 export interface CreateServerAppOptions {
@@ -53,6 +54,9 @@ export function createServerApp(options: CreateServerAppOptions = {}): Express {
 
   // Isolated tenant SSE hub (deliberately holds zero DB connections)
   app.use('/api/events', createEventsRouter());
+
+  // Tenant-scoped object storage upload, presigning, and HMAC signed delivery
+  app.use('/api', createStorageRouter());
 
   // Desktop/Electron compatibility bridges & tenant JSON backup export
   app.use('/api', createDesktopBridgeRouter());

@@ -1,5 +1,5 @@
 import bcrypt from 'bcrypt';
-import { requireTenantContext, txQuery } from '../tenantContext';
+import { getTenantContext, requireTenantContext, txQuery } from '../tenantContext';
 import {
   assertValidTable,
   buildWhereAndOrder,
@@ -10,7 +10,15 @@ import {
   type CollectionFilterOptions,
 } from './collectionMappings';
 import { ensureRequiredColumnsForUpsert } from './requiredFallbacks';
+import {
+  mergeMissingEstimateAttachments,
+  mergeMissingWorkOrderAttachments,
+} from './attachmentMergeHelpers';
 import type { TableDef } from './tableDefinitions';
+import {
+  hydrateSignedUrlsDeep,
+  prepareStorageRefsForSave,
+} from '../../services/storage/storageService';
 
 const MAX_PAGE_LIMIT = 200;
 const BCRYPT_REGEX = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
@@ -28,6 +36,12 @@ export interface PaginatedResult<T = ApiRecord> {
   totalPages: number;
 }
 
+function resolveStorageCategory(tableOrKey: string): string {
+  if (tableOrKey === 'users') return 'signatures';
+  if (tableOrKey === 'shams_appSettings') return 'branding';
+  return tableOrKey.replace(/[^a-z0-9_-]/gi, '_').toLowerCase() || 'attachments';
+}
+
 export async function getCollection(
   table: string,
   filters: CollectionFilterOptions = {}
@@ -38,7 +52,9 @@ export async function getCollection(
     `SELECT * FROM public.${def.table} ${whereSql} ORDER BY ${orderBySql}`,
     params
   );
-  return res.rows.map((r) => pgRowToApi(def.table, r, true));
+  const rows = res.rows.map((r) => pgRowToApi(def.table, r, true));
+  const tenantId = getTenantContext()?.tenantId;
+  return tenantId ? await hydrateSignedUrlsDeep(tenantId, rows) : rows;
 }
 
 export async function getCollectionPaginated(
@@ -65,8 +81,12 @@ export async function getCollectionPaginated(
     dataParams
   );
 
+  const items = rowsRes.rows.map((r) => pgRowToApi(def.table, r, true));
+  const tenantId = getTenantContext()?.tenantId;
+  const hydratedItems = tenantId ? await hydrateSignedUrlsDeep(tenantId, items) : items;
+
   return {
-    items: rowsRes.rows.map((r) => pgRowToApi(def.table, r, true)),
+    items: hydratedItems,
     total,
     page,
     limit,
@@ -81,7 +101,9 @@ export async function getById(table: string, id: string): Promise<ApiRecord | nu
     cleanId,
   ]);
   if (res.rowCount === 0) return null;
-  return pgRowToApi(def.table, res.rows[0], false);
+  const row = pgRowToApi(def.table, res.rows[0], false);
+  const tenantId = getTenantContext()?.tenantId;
+  return tenantId ? await hydrateSignedUrlsDeep(tenantId, row) : row;
 }
 
 export async function getEstimateAttachments(id: string): Promise<unknown[] | null> {
@@ -91,85 +113,13 @@ export async function getEstimateAttachments(id: string): Promise<unknown[] | nu
     [cleanId, `${cleanId}.0`]
   );
   if (res.rowCount === 0) return null;
-  return Array.isArray(res.rows[0]?.attachments) ? res.rows[0].attachments : [];
+  const raw = Array.isArray(res.rows[0]?.attachments) ? res.rows[0].attachments : [];
+  const tenantId = getTenantContext()?.tenantId;
+  return tenantId ? await hydrateSignedUrlsDeep(tenantId, raw) : raw;
 }
 
-async function mergeMissingEstimateAttachments(id: string, incoming: unknown): Promise<unknown> {
-  if (
-    !Array.isArray(incoming) ||
-    !incoming.some((a) => typeof a === 'object' && a !== null && (a as ApiRecord).hasData && !(a as ApiRecord).data)
-  ) {
-    return incoming;
-  }
-  const existing = await getEstimateAttachments(id);
-  if (!existing) return incoming;
-
-  const byName = new Map<string, ApiRecord>();
-  for (const a of existing) {
-    if (typeof a === 'object' && a !== null && typeof (a as ApiRecord).name === 'string') {
-      byName.set((a as ApiRecord).name as string, a as ApiRecord);
-    }
-  }
-  return incoming.map((a) => {
-    if (typeof a === 'object' && a !== null && (a as ApiRecord).hasData && !(a as ApiRecord).data) {
-      const match = byName.get(String((a as ApiRecord).name ?? ''));
-      if (match) return match;
-    }
-    return a;
-  });
-}
-
-async function mergeMissingWorkOrderAttachments(id: string, incomingItems: unknown): Promise<unknown> {
-  if (!Array.isArray(incomingItems)) return incomingItems;
-  const needsMerge = incomingItems.some(
-    (it) =>
-      typeof it === 'object' &&
-      it !== null &&
-      Array.isArray((it as ApiRecord).attachments) &&
-      ((it as ApiRecord).attachments as unknown[]).some(
-        (a) => typeof a === 'object' && a !== null && (a as ApiRecord).hasData && !(a as ApiRecord).data
-      )
-  );
-  if (!needsMerge) return incomingItems;
-
-  const existing = await getById('work_orders', id);
-  const existingItems = existing && Array.isArray(existing.items) ? existing.items : [];
-  if (existingItems.length === 0) return incomingItems;
-
-  const byItemKey = new Map<string, ApiRecord>();
-  for (const it of existingItems) {
-    if (typeof it === 'object' && it !== null) {
-      const rec = it as ApiRecord;
-      const key = String(rec.serialNumber ?? rec.id ?? '');
-      if (key) byItemKey.set(key, rec);
-    }
-  }
-
-  return incomingItems.map((it) => {
-    if (typeof it !== 'object' || it === null) return it;
-    const rec = it as ApiRecord;
-    if (!Array.isArray(rec.attachments)) return it;
-    const match = byItemKey.get(String(rec.serialNumber ?? rec.id ?? ''));
-    if (!match || !Array.isArray(match.attachments)) return it;
-
-    const byAttName = new Map<string, ApiRecord>();
-    for (const att of match.attachments) {
-      if (typeof att === 'object' && att !== null && typeof (att as ApiRecord).name === 'string') {
-        byAttName.set((att as ApiRecord).name as string, att as ApiRecord);
-      }
-    }
-    const mergedAtts = rec.attachments.map((att) => {
-      if (typeof att === 'object' && att !== null && (att as ApiRecord).hasData && !(att as ApiRecord).data) {
-        return byAttName.get(String((att as ApiRecord).name ?? '')) ?? att;
-      }
-      return att;
-    });
-    return { ...rec, attachments: mergedAtts };
-  });
-}
-
-async function prepareItemForUpsert(def: TableDef, item: ApiRecord): Promise<ApiRecord> {
-  const prepared: ApiRecord = { ...item };
+async function prepareItemForUpsert(def: TableDef, item: ApiRecord, tenantId: string): Promise<ApiRecord> {
+  let prepared: ApiRecord = { ...item };
 
   if (def.table === 'estimates') {
     const cleanId = String(prepared.id ?? '').replace(/\.0$/, '');
@@ -177,7 +127,11 @@ async function prepareItemForUpsert(def: TableDef, item: ApiRecord): Promise<Api
     prepared.attachments = await mergeMissingEstimateAttachments(cleanId, prepared.attachments);
   } else if (def.table === 'work_orders') {
     prepared.items = await mergeMissingWorkOrderAttachments(String(prepared.id ?? ''), prepared.items);
-  } else if (def.table === 'letters') {
+  }
+
+  prepared = await prepareStorageRefsForSave(tenantId, resolveStorageCategory(def.table), prepared);
+
+  if (def.table === 'letters') {
     const toVal = prepared.to || prepared.customerName || prepared.to_name || null;
     prepared.to_name = toVal;
     prepared.data = { ...prepared };
@@ -255,7 +209,7 @@ export async function upsertCollection(table: string, items: ApiRecord[]): Promi
   `;
 
   for (const rawItem of items) {
-    const prepared = await prepareItemForUpsert(def, rawItem);
+    const prepared = await prepareItemForUpsert(def, rawItem, ctx.tenantId);
     const values: unknown[] = [
       ctx.tenantId,
       ...def.columns.map((col) => serializePgInput(prepared[col.apiKey], col)),
@@ -295,7 +249,10 @@ export async function getStoreObject<T = unknown>(key: string): Promise<T | null
     'SELECT value FROM public.store WHERE key = $1 LIMIT 1',
     [key]
   );
-  return res.rowCount && res.rows[0] ? res.rows[0].value : null;
+  const raw = res.rowCount && res.rows[0] ? res.rows[0].value : null;
+  if (raw === null || raw === undefined) return null;
+  const tenantId = getTenantContext()?.tenantId;
+  return tenantId ? await hydrateSignedUrlsDeep(tenantId, raw) : raw;
 }
 
 export async function setStoreObject(key: string, value: unknown): Promise<void> {
@@ -303,11 +260,16 @@ export async function setStoreObject(key: string, value: unknown): Promise<void>
   if (!ctx.tenantId) {
     throw new Error('[Repo] يتطلب حفظ store وجود tenantId نشط في الجلسة.');
   }
+  const normalizedValue = await prepareStorageRefsForSave(
+    ctx.tenantId,
+    resolveStorageCategory(key),
+    value ?? null
+  );
   await txQuery(
     `INSERT INTO public.store (tenant_id, key, value, updated_at)
      VALUES ($1, $2, $3::jsonb, NOW())
      ON CONFLICT (tenant_id, key)
      DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
-    [ctx.tenantId, key, JSON.stringify(value ?? null)]
+    [ctx.tenantId, key, JSON.stringify(normalizedValue)]
   );
 }

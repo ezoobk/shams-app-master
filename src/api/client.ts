@@ -66,6 +66,7 @@ export interface ApiResult<T = unknown> {
   success: boolean;
   data?: T;
   error?: string;
+  code?: string;
   status?: number;
   aborted?: boolean;
   user?: User;
@@ -136,12 +137,16 @@ async function safeFetch<T>(url: string, options?: RequestInit, retryCount = 0):
         }
         const text = await response.text();
         let errorMsg = `HTTP ${response.status}: ${text}`;
+        let errorCode: string | undefined;
         try {
           const parsed = JSON.parse(text);
           if (parsed.error) errorMsg = parsed.error;
+          if (typeof parsed.code === 'string') errorCode = parsed.code;
         } catch (e) {}
-        console.error(`[API] HTTP ${response.status} on ${url}:`, errorMsg);
-        return { success: false, error: errorMsg, status: response.status };
+        if (!(response.status === 501 && errorCode === 'AGENT_REQUIRED')) {
+          console.error(`[API] HTTP ${response.status} on ${url}:`, errorMsg);
+        }
+        return { success: false, error: errorMsg, code: errorCode, status: response.status };
       }
       return await response.json();
     } catch (err: unknown) {
@@ -293,32 +298,103 @@ export async function requestNextId(
   return { success: false, error: res?.error || dataObj?.error || 'تعذر حجز الرقم الإشاري من الخادم الرئيسي' };
 }
 
-/** الاشتراك في التحديثات اللحظية لقاعدة البيانات عبر SSE */
+/** طلب تذكرة بث قصيرة العمر مرتبطة بالمستأجر لفتح قناة SSE بأمان */
+export async function requestEventsTicket(): Promise<ApiResult<{ ticket: string; expiresInMs: number }>> {
+  return safeFetch<{ ticket: string; expiresInMs: number }>(`${API_BASE_URL}/api/events/ticket`, {
+    method: 'POST',
+  });
+}
+
+/** الاشتراك في التحديثات اللحظية لقاعدة البيانات عبر SSE باستخدام تذكرة قصيرة العمر */
 export function setupRealtimeSync(): () => void {
-  const eventSource = new EventSource(`${API_BASE_URL}/api/events`);
+  let disposed = false;
+  let currentSource: EventSource | null = null;
+  let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  let reconnectAttempt = 0;
 
-  eventSource.onopen = () => {
-    window.dispatchEvent(new CustomEvent('shams-connection-status', { detail: { online: true } }));
-  };
-
-  eventSource.onmessage = (event) => {
-    window.dispatchEvent(new CustomEvent('shams-connection-status', { detail: { online: true } }));
-    try {
-      const data = JSON.parse(event.data);
-      if (data.type === 'DB_CHANGE' && data.table) {
-        window.dispatchEvent(new CustomEvent('shams-db-change', { detail: data.table }));
-      }
-    } catch (e) {
-      console.error('[API] SSE parse error:', e);
+  const closeCurrentSource = () => {
+    if (currentSource) {
+      currentSource.close();
+      currentSource = null;
     }
   };
 
-  eventSource.onerror = () => {
-    window.dispatchEvent(new CustomEvent('shams-connection-status', { detail: { online: false } }));
-    console.error('[API] SSE Connection Error');
+  const scheduleReconnect = () => {
+    if (disposed || !isAuthenticated()) return;
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    const delay = Math.min(30000, 1500 * 2 ** Math.min(reconnectAttempt, 4));
+    reconnectAttempt += 1;
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      void connectWithTicket();
+    }, delay);
   };
 
-  return () => eventSource.close();
+  const connectWithTicket = async () => {
+    if (disposed || !isAuthenticated()) return;
+    const ticketRes = await requestEventsTicket();
+    if (disposed || !isAuthenticated()) return;
+
+    const ticket = ticketRes.data?.ticket;
+    if (!ticketRes.success || !ticket) {
+      if (ticketRes.status === 401) {
+        return;
+      }
+      const alive = await checkServerHealth();
+      if (!alive && !disposed && isAuthenticated()) {
+        window.dispatchEvent(new CustomEvent('shams-connection-status', { detail: { online: false } }));
+      }
+      scheduleReconnect();
+      return;
+    }
+
+    closeCurrentSource();
+    const es = new EventSource(`${API_BASE_URL}/api/events?ticket=${encodeURIComponent(ticket)}`);
+    currentSource = es;
+
+    es.onopen = () => {
+      reconnectAttempt = 0;
+      window.dispatchEvent(new CustomEvent('shams-connection-status', { detail: { online: true } }));
+    };
+
+    es.onmessage = (event) => {
+      reconnectAttempt = 0;
+      window.dispatchEvent(new CustomEvent('shams-connection-status', { detail: { online: true } }));
+      try {
+        const data = JSON.parse(event.data);
+        if (data.type === 'DB_CHANGE' && data.table) {
+          window.dispatchEvent(new CustomEvent('shams-db-change', { detail: data.table }));
+        }
+      } catch (e) {
+        console.error('[API] SSE parse error:', e);
+      }
+    };
+
+    es.onerror = () => {
+      // Close immediately so native EventSource never loops retrying an already-consumed ticket (401)
+      es.close();
+      if (currentSource === es) currentSource = null;
+      if (disposed || !isAuthenticated()) return;
+
+      void checkServerHealth().then((alive) => {
+        if (!alive && !disposed && isAuthenticated()) {
+          window.dispatchEvent(new CustomEvent('shams-connection-status', { detail: { online: false } }));
+        }
+        scheduleReconnect();
+      });
+    };
+  };
+
+  void connectWithTicket();
+
+  return () => {
+    disposed = true;
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    closeCurrentSource();
+  };
 }
 
 // ─── Backups Client API ───────────────────────────────────────────────────
@@ -497,6 +573,8 @@ export interface ZKTecoSyncResponse {
 export interface ZKTecoStatsResponse {
   stats?: HRSyncStats;
   lastSync?: string;
+  directSyncSupported?: boolean;
+  mode?: string;
   [key: string]: unknown;
 }
 

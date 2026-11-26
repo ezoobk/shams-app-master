@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { isValidUuid } from '../db/tenantContext';
+import { consumeEventTicket } from '../routes/eventsRoutes';
 import type { AuthenticatedUserPayload } from '../types/express';
 
 const DEV_FALLBACK_JWT_SECRET = 'shams-dev-secret-key-change-in-production-2026';
@@ -14,6 +15,7 @@ const PUBLIC_PATHS = new Set<string>([
   '/api/health',
   '/api/migration-status',
   '/api/public/branding',
+  '/api/storage/signed',
 ]);
 
 /**
@@ -116,13 +118,19 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
   }
 
   if (fullPath === '/api/events') {
-    const queryToken = typeof req.query.token === 'string' ? req.query.token.trim() : '';
-    const rawToken = queryToken || extractBearerToken(req);
-    const decoded = rawToken ? verifyAuthToken(rawToken) : null;
+    const queryTicket = typeof req.query.ticket === 'string' ? req.query.ticket.trim() : '';
+    let decoded: AuthenticatedUserPayload | null = null;
+    if (queryTicket) {
+      decoded = consumeEventTicket(queryTicket);
+    } else {
+      const bearer = extractBearerToken(req);
+      decoded = bearer ? verifyAuthToken(bearer) : null;
+    }
+
     if (!decoded || !isValidUuid(decoded.tenantId)) {
       res.status(401).json({
         success: false,
-        error: 'رمز التوثيق وصلاحية المستأجر مطلوبان للاشتراك في التحديثات اللحظية (401 Unauthorized)',
+        error: 'تذكرة البث اللحظي أو رمز التوثيق غير صالح أو منتهي (401 Unauthorized)',
       });
       return;
     }

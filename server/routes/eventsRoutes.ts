@@ -1,9 +1,31 @@
+import crypto from 'node:crypto';
 import { Router, type Request, type Response } from 'express';
 import { isValidUuid } from '../db/tenantContext';
+import type { AuthenticatedUserPayload } from '../types/express';
 
+interface SseTicketEntry {
+  tenantId: string;
+  userId: string;
+  username: string;
+  role: string;
+  expiresAt: number;
+}
+
+const SSE_TICKET_TTL_MS = 30000;
+const MAX_ACTIVE_TICKETS = 5000;
+const sseTickets = new Map<string, SseTicketEntry>();
 const clientsByTenant = new Map<string, Set<Response>>();
 
+function pruneExpiredTickets(now = Date.now()): void {
+  for (const [token, entry] of sseTickets.entries()) {
+    if (entry.expiresAt <= now) {
+      sseTickets.delete(token);
+    }
+  }
+}
+
 const ssePing = setInterval(() => {
+  pruneExpiredTickets();
   for (const [tenantId, tenantClients] of clientsByTenant.entries()) {
     for (const client of tenantClients) {
       try {
@@ -18,6 +40,45 @@ const ssePing = setInterval(() => {
   }
 }, 25000);
 ssePing.unref();
+
+/**
+ * Issues a single-use, short-lived (30s) SSE connection ticket bound strictly to the user's `tenantId`.
+ */
+export function issueEventTicket(user: AuthenticatedUserPayload): { ticket: string; expiresInMs: number } | null {
+  if (!isValidUuid(user.tenantId)) return null;
+  const now = Date.now();
+  if (sseTickets.size >= MAX_ACTIVE_TICKETS) {
+    pruneExpiredTickets(now);
+  }
+  const ticket = crypto.randomBytes(32).toString('hex');
+  sseTickets.set(ticket, {
+    tenantId: user.tenantId.trim().toLowerCase(),
+    userId: user.id,
+    username: user.username,
+    role: user.role,
+    expiresAt: now + SSE_TICKET_TTL_MS,
+  });
+  return { ticket, expiresInMs: SSE_TICKET_TTL_MS };
+}
+
+/**
+ * Consumes a single-use SSE ticket immediately (`delete` on first read) and returns its bound identity.
+ */
+export function consumeEventTicket(ticket: string): AuthenticatedUserPayload | null {
+  const clean = ticket.trim();
+  if (!clean) return null;
+  const entry = sseTickets.get(clean);
+  if (!entry) return null;
+  sseTickets.delete(clean);
+  if (entry.expiresAt <= Date.now()) return null;
+
+  return {
+    id: entry.userId,
+    username: entry.username,
+    role: entry.role,
+    tenantId: entry.tenantId,
+  };
+}
 
 /**
  * Broadcasts a collection change notification strictly to SSE subscribers of the matching tenantId.
@@ -59,10 +120,11 @@ export function scheduleTenantChangeBroadcast(
 }
 
 /**
- * Clears the SSE heartbeat timer and closes active streams during graceful shutdown.
+ * Clears timers, active SSE tickets, and open streams during graceful shutdown.
  */
 export function closeSseHub(): void {
   clearInterval(ssePing);
+  sseTickets.clear();
   for (const tenantClients of clientsByTenant.values()) {
     for (const client of tenantClients) {
       try {
@@ -76,10 +138,26 @@ export function closeSseHub(): void {
 }
 
 /**
- * Creates the tenant-isolated SSE router without reserving any PostgreSQL Pool connection.
+ * Creates the tenant-isolated SSE router (`POST /api/events/ticket`, `GET /api/events`) without reserving any DB Pool connection.
  */
 export function createEventsRouter(): Router {
   const router = Router();
+
+  router.post('/ticket', (req: Request, res: Response) => {
+    if (!req.user || !isValidUuid(req.user.tenantId)) {
+      res.status(401).json({
+        success: false,
+        error: 'رمز التوثيق وصلاحية المستأجر مطلوبان لإصدار تذكرة البث (401 Unauthorized)',
+      });
+      return;
+    }
+    const issued = issueEventTicket(req.user);
+    if (!issued) {
+      res.status(403).json({ success: false, error: 'تعذر إصدار تذكرة البث للمستأجر' });
+      return;
+    }
+    res.json({ success: true, data: issued });
+  });
 
   router.get('/', (req: Request, res: Response) => {
     const rawTenantId = req.user?.tenantId;

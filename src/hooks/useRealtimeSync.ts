@@ -1,5 +1,10 @@
 import { useState, useEffect } from 'react';
-import { getMigrationStatus, checkServerHealth, setupRealtimeSync } from '../api/client';
+import {
+  getMigrationStatus,
+  checkServerHealth,
+  setupRealtimeSync,
+  isAuthenticated,
+} from '../api/client';
 
 export interface UseRealtimeSyncReturn {
   serverOnline: boolean | null;
@@ -22,7 +27,6 @@ export function useRealtimeSync(): UseRealtimeSyncReturn {
   };
 
   useEffect(() => {
-    // Migration notification (first run after JSON -> SQLite migration)
     getMigrationStatus().then((status) => {
       if (status) {
         setMigrationToast(true);
@@ -45,25 +49,35 @@ export function useRealtimeSync(): UseRealtimeSyncReturn {
       setTimeout(() => setSyncErrorMessage(null), 7000);
     };
 
+    let cleanupSync: (() => void) | undefined;
+    const syncChannelWithAuth = () => {
+      if (cleanupSync) {
+        cleanupSync();
+        cleanupSync = undefined;
+      }
+      if (isAuthenticated()) {
+        cleanupSync = setupRealtimeSync();
+      }
+    };
+
     window.addEventListener('shams-connection-status', handleConnStatus);
     window.addEventListener('shams-sync-failed', handleSyncFailed);
+    window.addEventListener('shams-auth-changed', syncChannelWithAuth);
 
-    let intervalId: ReturnType<typeof setInterval> | undefined;
-    let cleanupSync: (() => void) | undefined;
-
-    // Check server connectivity once on mount and periodically every 15 seconds
     checkServerHealth().then((online) => setServerOnline(online));
-    intervalId = setInterval(async () => {
+    const intervalId = setInterval(async () => {
       const online = await checkServerHealth();
       setServerOnline(online);
     }, 15000);
 
-    cleanupSync = setupRealtimeSync();
+    // Open SSE channel ONLY after authentication (zero unauthenticated GET /api/events calls)
+    syncChannelWithAuth();
 
     return () => {
       window.removeEventListener('shams-connection-status', handleConnStatus);
       window.removeEventListener('shams-sync-failed', handleSyncFailed);
-      if (intervalId) clearInterval(intervalId);
+      window.removeEventListener('shams-auth-changed', syncChannelWithAuth);
+      clearInterval(intervalId);
       if (cleanupSync) cleanupSync();
     };
   }, []);

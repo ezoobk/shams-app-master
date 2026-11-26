@@ -52,7 +52,10 @@ export function createDesktopBridgeRouter(): Router {
     ...withTenantTxRoute(async (_req: Request, res: Response) => {
       const stats = await getStoreObject('zk_sync_stats');
       const lastSync = await getStoreObject('zk_last_sync');
-      res.json({ success: true, data: { lastSync, stats } });
+      res.json({
+        success: true,
+        data: { lastSync, stats, directSyncSupported: false, mode: 'cloud_pg' },
+      });
     })
   );
 
