@@ -57,3 +57,9 @@ cloudflared*
 *.tmp
 tmp/
 /storage/
+
+# Local Biometric Agent (Phase 2C.2)
+agent/.env
+agent/data/
+agent/dist/
+agent/*.sqlite*
