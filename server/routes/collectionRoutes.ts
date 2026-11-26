@@ -12,6 +12,12 @@ import {
 } from '../db/repos/collectionRepo';
 import { TABLE_DEFINITIONS } from '../db/repos/tableDefinitions';
 import { withTenantTxRoute } from '../middleware/routeHelpers';
+import {
+  assertTenantFeatureInTx,
+  enforceUsersDeleteInTx,
+  enforceUsersUpsertInTx,
+  resolveTableFeatureRequirement,
+} from '../middleware/quotaGuard';
 import { stripUserSecrets } from './authRoutes';
 import { scheduleTenantChangeBroadcast } from './eventsRoutes';
 
@@ -87,6 +93,10 @@ export function createCollectionRouter(): Router {
         });
         return;
       }
+      const requiredFeature = resolveTableFeatureRequirement(table);
+      if (requiredFeature) {
+        await assertTenantFeatureInTx(req, requiredFeature);
+      }
 
       const filters = extractFilterOptions(req.query);
       const pageParam = parsePositiveInt(req.query.page);
@@ -159,6 +169,10 @@ export function createCollectionRouter(): Router {
         });
         return;
       }
+      const requiredFeature = resolveTableFeatureRequirement(table);
+      if (requiredFeature) {
+        await assertTenantFeatureInTx(req, requiredFeature);
+      }
 
       const items = req.body;
       if (!Array.isArray(items) || items.length === 0) {
@@ -167,14 +181,20 @@ export function createCollectionRouter(): Router {
       }
 
       const typedItems = items as Array<Record<string, unknown>>;
-      if (table === 'users' && req.user?.role !== 'super_admin') {
-        const escalatesPrivilege = typedItems.some((u) => u && u.role === 'super_admin');
-        if (escalatesPrivilege) {
-          res.status(403).json({
-            success: false,
-            error: 'غير مصرح بإنشاء أو ترقية مستخدم إلى صلاحية مدير المنصة (super_admin)',
-          });
-          return;
+      if (table === 'users') {
+        if (req.user?.role !== 'super_admin') {
+          const escalatesPrivilege = typedItems.some((u) => u && u.role === 'super_admin');
+          if (escalatesPrivilege) {
+            res.status(403).json({
+              success: false,
+              error: 'غير مصرح بإنشاء أو ترقية مستخدم إلى صلاحية مدير المنصة (super_admin)',
+            });
+            return;
+          }
+        }
+        const tenantId = req.tenantContext?.tenantId ?? req.user?.tenantId;
+        if (tenantId) {
+          await enforceUsersUpsertInTx(typedItems, tenantId);
         }
       }
 
@@ -206,11 +226,19 @@ export function createCollectionRouter(): Router {
         });
         return;
       }
+      const requiredFeature = resolveTableFeatureRequirement(table);
+      if (requiredFeature) {
+        await assertTenantFeatureInTx(req, requiredFeature);
+      }
 
       const ids = (req.body as { ids?: unknown } | undefined)?.ids;
       if (!Array.isArray(ids) || ids.length === 0) {
         res.json({ success: true });
         return;
+      }
+
+      if (table === 'users') {
+        await enforceUsersDeleteInTx(ids as Array<string | number>);
       }
 
       await deleteFromCollection(table, ids as Array<string | number>);

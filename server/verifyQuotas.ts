@@ -1,0 +1,305 @@
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import type { AddressInfo } from 'node:net';
+import { createServerApp } from './app';
+import { loadLocalEnvIfPresent } from './db/migrate';
+import { closePool, createPool } from './db/pool';
+import { closeSseHub } from './routes/eventsRoutes';
+
+interface HttpJsonResult {
+  status: number;
+  body: Record<string, unknown>;
+}
+
+async function httpJson(
+  baseUrl: string,
+  reqPath: string,
+  init: RequestInit = {},
+  token?: string
+): Promise<HttpJsonResult> {
+  const headers = new Headers(init.headers);
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  if (init.body && typeof init.body === 'string' && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  const res = await fetch(`${baseUrl}${reqPath}`, { ...init, headers });
+  const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  return { status: res.status, body };
+}
+
+/**
+ * Live verification suite for T2B.2 (Plans, Quotas, Owner Guard, Read-Only Mode & Least Privilege).
+ */
+export async function verifyQuotas(): Promise<void> {
+  loadLocalEnvIfPresent(process.cwd());
+  const migrationUrl = process.env.MIGRATION_DATABASE_URL?.trim();
+  const appUrl = process.env.DATABASE_URL?.trim();
+  assert.ok(migrationUrl, 'MIGRATION_DATABASE_URL must be configured');
+  assert.ok(appUrl, 'DATABASE_URL (shams_app) must be configured');
+
+  const ownerPool = createPool(migrationUrl);
+  const appPool = createPool(appUrl);
+  const runSuffix = crypto.randomUUID().slice(0, 8);
+  const createdTenantIds: string[] = [];
+
+  const app = createServerApp({ serveStatic: false });
+  const server = await new Promise<ReturnType<typeof app.listen>>((r) => {
+    const s = app.listen(0, '127.0.0.1', () => r(s));
+  });
+
+  try {
+    const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+    // 1. Verify least privilege: `shams_app` cannot mutate `plans` or read/write `vouchers` (42501)
+    await assert.rejects(
+      () =>
+        appPool.query(
+          "INSERT INTO public.plans (code, name_ar, name_en) VALUES ('starter', 'hack', 'hack')"
+        ),
+      (err: { code?: string }) => err.code === '42501'
+    );
+    await assert.rejects(
+      () => appPool.query('SELECT * FROM public.vouchers'),
+      (err: { code?: string }) => err.code === '42501'
+    );
+
+    // 2. Public plans catalog + register starter trial tenant (`is_owner = TRUE`, `max_users = 3`)
+    const plansRes = await httpJson(baseUrl, '/api/plans');
+    assert.equal(plansRes.status, 200);
+    const planCodes = (plansRes.body.data as Array<{ code: string }>).map((p) => p.code);
+    assert.deepEqual(planCodes, ['starter', 'pro', 'enterprise']);
+
+    const regRes = await httpJson(baseUrl, '/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        companyName: 'شركة اختبار الحصص',
+        companyNameEn: `QuotaCo ${runSuffix}`,
+        adminDisplayName: 'المالك الأساسي',
+        adminUsername: `owner_${runSuffix}`,
+        adminPassword: 'QuotaPassword#2026',
+      }),
+    });
+    assert.equal(regRes.status, 201);
+    const regData = regRes.body.data as { token: string; tenant: { id: string } };
+    const tenantId = regData.tenant.id;
+    const token = regData.token;
+    createdTenantIds.push(tenantId);
+
+    const statusRes = await httpJson(baseUrl, '/api/subscription/status', {}, token);
+    assert.equal(statusRes.status, 200);
+    const subStatus = statusRes.body.data as {
+      planCode: string;
+      status: string;
+      maxUsers: number;
+      activeUsersCount: number;
+      remainingSeats: number;
+      features: string[];
+      isReadOnly: boolean;
+    };
+    assert.equal(subStatus.planCode, 'starter');
+    assert.equal(subStatus.status, 'trial');
+    assert.equal(subStatus.maxUsers, 3);
+    assert.equal(subStatus.activeUsersCount, 1);
+    assert.equal(subStatus.remainingSeats, 2);
+    assert.equal(subStatus.isReadOnly, false);
+
+    // 3. Protect `is_owner` across API (403 PROTECTED_OWNER_USER) & direct SQL Trigger
+    const usersList = await httpJson(baseUrl, '/api/collection/users', {}, token);
+    const ownerUser = (usersList.body.data as Array<{ id: string; isOwner?: boolean }>)[0];
+    assert.equal(ownerUser.id, 'admin-1');
+    assert.equal(ownerUser.isOwner, true);
+
+    const delOwnerApi = await httpJson(
+      baseUrl,
+      '/api/collection/users/delete',
+      { method: 'POST', body: JSON.stringify({ ids: ['admin-1'] }) },
+      token
+    );
+    assert.equal(delOwnerApi.status, 403);
+    assert.equal(delOwnerApi.body.code, 'PROTECTED_OWNER_USER');
+
+    const disableOwnerApi = await httpJson(
+      baseUrl,
+      '/api/collection/users/upsert',
+      { method: 'POST', body: JSON.stringify([{ id: 'admin-1', username: `owner_${runSuffix}`, isActive: false }]) },
+      token
+    );
+    assert.equal(disableOwnerApi.status, 403);
+    assert.equal(disableOwnerApi.body.code, 'PROTECTED_OWNER_USER');
+
+    const demoteOwnerApi = await httpJson(
+      baseUrl,
+      '/api/collection/users/upsert',
+      { method: 'POST', body: JSON.stringify([{ id: 'admin-1', username: `owner_${runSuffix}`, role: 'user' }]) },
+      token
+    );
+    assert.equal(demoteOwnerApi.status, 403);
+    assert.equal(demoteOwnerApi.body.code, 'PROTECTED_OWNER_USER');
+
+    // Direct SQL Trigger checks (with parent tenant row still present)
+    await assert.rejects(
+      () => ownerPool.query("DELETE FROM public.users WHERE tenant_id = $1 AND id = 'admin-1'", [tenantId]),
+      /PROTECTED_OWNER_USER/
+    );
+    await assert.rejects(
+      () =>
+        ownerPool.query("UPDATE public.users SET is_active = FALSE WHERE tenant_id = $1 AND id = 'admin-1'", [
+          tenantId,
+        ]),
+      /PROTECTED_OWNER_USER/
+    );
+    await assert.rejects(
+      () =>
+        ownerPool.query("UPDATE public.users SET role = 'user' WHERE tenant_id = $1 AND id = 'admin-1'", [
+          tenantId,
+        ]),
+      /PROTECTED_OWNER_USER/
+    );
+    await assert.rejects(
+      () =>
+        ownerPool.query("UPDATE public.users SET is_owner = FALSE WHERE tenant_id = $1 AND id = 'admin-1'", [
+          tenantId,
+        ]),
+      /PROTECTED_OWNER_USER/
+    );
+
+    // 4. Seat Quota: add u2 & u3 (hits 3/3), reject 4th user individually & in batch, allow existing edit at 3/3
+    const addPairRes = await httpJson(
+      baseUrl,
+      '/api/collection/users/upsert',
+      {
+        method: 'POST',
+        body: JSON.stringify([
+          { id: 'u-2', username: `u2_${runSuffix}`, displayName: 'مستخدم 2', role: 'user', password: 'PassUser#2', isOwner: true },
+          { id: 'u-3', username: `u3_${runSuffix}`, displayName: 'مستخدم 3', role: 'user', password: 'PassUser#3' },
+        ]),
+      },
+      token
+    );
+    assert.equal(addPairRes.status, 200);
+
+    // Payload `isOwner: true` injection must have been stripped cleanly
+    const checkUsersAfter = await httpJson(baseUrl, '/api/collection/users', {}, token);
+    const u2Row = (checkUsersAfter.body.data as Array<{ id: string; isOwner?: boolean }>).find((u) => u.id === 'u-2');
+    assert.equal(u2Row?.isOwner, false);
+
+    // 4th user rejected (403 USER_SEAT_LIMIT_REACHED)
+    const add4thRes = await httpJson(
+      baseUrl,
+      '/api/collection/users/upsert',
+      {
+        method: 'POST',
+        body: JSON.stringify([{ id: 'u-4', username: `u4_${runSuffix}`, displayName: 'مستخدم 4', role: 'user', password: 'PassUser#4' }]),
+      },
+      token
+    );
+    assert.equal(add4thRes.status, 403);
+    assert.equal(add4thRes.body.code, 'USER_SEAT_LIMIT_REACHED');
+
+    // Editing an existing active user MUST succeed even at 3/3 limit
+    const editAtLimitRes = await httpJson(
+      baseUrl,
+      '/api/collection/users/upsert',
+      {
+        method: 'POST',
+        body: JSON.stringify([{ id: 'u-2', username: `u2_${runSuffix}`, displayName: 'مستخدم 2 محدث', role: 'user', password: '' }]),
+      },
+      token
+    );
+    assert.equal(editAtLimitRes.status, 200);
+
+    // Deactivate u-3 (drops to 2/3) then reject atomic batch [u-4, u-5] which totals 4 > 3
+    await httpJson(
+      baseUrl,
+      '/api/collection/users/upsert',
+      { method: 'POST', body: JSON.stringify([{ id: 'u-3', username: `u3_${runSuffix}`, isActive: false }]) },
+      token
+    );
+    const batchExceedRes = await httpJson(
+      baseUrl,
+      '/api/collection/users/upsert',
+      {
+        method: 'POST',
+        body: JSON.stringify([
+          { id: 'u-4', username: `u4_${runSuffix}`, displayName: '4', role: 'user', password: 'PassUser#4' },
+          { id: 'u-5', username: `u5_${runSuffix}`, displayName: '5', role: 'user', password: 'PassUser#5' },
+        ]),
+      },
+      token
+    );
+    assert.equal(batchExceedRes.status, 403);
+    assert.equal(batchExceedRes.body.code, 'USER_SEAT_LIMIT_REACHED');
+
+    // 5. Feature Gating (`hr`, `zkteco`, `shipping`) blocked on `starter` -> allowed on `pro`
+    for (const gated of [
+      { path: '/api/collection/hr_employees', method: 'GET' },
+      { path: '/api/collection/hr_employees/upsert', method: 'POST', body: JSON.stringify([{ id: 'E1', name: 'علي' }]) },
+      { path: '/api/collection/shipping_orders', method: 'GET' },
+      { path: '/api/collection/shipping_orders/upsert', method: 'POST', body: JSON.stringify([{ id: 'S1', date: '2026-11-26', destination: 'مصراتة', customerName: 'أحمد' }]) },
+      { path: '/api/attendance/analyze-day', method: 'POST', body: JSON.stringify({ date: '2026-11-26' }) },
+      { path: '/api/payroll/calculate-period', method: 'POST', body: JSON.stringify({ yearMonth: '2026-11' }) },
+      { path: '/api/zkteco/stats', method: 'GET' },
+    ]) {
+      const r = await httpJson(baseUrl, gated.path, { method: gated.method, body: gated.body }, token);
+      assert.equal(r.status, 403, `${gated.method} ${gated.path} must return 403 on starter`);
+      assert.equal(r.body.code, 'FEATURE_NOT_IN_PLAN');
+    }
+
+    // Upgrade to `pro` -> gated features unlock cleanly
+    await ownerPool.query(
+      "UPDATE public.subscriptions SET plan_code = 'pro', status = 'active' WHERE tenant_id = $1",
+      [tenantId]
+    );
+    assert.equal((await httpJson(baseUrl, '/api/collection/hr_employees', {}, token)).status, 200);
+    assert.equal((await httpJson(baseUrl, '/api/collection/shipping_orders', {}, token)).status, 200);
+    assert.equal((await httpJson(baseUrl, '/api/zkteco/stats', {}, token)).status, 200);
+
+    // 6. Read-Only Mode (`402 SUBSCRIPTION_EXPIRED_READ_ONLY`) when trial/subscription expires
+    await ownerPool.query(
+      "UPDATE public.subscriptions SET status = 'trial', trial_ends_at = NOW() - INTERVAL '1 hour' WHERE tenant_id = $1",
+      [tenantId]
+    );
+    const expiredWrite = await httpJson(
+      baseUrl,
+      '/api/collection/customers/upsert',
+      { method: 'POST', body: JSON.stringify([{ id: 'C-RO', name: 'محاولة كتابة' }]) },
+      token
+    );
+    assert.equal(expiredWrite.status, 402);
+    assert.equal(expiredWrite.body.code, 'SUBSCRIPTION_EXPIRED_READ_ONLY');
+
+    // Reads, backup export, subscription status, and SSE ticket MUST still succeed while read-only
+    assert.equal((await httpJson(baseUrl, '/api/collection/customers', {}, token)).status, 200);
+    assert.equal((await httpJson(baseUrl, '/api/backups/export', {}, token)).status, 200);
+    assert.equal((await httpJson(baseUrl, '/api/subscription/status', {}, token)).status, 200);
+    assert.equal((await httpJson(baseUrl, '/api/events/ticket', { method: 'POST' }, token)).status, 200);
+
+    console.log('[Quotas Verify] PASSED: plans read-only & vouchers 42501, is_owner 403 + SQL trigger + ON DELETE CASCADE, 3/3 seat quotas + batch atomicity, starter->pro feature gates, and 402 read-only mode verified.');
+  } finally {
+    closeSseHub();
+    await new Promise<void>((r) => server.close(() => r()));
+    if (createdTenantIds.length > 0) {
+      // Must succeed cleanly via ON DELETE CASCADE even though `is_owner = TRUE` exists!
+      await ownerPool.query('DELETE FROM public.tenants WHERE id = ANY($1::uuid[])', [createdTenantIds]);
+    }
+    const leftover = await ownerPool.query<{ cnt: number }>(
+      'SELECT COUNT(*)::int AS cnt FROM public.tenants WHERE id = ANY($1::uuid[])',
+      [createdTenantIds]
+    );
+    const count = leftover.rows[0]?.cnt ?? -1;
+    console.log(`LEFTOVER_TENANTS=${count}`);
+    assert.equal(count, 0);
+    await appPool.end();
+    await ownerPool.end();
+    await closePool();
+  }
+}
+
+export async function verifyQuotasCLI(): Promise<void> {
+  try {
+    await verifyQuotas();
+  } catch (err: unknown) {
+    console.error('[Quotas Verify] FAILED:', err);
+    process.exitCode = 1;
+  }
+}

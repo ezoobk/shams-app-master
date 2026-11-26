@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from 'express';
 import { getStoreObject, setStoreObject } from '../db/repos/collectionRepo';
 import { TABLE_DEFINITIONS } from '../db/repos/tableDefinitions';
 import { requireTenantContext, txQuery } from '../db/tenantContext';
+import { requireFeature } from '../middleware/quotaGuard';
 import { withTenantTxRoute } from '../middleware/routeHelpers';
 import { stripUserSecrets } from './authRoutes';
 
@@ -31,7 +32,7 @@ export function createDesktopBridgeRouter(): Router {
   });
 
   // ── ZKTeco Biometric Bridge ────────────────────────────────────────────────
-  router.get('/zkteco/test', (_req: Request, res: Response) => {
+  router.get('/zkteco/test', requireFeature('zkteco'), (_req: Request, res: Response) => {
     sendNotImplemented(
       res,
       'AGENT_REQUIRED',
@@ -39,7 +40,7 @@ export function createDesktopBridgeRouter(): Router {
     );
   });
 
-  router.post('/zkteco/sync', (_req: Request, res: Response) => {
+  router.post('/zkteco/sync', requireFeature('zkteco'), (_req: Request, res: Response) => {
     sendNotImplemented(
       res,
       'AGENT_REQUIRED',
@@ -49,6 +50,7 @@ export function createDesktopBridgeRouter(): Router {
 
   router.get(
     '/zkteco/stats',
+    requireFeature('zkteco'),
     ...withTenantTxRoute(async (_req: Request, res: Response) => {
       const stats = await getStoreObject('zk_sync_stats');
       const lastSync = await getStoreObject('zk_last_sync');
@@ -61,6 +63,7 @@ export function createDesktopBridgeRouter(): Router {
 
   router.get(
     '/zkteco/settings',
+    requireFeature('zkteco'),
     ...withTenantTxRoute(async (_req: Request, res: Response) => {
       const settings = await getStoreObject('shams_hr_settings');
       res.json({ success: true, data: settings });
@@ -69,6 +72,7 @@ export function createDesktopBridgeRouter(): Router {
 
   router.post(
     '/zkteco/settings',
+    requireFeature('zkteco'),
     ...withTenantTxRoute(async (req: Request, res: Response) => {
       await setStoreObject('shams_hr_settings', req.body);
       res.json({ success: true });

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Sparkles, Clock, Settings, X } from 'lucide-react';
+import { Sparkles, Clock, Settings, X, Lock } from 'lucide-react';
 import type { TenantProfile } from '../../api/onboardingApi';
+import { useSubscription } from '../../context/SubscriptionContext';
 
 export interface TrialStatusBannerProps {
   tenantProfile: TenantProfile | null;
@@ -20,12 +21,48 @@ export const TrialStatusBanner: React.FC<TrialStatusBannerProps> = ({
   onOpenSettings,
 }) => {
   const [dismissed, setDismissed] = useState(false);
+  const { subscription, isReadOnly } = useSubscription();
 
-  if (dismissed || !tenantProfile || tenantProfile.status !== 'trial') {
+  if (isReadOnly) {
+    return (
+      <div
+        className="mb-4 rounded-xl border border-red-300 bg-gradient-to-l from-red-50 via-amber-50 to-white px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-3"
+        dir="rtl"
+      >
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-red-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+            <Lock className="w-4 h-4" />
+          </div>
+          <div>
+            <div className="text-sm font-black text-red-900">
+              وضع القراءة فقط نشط — انتهت صلاحية الاشتراك أو الفترة التجريبية
+            </div>
+            <div className="text-xs text-red-700 mt-0.5">
+              يمكنك استعراض البيانات وتصدير النسخ الاحتياطية فقط. لإعادة التعديل وإضافة السجلات يرجى ترقية أو تجديد الاشتراك.
+            </div>
+          </div>
+        </div>
+        {subscription && (
+          <span className="text-xs font-bold bg-red-100 text-red-800 border border-red-200 px-3 py-1 rounded-full">
+            {subscription.planNameAr}
+          </span>
+        )}
+      </div>
+    );
+  }
+
+  const effectiveStatus = subscription?.status ?? tenantProfile?.status;
+  if (dismissed || effectiveStatus !== 'trial' || !tenantProfile) {
     return null;
   }
 
-  const remainingDays = computeRemainingTrialDays(tenantProfile.trialEndsAt);
+  const remainingDays = computeRemainingTrialDays(
+    subscription?.trialEndsAt ?? tenantProfile.trialEndsAt
+  );
+  const seatLabel =
+    subscription?.maxUsers === null
+      ? 'غير محدود'
+      : `${subscription?.activeUsersCount ?? 1} / ${subscription?.maxUsers ?? tenantProfile.maxUsers} مستخدمين`;
 
   return (
     <div
@@ -47,10 +84,7 @@ export const TrialStatusBanner: React.FC<TrialStatusBannerProps> = ({
             )}
           </div>
           <div className="text-xs text-slate-600 mt-0.5">
-            الباقة الحالية: البداية (حتى {tenantProfile.maxUsers} مستخدمين) — رابط المنشأة:{' '}
-            <span className="font-mono font-bold text-indigo-700" dir="ltr">
-              {tenantProfile.slug}
-            </span>
+            الباقة: {subscription?.planNameAr || 'باقة البداية'} — المقاعد المستخدمة: {seatLabel}
           </div>
         </div>
       </div>

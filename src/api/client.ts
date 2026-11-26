@@ -143,7 +143,10 @@ async function safeFetch<T>(url: string, options?: RequestInit, retryCount = 0):
           if (parsed.error) errorMsg = parsed.error;
           if (typeof parsed.code === 'string') errorCode = parsed.code;
         } catch (e) {}
-        if (!(response.status === 501 && errorCode === 'AGENT_REQUIRED')) {
+        const isExpectedFeatureOrAgent =
+          (response.status === 501 && errorCode === 'AGENT_REQUIRED') ||
+          (response.status === 403 && errorCode === 'FEATURE_NOT_IN_PLAN');
+        if (!isExpectedFeatureOrAgent) {
           console.error(`[API] HTTP ${response.status} on ${url}:`, errorMsg);
         }
         return { success: false, error: errorMsg, code: errorCode, status: response.status };

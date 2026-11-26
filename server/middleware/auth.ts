@@ -13,6 +13,7 @@ const PUBLIC_PATHS = new Set<string>([
   '/api/auth/refresh',
   '/api/auth/register',
   '/api/onboarding/check-slug',
+  '/api/plans',
   '/api/health',
   '/api/migration-status',
   '/api/public/branding',

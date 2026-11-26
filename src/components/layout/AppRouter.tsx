@@ -9,9 +9,11 @@ import {
   Package,
   Layers,
   ShieldOff,
+  Lock,
 } from 'lucide-react';
 import { ErrorBoundary } from '../common/ErrorBoundary';
 import { SubTabNav } from '../ui/SubTabNav';
+import { useSubscription } from '../../context/SubscriptionContext';
 
 import { DashboardView } from '../../views/Dashboard/DashboardView';
 import { EstimatesView } from '../../views/Estimates/EstimatesView';
@@ -98,6 +100,7 @@ export const AppRouter: React.FC<AppRouterProps> = ({
   const { purchaseInvoices } = usePurchases();
   const { masterMaterials, worksOf } = useMaterials();
   const { estimates, estimateCategories } = useEstimates();
+  const { hasFeature, subscription } = useSubscription();
 
   if (!isPermitted) {
     return (
@@ -280,7 +283,23 @@ export const AppRouter: React.FC<AppRouterProps> = ({
         )}
 
         {/* 8. Human Resources (HR) */}
-        {activeTab === 'hr' && <HRView refreshKey={hrRefreshKey} />}
+        {activeTab === 'hr' &&
+          (hasFeature('hr') ? (
+            <HRView refreshKey={hrRefreshKey} />
+          ) : (
+            <div className="flex flex-col items-center justify-center h-[60vh] text-center animate-in fade-in zoom-in-95 duration-300">
+              <div className="bg-amber-50 p-6 rounded-full mb-6 border border-amber-200">
+                <Lock className="w-16 h-16 text-amber-600" />
+              </div>
+              <h2 className="text-2xl font-black text-slate-800 mb-3">
+                وحدة الموارد البشرية والرواتب تتطلب الترقية
+              </h2>
+              <p className="text-slate-600 text-base max-w-md">
+                هذه الميزة متاحة بدءاً من الباقة الاحترافية (Pro). باقتك الحالية هي{' '}
+                <span className="font-bold">{subscription?.planNameAr ?? 'الأساسية'}</span>.
+              </p>
+            </div>
+          ))}
 
         {/* 9. Reports & Performance Analytics */}
         {activeTab === 'reports' && <ReportsView setActiveTab={setActiveTab} printStats={printStats} />}

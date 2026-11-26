@@ -14,7 +14,9 @@ import {
   Settings,
   LogOut,
   X,
+  Lock,
 } from 'lucide-react';
+import { useSubscription } from '../../context/SubscriptionContext';
 
 export interface AppSidebarProps {
   isSidebarOpen: boolean;
@@ -39,6 +41,9 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   getNewCount,
   onRefreshHr,
 }) => {
+  const { hasFeature } = useSubscription();
+  const hrLocked = !hasFeature('hr');
+
   const operationalItems = [
     { id: 'dashboard', icon: LayoutDashboard, label: 'لوحة التحكم', permitted: hasPermission('dashboard', 'view') },
     {
@@ -108,11 +113,16 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
             {operationalItems.map((item) => {
               const badgeCount = getNewCount(item.id);
               const isActive = activeTab === item.id;
+              const isPlanLocked = item.id === 'hr' && hrLocked;
               const Icon = item.icon;
               return (
                 <button
                   key={item.id}
                   onClick={() => {
+                    if (isPlanLocked) {
+                      alert('ميزة الموارد البشرية والرواتب متاحة بدءاً من الباقة الاحترافية (Pro). يرجى ترقية الباقة لتفعيلها.');
+                      return;
+                    }
                     if (item.id === 'hr') {
                       onRefreshHr();
                     }
@@ -121,19 +131,29 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                     window.scrollTo(0, 0);
                   }}
                   className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all text-sm font-medium ${
-                    isActive
-                      ? 'bg-blue-600 text-white shadow-md font-bold'
-                      : 'hover:bg-slate-800 hover:text-white text-slate-300'
+                    isPlanLocked
+                      ? 'text-slate-500 hover:bg-slate-800/60 cursor-not-allowed'
+                      : isActive
+                        ? 'bg-blue-600 text-white shadow-md font-bold'
+                        : 'hover:bg-slate-800 hover:text-white text-slate-300'
                   }`}
+                  title={isPlanLocked ? 'متاحة في الباقة الاحترافية (Pro)' : undefined}
                 >
                   <div className="flex items-center gap-3">
-                    <Icon className={`w-5 h-5 flex-shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                    <Icon className={`w-5 h-5 flex-shrink-0 ${isActive && !isPlanLocked ? 'text-white' : 'text-slate-400'}`} />
                     <span>{item.label}</span>
                   </div>
-                  {badgeCount > 0 && (
-                    <span className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center justify-center animate-in zoom-in">
-                      {badgeCount}
+                  {isPlanLocked ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2 py-0.5 text-[10px] font-bold">
+                      <Lock className="w-2.5 h-2.5" />
+                      Pro
                     </span>
+                  ) : (
+                    badgeCount > 0 && (
+                      <span className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center justify-center animate-in zoom-in">
+                        {badgeCount}
+                      </span>
+                    )
                   )}
                 </button>
               );

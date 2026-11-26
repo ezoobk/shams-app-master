@@ -26,16 +26,24 @@ export async function seedHttpVerifyTenants(
   const adminBPwHash = await bcrypt.hash('PassB@2026', 12);
 
   await ownerPool.query(
-    "INSERT INTO public.tenants (id, name, slug, status) VALUES ($1, $2, $3, 'active'), ($4, $5, $6, 'trial')",
+    "INSERT INTO public.tenants (id, name, slug, plan, status, max_users) VALUES ($1, $2, $3, 'enterprise', 'active', 1000), ($4, $5, $6, 'enterprise', 'active', 1000)",
     [tenantAId, 'شمس الاختبار أ', slugA, tenantBId, 'مؤسسة الاختبار ب', slugB]
   );
 
   await ownerPool.query(
-    `INSERT INTO public.users (tenant_id, id, username, display_name, password_hash, role, permissions, data, is_active)
+    `INSERT INTO public.subscriptions (tenant_id, plan_code, status, billing_cycle, current_period_start, current_period_end)
+     VALUES ($1, 'enterprise', 'active', 'monthly', NOW(), NOW() + INTERVAL '365 days'),
+            ($2, 'enterprise', 'active', 'monthly', NOW(), NOW() + INTERVAL '365 days')
+     ON CONFLICT (tenant_id) DO NOTHING`,
+    [tenantAId, tenantBId]
+  );
+
+  await ownerPool.query(
+    `INSERT INTO public.users (tenant_id, id, username, display_name, password_hash, role, permissions, data, is_active, is_owner)
      VALUES
-       ($1, 'u-adm-a', $6, 'مدير أ', $2, 'admin', '{}'::jsonb, jsonb_build_object('id','u-adm-a','username',$6::text,'displayName','مدير أ','role','admin'), TRUE),
-       ($1, 'u-stf-a', $7, 'موظف أ', $3, 'user', '{}'::jsonb, jsonb_build_object('id','u-stf-a','username',$7::text,'displayName','موظف أ','role','user'), TRUE),
-       ($4, 'u-adm-b', $8, 'مدير ب', $5, 'admin', '{}'::jsonb, jsonb_build_object('id','u-adm-b','username',$8::text,'displayName','مدير ب','role','admin'), TRUE)`,
+       ($1, 'u-adm-a', $6, 'مدير أ', $2, 'admin', '{}'::jsonb, jsonb_build_object('id','u-adm-a','username',$6::text,'displayName','مدير أ','role','admin','isOwner',true), TRUE, TRUE),
+       ($1, 'u-stf-a', $7, 'موظف أ', $3, 'user', '{}'::jsonb, jsonb_build_object('id','u-stf-a','username',$7::text,'displayName','موظف أ','role','user','isOwner',false), TRUE, FALSE),
+       ($4, 'u-adm-b', $8, 'مدير ب', $5, 'admin', '{}'::jsonb, jsonb_build_object('id','u-adm-b','username',$8::text,'displayName','مدير ب','role','admin','isOwner',true), TRUE, TRUE)`,
     [tenantAId, adminPwHash, staffPwHash, tenantBId, adminBPwHash, adminA, staffA, adminB]
   );
 

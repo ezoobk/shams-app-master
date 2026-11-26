@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import type { TenantSubscriptionStatus } from '../services/subscriptionService';
 
 export interface AuthenticatedUserPayload {
   id: string;
@@ -25,6 +26,7 @@ declare global {
     interface Request {
       user?: AuthenticatedUserPayload;
       tenantContext?: TenantContext;
+      tenantSubscription?: TenantSubscriptionStatus;
       dbTx?: PoolClient;
       agentKey?: string;
     }

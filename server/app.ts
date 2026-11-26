@@ -3,6 +3,7 @@ import path from 'node:path';
 import express, { type Express, type Request, type Response } from 'express';
 import { loadLocalEnvIfPresent } from './db/migrate';
 import { authMiddleware } from './middleware/auth';
+import { requireFeature, requireWritableSubscription } from './middleware/quotaGuard';
 import { apiErrorHandler } from './middleware/routeHelpers';
 import {
   buildAuthRateLimiter,
@@ -23,6 +24,7 @@ import { createPayrollRouter } from './routes/payrollRoutes';
 import { createPgHrDataReader } from './routes/pgRouteDeps';
 import { withTenantTxRoute } from './middleware/routeHelpers';
 import { createStorageRouter } from './routes/storageRoutes';
+import { createSubscriptionRouter } from './routes/subscriptionRoutes';
 import { createSystemRouter } from './routes/systemRoutes';
 
 export interface CreateServerAppOptions {
@@ -48,11 +50,13 @@ export function createServerApp(options: CreateServerAppOptions = {}): Express {
   app.use(express.json({ limit: '50mb' }));
 
   app.use('/api', authMiddleware);
+  app.use('/api', requireWritableSubscription);
 
-  // Public, Health, Auth, Onboarding, and Atomic ID generation
+  // Public, Health, Auth, Onboarding, Subscription Catalog/Status, and Atomic ID generation
   app.use('/api', createSystemRouter());
   app.use('/api', createAuthRouter());
   app.use('/api', createOnboardingRouter());
+  app.use('/api', createSubscriptionRouter());
 
   // Isolated tenant SSE hub (deliberately holds zero DB connections)
   app.use('/api/events', createEventsRouter());
@@ -67,10 +71,12 @@ export function createServerApp(options: CreateServerAppOptions = {}): Express {
   const pgHrReader = createPgHrDataReader();
   app.use(
     '/api/attendance',
+    requireFeature('hr'),
     createAttendanceRouter({ reader: pgHrReader, wrapRoute: withTenantTxRoute })
   );
   app.use(
     '/api/payroll',
+    requireFeature('hr'),
     createPayrollRouter({ reader: pgHrReader, wrapRoute: withTenantTxRoute })
   );
   app.use('/api/invoices', createInvoiceRouter());

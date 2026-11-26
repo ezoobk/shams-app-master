@@ -40,6 +40,15 @@ export function useDatabaseCollection<T extends { id?: string | number }>(
           setIsLoading(false);
           isInitialized.current = true;
         } else if (mounted) {
+          const isPlanGatedOrForbidden =
+            res.status === 403 && (res.code === 'FEATURE_NOT_IN_PLAN' || tableName === 'users');
+          if (isPlanGatedOrForbidden) {
+            setData(initialValue);
+            dataRef.current = initialValue;
+            setIsLoading(false);
+            isInitialized.current = true;
+            return;
+          }
           const isRateLimited = res.status === 429 || (res.error && res.error.includes('429'));
           if ((isRateLimited || !res.success) && attempt < 2) {
             const delay = isRateLimited ? 1000 * (attempt + 1) : 600;

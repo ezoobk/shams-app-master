@@ -158,7 +158,11 @@ export function pgRowToApi(table: string, row: ApiRecord, listMode = true): ApiR
   } else if (table === 'users') {
     const extra = (typeof out.data === 'object' && out.data !== null && !Array.isArray(out.data) ? out.data : {}) as ApiRecord;
     const { password: _p, passwordHash: _ph, password_hash: _ph2, ...safeExtra } = extra;
-    const merged: ApiRecord = { ...safeExtra, ...out };
+    const merged: ApiRecord = {
+      ...safeExtra,
+      ...out,
+      isOwner: Boolean(row.is_owner),
+    };
     delete merged.data;
     delete merged.password;
     delete merged.passwordHash;

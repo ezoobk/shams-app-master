@@ -25,6 +25,7 @@ const BCRYPT_REGEX = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
 
 export class DuplicateConflictError extends Error {
   readonly statusCode = 409;
+  readonly code = 'DUPLICATE_CONFLICT';
   constructor(message: string) {
     super(message);
     this.name = 'DuplicateConflictError';
@@ -180,7 +181,7 @@ async function prepareItemForUpsert(def: TableDef, item: ApiRecord, tenantId: st
       prepared.passwordHash =
         existing.rows[0]?.password_hash || (await bcrypt.hash('shams123', 12));
     }
-    const { password: _pw, passwordHash: _ph, password_hash: _ph2, ...safeExtra } = prepared;
+    const { password: _pw, passwordHash: _ph, password_hash: _ph2, isOwner: _io, is_owner: _io2, ...safeExtra } = prepared;
     prepared.data = safeExtra;
   }
 

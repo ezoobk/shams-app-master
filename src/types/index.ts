@@ -13,6 +13,8 @@ export interface User {
   password?: string;
   role: 'admin' | 'user';
   jobTitle?: string;
+  isOwner?: boolean;
+  isActive?: boolean;
   signature?: string;
   stamp?: string;
   allowedPages?: string[];
