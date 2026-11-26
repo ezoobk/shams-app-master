@@ -34,6 +34,7 @@ import { SettingsView } from '../../views/Settings/SettingsView';
 import { UsersView } from '../../views/Auth/UsersView';
 import { AuditLogView } from '../../views/Audit/AuditLogView';
 import { SubscriptionBillingView } from '../../views/Billing/SubscriptionBillingView';
+import { SuperAdminDashboardView } from '../../views/SuperAdmin/SuperAdminDashboardView';
 
 import { useCustomers } from '../../context/CustomersContext';
 import { useDrivers } from '../../context/DriversContext';
@@ -312,7 +313,8 @@ export const AppRouter: React.FC<AppRouterProps> = ({
         {/* 9. Reports & Performance Analytics */}
         {activeTab === 'reports' && <ReportsView setActiveTab={setActiveTab} printStats={printStats} />}
 
-        {/* 10. Admin: Settings, Users, Billing, AuditLog */}
+        {/* 10. Admin: Settings, Users, Billing, AuditLog, SuperAdmin */}
+        {activeTab === 'superAdmin' && <SuperAdminDashboardView />}
         {activeTab === 'settings' && <SettingsView />}
         {activeTab === 'users' && <UsersView />}
         {activeTab === 'billing' && <SubscriptionBillingView />}

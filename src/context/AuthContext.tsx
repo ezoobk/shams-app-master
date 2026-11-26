@@ -466,7 +466,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const hasPermission = (pageId: string, action: string = 'view'): boolean => {
     if (!currentUser) return false;
-    if (currentUser.role === 'admin') return true;
+    if (pageId === 'superAdmin') return currentUser.role === 'super_admin';
+    if (currentUser.role === 'admin' || currentUser.role === 'super_admin') return true;
     
     // Migration fallback for legacy users active session
     let perms = currentUser.permissions;

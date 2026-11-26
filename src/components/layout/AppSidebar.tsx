@@ -16,6 +16,7 @@ import {
   X,
   Lock,
   CreditCard,
+  Crown,
 } from 'lucide-react';
 import { useSubscription } from '../../context/SubscriptionContext';
 
@@ -78,6 +79,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   ].filter((item) => item.permitted);
 
   const adminItems = [
+    { id: 'superAdmin', icon: Crown, label: 'لوحة الإدارة العليا', permitted: currentUser.role === 'super_admin' },
     { id: 'auditLog', icon: ShieldCheck, label: 'سجل حركات النظام', permitted: hasPermission('auditLog', 'view') },
     { id: 'users', icon: UserCog, label: 'إدارة المستخدمين', permitted: hasPermission('users', 'view') },
     { id: 'billing', icon: CreditCard, label: 'الاشتراك والفوترة', permitted: currentUser.role === 'admin' },
@@ -208,7 +210,11 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
             <div className="flex-1 min-w-0">
               <div className="text-white font-bold text-sm truncate">{currentUser.displayName}</div>
               <div className="text-slate-400 text-xs truncate">
-                {currentUser.role === 'admin' ? '🛡 مدير' : 'مستخدم'}
+                {currentUser.role === 'super_admin'
+                  ? '👑 مدير المنصة'
+                  : currentUser.role === 'admin'
+                    ? '🛡 مدير'
+                    : 'مستخدم'}
               </div>
             </div>
           </div>

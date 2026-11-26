@@ -26,6 +26,7 @@ import { withTenantTxRoute } from './middleware/routeHelpers';
 import { createStorageRouter } from './routes/storageRoutes';
 import { createSubscriptionRouter } from './routes/subscriptionRoutes';
 import { createAdminBillingRouter } from './routes/adminBillingRoutes';
+import { createSuperAdminRouter } from './routes/superAdminRoutes';
 import { createAgentRouter } from './routes/agentRoutes';
 import { createSystemRouter } from './routes/systemRoutes';
 
@@ -60,6 +61,7 @@ export function createServerApp(options: CreateServerAppOptions = {}): Express {
   app.use('/api', createOnboardingRouter());
   app.use('/api', createSubscriptionRouter());
   app.use('/api', createAdminBillingRouter());
+  app.use('/api', createSuperAdminRouter());
 
   // Isolated tenant SSE hub (deliberately holds zero DB connections)
   app.use('/api/events', createEventsRouter());

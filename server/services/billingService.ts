@@ -132,7 +132,8 @@ export function toIsoOrNull(v: string | Date | null | undefined): string | null 
 export async function hydrateReceiptRow(row: ReceiptDbRow): Promise<PaymentReceiptView> {
   let receiptUrl: string | null = null;
   if (row.receipt_storage_key) {
-    const signed = await getTenantPresignedUrl(row.tenant_id, row.receipt_storage_key);
+    const ownedKey = assertTenantKeyOwnership(row.tenant_id, row.receipt_storage_key);
+    const signed = await getTenantPresignedUrl(row.tenant_id, ownedKey);
     receiptUrl = signed.url;
   }
 
@@ -225,7 +226,7 @@ export async function submitBankTransferReceiptInTx(input: {
   }
 
   const activeUsersRes = await txQuery<{ cnt: number }>(
-    'SELECT COUNT(*)::int AS cnt FROM public.users WHERE tenant_id = $1 AND is_active = TRUE',
+    "SELECT COUNT(*)::int AS cnt FROM public.users WHERE tenant_id = $1 AND is_active = TRUE AND role <> 'super_admin'",
     [input.tenantId]
   );
   const activeUsers = activeUsersRes.rows[0]?.cnt ?? 0;

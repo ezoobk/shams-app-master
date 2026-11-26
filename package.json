@@ -57,7 +57,9 @@
     "invoices-sub:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifySubscriptionInvoices.ts').verifySubscriptionInvoicesCLI())\"",
     "agent:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyAgentIngestion.ts').verifyAgentIngestionCLI())\"",
     "agent:typecheck": "tsc -p agent/tsconfig.json --noEmit",
-    "agent-local:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./agent/src/verifyAgentE2E.ts').verifyAgentE2ECLI())\""
+    "agent-local:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./agent/src/verifyAgentE2E.ts').verifyAgentE2ECLI())\"",
+    "admin:seed-super": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/db/seedSuperAdmin.ts').seedSuperAdminCLI())\"",
+    "superadmin:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifySuperAdmin.ts').verifySuperAdminCLI())\""
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1178.0",

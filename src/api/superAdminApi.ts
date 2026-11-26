@@ -1,0 +1,202 @@
+import { API_BASE_URL, getAuthToken, type ApiResult } from './client';
+import type { BillingCycle, PaymentReceiptView, SubscriptionInvoiceView } from './subscriptionApi';
+
+export type TenantStatusType = 'trial' | 'active' | 'past_due' | 'suspended' | 'cancelled';
+
+export interface AdminTenantSummary {
+  id: string;
+  name: string;
+  slug: string;
+  planCode: string;
+  planNameAr: string;
+  status: TenantStatusType;
+  billingCycle: string;
+  maxUsers: number | null;
+  activeUsersCount: number;
+  agentsCount: number;
+  connectedAgentsCount: number;
+  pendingReceiptsCount: number;
+  trialEndsAt: string | null;
+  currentPeriodStart: string | null;
+  currentPeriodEnd: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminReceiptView extends PaymentReceiptView {
+  tenantSlug?: string;
+  tenantName?: string;
+  subscriptionInvoiceId?: string | null;
+}
+
+export interface ApprovedAdminReceiptResult extends AdminReceiptView {
+  invoice: SubscriptionInvoiceView;
+}
+
+export interface IssuedVoucherResult {
+  id: string;
+  code: string;
+  codePrefix: string;
+  planCode: string;
+  billingCycle: BillingCycle;
+  durationDays: number;
+  expiresAt: string | null;
+  createdAt: string;
+}
+
+export interface VoucherRecordView {
+  id: string;
+  codePrefix: string;
+  planCode: string;
+  billingCycle: BillingCycle;
+  durationDays: number;
+  isRedeemed: boolean;
+  redeemedByTenantId: string | null;
+  redeemedTenantSlug: string | null;
+  redeemedTenantName: string | null;
+  redeemedByUserId: string | null;
+  redeemedAt: string | null;
+  expiresAt: string | null;
+  createdBy: string | null;
+  createdAt: string;
+}
+
+export interface AdminAgentDeviceView {
+  id: string;
+  tenantId: string;
+  tenantSlug: string;
+  tenantName: string;
+  name: string;
+  serialNumber: string | null;
+  deviceIp: string | null;
+  apiKeyPrefix: string;
+  status: 'active' | 'revoked';
+  isConnected: boolean;
+  lastHeartbeatAt: string | null;
+  lastSyncAt: string | null;
+  lastSyncCount: number;
+  createdAt: string;
+}
+
+export interface PlatformSystemHealthView {
+  checkedAt: string;
+  dbLatencyMs: number;
+  pool: { totalCount: number; idleCount: number; waitingCount: number };
+  storageDriver: 'local' | 's3';
+  uptimeSeconds: number;
+  memoryMb: { rss: number; heapUsed: number; heapTotal: number };
+  tenantsByStatus: Record<string, number>;
+  totalTenants: number;
+  pendingReceiptsCount: number;
+  agentsSummary: { total: number; active: number; connected: number; offline: number; revoked: number };
+}
+
+export interface SuperAdminAuditLogView {
+  id: string;
+  actorUserId: string;
+  actorUsername: string;
+  actionType: string;
+  targetTenantId: string | null;
+  targetTenantSlug: string | null;
+  targetTenantName: string | null;
+  targetEntityId: string | null;
+  reason: string | null;
+  details: Record<string, unknown>;
+  createdAt: string;
+}
+
+async function adminRequest<T>(
+  path: string,
+  method: 'GET' | 'POST' = 'GET',
+  body?: unknown
+): Promise<ApiResult<T>> {
+  const headers = new Headers();
+  const token = getAuthToken();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  if (body !== undefined) headers.set('Content-Type', 'application/json');
+
+  try {
+    const res = await fetch(`${API_BASE_URL}${path}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    const json = (await res.json().catch(() => ({}))) as ApiResult<T>;
+    if (!res.ok || !json.success) {
+      return {
+        success: false,
+        status: res.status,
+        code: json.code,
+        error: json.error || `تعذر تنفيذ عملية الإدارة العليا (${res.status})`,
+      };
+    }
+    return { ...json, status: res.status };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'تعذر الاتصال بخادم المنصة.',
+    };
+  }
+}
+
+export function fetchAdminTenants(filters: { status?: string; search?: string } = {}) {
+  const params = new URLSearchParams();
+  if (filters.status && filters.status !== 'all') params.set('status', filters.status);
+  if (filters.search?.trim()) params.set('search', filters.search.trim());
+  const qs = params.toString() ? `?${params.toString()}` : '';
+  return adminRequest<AdminTenantSummary[]>(`/api/admin/tenants${qs}`);
+}
+
+export function updateAdminTenantStatus(
+  tenantId: string,
+  payload: { status: TenantStatusType; reason?: string }
+) {
+  return adminRequest<AdminTenantSummary>(`/api/admin/tenants/${encodeURIComponent(tenantId)}/status`, 'POST', payload);
+}
+
+export function updateAdminTenantPlan(
+  tenantId: string,
+  payload: { planCode: 'starter' | 'pro' | 'enterprise'; billingCycle: BillingCycle; durationDays?: number | null; reason?: string }
+) {
+  return adminRequest<AdminTenantSummary>(`/api/admin/tenants/${encodeURIComponent(tenantId)}/plan`, 'POST', payload);
+}
+
+export function fetchAdminReceipts(status = 'all') {
+  return adminRequest<AdminReceiptView[]>(`/api/admin/billing/receipts?status=${encodeURIComponent(status)}`);
+}
+
+export function approveAdminReceipt(receiptId: string) {
+  return adminRequest<ApprovedAdminReceiptResult>(`/api/admin/billing/receipts/${encodeURIComponent(receiptId)}/approve`, 'POST', {});
+}
+
+export function rejectAdminReceipt(receiptId: string, rejectionReason: string) {
+  return adminRequest<AdminReceiptView>(`/api/admin/billing/receipts/${encodeURIComponent(receiptId)}/reject`, 'POST', { rejectionReason });
+}
+
+export function fetchAdminVouchers(limit = 100) {
+  return adminRequest<VoucherRecordView[]>(`/api/admin/vouchers?limit=${limit}`);
+}
+
+export function generateAdminVouchers(payload: {
+  planCode: 'starter' | 'pro' | 'enterprise';
+  billingCycle: BillingCycle;
+  durationDays?: number;
+  count: number;
+  expiresAt?: string | null;
+}) {
+  return adminRequest<IssuedVoucherResult[]>('/api/admin/vouchers', 'POST', payload);
+}
+
+export function fetchAdminAgents() {
+  return adminRequest<AdminAgentDeviceView[]>('/api/admin/agents');
+}
+
+export function fetchAdminSystemHealth() {
+  return adminRequest<PlatformSystemHealthView>('/api/admin/system-health');
+}
+
+export function fetchAdminAuditLogs(actionType = 'all', limit = 100) {
+  return adminRequest<SuperAdminAuditLogView[]>(
+    `/api/admin/audit-logs?actionType=${encodeURIComponent(actionType)}&limit=${limit}`
+  );
+}

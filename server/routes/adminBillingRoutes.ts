@@ -10,6 +10,7 @@ import {
   adminGenerateVouchersInTx,
   adminListVouchersInTx,
 } from '../services/adminVoucherService';
+import { recordSuperAdminAuditInTx } from '../services/superAdminAuditService';
 
 const rejectSchema = z.object({
   rejectionReason: z.string().trim().min(3, 'يرجى كتابة سبب واضح للرفض').max(500),
@@ -45,6 +46,21 @@ export function createAdminBillingRouter(): Router {
       const receiptId = typeof req.params.id === 'string' ? req.params.id : '';
       const reviewer = req.user?.username || req.user?.id || 'super_admin';
       const updated = await adminApproveReceiptInTx(receiptId, reviewer);
+      await recordSuperAdminAuditInTx({
+        actorUserId: req.user?.id || 'super_admin',
+        actorUsername: reviewer,
+        actionType: 'RECEIPT_APPROVED',
+        targetTenantId: updated.tenantId,
+        targetEntityId: updated.id,
+        reason: `اعتماد إشعار سداد وإصدار فاتورة ${updated.invoice.invoiceNumber}`,
+        details: {
+          planCode: updated.planCode,
+          billingCycle: updated.billingCycle,
+          amount: updated.amount,
+          invoiceNumber: updated.invoice.invoiceNumber,
+          bankReference: updated.bankReference,
+        },
+      });
       res.json({ success: true, data: updated });
     })
   );
@@ -73,6 +89,19 @@ export function createAdminBillingRouter(): Router {
 
       const reviewer = req.user?.username || req.user?.id || 'super_admin';
       const updated = await adminRejectReceiptInTx(receiptId, reviewer, parsed.data.rejectionReason);
+      await recordSuperAdminAuditInTx({
+        actorUserId: req.user?.id || 'super_admin',
+        actorUsername: reviewer,
+        actionType: 'RECEIPT_REJECTED',
+        targetTenantId: updated.tenantId,
+        targetEntityId: updated.id,
+        reason: parsed.data.rejectionReason,
+        details: {
+          planCode: updated.planCode,
+          amount: updated.amount,
+          bankReference: updated.bankReference,
+        },
+      });
       res.json({ success: true, data: updated });
     })
   );
@@ -104,6 +133,22 @@ export function createAdminBillingRouter(): Router {
       const created = await adminGenerateVouchersInTx({
         ...parsed.data,
         createdBy,
+      });
+      await recordSuperAdminAuditInTx({
+        actorUserId: req.user?.id || 'super_admin',
+        actorUsername: createdBy,
+        actionType: 'VOUCHERS_GENERATED',
+        targetTenantId: null,
+        targetEntityId: created[0]?.id ?? null,
+        reason: `توليد ${created.length} قسيمة لباقة ${parsed.data.planCode}`,
+        details: {
+          count: created.length,
+          planCode: parsed.data.planCode,
+          billingCycle: parsed.data.billingCycle,
+          durationDays: created[0]?.durationDays ?? null,
+          voucherIds: created.map((v) => v.id),
+          codePrefixes: created.map((v) => v.codePrefix),
+        },
       });
       res.status(201).json({ success: true, data: created });
     })

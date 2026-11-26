@@ -85,7 +85,7 @@ export const UsersView = () => {
       username: u.username,
       displayName: u.displayName,
       password: '',
-      role: u.role,
+      role: u.role === 'admin' ? 'admin' : 'user',
       jobTitle: u.jobTitle || '',
       signature: u.signature || '',
       stamp: u.stamp || '',

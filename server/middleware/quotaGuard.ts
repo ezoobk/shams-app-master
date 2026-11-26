@@ -175,9 +175,16 @@ export async function enforceUsersUpsertInTx(
 
   const sub = await fetchTenantSubscriptionStatusInTx(tenantId);
   const existingRes = await txQuery<LockedUserRow>(
-    'SELECT id, role, is_active, is_owner FROM public.users'
+    "SELECT id, role, is_active, is_owner FROM public.users WHERE tenant_id = $1 AND role <> 'super_admin'",
+    [tenantId]
   );
   const existingMap = new Map(existingRes.rows.map((r) => [r.id, r]));
+
+  const superAdminIdsRes = await txQuery<{ id: string }>(
+    "SELECT id FROM public.users WHERE tenant_id = $1 AND role = 'super_admin'",
+    [tenantId]
+  );
+  const protectedSuperIds = new Set(superAdminIdsRes.rows.map((r) => r.id));
 
   const simulated = new Map<string, { role: string; isActive: boolean; isOwner: boolean }>();
   for (const row of existingRes.rows) {
@@ -191,6 +198,13 @@ export async function enforceUsersUpsertInTx(
 
     const id = String(raw.id ?? '').trim();
     if (!id) continue;
+    if (protectedSuperIds.has(id)) {
+      throw new QuotaGuardError(
+        403,
+        'PROTECTED_SUPER_ADMIN_USER',
+        'غير مصرح: حساب مدير المنصة الأعلى يُدار عبر أدوات المنصة فقط.'
+      );
+    }
     const prev = existingMap.get(id);
     const nextIsActive = raw.isActive !== undefined ? Boolean(raw.isActive) : (prev ? prev.is_active : true);
     const nextRole =
@@ -252,6 +266,13 @@ export async function enforceUsersDeleteInTx(ids: Array<string | number>): Promi
   );
 
   for (const row of existingRes.rows) {
+    if (idSet.has(row.id) && row.role === 'super_admin') {
+      throw new QuotaGuardError(
+        403,
+        'PROTECTED_SUPER_ADMIN_USER',
+        'غير مصرح: لا يمكن حذف حساب مدير المنصة الأعلى.'
+      );
+    }
     if (idSet.has(row.id) && row.is_owner) {
       throw new QuotaGuardError(
         403,

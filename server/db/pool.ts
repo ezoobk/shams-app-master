@@ -76,3 +76,17 @@ export async function closePool(): Promise<void> {
     poolInstance = null;
   }
 }
+
+/**
+ * Returns non-sensitive live connection pool counters for super-admin diagnostics.
+ */
+export function getPoolStats(): { totalCount: number; idleCount: number; waitingCount: number } {
+  if (!poolInstance) {
+    return { totalCount: 0, idleCount: 0, waitingCount: 0 };
+  }
+  return {
+    totalCount: poolInstance.totalCount,
+    idleCount: poolInstance.idleCount,
+    waitingCount: poolInstance.waitingCount,
+  };
+}

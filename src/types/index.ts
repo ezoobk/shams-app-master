@@ -11,7 +11,7 @@ export interface User {
   username: string;
   displayName: string;
   password?: string;
-  role: 'admin' | 'user';
+  role: 'admin' | 'user' | 'super_admin';
   jobTitle?: string;
   isOwner?: boolean;
   isActive?: boolean;

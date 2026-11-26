@@ -98,7 +98,7 @@ export async function adminApproveReceiptInTx(
   }
 
   const activeUsersRes = await txQuery<{ cnt: number }>(
-    'SELECT COUNT(*)::int AS cnt FROM public.users WHERE tenant_id = $1 AND is_active = TRUE',
+    "SELECT COUNT(*)::int AS cnt FROM public.users WHERE tenant_id = $1 AND is_active = TRUE AND role <> 'super_admin'",
     [receipt.tenant_id]
   );
   const activeUsers = activeUsersRes.rows[0]?.cnt ?? 0;

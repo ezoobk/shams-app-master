@@ -32,6 +32,7 @@ const EXPECTED_RLS_TABLES = [
   'hr_settlements',
   'hr_overtime_records',
   'agent_devices',
+  'super_admin_audit_logs',
 ];
 
 async function expectPgErrorCode(fn: () => Promise<unknown>, expectedCode: string, label: string): Promise<void> {
@@ -83,7 +84,7 @@ export async function verifyRlsIsolation(): Promise<void> {
        WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname = ANY($1::text[])`,
       [EXPECTED_RLS_TABLES]
     );
-    assert.equal(rlsMeta.rowCount, 28, `Expected 28 RLS tables, found ${rlsMeta.rowCount}`);
+    assert.equal(rlsMeta.rowCount, 29, `Expected 29 RLS tables, found ${rlsMeta.rowCount}`);
     for (const row of rlsMeta.rows) {
       assert.equal(row.relrowsecurity, true, `RLS not enabled on ${row.relname}`);
       assert.equal(row.relforcerowsecurity, true, `FORCE RLS not enabled on ${row.relname}`);
@@ -192,6 +193,38 @@ export async function verifyRlsIsolation(): Promise<void> {
         'Tenant privilege escalation to super_admin'
       );
       await appClient.query('ROLLBACK TO SAVEPOINT sp_superadmin_escalation');
+
+      // Case (c2): Regular tenant session sees 0 rows & cannot INSERT/UPDATE/DELETE super_admin_audit_logs
+      const noSuperAudit = await appClient.query('SELECT id FROM super_admin_audit_logs');
+      assert.equal(noSuperAudit.rowCount, 0, 'Tenant session must see 0 super_admin_audit_logs');
+
+      await appClient.query('SAVEPOINT sp_audit_insert');
+      await expectPgErrorCode(
+        () =>
+          appClient.query(
+            'INSERT INTO super_admin_audit_logs (actor_user_id, actor_username, action_type) VALUES ($1, $2, $3)',
+            ['u-hack', 'hacker', 'TEST']
+          ),
+        '42501',
+        'Tenant INSERT into super_admin_audit_logs'
+      );
+      await appClient.query('ROLLBACK TO SAVEPOINT sp_audit_insert');
+
+      await appClient.query('SAVEPOINT sp_audit_update');
+      await expectPgErrorCode(
+        () => appClient.query("UPDATE super_admin_audit_logs SET reason = 'tampered'"),
+        '42501',
+        'Tenant UPDATE on super_admin_audit_logs'
+      );
+      await appClient.query('ROLLBACK TO SAVEPOINT sp_audit_update');
+
+      await appClient.query('SAVEPOINT sp_audit_delete');
+      await expectPgErrorCode(
+        () => appClient.query('DELETE FROM super_admin_audit_logs'),
+        '42501',
+        'Tenant DELETE on super_admin_audit_logs'
+      );
+      await appClient.query('ROLLBACK TO SAVEPOINT sp_audit_delete');
       await appClient.query('COMMIT');
 
       // Case (d): _migrations & DROP TABLE denied for shams_app
@@ -230,7 +263,7 @@ export async function verifyRlsIsolation(): Promise<void> {
     }
 
     console.log(
-      '[RLS Verify] PASSED: 28/28 tables enforce FORCE RLS, fail-closed without tenant, tenantA isolated from tenantB, cross-tenant insert & DDL/_migrations denied.'
+      '[RLS Verify] PASSED: 29/29 tables enforce FORCE RLS, fail-closed without tenant, tenantA isolated from tenantB, cross-tenant/audit mutations & DDL/_migrations denied.'
     );
   } finally {
     // Cleanup seeded test tenants cleanly (cascades to child tables)

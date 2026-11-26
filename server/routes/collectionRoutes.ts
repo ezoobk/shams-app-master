@@ -109,7 +109,11 @@ export function createCollectionRouter(): Router {
           limit: limitParam ?? 50,
         });
         const safeItems =
-          table === 'users' ? paged.items.map((item) => stripUserSecrets(item)) : paged.items;
+          table === 'users'
+            ? paged.items
+                .filter((item) => item.role !== 'super_admin')
+                .map((item) => stripUserSecrets(item))
+            : paged.items;
         res.json({
           success: true,
           data: safeItems,
@@ -123,7 +127,10 @@ export function createCollectionRouter(): Router {
       }
 
       const rows = await getCollection(table, filters);
-      const safeRows = table === 'users' ? rows.map((row) => stripUserSecrets(row)) : rows;
+      const safeRows =
+        table === 'users'
+          ? rows.filter((row) => row.role !== 'super_admin').map((row) => stripUserSecrets(row))
+          : rows;
       res.json({ success: true, data: safeRows });
     })
   );

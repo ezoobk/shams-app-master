@@ -106,13 +106,14 @@ export async function getCollectionPaginated(
 export async function getById(table: string, id: string): Promise<ApiRecord | null> {
   const def = assertValidTable(table);
   const cleanId = table === 'estimates' ? String(id).replace(/\.0$/, '') : String(id);
-  const res = await txQuery<ApiRecord>(`SELECT * FROM public.${def.table} WHERE id = $1 LIMIT 1`, [
-    cleanId,
-  ]);
+  const scopedTenantId = getTenantContext()?.tenantId ?? null;
+  const res = await txQuery<ApiRecord>(
+    `SELECT * FROM public.${def.table} WHERE id = $1 AND ($2::uuid IS NULL OR tenant_id = $2) LIMIT 1`,
+    [cleanId, scopedTenantId]
+  );
   if (res.rowCount === 0) return null;
   const row = pgRowToApi(def.table, res.rows[0], false);
-  const tenantId = getTenantContext()?.tenantId;
-  return tenantId ? await hydrateSignedUrlsDeep(tenantId, row) : row;
+  return scopedTenantId ? await hydrateSignedUrlsDeep(scopedTenantId, row) : row;
 }
 
 export async function getEstimateAttachments(id: string): Promise<unknown[] | null> {

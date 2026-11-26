@@ -244,7 +244,8 @@ export async function fetchTenantSubscriptionStatusInTx(
   if (!row) return null;
 
   const activeUsersRes = await txQuery<{ cnt: number }>(
-    'SELECT COUNT(*)::int AS cnt FROM public.users WHERE is_active = TRUE'
+    "SELECT COUNT(*)::int AS cnt FROM public.users WHERE tenant_id = $1 AND is_active = TRUE AND role <> 'super_admin'",
+    [tenantId]
   );
   const activeUsersCount = activeUsersRes.rows[0]?.cnt ?? 0;
   const maxUsers = row.max_users === null ? null : Number(row.max_users);

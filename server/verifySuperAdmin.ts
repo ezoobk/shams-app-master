@@ -1,0 +1,237 @@
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import type { AddressInfo } from 'node:net';
+import bcrypt from 'bcrypt';
+import { createServerApp } from './app';
+import { loadLocalEnvIfPresent } from './db/migrate';
+import { closePool, createPool } from './db/pool';
+import { seedSuperAdmin } from './db/seedSuperAdmin';
+import { signAuthToken } from './middleware/auth';
+import { closeSseHub } from './routes/eventsRoutes';
+import { uploadTenantFileBuffer } from './services/storage/storageService';
+import { httpJson } from './verifyBillingHelpers';
+
+const PNG_1X1_BYTES = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64'
+);
+const SAMPLE_PDF_BYTES = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n%%EOF\n', 'utf8');
+
+async function registerTestTenant(baseUrl: string, label: string, runSuffix: string, pass: string) {
+  const res = await httpJson(baseUrl, '/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({
+      companyName: `شركة الاختبار ${label} ${runSuffix}`,
+      companyNameEn: `SupAdmin${label} ${runSuffix}`,
+      adminDisplayName: `مدير ${label}`,
+      adminUsername: `sup_${label.toLowerCase()}_${runSuffix}`,
+      adminPassword: pass,
+    }),
+  });
+  assert.equal(res.status, 201);
+  return res.body.data as { token: string; tenant: { id: string; slug: string } };
+}
+
+/**
+ * Live Super Admin verification suite (`npm run superadmin:verify`).
+ */
+export async function verifySuperAdmin(): Promise<void> {
+  loadLocalEnvIfPresent(process.cwd());
+  const migrationUrl = process.env.MIGRATION_DATABASE_URL?.trim();
+  const appUrl = process.env.DATABASE_URL?.trim();
+  assert.ok(migrationUrl && appUrl, 'MIGRATION_DATABASE_URL & DATABASE_URL required');
+
+  const ownerPool = createPool(migrationUrl);
+  const runSuffix = crypto.randomUUID().slice(0, 8);
+  const createdTenantIds: string[] = [];
+  const createdVoucherIds: string[] = [];
+  let createdTempSuperUid: string | null = null;
+
+  const app = createServerApp({ serveStatic: false });
+  const server = await new Promise<ReturnType<typeof app.listen>>((r) => {
+    const s = app.listen(0, '127.0.0.1', () => r(s));
+  });
+
+  try {
+    const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+    // 1) Resolve `shams` platform tenant & verify seedSuperAdmin safety guards
+    const shamsId = (await ownerPool.query<{ id: string }>("SELECT id FROM public.tenants WHERE slug = 'shams' LIMIT 1")).rows[0]?.id;
+    assert.ok(shamsId, 'Platform tenant shams must exist');
+
+    await assert.rejects(() => seedSuperAdmin({ username: `sa_${runSuffix}`, password: 'short123' }), /12/);
+    await assert.rejects(() => seedSuperAdmin({ username: 'admin', password: 'StrongSuperPass#2026!' }), /محجوز بالفعل/);
+
+    const existingSuper = await ownerPool.query<{ uid: string }>("SELECT uid FROM public.users WHERE role = 'super_admin' LIMIT 1");
+    const superUsername = `sa_verify_${runSuffix}`;
+    const superPass = `SuperPass#${runSuffix}99`;
+    let superToken = '';
+
+    if ((existingSuper.rowCount ?? 0) === 0) {
+      const created = await seedSuperAdmin({ username: superUsername, password: superPass });
+      assert.equal(created.action, 'created');
+      const updated = await seedSuperAdmin({ username: superUsername, password: `${superPass}!` });
+      assert.equal(updated.action, 'updated');
+      createdTempSuperUid = (await ownerPool.query<{ uid: string }>('SELECT uid FROM public.users WHERE id = $1 LIMIT 1', [updated.userId])).rows[0]?.uid ?? null;
+
+      const loginRes = await httpJson(baseUrl, '/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ username: superUsername, password: `${superPass}!` }),
+      });
+      assert.equal(loginRes.status, 200);
+      superToken = (loginRes.body.data as { token: string }).token;
+    } else {
+      const tempHash = await bcrypt.hash(superPass, 10);
+      const ins = await ownerPool.query<{ uid: string }>(
+        `INSERT INTO public.users (tenant_id, id, username, display_name, password_hash, role, permissions, data, is_active, is_owner)
+         VALUES ($1, $2, $3, 'مشرف تحقق', $4, 'super_admin', '{}'::jsonb, '{}'::jsonb, TRUE, FALSE) RETURNING uid`,
+        [shamsId, `sa-tmp-${runSuffix}`, superUsername, tempHash]
+      );
+      createdTempSuperUid = ins.rows[0].uid;
+      superToken = signAuthToken({ id: `sa-tmp-${runSuffix}`, uid: createdTempSuperUid, username: superUsername, displayName: 'مشرف تحقق', role: 'super_admin', tenantId: shamsId });
+    }
+
+    // Confirm admin-root on shams stays is_owner = TRUE
+    const ownerRow = (await ownerPool.query<{ is_owner: boolean; role: string }>("SELECT is_owner, role FROM public.users WHERE tenant_id = $1 AND id = 'admin-root' LIMIT 1", [shamsId])).rows[0];
+    assert.equal(ownerRow?.is_owner, true);
+    assert.equal(ownerRow?.role, 'admin');
+
+    // 2) Provision Tenant B & Tenant C
+    const tenantB = await registerTestTenant(baseUrl, 'B', runSuffix, 'TenantBPass#2026');
+    const tenantC = await registerTestTenant(baseUrl, 'C', runSuffix, 'TenantCPass#2026');
+    createdTenantIds.push(tenantB.tenant.id, tenantC.tenant.id);
+
+    // 3) Strict 403 SUPER_ADMIN_REQUIRED across all `/api/admin/*` endpoints for tenant admin
+    for (const ep of ['/api/admin/tenants', '/api/admin/agents', '/api/admin/system-health', '/api/admin/audit-logs', '/api/admin/billing/receipts', '/api/admin/vouchers']) {
+      const r = await httpJson(baseUrl, ep, {}, tenantB.token);
+      assert.equal(r.status, 403, `Expected 403 on GET ${ep}`);
+      assert.equal(r.body.code, 'SUPER_ADMIN_REQUIRED');
+    }
+    const guardedPosts: Array<[string, Record<string, unknown>]> = [
+      [`/api/admin/tenants/${tenantB.tenant.id}/status`, { status: 'suspended', reason: 'hack' }],
+      [`/api/admin/tenants/${tenantB.tenant.id}/plan`, { planCode: 'pro' }],
+      ['/api/admin/vouchers', { planCode: 'pro', count: 1 }],
+    ];
+    for (const [ep, payload] of guardedPosts) {
+      assert.equal((await httpJson(baseUrl, ep, { method: 'POST', body: JSON.stringify(payload) }, tenantB.token)).status, 403);
+    }
+
+    // 4) Self-lockout prevention (409) & suspend/reactivate flow
+    const selfLockRes = await httpJson(baseUrl, `/api/admin/tenants/${shamsId}/status`, { method: 'POST', body: JSON.stringify({ status: 'suspended', reason: 'قفل النفس' }) }, superToken);
+    assert.equal(selfLockRes.status, 409);
+    assert.equal(selfLockRes.body.code, 'SELF_TENANT_SUSPEND_FORBIDDEN');
+
+    const emptyReasonRes = await httpJson(baseUrl, `/api/admin/tenants/${tenantB.tenant.id}/status`, { method: 'POST', body: JSON.stringify({ status: 'suspended', reason: ' ' }) }, superToken);
+    assert.equal(emptyReasonRes.status, 400);
+    assert.equal(emptyReasonRes.body.code, 'STATUS_REASON_REQUIRED');
+
+    assert.equal((await httpJson(baseUrl, `/api/admin/tenants/${tenantB.tenant.id}/status`, { method: 'POST', body: JSON.stringify({ status: 'suspended', reason: 'تجميد اختباري' }) }, superToken)).status, 200);
+    assert.equal((await httpJson(baseUrl, '/api/auth/login', { method: 'POST', body: JSON.stringify({ username: `sup_b_${runSuffix}`, password: 'TenantBPass#2026' }) })).status, 403);
+    assert.equal((await httpJson(baseUrl, `/api/admin/tenants/${tenantB.tenant.id}/status`, { method: 'POST', body: JSON.stringify({ status: 'active' }) }, superToken)).status, 200);
+
+    // 5) Plan downgrade seat conflict (409) + open-ended enterprise plan override
+    assert.equal((await httpJson(baseUrl, `/api/admin/tenants/${tenantB.tenant.id}/plan`, { method: 'POST', body: JSON.stringify({ planCode: 'pro', billingCycle: 'monthly', durationDays: 45, reason: 'ترقية اختبارية' }) }, superToken)).status, 200);
+
+    const pwHash = await bcrypt.hash('StaffPass#2026', 10);
+    for (let i = 1; i <= 3; i++) {
+      await ownerPool.query(
+        `INSERT INTO public.users (tenant_id, id, username, display_name, password_hash, role, permissions, data, is_active, is_owner)
+         VALUES ($1, $2, $3, $4, $5, 'user', '{}'::jsonb, '{}'::jsonb, TRUE, FALSE)`,
+        [tenantB.tenant.id, `u-seat-${i}-${runSuffix}`, `seat_${i}_${runSuffix}`, `موظف ${i}`, pwHash]
+      );
+    }
+
+    const conflictDowngrade = await httpJson(baseUrl, `/api/admin/tenants/${tenantB.tenant.id}/plan`, { method: 'POST', body: JSON.stringify({ planCode: 'starter', billingCycle: 'monthly' }) }, superToken);
+    assert.equal(conflictDowngrade.status, 409);
+    assert.equal(conflictDowngrade.body.code, 'PLAN_USER_SEAT_CONFLICT');
+
+    const openEnterprise = await httpJson(baseUrl, `/api/admin/tenants/${tenantB.tenant.id}/plan`, { method: 'POST', body: JSON.stringify({ planCode: 'enterprise', billingCycle: 'yearly', durationDays: null, reason: 'اشتراك مفتوح' }) }, superToken);
+    assert.equal(openEnterprise.status, 200);
+    assert.equal((openEnterprise.body.data as { currentPeriodEnd: string | null }).currentPeriodEnd, null);
+
+    // 6) Cross-tenant PNG & PDF receipt inspection + approve/reject + isolation preserved
+    const upPng = await uploadTenantFileBuffer(tenantB.tenant.id, 'receipts', PNG_1X1_BYTES, 'image/png');
+    const upPdf = await uploadTenantFileBuffer(tenantB.tenant.id, 'receipts', SAMPLE_PDF_BYTES, 'application/pdf');
+
+    const subPng = await httpJson(baseUrl, '/api/subscription/receipts', { method: 'POST', body: JSON.stringify({ planCode: 'pro', billingCycle: 'monthly', bankName: 'مصرف الجمهورية', bankReference: `REF-PNG-${runSuffix}`, amount: 350, receiptStorageKey: upPng.storageKey }) }, tenantB.token);
+    const subPdf = await httpJson(baseUrl, '/api/subscription/receipts', { method: 'POST', body: JSON.stringify({ planCode: 'pro', billingCycle: 'monthly', bankName: 'التجاري الوطني', bankReference: `REF-PDF-${runSuffix}`, amount: 350, receiptStorageKey: upPdf.storageKey }) }, tenantB.token);
+    assert.equal(subPng.status, 201);
+    assert.equal(subPdf.status, 201);
+    const pngId = (subPng.body.data as { id: string }).id;
+    const pdfId = (subPdf.body.data as { id: string }).id;
+
+    assert.equal((await httpJson(baseUrl, `/api/storage/presign?key=${encodeURIComponent(upPng.storageKey)}`, {}, tenantC.token)).status, 403);
+
+    const adminReceipts = await httpJson(baseUrl, '/api/admin/billing/receipts', {}, superToken);
+    assert.equal(adminReceipts.status, 200);
+    const rows = adminReceipts.body.data as Array<{ id: string; receiptUrl: string | null }>;
+    const pngRow = rows.find((r) => r.id === pngId);
+    const pdfRow = rows.find((r) => r.id === pdfId);
+    assert.ok(pngRow?.receiptUrl && pdfRow?.receiptUrl);
+
+    assert.equal((await fetch(`${baseUrl}${pngRow.receiptUrl}`)).status, 200);
+    const fetchPdf = await fetch(`${baseUrl}${pdfRow.receiptUrl}`);
+    assert.equal(fetchPdf.status, 200);
+    assert.equal(fetchPdf.headers.get('content-type'), 'application/pdf');
+
+    assert.equal((await httpJson(baseUrl, `/api/admin/billing/receipts/${pngId}/approve`, { method: 'POST', body: JSON.stringify({}) }, superToken)).status, 200);
+    assert.equal((await httpJson(baseUrl, `/api/admin/billing/receipts/${pdfId}/reject`, { method: 'POST', body: JSON.stringify({ rejectionReason: 'رقم الإشعار غير واضح' }) }, superToken)).status, 200);
+
+    // 7) Voucher generation + Audit Log verification (ZERO raw voucher codes stored!)
+    const genVoucherRes = await httpJson(baseUrl, '/api/admin/vouchers', { method: 'POST', body: JSON.stringify({ planCode: 'pro', billingCycle: 'monthly', count: 1 }) }, superToken);
+    assert.equal(genVoucherRes.status, 201);
+    const issuedVoucher = (genVoucherRes.body.data as Array<{ id: string; code: string }>)[0];
+    createdVoucherIds.push(issuedVoucher.id);
+
+    const auditLogsRes = await httpJson(baseUrl, '/api/admin/audit-logs?limit=50', {}, superToken);
+    assert.equal(auditLogsRes.status, 200);
+    const auditLogs = auditLogsRes.body.data as Array<{ actionType: string }>;
+    const types = new Set(auditLogs.map((l) => l.actionType));
+    for (const expectedAction of ['TENANT_STATUS_CHANGED', 'TENANT_PLAN_CHANGED', 'RECEIPT_APPROVED', 'RECEIPT_REJECTED', 'VOUCHERS_GENERATED']) {
+      assert.ok(types.has(expectedAction), `Missing audit action: ${expectedAction}`);
+    }
+    assert.ok(!JSON.stringify(auditLogs).includes(issuedVoucher.code), 'Raw voucher code leaked in audit logs!');
+
+    // 8) System health & agents endpoint without secrets or hashes
+    assert.equal((await httpJson(baseUrl, '/api/zkteco/agents', { method: 'POST', body: JSON.stringify({ name: 'جهاز مصنع ب', deviceIp: '192.168.10.50' }) }, tenantB.token)).status, 201);
+
+    const [healthRes, agentsRes] = await Promise.all([
+      httpJson(baseUrl, '/api/admin/system-health', {}, superToken),
+      httpJson(baseUrl, '/api/admin/agents', {}, superToken),
+    ]);
+    assert.equal(healthRes.status, 200);
+    assert.equal(agentsRes.status, 200);
+    const healthJson = JSON.stringify(healthRes.body.data);
+    assert.ok(!healthJson.includes('postgresql://') && !healthJson.includes(migrationUrl));
+    const agentsJson = JSON.stringify(agentsRes.body.data);
+    assert.ok(!agentsJson.includes('api_key_hash') && !agentsJson.includes('apiKeyHash'));
+
+    // 9) Prove ownerPool ALSO blocked by Append-Only trigger on UPDATE/DELETE
+    await assert.rejects(() => ownerPool.query("UPDATE public.super_admin_audit_logs SET reason = 'owner_tamper'"), (err: unknown) => (err as { code?: string })?.code === '42501');
+    await assert.rejects(() => ownerPool.query('DELETE FROM public.super_admin_audit_logs'), (err: unknown) => (err as { code?: string })?.code === '42501');
+
+    console.log('[superadmin:verify] PASS: 403 RBAC, append-only 42501, CLI seeder, 409 self-lockout/seats, cross-tenant PNG/PDF preview, secret-free health/agents & audit verified.');
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((r) => server.close(() => r()));
+    if (createdVoucherIds.length > 0) await ownerPool.query('DELETE FROM public.vouchers WHERE id = ANY($1::uuid[])', [createdVoucherIds]);
+    if (createdTenantIds.length > 0) await ownerPool.query('DELETE FROM public.tenants WHERE id = ANY($1::uuid[])', [createdTenantIds]);
+    if (createdTempSuperUid) await ownerPool.query('DELETE FROM public.users WHERE uid = $1', [createdTempSuperUid]);
+    const leftovers = await ownerPool.query("SELECT COUNT(*) AS cnt FROM public.tenants WHERE name LIKE 'شركة الاختبار %'");
+    assert.equal(Number(leftovers.rows[0].cnt), 0);
+    console.log(`LEFTOVER_TENANTS=${Number(leftovers.rows[0].cnt)}`);
+    await ownerPool.end();
+    await closePool();
+    closeSseHub();
+  }
+}
+
+export async function verifySuperAdminCLI(): Promise<void> {
+  try {
+    await verifySuperAdmin();
+    process.exit(0);
+  } catch (err) {
+    console.error('[superadmin:verify] FAILED:', err);
+    process.exit(1);
+  }
+}
