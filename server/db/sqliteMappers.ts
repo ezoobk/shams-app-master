@@ -6,6 +6,7 @@ import {
   toNumericValue,
   type ApiRecord,
 } from './repos/collectionMappings';
+import { ensureRequiredColumnsForUpsert } from './repos/requiredFallbacks';
 import { TABLE_DEFINITIONS } from './repos/tableDefinitions';
 
 const BCRYPT_REGEX = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
@@ -71,8 +72,8 @@ export async function normalizeSqliteRowForPg(
         ? rawPassword
         : await bcrypt.hash(rawPassword || 'shams123', 12);
 
-    const { password: _pw, ...safeExtra } = merged;
-    return {
+    const { password: _pw, passwordHash: _ph, password_hash: _ph2, ...safeExtra } = merged;
+    return ensureRequiredColumnsForUpsert('users', {
       id,
       username,
       displayName,
@@ -85,20 +86,20 @@ export async function normalizeSqliteRowForPg(
           : {},
       data: safeExtra,
       isActive: merged.isActive === undefined ? true : parseBoolFlag(merged.isActive, true),
-    };
+    });
   }
 
   if (table === 'audit_logs') {
     const parsedData = (parseJsonSafe(rawRow.data, {}) as ApiRecord) || {};
-    return {
+    return ensureRequiredColumnsForUpsert('audit_logs', {
       id: String(rawRow.id ?? ''),
-      timestamp: cleanTimestamptzInput(rawRow.timestamp ?? parsedData.timestamp) ?? new Date().toISOString(),
+      timestamp: cleanTimestamptzInput(rawRow.timestamp ?? parsedData.timestamp),
       actionType: parsedData.actionType ?? null,
       entityType: parsedData.entityType ?? null,
       entityId: parsedData.entityId ?? null,
       userId: parsedData.userId ?? null,
       data: parsedData,
-    };
+    });
   }
 
   if (table === 'shipping_orders') {
@@ -112,7 +113,7 @@ export async function normalizeSqliteRowForPg(
         ? (obj.driver as ApiRecord)
         : null;
 
-    return {
+    return ensureRequiredColumnsForUpsert('shipping_orders', {
       id: String(rawRow.id ?? obj?.id ?? ''),
       date: cleanDateInput(rawRow.date ?? obj?.date),
       destination: rawRow.destination ?? obj?.destination ?? null,
@@ -120,8 +121,8 @@ export async function normalizeSqliteRowForPg(
       driverId: obj?.driverId ?? driverObj?.id ?? null,
       driverName: obj?.driverName ?? driverObj?.name ?? null,
       truckNumber: obj?.truckNumber ?? driverObj?.truckNumber ?? null,
-      data: parsed,
-    };
+      data: parsed ?? {},
+    });
   }
 
   const def = TABLE_DEFINITIONS[table];
@@ -144,7 +145,9 @@ export async function normalizeSqliteRowForPg(
       normalized[col.apiKey] =
         typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? parsed : {};
     } else if (col.kind === 'jsonb') {
-      normalized[col.apiKey] = parseJsonSafe(rawVal, col.defaultVal ?? null);
+      const fallback = col.defaultVal ?? null;
+      const parsed = parseStoreValue(rawVal);
+      normalized[col.apiKey] = parsed === null ? fallback : parsed;
     } else if (col.kind === 'boolean') {
       normalized[col.apiKey] = parseBoolFlag(rawVal, Boolean(col.defaultVal));
     } else if (col.kind === 'numeric' || col.kind === 'int') {
@@ -174,12 +177,11 @@ export async function normalizeSqliteRowForPg(
       normalized.attendanceMode ||
       (zkLinked ? 'biometric' : normalized.salaryType === 'daily' ? 'manual' : 'auto_present');
   } else if (table === 'hr_attendance_logs') {
-    const checkIso = cleanTimestamptzInput(rawRow.checkTime) ?? new Date().toISOString();
-    normalized.checkTime = checkIso;
-    normalized.logDate = cleanDateInput(rawRow.checkTime) ?? checkIso.slice(0, 10);
+    normalized.checkTime = cleanTimestamptzInput(rawRow.checkTime) ?? cleanTimestamptzInput(rawRow.logDate);
+    normalized.logDate = cleanDateInput(rawRow.logDate ?? rawRow.checkTime);
   }
 
-  return normalized;
+  return ensureRequiredColumnsForUpsert(table, normalized);
 }
 
 export function serializeSqliteNormalizedRow(

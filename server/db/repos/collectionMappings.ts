@@ -203,6 +203,15 @@ export function cleanDateInput(val: unknown): string | null {
   if (!s) return null;
   const isoMatch = s.match(/^(\d{4}-\d{2}-\d{2})/);
   if (isoMatch) return isoMatch[1];
+  const dmyMatch = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if (dmyMatch) {
+    const day = Number.parseInt(dmyMatch[1], 10);
+    const month = Number.parseInt(dmyMatch[2], 10);
+    const year = Number.parseInt(dmyMatch[3], 10);
+    if (year >= 1900 && year <= 2100 && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+  }
   const d = new Date(s);
   return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
 }
@@ -221,7 +230,7 @@ export function cleanTimestamptzInput(val: unknown): string | null {
 }
 
 export function serializePgInput(val: unknown, col: ColumnDef): unknown {
-  const effective = val === undefined ? col.defaultVal : val;
+  const effective = val === undefined || val === null ? col.defaultVal : val;
   if (effective === null || effective === undefined) {
     if (col.kind === 'json_array') return '[]';
     if (col.kind === 'json_object') return '{}';
@@ -241,18 +250,23 @@ export function serializePgInput(val: unknown, col: ColumnDef): unknown {
     case 'boolean':
       return Boolean(effective);
     case 'date':
-      return cleanDateInput(effective);
+      return cleanDateInput(effective) ?? cleanDateInput(col.defaultVal);
     case 'timestamptz':
-      return cleanTimestamptzInput(effective);
+      return cleanTimestamptzInput(effective) ?? cleanTimestamptzInput(col.defaultVal);
     case 'json_array':
       return JSON.stringify(Array.isArray(effective) ? effective : []);
     case 'json_object':
-      return JSON.stringify(typeof effective === 'object' && effective !== null ? effective : {});
+      return JSON.stringify(typeof effective === 'object' && effective !== null && !Array.isArray(effective) ? effective : {});
     case 'jsonb':
       return JSON.stringify(effective);
     case 'text':
-    default:
-      return String(effective);
+    default: {
+      const str = String(effective);
+      if (str.trim() === '' && typeof col.defaultVal === 'string' && col.defaultVal.trim() !== '') {
+        return col.defaultVal;
+      }
+      return str;
+    }
   }
 }
 

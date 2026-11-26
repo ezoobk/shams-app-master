@@ -9,6 +9,7 @@ import {
   type ApiRecord,
   type CollectionFilterOptions,
 } from './collectionMappings';
+import { ensureRequiredColumnsForUpsert } from './requiredFallbacks';
 import type { TableDef } from './tableDefinitions';
 
 const MAX_PAGE_LIMIT = 200;
@@ -218,7 +219,7 @@ async function prepareItemForUpsert(def: TableDef, item: ApiRecord): Promise<Api
     prepared.data = safeExtra;
   }
 
-  return prepared;
+  return ensureRequiredColumnsForUpsert(def.table, prepared);
 }
 
 export async function upsertCollection(table: string, items: ApiRecord[]): Promise<void> {
