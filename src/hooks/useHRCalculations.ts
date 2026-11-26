@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { isAuthenticated } from '../api/client';
+import { useSubscription } from '../context/SubscriptionContext';
 import {
   apiAnalyzeDayAttendance,
   apiAnalyzeMonthAttendance,
@@ -29,6 +30,8 @@ const HR_COLLECTION_KEYS = new Set([
 ]);
 
 export function useHRCalculations() {
+  const { isLoading: subLoading, hasFeature } = useSubscription();
+  const hrAllowed = !subLoading && hasFeature('hr');
   const [hrRevision, setHrRevision] = useState(0);
 
   const dayBatchCacheRef = useRef<Map<string, HRDayAttendanceAnalysis[]>>(new Map());
@@ -51,6 +54,10 @@ export function useHRCalculations() {
     clearAllCaches();
     setHrRevision(prev => prev + 1);
   }, [clearAllCaches]);
+
+  useEffect(() => {
+    invalidateHRCache();
+  }, [hrAllowed, invalidateHRCache]);
 
   useEffect(() => {
     const handleTableEvent = (e: Event) => {
@@ -77,7 +84,7 @@ export function useHRCalculations() {
 
   const fetchDayAttendanceBatch = useCallback(
     async (dateStr: string, signal?: AbortSignal): Promise<HRDayAttendanceAnalysis[]> => {
-      if (!dateStr || !isAuthenticated()) return [];
+      if (!dateStr || !isAuthenticated() || !hrAllowed) return [];
       const cached = dayBatchCacheRef.current.get(dateStr);
       if (cached) return cached;
 
@@ -91,7 +98,7 @@ export function useHRCalculations() {
       }
       return [];
     },
-    []
+    [hrAllowed]
   );
 
   const fetchDayAttendanceForEmployee = useCallback(
@@ -100,7 +107,7 @@ export function useHRCalculations() {
       employeeId: string,
       signal?: AbortSignal
     ): Promise<HRDayAttendanceAnalysis | null> => {
-      if (!dateStr || !employeeId || !isAuthenticated()) return null;
+      if (!dateStr || !employeeId || !isAuthenticated() || !hrAllowed) return null;
       const key = `${dateStr}|${employeeId}`;
       const cachedSingle = daySingleCacheRef.current.get(key);
       if (cachedSingle) return cachedSingle;
@@ -121,7 +128,7 @@ export function useHRCalculations() {
       }
       return null;
     },
-    []
+    [hrAllowed]
   );
 
   const fetchMonthAttendanceBatch = useCallback(
@@ -131,7 +138,7 @@ export function useHRCalculations() {
       periodEnd?: string,
       signal?: AbortSignal
     ): Promise<Record<string, HRMonthAttendanceAnalysis>> => {
-      if (!yearMonth || !isAuthenticated()) return {};
+      if (!yearMonth || !isAuthenticated() || !hrAllowed) return {};
       const key = `${yearMonth}|${periodStart || ''}|${periodEnd || ''}`;
       const cached = monthBatchCacheRef.current.get(key);
       if (cached) return cached;
@@ -150,7 +157,7 @@ export function useHRCalculations() {
       }
       return {};
     },
-    []
+    [hrAllowed]
   );
 
   const fetchMonthAttendanceForEmployee = useCallback(
@@ -161,7 +168,7 @@ export function useHRCalculations() {
       periodEnd?: string,
       signal?: AbortSignal
     ): Promise<HRMonthAttendanceAnalysis | null> => {
-      if (!yearMonth || !employeeId || !isAuthenticated()) return null;
+      if (!yearMonth || !employeeId || !isAuthenticated() || !hrAllowed) return null;
       const periodKey = `${yearMonth}|${periodStart || ''}|${periodEnd || ''}`;
       const empKey = `${periodKey}|${employeeId}`;
       const cached = monthSingleCacheRef.current.get(empKey);
@@ -183,7 +190,7 @@ export function useHRCalculations() {
       }
       return null;
     },
-    []
+    [hrAllowed]
   );
 
   const fetchPayrollForMonth = useCallback(
@@ -193,7 +200,7 @@ export function useHRCalculations() {
       periodEnd?: string,
       signal?: AbortSignal
     ): Promise<HRPayrollItem[]> => {
-      if (!yearMonth || !isAuthenticated()) return [];
+      if (!yearMonth || !isAuthenticated() || !hrAllowed) return [];
       const key = `${yearMonth}|${periodStart || ''}|${periodEnd || ''}`;
       const cached = payrollCacheRef.current.get(key);
       if (cached) return cached;
@@ -205,12 +212,12 @@ export function useHRCalculations() {
       }
       return [];
     },
-    []
+    [hrAllowed]
   );
 
   const fetchDayOvertimePeriods = useCallback(
     async (dateStr: string, signal?: AbortSignal): Promise<HRDetectedOvertimePeriod[]> => {
-      if (!dateStr || !isAuthenticated()) return [];
+      if (!dateStr || !isAuthenticated() || !hrAllowed) return [];
       const cached = overtimeCacheRef.current.get(dateStr);
       if (cached) return cached;
 
@@ -221,7 +228,7 @@ export function useHRCalculations() {
       }
       return [];
     },
-    []
+    [hrAllowed]
   );
 
   const fetchSettlementCalculation = useCallback(
@@ -229,7 +236,7 @@ export function useHRCalculations() {
       params: CalculateSettlementRequest,
       signal?: AbortSignal
     ): Promise<ServerSettlementResult | null> => {
-      if (!params.employeeId || !params.month || !params.terminationDate || !isAuthenticated()) {
+      if (!params.employeeId || !params.month || !params.terminationDate || !isAuthenticated() || !hrAllowed) {
         return null;
       }
       const res = await apiCalculateSettlement(params, signal);
@@ -238,7 +245,7 @@ export function useHRCalculations() {
       }
       return null;
     },
-    []
+    [hrAllowed]
   );
 
   return {

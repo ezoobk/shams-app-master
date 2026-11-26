@@ -163,6 +163,24 @@ export function buildSlugCheckRateLimiter() {
 }
 
 /**
+ * Strict voucher redemption limiter (5 attempts per 15 minutes per IP) protecting against brute-force.
+ */
+export function buildVoucherRedeemRateLimiter() {
+  const parsedMax = Number.parseInt(process.env.VOUCHER_RATE_LIMIT_MAX || '5', 10);
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: Number.isFinite(parsedMax) && parsedMax > 0 ? parsedMax : 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      success: false,
+      code: 'VOUCHER_RATE_LIMITED',
+      error: 'تم تجاوز الحد المسموح لمحاولات تفعيل القسائم (5 محاولات كل 15 دقيقة). يرجى المحاولة لاحقاً.',
+    },
+  });
+}
+
+/**
  * HTTP response compression skipping SSE event-stream endpoints so chunks flush immediately.
  */
 export function buildCompressionMiddleware() {

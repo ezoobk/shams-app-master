@@ -15,6 +15,7 @@ import {
   LogOut,
   X,
   Lock,
+  CreditCard,
 } from 'lucide-react';
 import { useSubscription } from '../../context/SubscriptionContext';
 
@@ -41,8 +42,8 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   getNewCount,
   onRefreshHr,
 }) => {
-  const { hasFeature } = useSubscription();
-  const hrLocked = !hasFeature('hr');
+  const { hasFeature, isLoading: subLoading } = useSubscription();
+  const hrLocked = !subLoading && !hasFeature('hr');
 
   const operationalItems = [
     { id: 'dashboard', icon: LayoutDashboard, label: 'لوحة التحكم', permitted: hasPermission('dashboard', 'view') },
@@ -79,6 +80,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   const adminItems = [
     { id: 'auditLog', icon: ShieldCheck, label: 'سجل حركات النظام', permitted: hasPermission('auditLog', 'view') },
     { id: 'users', icon: UserCog, label: 'إدارة المستخدمين', permitted: hasPermission('users', 'view') },
+    { id: 'billing', icon: CreditCard, label: 'الاشتراك والفوترة', permitted: currentUser.role === 'admin' },
     { id: 'settings', icon: Settings, label: 'الإعدادات العامة', permitted: hasPermission('settings', 'view') },
   ].filter((item) => item.permitted);
 

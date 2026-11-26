@@ -36,6 +36,7 @@ export interface StoragePresignResult {
 
 export interface UploadStorageOptions {
   imagesOnly?: boolean;
+  endpointUrl?: string;
 }
 
 export interface BatchUploadedAttachment {
@@ -135,8 +136,11 @@ export async function uploadStorageFile(
   headers.set('X-File-Name', encodeURIComponent(file.name));
 
   try {
+    const targetUrl = options.endpointUrl
+      ? `${API_BASE_URL}${options.endpointUrl}`
+      : `${API_BASE_URL}/api/storage/upload?category=${encodeURIComponent(category)}`;
     const res = await fetch(
-      `${API_BASE_URL}/api/storage/upload?category=${encodeURIComponent(category)}`,
+      targetUrl,
       {
         method: 'POST',
         headers,

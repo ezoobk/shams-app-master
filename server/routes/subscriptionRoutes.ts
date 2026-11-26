@@ -1,15 +1,58 @@
-import { Router, type Request, type Response } from 'express';
+import express, { Router, type NextFunction, type Request, type Response } from 'express';
+import { z } from 'zod';
 import { withTenantTxRoute, wrapAsyncHandler } from '../middleware/routeHelpers';
+import { buildVoucherRedeemRateLimiter } from '../middleware/security';
+import { tenantContextMiddleware } from '../middleware/tenantTransaction';
 import {
-  fetchTenantSubscriptionStatusInTx,
-  getPublicPlans,
-} from '../services/subscriptionService';
+  getBillingBankAccounts,
+  listTenantReceiptsInTx,
+  redeemVoucherInTx,
+  submitBankTransferReceiptInTx,
+} from '../services/billingService';
+import { getPaymentProvider, listPaymentProvidersCatalog } from '../services/payments/paymentProvider';
+import { uploadBase64DataUrl, uploadTenantFileBuffer } from '../services/storage/storageService';
+import { TenantStorageError } from '../services/storage/storageTypes';
+import { fetchTenantSubscriptionStatusInTx, getPublicPlans } from '../services/subscriptionService';
+
+const submitReceiptSchema = z.object({
+  planCode: z.enum(['starter', 'pro', 'enterprise']),
+  billingCycle: z.enum(['monthly', 'quarterly', 'yearly']).default('monthly'),
+  bankName: z.string().trim().min(2, 'اسم المصرف مطلوب').max(120),
+  bankReference: z.string().trim().min(2, 'رقم المرجع المصرفي مطلوب').max(120),
+  amount: z.coerce.number().positive('المبلغ يجب أن يكون أكبر من صفر'),
+  receiptStorageKey: z.string().trim().min(10, 'مفتاح صورة إشعار الدفع مطلوب'),
+  notes: z.string().trim().max(500).optional(),
+});
+
+const redeemVoucherSchema = z.object({
+  code: z.string().trim().min(6, 'يرجى إدخال كود القسيمة كاملاً').max(64),
+});
+
+const initiateProviderSchema = z.object({
+  planCode: z.enum(['starter', 'pro', 'enterprise']).default('pro'),
+  billingCycle: z.enum(['monthly', 'quarterly', 'yearly']).default('monthly'),
+});
+
+function requireTenantAdminRole(req: Request, res: Response, next: NextFunction): void {
+  const role = req.user?.role;
+  if (role !== 'admin' && role !== 'super_admin') {
+    res.status(403).json({
+      success: false,
+      code: 'ADMIN_ROLE_REQUIRED',
+      error: 'غير مصرح: عمليات الدفع وتفعيل القسائم مخصصة لمدير الشركة فقط (403 Forbidden).',
+    });
+    return;
+  }
+  next();
+}
 
 /**
- * Public plan catalog and tenant-scoped subscription entitlement status endpoints.
+ * Public plan catalog, tenant subscription status, bank transfer receipts (read-only exempt),
+ * and rate-limited voucher redemption endpoints.
  */
 export function createSubscriptionRouter(): Router {
   const router = Router();
+  const voucherLimiter = buildVoucherRedeemRateLimiter();
 
   router.get(
     '/plans',
@@ -33,6 +76,150 @@ export function createSubscriptionRouter(): Router {
         return;
       }
       res.json({ success: true, data: status });
+    })
+  );
+
+  router.get(
+    '/subscription/bank-accounts',
+    ...withTenantTxRoute(async (_req: Request, res: Response) => {
+      res.json({ success: true, data: getBillingBankAccounts() });
+    })
+  );
+
+  router.get(
+    '/subscription/payment-methods',
+    ...withTenantTxRoute(async (_req: Request, res: Response) => {
+      res.json({
+        success: true,
+        data: {
+          providers: listPaymentProvidersCatalog(),
+          bankAccounts: getBillingBankAccounts(),
+        },
+      });
+    })
+  );
+
+  router.get(
+    '/subscription/receipts',
+    ...withTenantTxRoute(async (_req: Request, res: Response) => {
+      const receipts = await listTenantReceiptsInTx();
+      res.json({ success: true, data: receipts });
+    })
+  );
+
+  // Dedicated read-only exempt upload endpoint enforcing server-side `receipts` category, Magic Bytes & 10MB
+  router.post(
+    '/subscription/receipts/upload',
+    tenantContextMiddleware,
+    requireTenantAdminRole,
+    express.raw({
+      type: (req) => !(req.headers['content-type'] || '').toLowerCase().includes('application/json'),
+      limit: '11mb',
+    }),
+    wrapAsyncHandler(async (req: Request, res: Response) => {
+      const tenantId = req.tenantContext?.tenantId;
+      if (!tenantId) {
+        throw new TenantStorageError('سياق الشركة مطلوب لرفع إشعار السداد (403 Forbidden).', 403);
+      }
+
+      if (Buffer.isBuffer(req.body)) {
+        const uploaded = await uploadTenantFileBuffer(
+          tenantId,
+          'receipts',
+          req.body,
+          req.headers['content-type']
+        );
+        res.json({ success: true, data: uploaded });
+        return;
+      }
+
+      const jsonBody = (req.body ?? {}) as Record<string, unknown>;
+      const dataUrl = typeof jsonBody.dataUrl === 'string' ? jsonBody.dataUrl : '';
+      if (!dataUrl) {
+        throw new TenantStorageError('محتوى صورة إشعار الدفع مطلوب للرفع.', 400);
+      }
+
+      const uploaded = await uploadBase64DataUrl(tenantId, 'receipts', dataUrl);
+      res.json({ success: true, data: uploaded });
+    })
+  );
+
+  router.post(
+    '/subscription/receipts',
+    requireTenantAdminRole,
+    ...withTenantTxRoute(async (req: Request, res: Response) => {
+      const tenantId = req.tenantContext?.tenantId;
+      if (!tenantId) {
+        res.status(403).json({ success: false, error: 'سياق الشركة غير متوفر (403).' });
+        return;
+      }
+      const parsed = submitReceiptSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({
+          success: false,
+          code: 'INVALID_RECEIPT_INPUT',
+          error: parsed.error.issues[0]?.message || 'بيانات إشعار التحويل غير مكتملة أو غير صالحة.',
+        });
+        return;
+      }
+
+      const created = await submitBankTransferReceiptInTx({
+        tenantId,
+        ...parsed.data,
+      });
+      res.status(201).json({ success: true, data: created });
+    })
+  );
+
+  router.post(
+    '/subscription/vouchers/redeem',
+    requireTenantAdminRole,
+    voucherLimiter,
+    ...withTenantTxRoute(async (req: Request, res: Response) => {
+      const parsed = redeemVoucherSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({
+          success: false,
+          code: 'VOUCHER_INVALID',
+          error: parsed.error.issues[0]?.message || 'صيغة كود القسيمة غير صالحة.',
+        });
+        return;
+      }
+
+      const userId = req.user?.id || 'admin';
+      const result = await redeemVoucherInTx(userId, parsed.data.code);
+      res.json({ success: true, data: result });
+    })
+  );
+
+  router.post(
+    '/subscription/providers/:method/initiate',
+    requireTenantAdminRole,
+    ...withTenantTxRoute(async (req: Request, res: Response) => {
+      const methodParam = typeof req.params.method === 'string' ? req.params.method.trim() : '';
+      const provider = getPaymentProvider(methodParam);
+      if (!provider) {
+        res.status(404).json({ success: false, error: 'وسيلة الدفع المطلوبة غير معرفة.' });
+        return;
+      }
+
+      const parsed = initiateProviderSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({ success: false, error: 'معاملات تهيئة الدفع غير صالحة.' });
+        return;
+      }
+
+      const result = await provider.initiatePayment({
+        tenantId: req.tenantContext?.tenantId ?? '',
+        userId: req.user?.id ?? '',
+        planCode: parsed.data.planCode,
+        billingCycle: parsed.data.billingCycle,
+        amount: 0,
+        currency: 'د.ل',
+      });
+
+      const statusCode = result.status === 'coming_soon' ? 501 : 200;
+      res.status(statusCode).json({ success: result.status !== 'coming_soon', data: result, error: result.status === 'coming_soon' ? result.message : undefined });
     })
   );
 

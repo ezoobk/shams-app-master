@@ -1,14 +1,26 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { getCollection, bulkUpsert, bulkDelete, isAuthenticated, type ApiResult } from '../api/client';
+import { useSubscription } from '../context/SubscriptionContext';
+
+function resolveCollectionFeature(tableName: string): string | null {
+  if (tableName.startsWith('hr_')) return 'hr';
+  if (tableName === 'shipping_orders') return 'shipping';
+  return null;
+}
 
 export function useDatabaseCollection<T extends { id?: string | number }>(
   tableName: string,
   initialValue: T[]
 ): [T[], (value: T[] | ((val: T[]) => T[])) => Promise<ApiResult>, boolean] {
+  const { isLoading: subLoading, hasFeature } = useSubscription();
+  const requiredFeature = resolveCollectionFeature(tableName);
+  const featureAllowed = !requiredFeature || (!subLoading && hasFeature(requiredFeature));
 
   const [data, setData] = useState<T[]>(initialValue);
   const [isLoading, setIsLoading] = useState(true);
   const isInitialized = useRef(false);
+  const initialValueRef = useRef<T[]>(initialValue);
+  initialValueRef.current = initialValue;
   const dataRef = useRef<T[]>(initialValue);
   const lastLocalMutationRef = useRef<number>(0);
 
@@ -17,6 +29,16 @@ export function useDatabaseCollection<T extends { id?: string | number }>(
   // ── Initial Load & Real-time Listeners ─────────────────────────────────────
   useEffect(() => {
     let mounted = true;
+    if (!featureAllowed) {
+      setData(initialValueRef.current);
+      dataRef.current = initialValueRef.current;
+      setIsLoading(false);
+      isInitialized.current = true;
+      return () => {
+        mounted = false;
+      };
+    }
+
     const loadData = async (attempt = 0) => {
       if (!isAuthenticated()) {
         if (mounted) setIsLoading(false);
@@ -26,13 +48,13 @@ export function useDatabaseCollection<T extends { id?: string | number }>(
       try {
         const res = await getCollection<T>(tableName);
         if (mounted && res.success && res.data) {
-          if (res.data.length === 0 && initialValue && initialValue.length > 0) {
+          if (res.data.length === 0 && initialValueRef.current && initialValueRef.current.length > 0) {
             // Persist defaults to database immediately so they are never lost on subsequent adds
-            bulkUpsert(tableName, initialValue).catch((err) => {
+            bulkUpsert(tableName, initialValueRef.current).catch((err) => {
               console.error(`[useDatabaseCollection] Failed to seed initialValue for "${tableName}":`, err);
             });
-            setData(initialValue);
-            dataRef.current = initialValue;
+            setData(initialValueRef.current);
+            dataRef.current = initialValueRef.current;
           } else {
             setData(res.data);
             dataRef.current = res.data;
@@ -43,8 +65,8 @@ export function useDatabaseCollection<T extends { id?: string | number }>(
           const isPlanGatedOrForbidden =
             res.status === 403 && (res.code === 'FEATURE_NOT_IN_PLAN' || tableName === 'users');
           if (isPlanGatedOrForbidden) {
-            setData(initialValue);
-            dataRef.current = initialValue;
+            setData(initialValueRef.current);
+            dataRef.current = initialValueRef.current;
             setIsLoading(false);
             isInitialized.current = true;
             return;
@@ -93,8 +115,8 @@ export function useDatabaseCollection<T extends { id?: string | number }>(
         loadData();
       } else {
         if (mounted) {
-          setData(initialValue);
-          dataRef.current = initialValue;
+          setData(initialValueRef.current);
+          dataRef.current = initialValueRef.current;
           setIsLoading(false);
         }
       }
@@ -119,7 +141,7 @@ export function useDatabaseCollection<T extends { id?: string | number }>(
       window.removeEventListener('shams-auth-changed', handleAuthChange);
       window.removeEventListener('shams-db-change', handleDbChange);
     };
-  }, [tableName]);
+  }, [tableName, featureAllowed]);
 
   // ── Smart Diffing Update with Automatic Rollback on Failure ────────────────
   const updateData = useCallback(async (newData: T[] | ((val: T[]) => T[])): Promise<ApiResult> => {

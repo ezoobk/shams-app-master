@@ -33,6 +33,7 @@ import { ReportsView } from '../../views/Reports/ReportsView';
 import { SettingsView } from '../../views/Settings/SettingsView';
 import { UsersView } from '../../views/Auth/UsersView';
 import { AuditLogView } from '../../views/Audit/AuditLogView';
+import { SubscriptionBillingView } from '../../views/Billing/SubscriptionBillingView';
 
 import { useCustomers } from '../../context/CustomersContext';
 import { useDrivers } from '../../context/DriversContext';
@@ -100,7 +101,7 @@ export const AppRouter: React.FC<AppRouterProps> = ({
   const { purchaseInvoices } = usePurchases();
   const { masterMaterials, worksOf } = useMaterials();
   const { estimates, estimateCategories } = useEstimates();
-  const { hasFeature, subscription } = useSubscription();
+  const { hasFeature, isLoading: subLoading, subscription } = useSubscription();
 
   if (!isPermitted) {
     return (
@@ -284,7 +285,7 @@ export const AppRouter: React.FC<AppRouterProps> = ({
 
         {/* 8. Human Resources (HR) */}
         {activeTab === 'hr' &&
-          (hasFeature('hr') ? (
+          (subLoading || hasFeature('hr') ? (
             <HRView refreshKey={hrRefreshKey} />
           ) : (
             <div className="flex flex-col items-center justify-center h-[60vh] text-center animate-in fade-in zoom-in-95 duration-300">
@@ -294,19 +295,27 @@ export const AppRouter: React.FC<AppRouterProps> = ({
               <h2 className="text-2xl font-black text-slate-800 mb-3">
                 وحدة الموارد البشرية والرواتب تتطلب الترقية
               </h2>
-              <p className="text-slate-600 text-base max-w-md">
+              <p className="text-slate-600 text-base max-w-md mb-5">
                 هذه الميزة متاحة بدءاً من الباقة الاحترافية (Pro). باقتك الحالية هي{' '}
                 <span className="font-bold">{subscription?.planNameAr ?? 'الأساسية'}</span>.
               </p>
+              <button
+                type="button"
+                onClick={() => setActiveTab('billing')}
+                className="rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold px-5 py-2.5 text-sm transition-colors shadow-sm"
+              >
+                الترقية الآن في صفحة الاشتراك والفوترة
+              </button>
             </div>
           ))}
 
         {/* 9. Reports & Performance Analytics */}
         {activeTab === 'reports' && <ReportsView setActiveTab={setActiveTab} printStats={printStats} />}
 
-        {/* 10. Admin: Settings, Users, AuditLog */}
+        {/* 10. Admin: Settings, Users, Billing, AuditLog */}
         {activeTab === 'settings' && <SettingsView />}
         {activeTab === 'users' && <UsersView />}
+        {activeTab === 'billing' && <SubscriptionBillingView />}
         {activeTab === 'auditLog' && <AuditLogView />}
       </>
     </ErrorBoundary>

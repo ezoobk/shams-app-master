@@ -67,7 +67,7 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   const hasFeature = useCallback(
     (featureKey: string): boolean => {
-      if (!subscription) return true;
+      if (!subscription) return false;
       return subscription.features.includes(featureKey);
     },
     [subscription]

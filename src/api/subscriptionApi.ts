@@ -1,4 +1,7 @@
 import { API_BASE_URL, getAuthToken, type ApiResult } from './client';
+import { uploadStorageFile, type UploadedStorageFile } from './storageApi';
+
+export type BillingCycle = 'monthly' | 'quarterly' | 'yearly';
 
 export interface PlanCatalogItem {
   code: string;
@@ -31,13 +34,91 @@ export interface TenantSubscriptionStatus {
   readOnlyReason: 'trial_expired' | 'past_due' | 'suspended' | 'cancelled' | null;
 }
 
-async function subscriptionFetch<T>(path: string): Promise<ApiResult<T>> {
+export interface BankAccountInfo {
+  id: string;
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  iban: string;
+  branch: string;
+  currency: string;
+  notes?: string;
+}
+
+export interface PaymentProviderDescriptor {
+  id: 'bank_transfer' | 'voucher' | 'tadawul' | 'sadad' | 'edfa3ly';
+  nameAr: string;
+  nameEn: string;
+  descriptionAr: string;
+  isOnlineGateway: boolean;
+  isConfigured: boolean;
+  statusLabelAr: string;
+}
+
+export interface PaymentMethodsCatalogResponse {
+  providers: PaymentProviderDescriptor[];
+  bankAccounts: BankAccountInfo[];
+}
+
+export interface PaymentReceiptView {
+  id: string;
+  tenantId: string;
+  planCode: string;
+  billingCycle: BillingCycle;
+  paymentMethod: string;
+  bankName: string | null;
+  bankReference: string | null;
+  amount: number;
+  currency: string;
+  receiptStorageKey: string | null;
+  receiptUrl: string | null;
+  status: 'pending_review' | 'approved' | 'rejected';
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  rejectionReason: string | null;
+  periodDays: number;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface SubmitBankReceiptInput {
+  planCode: string;
+  billingCycle: BillingCycle;
+  bankName: string;
+  bankReference: string;
+  amount: number;
+  receiptStorageKey: string;
+  notes?: string;
+}
+
+export interface VoucherRedeemResult {
+  receiptId: string;
+  planCode: string;
+  billingCycle: BillingCycle;
+  status: string;
+  periodDays: number;
+  currentPeriodEnd: string;
+  maxUsers: number | null;
+}
+
+async function subscriptionRequest<T>(
+  path: string,
+  method: 'GET' | 'POST' = 'GET',
+  body?: unknown
+): Promise<ApiResult<T>> {
   const headers = new Headers();
   const token = getAuthToken();
   if (token) headers.set('Authorization', `Bearer ${token}`);
+  if (body !== undefined) {
+    headers.set('Content-Type', 'application/json');
+  }
 
   try {
-    const res = await fetch(`${API_BASE_URL}${path}`, { method: 'GET', headers });
+    const res = await fetch(`${API_BASE_URL}${path}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
     const parsed = (await res.json().catch(() => ({}))) as ApiResult<T>;
     if (!res.ok || !parsed.success) {
       return {
@@ -57,9 +138,31 @@ async function subscriptionFetch<T>(path: string): Promise<ApiResult<T>> {
 }
 
 export async function fetchPlansCatalog(): Promise<ApiResult<PlanCatalogItem[]>> {
-  return subscriptionFetch<PlanCatalogItem[]>('/api/plans');
+  return subscriptionRequest<PlanCatalogItem[]>('/api/plans');
 }
 
 export async function fetchSubscriptionStatus(): Promise<ApiResult<TenantSubscriptionStatus | null>> {
-  return subscriptionFetch<TenantSubscriptionStatus | null>('/api/subscription/status');
+  return subscriptionRequest<TenantSubscriptionStatus | null>('/api/subscription/status');
+}
+
+export async function fetchPaymentMethodsCatalog(): Promise<ApiResult<PaymentMethodsCatalogResponse>> {
+  return subscriptionRequest<PaymentMethodsCatalogResponse>('/api/subscription/payment-methods');
+}
+
+export async function fetchTenantReceipts(): Promise<ApiResult<PaymentReceiptView[]>> {
+  return subscriptionRequest<PaymentReceiptView[]>('/api/subscription/receipts');
+}
+
+export async function uploadReceiptFile(file: File): Promise<ApiResult<UploadedStorageFile>> {
+  return uploadStorageFile(file, 'receipts', { endpointUrl: '/api/subscription/receipts/upload' });
+}
+
+export async function submitBankTransferReceipt(
+  input: SubmitBankReceiptInput
+): Promise<ApiResult<PaymentReceiptView>> {
+  return subscriptionRequest<PaymentReceiptView>('/api/subscription/receipts', 'POST', input);
+}
+
+export async function redeemVoucherCode(code: string): Promise<ApiResult<VoucherRedeemResult>> {
+  return subscriptionRequest<VoucherRedeemResult>('/api/subscription/vouchers/redeem', 'POST', { code });
 }

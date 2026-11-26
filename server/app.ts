@@ -25,6 +25,7 @@ import { createPgHrDataReader } from './routes/pgRouteDeps';
 import { withTenantTxRoute } from './middleware/routeHelpers';
 import { createStorageRouter } from './routes/storageRoutes';
 import { createSubscriptionRouter } from './routes/subscriptionRoutes';
+import { createAdminBillingRouter } from './routes/adminBillingRoutes';
 import { createSystemRouter } from './routes/systemRoutes';
 
 export interface CreateServerAppOptions {
@@ -57,6 +58,7 @@ export function createServerApp(options: CreateServerAppOptions = {}): Express {
   app.use('/api', createAuthRouter());
   app.use('/api', createOnboardingRouter());
   app.use('/api', createSubscriptionRouter());
+  app.use('/api', createAdminBillingRouter());
 
   // Isolated tenant SSE hub (deliberately holds zero DB connections)
   app.use('/api/events', createEventsRouter());

@@ -20,6 +20,7 @@ import type {
   HRSyncStats,
 } from '../types';
 import { zkSyncAttendance, zkGetStats, isAuthenticated, type ApiResult } from '../api/client';
+import { useSubscription } from './SubscriptionContext';
 import type { CalculateSettlementRequest, ServerSettlementResult } from '../api/servicesApi';
 import {
   DEFAULT_HR_SETTINGS,
@@ -115,6 +116,9 @@ export const HRProvider: React.FC<{ children: React.ReactNode }> = ({ children }
   const [overtimeRecords, setOvertimeRecords] = useDatabaseCollection<HROvertimeRecord>('hr_overtime_records', []);
   const [hrSettings, setHrSettings] = useDatabaseObject<HRSettings>('shams_hr_settings', DEFAULT_HR_SETTINGS);
 
+  const { isLoading: subLoading, hasFeature } = useSubscription();
+  const zktecoAllowed = !subLoading && hasFeature('zkteco');
+
   const [isSyncing, setIsSyncing] = useState(false);
   const isSyncingRef = useRef(false);
   const agentModeUnsupportedRef = useRef(false);
@@ -142,7 +146,10 @@ export const HRProvider: React.FC<{ children: React.ReactNode }> = ({ children }
 
   useEffect(() => {
     const loadStats = () => {
-      if (!isAuthenticated()) return;
+      if (!isAuthenticated() || !zktecoAllowed) {
+        setSyncStats(null);
+        return;
+      }
       statsPromiseRef.current = zkGetStats()
         .then(res => {
           if (res.success && res.data) {
@@ -158,7 +165,7 @@ export const HRProvider: React.FC<{ children: React.ReactNode }> = ({ children }
     loadStats();
     window.addEventListener('shams-auth-changed', loadStats);
     return () => window.removeEventListener('shams-auth-changed', loadStats);
-  }, []);
+  }, [zktecoAllowed]);
 
   const triggerSync = async (
     options: {
@@ -170,6 +177,13 @@ export const HRProvider: React.FC<{ children: React.ReactNode }> = ({ children }
       silentOnAgentRequired?: boolean;
     } = {}
   ) => {
+    if (!zktecoAllowed) {
+      return {
+        success: false,
+        code: 'FEATURE_NOT_IN_PLAN',
+        error: 'ميزة مزامنة البصمة غير متاحة في باقتك الحالية.',
+      };
+    }
     if (options.silentOnAgentRequired) {
       if (statsPromiseRef.current) {
         await statsPromiseRef.current.catch(() => undefined);

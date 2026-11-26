@@ -9,6 +9,7 @@ import { usePurchases } from '../../context/PurchasesContext';
 import { useHR } from '../../context/HRContext';
 import { useAuth } from '../../context/AuthContext';
 import { useAuditLog } from '../../context/AuditLogContext';
+import { useSubscription } from '../../context/SubscriptionContext';
 import type {
   AuditLogEntry,
   Estimate,
@@ -105,6 +106,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const { employees, shifts, transactions, fetchDayAttendanceBatch, hrRevision } = useHR();
   const { hasPermission, currentUser } = useAuth();
   const { logs } = useAuditLog();
+  const { isLoading: subLoading, hasFeature } = useSubscription();
+  const hrFeatureAllowed = !subLoading && hasFeature('hr');
 
   // Granular dashboard permissions
   const canQaEstimates = hasPermission('dashboard', 'qa_estimates');
@@ -272,7 +275,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [todayDailyAnalysis, setTodayDailyAnalysis] = useState<HRDayAttendanceAnalysis[]>([]);
 
   useEffect(() => {
-    if (!canViewHRCard && !canViewHRShortcuts) return;
+    if ((!canViewHRCard && !canViewHRShortcuts) || !hrFeatureAllowed) {
+      setTodayDailyAnalysis([]);
+      return;
+    }
     const controller = new AbortController();
     const today = new Date();
     const y = today.getFullYear();
@@ -287,7 +293,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     });
 
     return () => controller.abort();
-  }, [hrRevision, employees.length, fetchDayAttendanceBatch, canViewHRCard, canViewHRShortcuts]);
+  }, [hrRevision, employees.length, fetchDayAttendanceBatch, canViewHRCard, canViewHRShortcuts, hrFeatureAllowed]);
 
   const todayStats = useMemo(() => {
     let present = 0;

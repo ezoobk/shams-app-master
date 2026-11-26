@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Sparkles, Clock, Settings, X, Lock } from 'lucide-react';
+import { Sparkles, Clock, Settings, X, Lock, Crown } from 'lucide-react';
 import type { TenantProfile } from '../../api/onboardingApi';
 import { useSubscription } from '../../context/SubscriptionContext';
 
 export interface TrialStatusBannerProps {
   tenantProfile: TenantProfile | null;
   onOpenSettings?: () => void;
+  onOpenBilling?: () => void;
 }
 
 function computeRemainingTrialDays(trialEndsAt: string | null): number | null {
@@ -19,6 +20,7 @@ function computeRemainingTrialDays(trialEndsAt: string | null): number | null {
 export const TrialStatusBanner: React.FC<TrialStatusBannerProps> = ({
   tenantProfile,
   onOpenSettings,
+  onOpenBilling,
 }) => {
   const [dismissed, setDismissed] = useState(false);
   const { subscription, isReadOnly } = useSubscription();
@@ -42,11 +44,23 @@ export const TrialStatusBanner: React.FC<TrialStatusBannerProps> = ({
             </div>
           </div>
         </div>
-        {subscription && (
-          <span className="text-xs font-bold bg-red-100 text-red-800 border border-red-200 px-3 py-1 rounded-full">
-            {subscription.planNameAr}
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          {subscription && (
+            <span className="text-xs font-bold bg-red-100 text-red-800 border border-red-200 px-3 py-1 rounded-full">
+              {subscription.planNameAr}
+            </span>
+          )}
+          {onOpenBilling && (
+            <button
+              type="button"
+              onClick={onOpenBilling}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white px-3.5 py-1.5 text-xs font-bold transition-colors shadow-sm"
+            >
+              <Crown className="w-3.5 h-3.5" />
+              <span>تجديد / ترقية الاشتراك</span>
+            </button>
+          )}
+        </div>
       </div>
     );
   }
@@ -90,6 +104,16 @@ export const TrialStatusBanner: React.FC<TrialStatusBannerProps> = ({
       </div>
 
       <div className="flex items-center gap-2">
+        {onOpenBilling && (
+          <button
+            type="button"
+            onClick={onOpenBilling}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 text-xs font-bold transition-colors shadow-sm"
+          >
+            <Crown className="w-3.5 h-3.5" />
+            <span>ترقية الباقة</span>
+          </button>
+        )}
         {!tenantProfile.onboardingCompleted && onOpenSettings && (
           <button
             type="button"

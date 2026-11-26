@@ -144,6 +144,7 @@ export default function App() {
           <TrialStatusBanner
             tenantProfile={tenantProfile}
             onOpenSettings={() => setActiveTab('settings')}
+            onOpenBilling={currentUser.role === 'admin' ? () => setActiveTab('billing') : undefined}
           />
           <AppRouter
             activeTab={activeTab}

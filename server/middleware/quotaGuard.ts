@@ -65,6 +65,19 @@ async function getOrResolveRequestSubscription(req: Request): Promise<TenantSubs
  * subscription upgrade/billing routes, backup exports, and `super_admin`.
  */
 export function requireWritableSubscription(req: Request, res: Response, next: NextFunction): void {
+  const fullPath = (req.originalUrl || req.path).split('?')[0];
+  if (fullPath === '/api/admin' || fullPath.startsWith('/api/admin/')) {
+    if (req.user?.role !== 'super_admin') {
+      res.status(403).json({
+        success: false,
+        code: 'SUPER_ADMIN_REQUIRED',
+        error: 'غير مصرح: هذه العملية متاحة لمدير المنصة فقط (403 Forbidden).',
+      });
+      return;
+    }
+    next();
+    return;
+  }
   if (!WRITE_METHODS.has(req.method.toUpperCase())) {
     next();
     return;
