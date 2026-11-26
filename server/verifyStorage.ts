@@ -58,14 +58,14 @@ export async function verifyStorage(): Promise<void> {
   const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
   try {
-    const { tenantA, tenantB } = await seedHttpVerifyTenants(ownerPool, tenantAId, tenantBId);
+    const { tenantA, tenantB, users } = await seedHttpVerifyTenants(ownerPool, tenantAId, tenantBId);
     const loginA = await jsonReq(baseUrl, '/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ username: 'admin_a', password: 'PassA@2026', tenantSlug: tenantA.slug }),
+      body: JSON.stringify({ username: users.adminA, password: 'PassA@2026', tenantSlug: tenantA.slug }),
     });
     const loginB = await jsonReq(baseUrl, '/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ username: 'admin_b', password: 'PassB@2026', tenantSlug: tenantB.slug }),
+      body: JSON.stringify({ username: users.adminB, password: 'PassB@2026', tenantSlug: tenantB.slug }),
     });
     const tokenA = String(loginA.body.token);
     const tokenB = String(loginB.body.token);

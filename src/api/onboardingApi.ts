@@ -1,7 +1,7 @@
 import { API_BASE_URL, getAuthToken, setAuthToken, type ApiResult } from './client';
 import type { AppSettings, User } from '../types';
 
-export const SLUG_REGEX = /^[a-z0-9][a-z0-9-]{2,31}$/;
+export const SLUG_REGEX = /^[a-z0-9][a-z0-9-]{2,62}$/;
 export const RESERVED_TENANT_SLUGS = new Set<string>([
   'admin',
   'superadmin',
@@ -43,7 +43,7 @@ export interface SlugCheckResult {
 export interface RegisterTenantPayload {
   companyName: string;
   companyNameEn?: string;
-  slug: string;
+  slug?: string;
   adminDisplayName: string;
   adminJobTitle?: string;
   adminUsername: string;
@@ -84,13 +84,17 @@ export function normalizeTenantSlug(raw?: string | null): string {
   return (raw || '').trim().toLowerCase();
 }
 
+export function resolveUrlTenantSlug(): string | undefined {
+  if (typeof window === 'undefined') return undefined;
+  const params = new URLSearchParams(window.location.search);
+  const fromQuery = normalizeTenantSlug(params.get('tenant') || params.get('tenantSlug'));
+  return fromQuery || undefined;
+}
+
 export function resolveInitialTenantSlug(): string {
+  const fromUrl = resolveUrlTenantSlug();
+  if (fromUrl) return fromUrl;
   if (typeof window !== 'undefined') {
-    const params = new URLSearchParams(window.location.search);
-    const fromQuery = normalizeTenantSlug(params.get('tenant') || params.get('tenantSlug'));
-    if (fromQuery) {
-      return fromQuery;
-    }
     try {
       const saved = normalizeTenantSlug(localStorage.getItem(TENANT_SLUG_STORAGE_KEY));
       if (saved) return saved;
@@ -177,11 +181,12 @@ export async function checkTenantSlugAvailability(slug: string): Promise<ApiResu
 export async function apiRegisterTenant(
   payload: RegisterTenantPayload
 ): Promise<ApiResult<RegisterTenantResponse>> {
+  const cleanSlug = normalizeTenantSlug(payload.slug);
   const res = await onboardingFetch<RegisterTenantResponse>('/api/auth/register', {
     method: 'POST',
     body: JSON.stringify({
       ...payload,
-      slug: normalizeTenantSlug(payload.slug),
+      ...(cleanSlug ? { slug: cleanSlug } : {}),
     }),
   });
 

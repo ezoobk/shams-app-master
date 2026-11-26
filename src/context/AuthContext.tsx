@@ -357,11 +357,19 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const login = async (username: string, password: string, explicitSlug?: string): Promise<{ success: boolean; error?: string }> => {
     try {
-      const activeSlug = (explicitSlug ?? tenantSlug).trim().toLowerCase() || 'shams';
-      const res = await apiLogin(username.trim(), password, activeSlug);
+      const cleanSlug = explicitSlug?.trim().toLowerCase() || undefined;
+      const res = await apiLogin(username.trim(), password, cleanSlug);
       const user = res.data?.user || res.user;
       if (res.success && user) {
-        const finalUser = applyAuthenticatedSession(user, activeSlug);
+        const userWithSlug = user as User & { tenantSlug?: string };
+        const resolvedSlug =
+          cleanSlug ||
+          (typeof res.data === 'object' && res.data && 'tenantSlug' in res.data
+            ? String((res.data as { tenantSlug?: string }).tenantSlug || '')
+            : '') ||
+          userWithSlug.tenantSlug ||
+          undefined;
+        const finalUser = applyAuthenticatedSession(user, resolvedSlug);
         window.dispatchEvent(new CustomEvent('shams-audit-log', {
           detail: {
             actionType: 'login',

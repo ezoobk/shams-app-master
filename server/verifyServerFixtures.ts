@@ -4,6 +4,7 @@ import type { Pool } from 'pg';
 export interface SeededVerifyTenants {
   tenantA: { id: string; slug: string };
   tenantB: { id: string; slug: string };
+  users: { adminA: string; staffA: string; adminB: string };
 }
 
 /**
@@ -14,8 +15,12 @@ export async function seedHttpVerifyTenants(
   tenantAId: string,
   tenantBId: string
 ): Promise<SeededVerifyTenants> {
-  const slugA = `http-verify-a-${tenantAId.slice(0, 8)}`;
-  const slugB = `http-verify-b-${tenantBId.slice(0, 8)}`;
+  const runTag = tenantAId.replace(/-/g, '').slice(0, 8);
+  const slugA = `http-verify-a-${runTag}`;
+  const slugB = `http-verify-b-${tenantBId.replace(/-/g, '').slice(0, 8)}`;
+  const adminA = `admin_a_${runTag}`;
+  const staffA = `staff_a_${runTag}`;
+  const adminB = `admin_b_${runTag}`;
   const adminPwHash = await bcrypt.hash('PassA@2026', 12);
   const staffPwHash = await bcrypt.hash('StaffA@2026', 12);
   const adminBPwHash = await bcrypt.hash('PassB@2026', 12);
@@ -28,10 +33,10 @@ export async function seedHttpVerifyTenants(
   await ownerPool.query(
     `INSERT INTO public.users (tenant_id, id, username, display_name, password_hash, role, permissions, data, is_active)
      VALUES
-       ($1, 'u-adm-a', 'admin_a', 'مدير أ', $2, 'admin', '{}'::jsonb, '{"id":"u-adm-a","username":"admin_a","displayName":"مدير أ","role":"admin"}'::jsonb, TRUE),
-       ($1, 'u-stf-a', 'staff_a', 'موظف أ', $3, 'user', '{}'::jsonb, '{"id":"u-stf-a","username":"staff_a","displayName":"موظف أ","role":"user"}'::jsonb, TRUE),
-       ($4, 'u-adm-b', 'admin_b', 'مدير ب', $5, 'admin', '{}'::jsonb, '{"id":"u-adm-b","username":"admin_b","displayName":"مدير ب","role":"admin"}'::jsonb, TRUE)`,
-    [tenantAId, adminPwHash, staffPwHash, tenantBId, adminBPwHash]
+       ($1, 'u-adm-a', $6, 'مدير أ', $2, 'admin', '{}'::jsonb, jsonb_build_object('id','u-adm-a','username',$6::text,'displayName','مدير أ','role','admin'), TRUE),
+       ($1, 'u-stf-a', $7, 'موظف أ', $3, 'user', '{}'::jsonb, jsonb_build_object('id','u-stf-a','username',$7::text,'displayName','موظف أ','role','user'), TRUE),
+       ($4, 'u-adm-b', $8, 'مدير ب', $5, 'admin', '{}'::jsonb, jsonb_build_object('id','u-adm-b','username',$8::text,'displayName','مدير ب','role','admin'), TRUE)`,
+    [tenantAId, adminPwHash, staffPwHash, tenantBId, adminBPwHash, adminA, staffA, adminB]
   );
 
   await ownerPool.query(
@@ -101,5 +106,6 @@ export async function seedHttpVerifyTenants(
   return {
     tenantA: { id: tenantAId, slug: slugA },
     tenantB: { id: tenantBId, slug: slugB },
+    users: { adminA, staffA, adminB },
   };
 }

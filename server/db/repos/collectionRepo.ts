@@ -23,6 +23,14 @@ import {
 const MAX_PAGE_LIMIT = 200;
 const BCRYPT_REGEX = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
 
+export class DuplicateConflictError extends Error {
+  readonly statusCode = 409;
+  constructor(message: string) {
+    super(message);
+    this.name = 'DuplicateConflictError';
+  }
+}
+
 export interface PaginationParams extends CollectionFilterOptions {
   page: number;
   limit: number;
@@ -156,6 +164,9 @@ async function prepareItemForUpsert(def: TableDef, item: ApiRecord, tenantId: st
     const checkRaw = String(prepared.checkTime ?? '');
     prepared.logDate = prepared.logDate || cleanDateInput(checkRaw) || new Date().toISOString().slice(0, 10);
   } else if (def.table === 'users') {
+    if (typeof prepared.username === 'string') {
+      prepared.username = prepared.username.trim();
+    }
     const rawPw = typeof prepared.password === 'string' ? prepared.password : '';
     if (rawPw.trim() !== '' && BCRYPT_REGEX.test(rawPw)) {
       prepared.passwordHash = rawPw;
@@ -208,13 +219,39 @@ export async function upsertCollection(table: string, items: ApiRecord[]): Promi
     DO UPDATE SET ${updateSql}
   `;
 
+  if (def.table === 'users') {
+    const seenUsernames = new Map<string, string>();
+    for (const rawItem of items) {
+      const itemId = String(rawItem?.id ?? '').trim();
+      const trimmedUsername = typeof rawItem?.username === 'string' ? rawItem.username.trim() : '';
+      const norm = trimmedUsername.toLowerCase();
+      if (!norm) continue;
+      const existingId = seenUsernames.get(norm);
+      if (existingId !== undefined && existingId !== itemId) {
+        throw new DuplicateConflictError('اسم المستخدم مستخدم بالفعل، يرجى اختيار اسم آخر');
+      }
+      seenUsernames.set(norm, itemId);
+    }
+  }
+
   for (const rawItem of items) {
     const prepared = await prepareItemForUpsert(def, rawItem, ctx.tenantId);
     const values: unknown[] = [
       ctx.tenantId,
       ...def.columns.map((col) => serializePgInput(prepared[col.apiKey], col)),
     ];
-    await txQuery(sql, values);
+    try {
+      await txQuery(sql, values);
+    } catch (err: unknown) {
+      const pgErr = err as { code?: string; constraint?: string };
+      if (
+        pgErr.code === '23505' &&
+        (def.table === 'users' || (pgErr.constraint || '').toLowerCase().includes('username'))
+      ) {
+        throw new DuplicateConflictError('اسم المستخدم مستخدم بالفعل، يرجى اختيار اسم آخر');
+      }
+      throw err;
+    }
   }
 }
 

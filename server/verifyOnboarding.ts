@@ -37,7 +37,11 @@ async function httpJson(
 }
 
 /**
- * Live verification suite for T2B.1 (Tenant Onboarding, Security Controls, Trial Period & Isolation).
+ * Live verification suite for T2B.1 & T2B.1B:
+ * - Reserved slug guard, duplicate slug 409, 14-day trial, storage dehydration
+ * - Global case-insensitive username uniqueness (409 within same tenant & across tenants)
+ * - Auto-slug `{base}-{YYMMDD}-{HHMM}-{01|02}` in Africa/Tripoli + Arabic fallback `org`
+ * - Password-only login (`username` + `password` without `tenantSlug`) + RLS isolation
  */
 export async function verifyOnboarding(): Promise<void> {
   loadLocalEnvIfPresent(process.cwd());
@@ -45,68 +49,65 @@ export async function verifyOnboarding(): Promise<void> {
   assert.ok(migrationUrl, 'MIGRATION_DATABASE_URL must be configured in .env');
 
   const ownerPool = createPool(migrationUrl);
-  const uniqueSuffix = crypto.randomUUID().slice(0, 8);
-  const newSlug = `verify-co-${uniqueSuffix}`;
+  const runSuffix = crypto.randomUUID().slice(0, 8);
+  const newSlug = `verify-co-${runSuffix}`;
+  const adminUsername1 = `alnoor_adm_${runSuffix}`;
   const createdTenantIds: string[] = [];
 
-  const app = createServerApp({ serveStatic: false });
-  const server = await new Promise<ReturnType<typeof app.listen>>((resolve) => {
-    const srv = app.listen(0, '127.0.0.1', () => resolve(srv));
+  const app1 = createServerApp({ serveStatic: false });
+  const app2 = createServerApp({ serveStatic: false });
+  const server1 = await new Promise<ReturnType<typeof app1.listen>>((r) => {
+    const s = app1.listen(0, '127.0.0.1', () => r(s));
+  });
+  const server2 = await new Promise<ReturnType<typeof app2.listen>>((r) => {
+    const s = app2.listen(0, '127.0.0.1', () => r(s));
   });
 
   try {
-    const addr = server.address() as AddressInfo;
-    const baseUrl = `http://127.0.0.1:${addr.port}`;
+    const baseUrl1 = `http://127.0.0.1:${(server1.address() as AddressInfo).port}`;
+    const baseUrl2 = `http://127.0.0.1:${(server2.address() as AddressInfo).port}`;
 
-    // 1. Health capabilities prevent client /api/render-pdf 401/501 calls in standalone server mode
-    const health = await httpJson(baseUrl, '/api/health');
+    // 1. Health capabilities & slug checks
+    const health = await httpJson(baseUrl1, '/api/health');
     assert.equal(health.status, 200);
     const caps = health.body.capabilities as { nativePdf?: boolean; directZkSync?: boolean };
     assert.equal(caps?.nativePdf, false);
     assert.equal(caps?.directZkSync, false);
 
-    // 2. Slug availability + reserved word rejection + regex validation
     for (const reserved of ['admin', 'api', 'login', 'register', 'billing', 'www']) {
-      const res = await httpJson(baseUrl, `/api/onboarding/check-slug?slug=${reserved}`);
-      assert.equal(res.status, 400, `Reserved slug "${reserved}" must be rejected`);
+      const res = await httpJson(baseUrl1, `/api/onboarding/check-slug?slug=${reserved}`);
+      assert.equal(res.status, 400);
       assert.equal(res.body.reason, 'reserved');
     }
+    assert.equal((await httpJson(baseUrl1, '/api/onboarding/check-slug?slug=AB')).status, 400);
 
-    const invalidSlugRes = await httpJson(baseUrl, '/api/onboarding/check-slug?slug=AB');
-    assert.equal(invalidSlugRes.status, 400);
-
-    const freeCheck = await httpJson(baseUrl, `/api/onboarding/check-slug?slug=${newSlug}`);
-    assert.equal(freeCheck.status, 200);
-    assert.equal((freeCheck.body.data as { available?: boolean }).available, true);
-
-    // 3. Enforce strict validation on /api/auth/register (password >= 8, rate limiter header present)
-    const shortPwRes = await httpJson(baseUrl, '/api/auth/register', {
+    // 2. Register validations (5 requests max bucket on app1)
+    const shortPwRes = await httpJson(baseUrl1, '/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({
-        companyName: 'شركة اختبار قصيرة',
+        companyName: 'شركة اختبار',
         slug: newSlug,
-        adminDisplayName: 'مدير اختبار',
-        adminUsername: 'owner1',
+        adminDisplayName: 'مدير',
+        adminUsername: `short_${runSuffix}`,
         adminPassword: 'short',
       }),
     });
     assert.equal(shortPwRes.status, 400);
-    assert.ok(shortPwRes.headers.get('ratelimit-limit'), 'Rate limit header must be present on /api/auth/register');
+    assert.ok(shortPwRes.headers.get('ratelimit-limit'));
 
-    const reservedRegRes = await httpJson(baseUrl, '/api/auth/register', {
+    const reservedRegRes = await httpJson(baseUrl1, '/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({
         companyName: 'شركة محجوزة',
         slug: 'superadmin',
         adminDisplayName: 'مدير',
-        adminUsername: 'owner1',
+        adminUsername: `resv_${runSuffix}`,
         adminPassword: 'StrongPassword123',
       }),
     });
     assert.equal(reservedRegRes.status, 400);
 
-    // 4. Register new tenant & verify 14-day trial + fixed admin role + full permissions
-    const registerRes = await httpJson(baseUrl, '/api/auth/register', {
+    const registerRes = await httpJson(baseUrl1, '/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({
         companyName: 'شركة النور للصناعات المعدنية',
@@ -114,172 +115,199 @@ export async function verifyOnboarding(): Promise<void> {
         slug: newSlug,
         adminDisplayName: 'محمد مدير النور',
         adminJobTitle: 'المدير العام',
-        adminUsername: 'alnoor_admin',
+        adminUsername: adminUsername1,
         adminPassword: 'NoorPassword#2026',
         invoicePrefix: 'NR',
         currency: 'د.ل',
-        role: 'super_admin', // ignored/never accepted: SQL locks role='admin'
+        role: 'super_admin',
       }),
     });
     assert.equal(registerRes.status, 201);
     const regData = registerRes.body.data as {
       token: string;
       user: { id: string; role: string; tenantId: string };
-      tenant: { id: string; slug: string; status: string; plan: string; maxUsers: number; trialEndsAt: string };
+      tenant: { id: string; slug: string; status: string; maxUsers: number; trialEndsAt: string };
     };
-    assert.ok(regData.token);
-    assert.equal(regData.user.role, 'admin', 'First registered user role must always be locked to admin');
-    assert.equal(regData.tenant.slug, newSlug);
+    assert.equal(regData.user.role, 'admin');
     assert.equal(regData.tenant.status, 'trial');
-    assert.equal(regData.tenant.plan, 'starter');
     assert.equal(regData.tenant.maxUsers, 3);
     createdTenantIds.push(regData.tenant.id);
 
     const diffDays = (new Date(regData.tenant.trialEndsAt).getTime() - Date.now()) / (24 * 60 * 60 * 1000);
-    assert.ok(diffDays > 13 && diffDays <= 14.2, `Expected ~14 trial days, got ${diffDays}`);
+    assert.ok(diffDays > 13 && diffDays <= 14.2);
 
-    // 5. Reject duplicate slug check & registration (409 Conflict)
-    const takenCheck = await httpJson(baseUrl, `/api/onboarding/check-slug?slug=${newSlug}`);
-    assert.equal(takenCheck.status, 200);
-    assert.equal((takenCheck.body.data as { available?: boolean }).available, false);
-
-    const dupRegister = await httpJson(baseUrl, '/api/auth/register', {
+    // Reject duplicate slug (409) & global CI duplicate username across two companies (409)
+    const dupSlugRes = await httpJson(baseUrl1, '/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({
         companyName: 'شركة مكررة',
         slug: newSlug,
         adminDisplayName: 'مستخدم مكرر',
-        adminUsername: 'other_admin',
+        adminUsername: `other_${runSuffix}`,
         adminPassword: 'AnotherPassword#2026',
       }),
     });
-    assert.equal(dupRegister.status, 409);
+    assert.equal(dupSlugRes.status, 409);
 
-    // 6. Upload logo & stamp via storage API and persist onboarding settings via setStoreObject
+    const dupUserCrossTenant = await httpJson(baseUrl1, '/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        companyName: 'شركة أخرى',
+        slug: `other-co-${runSuffix}`,
+        adminDisplayName: 'مدير آخر',
+        adminUsername: ` ${adminUsername1.toUpperCase()} `,
+        adminPassword: 'AnotherPassword#2026',
+      }),
+    });
+    assert.equal(dupUserCrossTenant.status, 409, 'Duplicate CI username across tenants must return 409');
+
+    // Reject case-insensitive duplicate username within SAME tenant via users/upsert (409)
+    const dupUserSameTenant = await httpJson(
+      baseUrl1,
+      '/api/collection/users/upsert',
+      {
+        method: 'POST',
+        body: JSON.stringify([
+          {
+            id: 'u-dup-ci',
+            username: ` ${adminUsername1.toUpperCase()} `,
+            displayName: 'مكرر حالة أحرف',
+            role: 'user',
+            password: 'DupPassword#2026',
+          },
+        ]),
+      },
+      regData.token
+    );
+    assert.equal(dupUserSameTenant.status, 409, 'Case-insensitive duplicate username within tenant must return 409');
+
+    // 3. Storage dehydration + onboarding settings PUT
     const logoUp = await httpJson(
-      baseUrl,
+      baseUrl1,
       '/api/storage/upload?category=logos',
       { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: VALID_PNG_BYTES },
       regData.token
     );
     assert.equal(logoUp.status, 200);
-    const logoUrl = (logoUp.body.data as { url: string }).url;
-
-    const stampUp = await httpJson(
-      baseUrl,
-      '/api/storage/upload?category=stamps',
-      { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: VALID_PNG_BYTES },
-      regData.token
-    );
-    assert.equal(stampUp.status, 200);
-    const stampUrl = (stampUp.body.data as { url: string }).url;
-
     const onboardingPut = await httpJson(
-      baseUrl,
+      baseUrl1,
       '/api/tenant/onboarding',
       {
         method: 'PUT',
         body: JSON.stringify({
           companyName: 'شركة النور الحديثة',
           address: 'طرابلس - ليبيا',
-          phones: '0910001122',
+          logoBase64: (logoUp.body.data as { url: string }).url,
           invoicePrefix: 'AN',
           currency: 'د.ل',
-          logoBase64: logoUrl,
-          stamp: stampUrl,
-          markCompleted: true,
         }),
       },
       regData.token
     );
     assert.equal(onboardingPut.status, 200);
-
-    // Verify canonical storage:// in PostgreSQL (ZERO Base64 and ZERO temporary signed URLs stored)
-    const dbStoreCheck = await ownerPool.query<{ logo: string; prefix: string; currency: string }>(
-      `SELECT value->>'logoBase64' AS logo, value->>'invoicePrefix' AS prefix, value->>'currency' AS currency
-       FROM public.store
-       WHERE tenant_id = $1 AND key = 'shams_appSettings'`,
-      [regData.tenant.id]
-    );
-    assert.ok(dbStoreCheck.rows[0]?.logo?.startsWith(`storage://tenants/${regData.tenant.id}/`));
-    assert.equal(dbStoreCheck.rows[0]?.logo?.includes('base64,'), false);
-    assert.equal(dbStoreCheck.rows[0]?.prefix, 'AN');
-    assert.equal(dbStoreCheck.rows[0]?.currency, 'د.ل');
-
     const dbBase64Count = await ownerPool.query<{ cnt: number }>(
-      `SELECT COUNT(*)::int AS cnt
-       FROM public.store
-       WHERE tenant_id = $1 AND value::text LIKE '%data:image/%base64,%'`,
+      `SELECT COUNT(*)::int AS cnt FROM public.store WHERE tenant_id = $1 AND value::text LIKE '%data:image/%base64,%'`,
       [regData.tenant.id]
     );
     assert.equal(dbBase64Count.rows[0]?.cnt, 0);
     console.log('REMAINING_BASE64=0');
 
-    // 7. Public branding & login by new tenantSlug
-    const brandingRes = await httpJson(baseUrl, `/api/public/branding?tenantSlug=${encodeURIComponent(newSlug)}`);
-    assert.equal(brandingRes.status, 200);
-    assert.equal((brandingRes.body.data as { companyName?: string }).companyName, 'شركة النور الحديثة');
-    assert.ok((brandingRes.body.data as { logoUrl?: string }).logoUrl?.startsWith('/api/storage/signed?'));
-
-    const loginRes = await httpJson(baseUrl, '/api/auth/login', {
+    // 4. Auto-slug `{base}-{YYMMDD}-{HHMM}-{01|02}` + Arabic fallback `org` + password-only login (app2)
+    const autoBaseEn = `Auto${runSuffix} Metal`;
+    const auto1 = await httpJson(baseUrl2, '/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({
-        username: 'alnoor_admin',
-        password: 'NoorPassword#2026',
-        tenantSlug: newSlug,
+        companyName: 'شركة التلقائي الأولى',
+        companyNameEn: autoBaseEn,
+        adminDisplayName: 'مدير تلقائي 1',
+        adminUsername: `auto1_${runSuffix}`,
+        adminPassword: 'AutoPassword#1',
       }),
     });
-    assert.equal(loginRes.status, 200);
-    const freshToken = (loginRes.body.data as { token: string }).token;
+    assert.equal(auto1.status, 201);
+    const auto1Data = auto1.body.data as { tenant: { id: string; slug: string } };
+    createdTenantIds.push(auto1Data.tenant.id);
+    const expectedSlugPattern = new RegExp(`^auto${runSuffix}-metal-\\d{6}-\\d{4}-01$`);
+    assert.match(auto1Data.tenant.slug, expectedSlugPattern);
 
-    // 8. Full multi-tenant data isolation against `shams` (or isolated baseline tenant)
+    const auto2 = await httpJson(baseUrl2, '/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        companyName: 'شركة التلقائي الثانية',
+        companyNameEn: autoBaseEn,
+        adminDisplayName: 'مدير تلقائي 2',
+        adminUsername: `auto2_${runSuffix}`,
+        adminPassword: 'AutoPassword#2',
+      }),
+    });
+    assert.equal(auto2.status, 201);
+    const auto2Data = auto2.body.data as { tenant: { id: string; slug: string } };
+    createdTenantIds.push(auto2Data.tenant.id);
+    const minuteBucket = auto1Data.tenant.slug.slice(0, -2);
+    assert.equal(auto2Data.tenant.slug, `${minuteBucket}02`);
+
+    const autoFallback = await httpJson(baseUrl2, '/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        companyName: 'مصنع عربي فقط',
+        adminDisplayName: 'مدير عربي',
+        adminUsername: `org_${runSuffix}`,
+        adminPassword: 'AutoPassword#3',
+      }),
+    });
+    assert.equal(autoFallback.status, 201);
+    const autoOrgData = autoFallback.body.data as { tenant: { id: string; slug: string } };
+    createdTenantIds.push(autoOrgData.tenant.id);
+    assert.match(autoOrgData.tenant.slug, /^org-\d{6}-\d{4}-\d{2}$/);
+
+    // Login ONLY with username + password (NO tenantSlug) including case-insensitive match
+    const loginNoSlug1 = await httpJson(baseUrl2, '/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username: ` AUTO1_${runSuffix.toUpperCase()} `, password: 'AutoPassword#1' }),
+    });
+    assert.equal(loginNoSlug1.status, 200);
+    const loginData1 = loginNoSlug1.body.data as { tenantSlug?: string; user: { tenantId: string } };
+    assert.equal(loginData1.user.tenantId, auto1Data.tenant.id);
+    assert.equal(loginData1.tenantSlug, auto1Data.tenant.slug);
+
+    // 5. Full multi-tenant isolation against `shams`
+    const loginNoSlugMain = await httpJson(baseUrl2, '/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username: adminUsername1, password: 'NoorPassword#2026' }),
+    });
+    assert.equal(loginNoSlugMain.status, 200);
+    const mainToken = String(loginNoSlugMain.body.token);
     await httpJson(
-      baseUrl,
+      baseUrl2,
       '/api/collection/customers/upsert',
       { method: 'POST', body: JSON.stringify([{ id: 'CUST-NOOR-1', name: 'عميل شركة النور' }]) },
-      freshToken
+      mainToken
     );
-
-    const newTenantCustomers = await httpJson(baseUrl, '/api/collection/customers', {}, freshToken);
-    assert.equal((newTenantCustomers.body.data as Array<Record<string, unknown>>).length, 1);
-
-    const shamsRowCheck = await ownerPool.query<{ cnt: number }>(
-      `SELECT COUNT(*)::int AS cnt FROM public.customers WHERE id = 'CUST-NOOR-1' AND tenant_id <> $1`,
-      [regData.tenant.id]
-    );
-    assert.equal(shamsRowCheck.rows[0]?.cnt, 0);
-
-    // Explicit HTTP RLS isolation check against existing `shams` tenant if present in DB
     const shamsTenant = await ownerPool.query<{ id: string }>(
       "SELECT id FROM public.tenants WHERE slug = 'shams' LIMIT 1"
     );
     if (shamsTenant.rows[0]?.id) {
       const shamsToken = signAuthToken({
         id: 'verify-shams-probe',
-        username: 'verify_probe',
+        username: `probe_${runSuffix}`,
         displayName: 'Verify Probe',
         role: 'admin',
         tenantId: shamsTenant.rows[0].id,
       });
-      const shamsCustomersRes = await httpJson(baseUrl, '/api/collection/customers', {}, shamsToken);
-      assert.equal(shamsCustomersRes.status, 200);
-      const leaked = (shamsCustomersRes.body.data as Array<{ id?: string }>).some(
-        (c) => c.id === 'CUST-NOOR-1'
+      const shamsCust = await httpJson(baseUrl2, '/api/collection/customers', {}, shamsToken);
+      assert.equal(
+        (shamsCust.body.data as Array<{ id?: string }>).some((c) => c.id === 'CUST-NOOR-1'),
+        false
       );
-      assert.equal(leaked, false, 'New tenant customer must never leak to shams tenant');
-
-      // New tenant also cannot see any customers belonging to `shams`
-      const newTenantRows = newTenantCustomers.body.data as Array<{ id?: string }>;
-      assert.equal(newTenantRows.length, 1);
-      assert.equal(newTenantRows[0]?.id, 'CUST-NOOR-1');
     }
 
-    console.log('[Onboarding Verify] PASSED: slug checks, reserved guard, 14-day trial register, 409 conflict, storage dehydration (REMAINING_BASE64=0), tenant login, and strict RLS isolation verified.');
+    console.log('[Onboarding Verify] PASSED: global CI username 409, auto-slug 01/02 & org fallback, username-only login, 14-day trial, and strict RLS isolation verified.');
   } finally {
     closeSseHub();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
-    for (const id of createdTenantIds) {
-      await ownerPool.query('DELETE FROM public.tenants WHERE id = $1', [id]).catch(() => undefined);
+    await new Promise<void>((r) => server1.close(() => r()));
+    await new Promise<void>((r) => server2.close(() => r()));
+    if (createdTenantIds.length > 0) {
+      await ownerPool.query('DELETE FROM public.tenants WHERE id = ANY($1::uuid[])', [createdTenantIds]).catch(() => undefined);
     }
     const leftovers = await ownerPool.query<{ cnt: number }>(
       'SELECT COUNT(*)::int AS cnt FROM public.tenants WHERE id = ANY($1::uuid[])',

@@ -1,20 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { getPublicBranding } from '../../api/client';
+import { resolveUrlTenantSlug } from '../../api/onboardingApi';
 import { resolveStorageAssetUrl } from '../../api/storageApi';
 import { RegisterTenantView } from './RegisterTenantView';
-import { LogIn, AlertCircle, Clock, Building2, Sparkles } from 'lucide-react';
+import { LogIn, AlertCircle, Clock, Sparkles } from 'lucide-react';
 import shamsLogo from '../../assets/shamsLogo.png';
 
 export const LoginView = () => {
   const {
     login,
     sessionExpiredNotice,
-    tenantSlug,
-    setTenantSlug,
     completeOnboardingSession,
   } = useAuth();
 
+  const [urlTenantSlug] = useState<string | undefined>(() => resolveUrlTenantSlug());
   const [mode, setMode] = useState<'login' | 'register'>(() => {
     if (typeof window !== 'undefined') {
       const m = new URLSearchParams(window.location.search).get('mode');
@@ -22,8 +22,6 @@ export const LoginView = () => {
     }
     return 'login';
   });
-  const [slugInput, setSlugInput] = useState(tenantSlug || 'shams');
-  const [showSlugSwitcher, setShowSlugSwitcher] = useState(() => (tenantSlug || 'shams') !== 'shams');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -34,32 +32,27 @@ export const LoginView = () => {
   });
 
   useEffect(() => {
-    const clean = slugInput.trim().toLowerCase() || 'shams';
     let mounted = true;
-    const timer = setTimeout(() => {
-      getPublicBranding(clean)
-        .then((res) => {
-          if (mounted && res.success && res.data) {
-            setBranding({
-              companyName: res.data.companyName || 'شمس للأعمال المعدنية',
-              logoUrl: res.data.logoUrl ? resolveStorageAssetUrl(res.data.logoUrl) : null,
-            });
-          }
-        })
-        .catch(() => {});
-    }, 200);
+    getPublicBranding(urlTenantSlug)
+      .then((res) => {
+        if (mounted && res.success && res.data) {
+          setBranding({
+            companyName: res.data.companyName || 'شمس للأعمال المعدنية',
+            logoUrl: res.data.logoUrl ? resolveStorageAssetUrl(res.data.logoUrl) : null,
+          });
+        }
+      })
+      .catch(() => {});
     return () => {
       mounted = false;
-      clearTimeout(timer);
     };
-  }, [slugInput]);
+  }, [urlTenantSlug]);
 
   if (mode === 'register') {
     return (
       <RegisterTenantView
         onBackToLogin={() => setMode('login')}
         onComplete={(user, newSlug) => {
-          setSlugInput(newSlug);
           completeOnboardingSession(user, newSlug);
         }}
       />
@@ -71,9 +64,7 @@ export const LoginView = () => {
     setError('');
     setLoading(true);
     try {
-      const cleanSlug = slugInput.trim().toLowerCase() || 'shams';
-      setTenantSlug(cleanSlug);
-      const result = await login(username.trim(), password, cleanSlug);
+      const result = await login(username.trim(), password, urlTenantSlug);
       if (!result.success) {
         setError(result.error || 'اسم المستخدم أو كلمة المرور غير صحيحة');
       }
@@ -105,37 +96,6 @@ export const LoginView = () => {
             <div className="mb-5 flex items-start gap-2.5 text-amber-800 bg-amber-50 border border-amber-300 rounded-xl p-3.5 text-sm font-bold shadow-sm">
               <Clock className="w-5 h-5 flex-shrink-0 text-amber-600 mt-0.5" />
               <div className="flex-1 leading-relaxed">{sessionExpiredNotice}</div>
-            </div>
-          )}
-
-          <div className="mb-4 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 flex items-center justify-between text-xs">
-            <div className="flex items-center gap-1.5 text-slate-600 font-semibold">
-              <Building2 className="w-3.5 h-3.5 text-blue-600" />
-              <span>المنشأة:</span>
-              <span className="font-mono font-bold text-slate-800" dir="ltr">
-                {slugInput.trim().toLowerCase() || 'shams'}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowSlugSwitcher((prev) => !prev)}
-              className="text-blue-600 hover:text-blue-700 font-bold"
-            >
-              {showSlugSwitcher ? 'إخفاء' : 'تبديل الشركة'}
-            </button>
-          </div>
-
-          {showSlugSwitcher && (
-            <div className="mb-4">
-              <label className="block text-xs font-bold text-slate-700 mb-1">معرّف الشركة (Tenant Slug)</label>
-              <input
-                type="text"
-                dir="ltr"
-                value={slugInput}
-                onChange={(e) => setSlugInput(e.target.value.toLowerCase())}
-                className="w-full p-2.5 border border-slate-300 rounded-xl outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 text-sm font-mono"
-                placeholder="shams"
-              />
             </div>
           )}
 

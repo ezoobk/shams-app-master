@@ -134,28 +134,13 @@ export function createAuthRouter(): Router {
         return;
       }
 
-      const { explicit: explicitSlug, effective: effectiveSlug } = resolveRequestedSlug(
-        req,
-        body.tenantSlug
-      );
+      const { explicit: explicitSlug } = resolveRequestedSlug(req, body.tenantSlug);
 
       const pool = getPool();
-      let lookup = await pool.query<AuthLoginLookupRow>(
+      const lookup = await pool.query<AuthLoginLookupRow>(
         'SELECT uid, tenant_id, tenant_slug, tenant_status, id, username, display_name, password_hash, role, permissions, is_active FROM public.auth_lookup_user_for_login($1, $2)',
-        [username, effectiveSlug]
+        [username, explicitSlug || null]
       );
-
-      // If no explicit tenantSlug was supplied, also allow matching a platform-wide super_admin (`tenant_id IS NULL`)
-      if (lookup.rowCount === 0 && !explicitSlug) {
-        const superLookup = await pool.query<AuthLoginLookupRow>(
-          'SELECT uid, tenant_id, tenant_slug, tenant_status, id, username, display_name, password_hash, role, permissions, is_active FROM public.auth_lookup_user_for_login($1, NULL)',
-          [username]
-        );
-        const candidate = superLookup.rows[0];
-        if (candidate && candidate.role === 'super_admin' && candidate.tenant_id === null) {
-          lookup = superLookup;
-        }
-      }
 
       const matched = lookup.rows[0];
       if (!matched || !matched.is_active || !matched.password_hash) {
@@ -206,6 +191,7 @@ export function createAuthRouter(): Router {
         ...baseSafeUser,
         uid: matched.uid,
         tenantId: matched.tenant_id,
+        tenantSlug: matched.tenant_slug,
       };
 
       const token = signAuthToken({
@@ -220,7 +206,7 @@ export function createAuthRouter(): Router {
 
       res.json({
         success: true,
-        data: { token, user: safeUser },
+        data: { token, user: safeUser, tenantSlug: matched.tenant_slug },
         token,
         user: safeUser,
       });

@@ -117,27 +117,38 @@ export const UsersView = () => {
     }));
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!canManage) return setError('ليس لديك صلاحية لإضافة أو تعديل المستخدمين');
-    if (!form.username.trim() || (!editingId && !form.password.trim()) || !form.displayName.trim()) {
+    const cleanUsername = form.username.trim();
+    if (!cleanUsername || (!editingId && !form.password.trim()) || !form.displayName.trim()) {
       return setError('يرجى ملء جميع الحقول المطلوبة');
     }
-    const duplicate = users.find(u => u.username === form.username.trim() && u.id !== editingId);
-    if (duplicate) return setError('اسم المستخدم مستخدم بالفعل');
+    const duplicate = users.find(
+      (u) => u.username.trim().toLowerCase() === cleanUsername.toLowerCase() && u.id !== editingId
+    );
+    if (duplicate) return setError('اسم المستخدم مستخدم بالفعل، يرجى اختيار اسم آخر');
 
-    const finalPerms = form.role === 'admin' 
-      ? Object.keys(PAGE_PERMISSIONS).reduce((acc, key) => ({ ...acc, [key]: PAGE_PERMISSIONS[key].actions }), {}) 
+    const finalPerms = form.role === 'admin'
+      ? Object.keys(PAGE_PERMISSIONS).reduce((acc, key) => ({ ...acc, [key]: PAGE_PERMISSIONS[key].actions }), {})
       : form.permissions;
 
+    setError('');
+    const normalizedForm = { ...form, username: cleanUsername };
+    let ok = false;
     if (editingId) {
-      const { password, ...restForm } = form;
-      updateUser(
+      const { password, ...restForm } = normalizedForm;
+      ok = await updateUser(
         password.trim()
-          ? { id: editingId, ...form, permissions: finalPerms }
+          ? { id: editingId, ...normalizedForm, permissions: finalPerms }
           : { id: editingId, ...restForm, permissions: finalPerms }
       );
     } else {
-      addUser({ ...form, permissions: finalPerms });
+      ok = await addUser({ ...normalizedForm, permissions: finalPerms });
+    }
+
+    if (!ok) {
+      setError('اسم المستخدم مستخدم بالفعل أو تعذر حفظ المستخدم، يرجى اختيار اسم آخر');
+      return;
     }
     resetForm();
   };

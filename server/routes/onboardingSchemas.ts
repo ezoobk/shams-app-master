@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const TENANT_SLUG_REGEX = /^[a-z0-9][a-z0-9-]{2,31}$/;
+export const TENANT_SLUG_REGEX = /^[a-z0-9][a-z0-9-]{2,62}$/;
 
 export const RESERVED_TENANT_SLUGS = new Set<string>([
   'admin',
@@ -25,7 +25,7 @@ export const tenantSlugSchema = z
   .toLowerCase()
   .regex(
     TENANT_SLUG_REGEX,
-    'معرّف الشركة (Slug) يجب أن يتكون من 3 إلى 32 حرفاً (أحرف إنجليزية صغيرة وأرقام وشرطة فقط، ويبدأ بحرف أو رقم).'
+    'معرّف الشركة (Slug) يجب أن يتكون من 3 إلى 63 حرفاً (أحرف إنجليزية صغيرة وأرقام وشرطة فقط، ويبدأ بحرف أو رقم).'
   )
   .refine((val: string) => !RESERVED_TENANT_SLUGS.has(val), {
     message: 'معرّف الشركة المختار محجوز للنظام ولا يمكن استخدامه.',
@@ -34,7 +34,10 @@ export const tenantSlugSchema = z
 export const registerTenantSchema = z.object({
   companyName: z.string().trim().min(2, 'اسم الشركة مطلوب (حرفان على الأقل)').max(120),
   companyNameEn: z.string().trim().max(120).optional().default(''),
-  slug: tenantSlugSchema,
+  slug: z
+    .union([z.literal(''), tenantSlugSchema])
+    .optional()
+    .transform((v) => (typeof v === 'string' && v.trim() !== '' ? v.trim().toLowerCase() : undefined)),
   adminDisplayName: z.string().trim().min(2, 'اسم المدير الأول مطلوب').max(100),
   adminJobTitle: z.string().trim().max(80).optional().default('المدير العام'),
   adminUsername: z

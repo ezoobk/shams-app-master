@@ -97,7 +97,7 @@ export async function verifyServerHttp(): Promise<void> {
   const baseUrl = `http://127.0.0.1:${port}`;
 
   try {
-    const { tenantA, tenantB } = await seedHttpVerifyTenants(ownerPool, tenantAId, tenantBId);
+    const { tenantA, tenantB, users } = await seedHttpVerifyTenants(ownerPool, tenantAId, tenantBId);
 
     // 1. Public health & SECURITY DEFINER branding lookup
     const health = await httpJson(baseUrl, '/api/health');
@@ -140,26 +140,27 @@ export async function verifyServerHttp(): Promise<void> {
     assert.equal(
       (await httpJson(baseUrl, '/api/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ username: 'admin_a', password: 'WrongPassword', tenantSlug: tenantA.slug }),
+        body: JSON.stringify({ username: users.adminA, password: 'WrongPassword', tenantSlug: tenantA.slug }),
       })).status,
       401
     );
 
     const loginAdminA = await httpJson(baseUrl, '/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ username: 'admin_a', password: 'PassA@2026', tenantSlug: tenantA.slug }),
+      body: JSON.stringify({ username: users.adminA, password: 'PassA@2026' }),
     });
     const loginStaffA = await httpJson(baseUrl, '/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ username: 'staff_a', password: 'StaffA@2026', tenantSlug: tenantA.slug }),
+      body: JSON.stringify({ username: users.staffA, password: 'StaffA@2026', tenantSlug: tenantA.slug }),
     });
     const loginAdminB = await httpJson(baseUrl, '/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ username: 'admin_b', password: 'PassB@2026', tenantSlug: tenantB.slug }),
+      body: JSON.stringify({ username: users.adminB, password: 'PassB@2026' }),
     });
     assert.equal(loginAdminA.status, 200);
     assert.equal(loginStaffA.status, 200);
     assert.equal(loginAdminB.status, 200);
+    assert.equal((loginAdminB.body.data as { tenantSlug?: string }).tenantSlug, tenantB.slug);
 
     const tokenA = String(loginAdminA.body.token);
     const tokenStaffA = String(loginStaffA.body.token);
@@ -167,7 +168,7 @@ export async function verifyServerHttp(): Promise<void> {
 
     const decodedA = jwt.verify(tokenA, getJwtSecret()) as Record<string, unknown>;
     assert.equal(decodedA.id, 'u-adm-a');
-    assert.equal(decodedA.username, 'admin_a');
+    assert.equal(decodedA.username, users.adminA);
     assert.equal(decodedA.role, 'admin');
     assert.equal(decodedA.tenantId, tenantA.id);
     assert.equal((loginAdminA.body.user as Record<string, unknown>).password, undefined);
@@ -183,24 +184,25 @@ export async function verifyServerHttp(): Promise<void> {
       403
     );
 
+    const opUsername = `op_a_${tenantA.id.replace(/-/g, '').slice(0, 8)}`;
     assert.equal(
       (await httpJson(baseUrl, '/api/collection/users/upsert', {
         method: 'POST',
-        body: JSON.stringify([{ id: 'u-op-a', username: 'op_a', displayName: 'مشغل أ', role: 'user', password: 'OpPassword@9' }]),
+        body: JSON.stringify([{ id: 'u-op-a', username: opUsername, displayName: 'مشغل أ', role: 'user', password: 'OpPassword@9' }]),
       }, tokenA)).status,
       200
     );
     assert.equal(
       (await httpJson(baseUrl, '/api/collection/users/upsert', {
         method: 'POST',
-        body: JSON.stringify([{ id: 'u-op-a', username: 'op_a', displayName: 'مشغل أ محدث', role: 'user', password: '' }]),
+        body: JSON.stringify([{ id: 'u-op-a', username: opUsername, displayName: 'مشغل أ محدث', role: 'user', password: '' }]),
       }, tokenA)).status,
       200
     );
     assert.equal(
       (await httpJson(baseUrl, '/api/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ username: 'op_a', password: 'OpPassword@9', tenantSlug: tenantA.slug }),
+        body: JSON.stringify({ username: opUsername, password: 'OpPassword@9' }),
       })).status,
       200
     );

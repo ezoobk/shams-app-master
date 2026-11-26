@@ -107,7 +107,7 @@ export function createOnboardingRouter(): Router {
           [
             input.companyName,
             input.companyNameEn,
-            input.slug,
+            input.slug ?? null,
             input.adminUsername,
             input.adminDisplayName,
             input.adminJobTitle,
@@ -118,11 +118,14 @@ export function createOnboardingRouter(): Router {
         );
         registered = result.rows[0];
       } catch (err: unknown) {
-        const pgErr = err as { code?: string };
+        const pgErr = err as { code?: string; constraint?: string };
         if (pgErr.code === '23505') {
+          const isUsernameDup = (pgErr.constraint || '').toLowerCase().includes('username');
           res.status(409).json({
             success: false,
-            error: `معرّف الشركة "${input.slug}" مستخدم بالفعل، يرجى اختيار معرّف آخر.`,
+            error: isUsernameDup
+              ? 'اسم المستخدم مستخدم بالفعل، يرجى اختيار اسم آخر'
+              : `معرّف الشركة "${input.slug ?? ''}" مستخدم بالفعل، يرجى اختيار معرّف آخر.`,
           });
           return;
         }
