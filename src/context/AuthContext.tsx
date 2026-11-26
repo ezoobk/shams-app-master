@@ -1,6 +1,12 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { apiLogin, setAuthToken, getAuthToken, getAuthMe, getCollection, bulkUpsert, bulkDelete } from '../api/client';
+import {
+  getTenantProfile,
+  resolveInitialTenantSlug,
+  saveTenantSlug,
+  type TenantProfile,
+} from '../api/onboardingApi';
 
 import type { User } from '../types';
 
@@ -77,7 +83,12 @@ type AuthContextType = {
   users: User[];
   isAuthenticated: boolean;
   isInitializing: boolean;
-  login: (username: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  tenantSlug: string;
+  setTenantSlug: (slug: string) => void;
+  tenantProfile: TenantProfile | null;
+  refreshTenantProfile: () => Promise<void>;
+  login: (username: string, password: string, explicitSlug?: string) => Promise<{ success: boolean; error?: string }>;
+  completeOnboardingSession: (user: User, slug?: string) => void;
   logout: () => void;
   addUser: (u: Omit<User, 'id'>) => Promise<boolean>;
   updateUser: (u: User) => Promise<boolean>;
@@ -95,6 +106,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [currentUser, setCurrentUser] = useLocalStorage<User | null>('shams_current_user', null);
   const [users, setUsers] = useState<User[]>([]);
   const [isInitializing, setIsInitializing] = useState<boolean>(true);
+  const [tenantSlug, setTenantSlugState] = useState<string>(() => resolveInitialTenantSlug());
+  const [tenantProfile, setTenantProfile] = useState<TenantProfile | null>(null);
   const [sessionTimeoutHours, setSessionTimeoutHoursState] = useLocalStorage<number>('shams_session_timeout_hours', 3);
   const [sessionExpiredNotice, setSessionExpiredNotice] = useState<string | null>(null);
 
@@ -102,6 +115,27 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const lastActivityRef = useRef<number>(Date.now());
   const lastSavedStorageRef = useRef<number>(Date.now());
+
+  const setTenantSlug = useCallback((slug: string) => {
+    const clean = slug.trim().toLowerCase() || 'shams';
+    setTenantSlugState(clean);
+    saveTenantSlug(clean);
+  }, []);
+
+  const refreshTenantProfile = useCallback(async () => {
+    if (!getAuthToken()) {
+      setTenantProfile(null);
+      return;
+    }
+    const res = await getTenantProfile();
+    if (res.success && res.data) {
+      setTenantProfile(res.data);
+      if (res.data.slug) {
+        setTenantSlugState(res.data.slug);
+        saveTenantSlug(res.data.slug);
+      }
+    }
+  }, []);
 
   // Initialize and validate session on mount
   useEffect(() => {
@@ -114,9 +148,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           if (mounted) {
             if (res.success && res.data?.user) {
               setCurrentUser(res.data.user);
+              void refreshTenantProfile();
             } else {
               setAuthToken(null);
               setCurrentUser(null);
+              setTenantProfile(null);
               setSessionExpiredNotice('انتهت صلاحية الجلسة أو يجب تسجيل الدخول مجدداً.');
             }
           }
@@ -125,6 +161,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         }
       } else if (!token && currentUser) {
         setCurrentUser(null);
+        setTenantProfile(null);
       }
       if (mounted) {
         setIsInitializing(false);
@@ -291,35 +328,40 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   }, [users, currentUser?.id]);
 
-  const login = async (username: string, password: string): Promise<{ success: boolean; error?: string }> => {
+  const applyAuthenticatedSession = (rawUser: User, explicitSlug?: string) => {
+    const finalUser: User = { ...rawUser };
+    if (!finalUser.permissions) {
+      finalUser.permissions = {};
+      (finalUser.allowedPages || []).forEach(p => {
+        finalUser.permissions[p] = PAGE_PERMISSIONS[p]?.actions || ['view'];
+      });
+    }
+    if (finalUser.permissions.dashboard && finalUser.permissions.dashboard.includes('view')) {
+      const hasGranular = finalUser.permissions.dashboard.some(a =>
+        (a.startsWith('view_') && a !== 'view_financials') || a.startsWith('qa_')
+      );
+      if (!hasGranular) {
+        finalUser.permissions.dashboard = [...PAGE_PERMISSIONS.dashboard.actions];
+      }
+    }
+    const now = Date.now();
+    lastActivityRef.current = now;
+    lastSavedStorageRef.current = now;
+    localStorage.setItem('shams_last_activity', now.toString());
+    setSessionExpiredNotice(null);
+    if (explicitSlug) setTenantSlug(explicitSlug);
+    setCurrentUser(finalUser);
+    void refreshTenantProfile();
+    return finalUser;
+  };
+
+  const login = async (username: string, password: string, explicitSlug?: string): Promise<{ success: boolean; error?: string }> => {
     try {
-      const res = await apiLogin(username.trim(), password);
+      const activeSlug = (explicitSlug ?? tenantSlug).trim().toLowerCase() || 'shams';
+      const res = await apiLogin(username.trim(), password, activeSlug);
       const user = res.data?.user || res.user;
       if (res.success && user) {
-        let finalUser: User = user;
-
-        // Migrate old user permissions format if needed
-        if (!finalUser.permissions) {
-          finalUser.permissions = {};
-          (finalUser.allowedPages || []).forEach(p => {
-            finalUser.permissions[p] = PAGE_PERMISSIONS[p]?.actions || ['view'];
-          });
-        }
-        if (finalUser.permissions.dashboard && finalUser.permissions.dashboard.includes('view')) {
-          const hasGranular = finalUser.permissions.dashboard.some(a => 
-            (a.startsWith('view_') && a !== 'view_financials') || a.startsWith('qa_')
-          );
-          if (!hasGranular) {
-            finalUser.permissions.dashboard = [...PAGE_PERMISSIONS.dashboard.actions];
-          }
-        }
-        const now = Date.now();
-        lastActivityRef.current = now;
-        lastSavedStorageRef.current = now;
-        localStorage.setItem('shams_last_activity', now.toString());
-        setSessionExpiredNotice(null);
-
-        setCurrentUser(finalUser); 
+        const finalUser = applyAuthenticatedSession(user, activeSlug);
         window.dispatchEvent(new CustomEvent('shams-audit-log', {
           detail: {
             actionType: 'login',
@@ -342,11 +384,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
+  const completeOnboardingSession = (user: User, slug?: string) => {
+    applyAuthenticatedSession(user, slug);
+  };
+
   const logout = () => {
     setAuthToken(null);
     localStorage.removeItem('shams_last_activity');
     setSessionExpiredNotice(null);
     setCurrentUser(null);
+    setTenantProfile(null);
     setUsers([]);
   };
 
@@ -443,7 +490,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       users, 
       isAuthenticated,
       isInitializing,
-      login, 
+      tenantSlug,
+      setTenantSlug,
+      tenantProfile,
+      refreshTenantProfile,
+      login,
+      completeOnboardingSession,
       logout, 
       addUser, 
       updateUser, 

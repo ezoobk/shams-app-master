@@ -129,6 +129,40 @@ export function buildAuthRateLimiter() {
 }
 
 /**
+ * Strict public tenant registration limiter (5 registrations per 15 minutes per IP by default).
+ */
+export function buildRegisterRateLimiter() {
+  const parsedMax = Number.parseInt(process.env.REGISTER_RATE_LIMIT_MAX || '5', 10);
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: Number.isFinite(parsedMax) && parsedMax > 0 ? parsedMax : 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      success: false,
+      error: 'تم تجاوز الحد المسموح لمحاولات تسجيل شركة جديدة، يرجى المحاولة بعد 15 دقيقة',
+    },
+  });
+}
+
+/**
+ * Onboarding slug availability check rate limiter (30 checks per minute per IP by default).
+ */
+export function buildSlugCheckRateLimiter() {
+  const parsedMax = Number.parseInt(process.env.SLUG_CHECK_RATE_LIMIT_MAX || '30', 10);
+  return rateLimit({
+    windowMs: 60 * 1000,
+    max: Number.isFinite(parsedMax) && parsedMax > 0 ? parsedMax : 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      success: false,
+      error: 'تم تجاوز الحد المسموح لفحص معرف الشركة، يرجى الانتظار دقيقة واحدة',
+    },
+  });
+}
+
+/**
  * HTTP response compression skipping SSE event-stream endpoints so chunks flush immediately.
  */
 export function buildCompressionMiddleware() {

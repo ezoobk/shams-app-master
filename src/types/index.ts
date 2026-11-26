@@ -333,6 +333,8 @@ export interface AppSettings {
   logoBase64: string | null;
   outboundLogPath: string | null;
   printScale?: number;
+  currency?: string;
+  invoicePrefix?: string;
 }
 
 export type PrintDocumentType =

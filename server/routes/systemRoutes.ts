@@ -14,6 +14,10 @@ export function createSystemRouter(): Router {
       status: 'ok',
       uptime: process.uptime(),
       timestamp: new Date().toISOString(),
+      capabilities: {
+        nativePdf: false,
+        directZkSync: false,
+      },
     });
   });
 

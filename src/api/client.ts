@@ -179,8 +179,14 @@ async function safeFetch<T>(url: string, options?: RequestInit, retryCount = 0):
 }
 
 /** جلب بيانات الهوية البصرية العامة لشاشة تسجيل الدخول */
-export async function getPublicBranding(): Promise<ApiResult<{ companyName?: string; logoUrl?: string; phone?: string; address?: string }>> {
-  return safeFetch<{ companyName?: string; logoUrl?: string; phone?: string; address?: string }>(`${API_BASE_URL}/api/public/branding`);
+export async function getPublicBranding(
+  tenantSlug?: string
+): Promise<ApiResult<{ companyName?: string; logoUrl?: string; phone?: string; address?: string }>> {
+  const cleanSlug = tenantSlug?.trim().toLowerCase();
+  const query = cleanSlug ? `?tenantSlug=${encodeURIComponent(cleanSlug)}` : '';
+  return safeFetch<{ companyName?: string; logoUrl?: string; phone?: string; address?: string }>(
+    `${API_BASE_URL}/api/public/branding${query}`
+  );
 }
 
 /** التحقق من صحة جلسة المستخدم الحالية من الخادم */
@@ -194,11 +200,20 @@ export async function getAuthMe(): Promise<ApiResult<{ user: User }>> {
 }
 
 /** تسجيل الدخول واستلام رمز JWT */
-export async function apiLogin(username: string, password: string): Promise<ApiResult<{ token: string; user: User }>> {
+export async function apiLogin(
+  username: string,
+  password: string,
+  tenantSlug?: string
+): Promise<ApiResult<{ token: string; user: User }>> {
+  const cleanSlug = tenantSlug?.trim().toLowerCase();
   const res = await safeFetch<{ token?: string; user?: User }>(`${API_BASE_URL}/api/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, password })
+    body: JSON.stringify({
+      username,
+      password,
+      ...(cleanSlug ? { tenantSlug: cleanSlug } : {}),
+    }),
   });
   const token = res.data?.token || res.token;
   const user = res.data?.user || res.user;
@@ -271,10 +286,40 @@ export async function getMigrationStatus(): Promise<boolean> {
   return res.success ? (res.data ?? false) : false;
 }
 
-/** فحص الاتصال بالخادم */
+export interface ServerCapabilities {
+  nativePdf: boolean;
+  directZkSync: boolean;
+}
+
+let cachedServerCapabilities: ServerCapabilities | null = null;
+
+export function getCachedServerCapabilities(): ServerCapabilities | null {
+  return cachedServerCapabilities;
+}
+
+/** فحص الاتصال بالخادم وتحديث قدرات الخادم المتاحة */
 export async function checkServerHealth(): Promise<boolean> {
   const res = await safeFetch<Record<string, unknown>>(`${API_BASE_URL}/api/health`);
+  if (res.success) {
+    const rawCaps = (res as { capabilities?: Partial<ServerCapabilities> }).capabilities;
+    if (rawCaps && typeof rawCaps === 'object') {
+      cachedServerCapabilities = {
+        nativePdf: Boolean(rawCaps.nativePdf),
+        directZkSync: Boolean(rawCaps.directZkSync),
+      };
+    } else {
+      // Legacy Electron server omits `capabilities` and handles `/api/render-pdf` natively
+      cachedServerCapabilities = { nativePdf: true, directZkSync: true };
+    }
+  }
   return res.success;
+}
+
+/** إرجاع قدرات الخادم المخزنة أو جلبها مرة واحدة من /api/health */
+export async function fetchServerCapabilities(): Promise<ServerCapabilities | null> {
+  if (cachedServerCapabilities) return cachedServerCapabilities;
+  await checkServerHealth();
+  return cachedServerCapabilities;
 }
 
 /** طلب وتوليد الرقم التسلسلي القادم ذرياً من الخادم الرئيسي */

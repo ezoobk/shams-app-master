@@ -8,13 +8,14 @@ import { LoginView } from './views/Auth/LoginView';
 import { AppHeader } from './components/layout/AppHeader';
 import { AppSidebar } from './components/layout/AppSidebar';
 import { AppRouter } from './components/layout/AppRouter';
+import { TrialStatusBanner } from './components/layout/TrialStatusBanner';
 import { PrintPreviewModal } from './components/print';
 import { useRealtimeSync } from './hooks/useRealtimeSync';
 import { usePrintManager } from './hooks/usePrintManager';
 import { useBadgeCounters } from './hooks/useBadgeCounters';
 
 export default function App() {
-  const { currentUser, logout, hasPermission, users } = useAuth();
+  const { currentUser, logout, hasPermission, users, tenantProfile } = useAuth();
   const { appSettings, setAppSettings } = useSettings();
   const { worksOf } = useMaterials();
   const { logs } = useAuditLog();
@@ -140,6 +141,10 @@ export default function App() {
 
       <main className="flex-1 p-4 md:p-8 md:mr-64 min-h-screen pt-20 md:pt-8 w-full">
         <div className="w-full xl:max-w-[1400px] 2xl:max-w-[1800px] mx-auto">
+          <TrialStatusBanner
+            tenantProfile={tenantProfile}
+            onOpenSettings={() => setActiveTab('settings')}
+          />
           <AppRouter
             activeTab={activeTab}
             setActiveTab={setActiveTab}

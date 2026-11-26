@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '../api/client';
+import { API_BASE_URL, fetchServerCapabilities, getAuthToken } from '../api/client';
 
 export interface PDFExportOptions {
   fileName: string;
@@ -62,24 +62,31 @@ export async function renderAndExportPDF(options: PDFExportOptions): Promise<voi
   const styles = collectAllStyles();
   let pdfBlob: Blob | null = null;
 
-  // 1. First choice: Chromium backend endpoint for vector PDF with pure Arabic ligatures
-  try {
-    const res = await fetch(`${API_BASE_URL}/api/render-pdf`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        html: visibleHtml,
-        styles,
-        printScale: printScale || 90,
-        fileName,
-      }),
-    });
+  // 1. Native Chromium PDF engine (enabled only when backend declares `capabilities.nativePdf !== false`)
+  const capabilities = await fetchServerCapabilities();
+  const token = getAuthToken();
+  if (capabilities?.nativePdf === true && token) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/render-pdf`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          html: visibleHtml,
+          styles,
+          printScale: printScale || 90,
+          fileName,
+        }),
+      });
 
-    if (res.ok) {
-      pdfBlob = await res.blob();
+      if (res.ok) {
+        pdfBlob = await res.blob();
+      }
+    } catch (serverErr) {
+      console.warn('Server PDF render unavailable, using client fallback:', serverErr);
     }
-  } catch (serverErr) {
-    console.warn('Server PDF render unavailable, using client fallback:', serverErr);
   }
 
   // 2. Client fallback via html2canvas-pro + jsPDF

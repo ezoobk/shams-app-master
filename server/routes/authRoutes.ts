@@ -32,8 +32,11 @@ interface AuthLoginLookupRow {
 
 interface AppSettingsValue {
   companyName?: string;
+  companyNameAr?: string;
   logo?: string;
+  logoBase64?: string | null;
   phone?: string;
+  phones?: string;
   address?: string;
 }
 
@@ -51,13 +54,13 @@ function resolveRequestedSlug(req: Request, bodySlug?: unknown): { explicit: str
     : req.headers['x-tenant-slug'];
   const rawCandidate =
     typeof bodySlug === 'string' && bodySlug.trim()
-      ? bodySlug.trim()
+      ? bodySlug.trim().toLowerCase()
       : typeof req.query.tenantSlug === 'string' && req.query.tenantSlug.trim()
-        ? req.query.tenantSlug.trim()
+        ? req.query.tenantSlug.trim().toLowerCase()
         : typeof req.query.tenant === 'string' && req.query.tenant.trim()
-          ? req.query.tenant.trim()
+          ? req.query.tenant.trim().toLowerCase()
           : typeof headerSlug === 'string' && headerSlug.trim()
-            ? headerSlug.trim()
+            ? headerSlug.trim().toLowerCase()
             : '';
 
   return {
@@ -106,10 +109,13 @@ export function createAuthRouter(): Router {
         );
 
         if (settings) {
-          if (settings.companyName) branding.companyName = settings.companyName;
-          if (settings.logo) branding.logoUrl = settings.logo;
-          if (settings.phone) branding.phone = settings.phone;
+          branding.companyName =
+            settings.companyNameAr || settings.companyName || tenant.name || branding.companyName;
+          branding.logoUrl = settings.logoBase64 || settings.logo || null;
+          branding.phone = settings.phones || settings.phone || null;
           if (settings.address) branding.address = settings.address;
+        } else if (tenant.name) {
+          branding.companyName = tenant.name;
         }
       }
 

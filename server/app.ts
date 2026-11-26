@@ -18,6 +18,7 @@ import { createDesktopBridgeRouter } from './routes/desktopBridgeRoutes';
 import { createEstimateRouter } from './routes/estimateRoutes';
 import { createEventsRouter } from './routes/eventsRoutes';
 import { createInvoiceRouter } from './routes/invoiceRoutes';
+import { createOnboardingRouter } from './routes/onboardingRoutes';
 import { createPayrollRouter } from './routes/payrollRoutes';
 import { createPgHrDataReader } from './routes/pgRouteDeps';
 import { withTenantTxRoute } from './middleware/routeHelpers';
@@ -48,9 +49,10 @@ export function createServerApp(options: CreateServerAppOptions = {}): Express {
 
   app.use('/api', authMiddleware);
 
-  // Public, Health, Auth, and Atomic ID generation
+  // Public, Health, Auth, Onboarding, and Atomic ID generation
   app.use('/api', createSystemRouter());
   app.use('/api', createAuthRouter());
+  app.use('/api', createOnboardingRouter());
 
   // Isolated tenant SSE hub (deliberately holds zero DB connections)
   app.use('/api/events', createEventsRouter());
