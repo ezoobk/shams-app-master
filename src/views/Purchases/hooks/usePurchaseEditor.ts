@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { bulkUpsert } from '../../../api/client';
+import { uploadStorageFiles } from '../../../api/storageApi';
 import type { PurchaseInvoice, PurchaseItem, Supplier, MasterMaterial } from '../../../types';
 import type { AttachmentFile } from '../types';
 
@@ -41,6 +42,7 @@ export function usePurchaseEditor({
   const [discount, setDiscount] = useState<number | string>(0);
   const [notes, setNotes] = useState('');
   const [attachments, setAttachments] = useState<AttachmentFile[]>([]);
+  const [isUploadingAttachments, setIsUploadingAttachments] = useState(false);
   const [manualDraft, setManualDraft] = useState(false);
 
   // Side-by-side Attachment Viewer State
@@ -196,21 +198,23 @@ export function usePurchaseEditor({
     setShowQuickAddSupplier(false);
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
-    files.forEach((file) => {
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        if (ev.target?.result) {
-          setAttachments((prev) => [
-            ...prev,
-            { name: file.name, type: file.type, data: ev.target!.result as string },
-          ]);
-        }
-      };
-      reader.readAsDataURL(file);
-    });
-    e.target.value = '';
+    if (files.length === 0) return;
+    setIsUploadingAttachments(true);
+    setSaveError(null);
+    try {
+      const { uploaded, errors } = await uploadStorageFiles(files, 'purchases');
+      if (uploaded.length > 0) setAttachments((prev) => [...prev, ...uploaded]);
+      if (errors.length > 0) {
+        const msg = `تعذر رفع بعض المرفقات:\n${errors.join('\n')}`;
+        setSaveError(msg);
+        alert(msg);
+      }
+    } finally {
+      setIsUploadingAttachments(false);
+      e.target.value = '';
+    }
   };
 
   const handleRemoveAttachment = (idx: number) => {
@@ -349,6 +353,7 @@ export function usePurchaseEditor({
     netTotal,
     isDraftForm,
     isSaving,
+    isUploadingAttachments,
     saveError,
     handleOpenNewInvoice,
     handleEditInvoice,

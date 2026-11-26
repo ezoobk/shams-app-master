@@ -1,5 +1,6 @@
 import React from 'react';
 import shamsLogo from '../../../assets/shamsLogo.png';
+import { resolveStorageAssetUrl } from '../../../api/storageApi';
 import type { AppSettings } from '../../../types/index';
 
 export interface PrintCompanyHeaderProps {
@@ -29,7 +30,8 @@ export const PrintCompanyHeader: React.FC<PrintCompanyHeaderProps> = ({
       </div>
       <div className="mx-8 flex-shrink-0">
         <img
-          src={appSettings.logoBase64 || shamsLogo}
+          src={resolveStorageAssetUrl(appSettings.logoBase64) || shamsLogo}
+          crossOrigin="anonymous"
           alt="Company Logo"
           className="h-28 w-auto object-contain"
           style={{ maxHeight: '7rem', maxWidth: '16rem', objectFit: 'contain' }}

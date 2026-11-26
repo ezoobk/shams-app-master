@@ -1,6 +1,7 @@
 import React from 'react';
 import { PrintPageWrapper } from '../common/PrintPageWrapper';
 import { PrintCompanyHeader } from '../common/PrintCompanyHeader';
+import { resolveStorageAssetUrl } from '../../../api/storageApi';
 import type { AppSettings, LetterBlockContent } from '../../../types/index';
 
 export interface LetterBlock {
@@ -159,7 +160,8 @@ export const LetterPrintTemplate: React.FC<LetterPrintTemplateProps> = ({
           <div className="relative flex items-center justify-center min-h-[140px] my-1">
             {data.senderStamp && (
               <img
-                src={data.senderStamp}
+                src={resolveStorageAssetUrl(data.senderStamp)}
+                crossOrigin="anonymous"
                 alt="الختم الرسمي"
                 className="absolute w-36 h-36 object-contain pointer-events-none select-none z-10 opacity-90"
                 style={{
@@ -170,7 +172,8 @@ export const LetterPrintTemplate: React.FC<LetterPrintTemplateProps> = ({
             )}
             {data.senderSignature ? (
               <img
-                src={data.senderSignature}
+                src={resolveStorageAssetUrl(data.senderSignature)}
+                crossOrigin="anonymous"
                 alt="التوقيع المعتمد"
                 className="max-h-24 max-w-[240px] object-contain relative z-20"
               />

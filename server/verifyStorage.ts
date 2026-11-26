@@ -85,6 +85,7 @@ export async function verifyStorage(): Promise<void> {
     assert.equal(signedFetch.status, 200);
     assert.equal(signedFetch.headers.get('x-content-type-options'), 'nosniff');
     assert.equal(signedFetch.headers.get('content-security-policy'), "default-src 'none'");
+    assert.equal(signedFetch.headers.get('cross-origin-resource-policy'), 'cross-origin');
     assert.deepEqual(Buffer.from(await signedFetch.arrayBuffer()), VALID_PNG_BYTES);
 
     // 2. Reject SVG, HTML, forged MIME bytes (400) & invalid/expired HMAC signature (403)

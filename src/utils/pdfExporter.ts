@@ -125,6 +125,24 @@ export async function renderAndExportPDF(options: PDFExportOptions): Promise<voi
         stagingDiv.innerHTML = '';
         stagingDiv.appendChild(clone);
 
+        // Wait briefly for all images inside the print clone (including signed URLs) to decode
+        const cloneImgs = Array.from(clone.querySelectorAll('img'));
+        await Promise.race([
+          Promise.all(
+            cloneImgs.map((img) => {
+              if (img.complete) {
+                return typeof img.decode === 'function' ? img.decode().catch(() => undefined) : Promise.resolve();
+              }
+              return new Promise<void>((resolve) => {
+                const done = () => resolve();
+                img.addEventListener('load', done, { once: true });
+                img.addEventListener('error', done, { once: true });
+              });
+            })
+          ),
+          new Promise<void>((resolve) => setTimeout(resolve, 2500)),
+        ]);
+
         await new Promise((r) => setTimeout(r, 60));
 
         const canvas = await html2canvas(clone, {

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useAuth, PAGE_PERMISSIONS, ACTION_LABELS } from '../../context/AuthContext';
 import type { User } from '../../context/AuthContext';
-import { UserCog, Plus, Edit, Trash2, Save, X, Check, Shield, ShieldOff, Eye, EyeOff, KeyRound, FileSignature, Stamp, Upload, LayoutDashboard, Layers, Zap } from 'lucide-react';
+import { UserCog, Plus, Edit, Trash2, Save, X, Check, Shield, ShieldOff, Eye, EyeOff, KeyRound, FileSignature, Stamp, Upload, LayoutDashboard, Layers, Zap, Loader2 } from 'lucide-react';
+import { uploadStorageFile, resolveStorageAssetUrl } from '../../api/storageApi';
 
 const EMPTY_FORM = {
   username: '',
@@ -21,6 +22,7 @@ export const UsersView = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [uploadingField, setUploadingField] = useState<'signature' | 'stamp' | null>(null);
 
   const resetForm = () => {
     setForm(EMPTY_FORM);
@@ -28,18 +30,25 @@ export const UsersView = () => {
     setError('');
   };
 
-  const handleImageUpload = (field: 'signature' | 'stamp', e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (field: 'signature' | 'stamp', e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 3 * 1024 * 1024) {
-      alert('حجم الصورة كبير، يرجى اختيار صورة أصغر من 3 ميغابايت');
-      return;
+    const category = field === 'signature' ? 'signatures' : 'stamps';
+    setUploadingField(field);
+    setError('');
+    try {
+      const res = await uploadStorageFile(file, category, { imagesOnly: true });
+      if (!res.success || !res.data) {
+        const msg = res.error || 'فشل رفع الصورة';
+        setError(msg);
+        alert(msg);
+        return;
+      }
+      setForm((f) => ({ ...f, [field]: res.data!.url }));
+    } finally {
+      setUploadingField(null);
+      e.target.value = '';
     }
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      setForm(f => ({ ...f, [field]: ev.target?.result as string }));
-    };
-    reader.readAsDataURL(file);
   };
 
   const startEdit = (u: User) => {
@@ -204,7 +213,7 @@ export const UsersView = () => {
                 <div className="text-[11px] text-slate-400 mb-3">صورة واضحة لتوقيع المستخدم بصيغة PNG أو JPEG</div>
                 {form.signature ? (
                   <div className="relative border border-slate-200 rounded-lg p-2 bg-slate-50/50 flex items-center justify-center h-28">
-                    <img src={form.signature} alt="توقيع" className="max-h-full max-w-full object-contain" />
+                    <img src={resolveStorageAssetUrl(form.signature)} crossOrigin="anonymous" alt="توقيع" className="max-h-full max-w-full object-contain" />
                     <button
                       type="button"
                       onClick={() => setForm(f => ({ ...f, signature: '' }))}
@@ -221,10 +230,10 @@ export const UsersView = () => {
                   </div>
                 )}
               </div>
-              <label className="mt-3 cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors border border-slate-300/80">
-                <Upload className="w-3.5 h-3.5" />
-                <span>{form.signature ? 'تغيير صورة التوقيع' : 'رفع صورة التوقيع'}</span>
-                <input type="file" accept="image/*" onChange={(e) => handleImageUpload('signature', e)} className="hidden" />
+              <label className={`mt-3 bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors border border-slate-300/80 ${uploadingField === 'signature' ? 'opacity-60 cursor-wait' : 'cursor-pointer'}`}>
+                {uploadingField === 'signature' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                <span>{uploadingField === 'signature' ? 'جاري رفع التوقيع...' : form.signature ? 'تغيير صورة التوقيع' : 'رفع صورة التوقيع'}</span>
+                <input type="file" accept="image/png,image/jpeg,image/webp" disabled={uploadingField === 'signature'} onChange={(e) => handleImageUpload('signature', e)} className="hidden" />
               </label>
             </div>
 
@@ -237,7 +246,7 @@ export const UsersView = () => {
                 <div className="text-[11px] text-slate-400 mb-3">صورة الختم الرسمي للمستخدم أو الإدارة (يفضل خلفية شفافة PNG)</div>
                 {form.stamp ? (
                   <div className="relative border border-slate-200 rounded-lg p-2 bg-slate-50/50 flex items-center justify-center h-28">
-                    <img src={form.stamp} alt="ختم" className="max-h-full max-w-full object-contain" />
+                    <img src={resolveStorageAssetUrl(form.stamp)} crossOrigin="anonymous" alt="ختم" className="max-h-full max-w-full object-contain" />
                     <button
                       type="button"
                       onClick={() => setForm(f => ({ ...f, stamp: '' }))}
@@ -254,10 +263,10 @@ export const UsersView = () => {
                   </div>
                 )}
               </div>
-              <label className="mt-3 cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors border border-slate-300/80">
-                <Upload className="w-3.5 h-3.5" />
-                <span>{form.stamp ? 'تغيير صورة الختم' : 'رفع صورة الختم'}</span>
-                <input type="file" accept="image/*" onChange={(e) => handleImageUpload('stamp', e)} className="hidden" />
+              <label className={`mt-3 bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors border border-slate-300/80 ${uploadingField === 'stamp' ? 'opacity-60 cursor-wait' : 'cursor-pointer'}`}>
+                {uploadingField === 'stamp' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                <span>{uploadingField === 'stamp' ? 'جاري رفع الختم...' : form.stamp ? 'تغيير صورة الختم' : 'رفع صورة الختم'}</span>
+                <input type="file" accept="image/png,image/jpeg,image/webp" disabled={uploadingField === 'stamp'} onChange={(e) => handleImageUpload('stamp', e)} className="hidden" />
               </label>
             </div>
           </div>

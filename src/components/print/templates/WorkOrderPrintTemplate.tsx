@@ -1,6 +1,7 @@
 import React from 'react';
 import { PrintPageWrapper } from '../common/PrintPageWrapper';
 import { PrintWOHeader } from '../common/PrintWOHeader';
+import { isImageAttachment, resolveStorageAssetUrl } from '../../../api/storageApi';
 import type { AppSettings, WorkOrderItem } from '../../../types/index';
 
 export interface WorkOrderPrintData {
@@ -105,7 +106,7 @@ export const WorkOrderPrintTemplate: React.FC<WorkOrderPrintTemplateProps> = ({
         </PrintPageWrapper>
       ))}
       {data.items.map((item) =>
-        item.attachments && item.attachments.filter((att) => att.type?.startsWith('image/') || att.data).map((att, attIdx) => (
+        item.attachments && item.attachments.filter((att) => isImageAttachment(att)).map((att, attIdx) => (
           <PrintPageWrapper
             key={`wo-att-${item.serialNumber || attIdx}-${attIdx}`}
             id={`wo-att-${item.serialNumber}-${attIdx}`}
@@ -114,7 +115,7 @@ export const WorkOrderPrintTemplate: React.FC<WorkOrderPrintTemplateProps> = ({
             className="print:break-before-page w-full h-[95vh] print:h-[95vh] flex flex-col items-center justify-center p-8"
           >
             <h2 className="text-2xl font-bold mb-6 text-center text-slate-800 w-full border-b pb-4">مرفق: {item.desc} {item.serialNumber ? `(SN: ${item.serialNumber})` : ''}</h2>
-            <img src={att.data} alt={att.name} className="max-w-full max-h-full object-contain" style={{ maxHeight: '85vh' }} />
+            <img src={resolveStorageAssetUrl(att.data)} crossOrigin="anonymous" alt={att.name} className="max-w-full max-h-full object-contain" style={{ maxHeight: '85vh' }} />
           </PrintPageWrapper>
         ))
       )}

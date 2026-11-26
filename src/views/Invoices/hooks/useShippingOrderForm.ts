@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { formatShippingOrderId, persistShippingOrder } from '../services/shippingOrderService';
+import { uploadStorageFiles } from '../../../api/storageApi';
 import { useShippingCustomerSelect } from './useShippingCustomerSelect';
 import { useFactoryProducts } from './useFactoryProducts';
 import type {
@@ -44,6 +45,7 @@ export function useShippingOrderForm({
 }: UseShippingOrderFormProps) {
   const [editingShippingOrder, setEditingShippingOrder] = useState<ShippingOrder | null>(null);
   const [isSavingShipping, setIsSavingShipping] = useState<boolean>(false);
+  const [isUploadingAttachments, setIsUploadingAttachments] = useState<boolean>(false);
 
   const customerSelect = useShippingCustomerSelect({
     customers,
@@ -155,28 +157,22 @@ export function useShippingOrderForm({
     factoryProducts.setProductSearch('');
   };
 
-  const handleShippingOrderFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleShippingOrderFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
-    files.forEach((file) => {
-      if (!file.type.startsWith('image/')) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        if (ev.target?.result) {
-          setEditingShippingOrder((prev) => {
-            if (!prev) return prev;
-            return {
-              ...prev,
-              attachments: [
-                ...(prev.attachments || []),
-                { name: file.name, type: file.type, data: ev.target!.result as string },
-              ],
-            };
-          });
-        }
-      };
-      reader.readAsDataURL(file);
-    });
-    e.target.value = '';
+    if (files.length === 0) return;
+    setIsUploadingAttachments(true);
+    try {
+      const { uploaded, errors } = await uploadStorageFiles(files, 'shipping', { imagesOnly: true });
+      if (uploaded.length > 0) {
+        setEditingShippingOrder((prev) =>
+          prev ? { ...prev, attachments: [...(prev.attachments || []), ...uploaded] } : prev
+        );
+      }
+      if (errors.length > 0) alert(`تعذر رفع بعض الصور:\n${errors.join('\n')}`);
+    } finally {
+      setIsUploadingAttachments(false);
+      e.target.value = '';
+    }
   };
 
   const removeShippingOrderAttachment = (index: number) => {
@@ -261,6 +257,7 @@ export function useShippingOrderForm({
     editingShippingOrder,
     setEditingShippingOrder,
     isSavingShipping,
+    isUploadingAttachments,
     handleAddNewRow,
     handleItemChange,
     openEditShippingOrder,

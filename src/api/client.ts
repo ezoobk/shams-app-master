@@ -617,3 +617,4 @@ export async function zkGetStats(): Promise<ApiResult<ZKTecoStatsResponse>> {
 
 export { API_BASE_URL };
 export * from './servicesApi';
+export * from './storageApi';

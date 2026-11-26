@@ -43,6 +43,7 @@ export function createStorageRouter(): Router {
 
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Content-Security-Policy', "default-src 'none'");
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
       res.setHeader('Content-Type', file.mimeType);
       res.setHeader('Cache-Control', 'private, max-age=300');
       res.setHeader('Content-Disposition', 'inline');

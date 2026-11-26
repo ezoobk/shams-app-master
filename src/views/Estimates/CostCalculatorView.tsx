@@ -9,6 +9,7 @@ import { formatCurrency } from '../../utils/formatters';
 import { AttachmentsGalleryModal } from '../../components/ui/AttachmentsGalleryModal';
 import { logAudit } from '../../context/AuditLogContext';
 import { getEstimateAttachments, apiCalculateEstimatePricing } from '../../api/client';
+import { uploadStorageFiles, resolveStorageAssetUrl } from '../../api/storageApi';
 import type {
   AttachmentItem,
   Estimate,
@@ -83,6 +84,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
     const { workOrders, setWorkOrders } = useWorkOrders();
     const [isGalleryOpen, setIsGalleryOpen] = useState(false);
     const [galleryIndex, setGalleryIndex] = useState(0);
+    const [isUploadingAttachments, setIsUploadingAttachments] = useState(false);
     const initialDraft = calculatorDraftRef.current;
     const isSameEstimate = Boolean(initialDraft && initialDraft.estimateId === (editingEstimate ? editingEstimate.id ?? null : null));
     const normalizeText = (text?: string | number | null) => String(text ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -286,19 +288,18 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
       setPendingPriceUpdate(null);
     };
 
-    const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
       const files = Array.from(e.target.files || []);
-      files.forEach(file => {
-        if (!file.type.startsWith('image/')) return;
-        const reader = new FileReader();
-        reader.onload = (ev: ProgressEvent<FileReader>) => {
-          const data = typeof ev.target?.result === 'string' ? ev.target.result : '';
-          if (data) {
-            setAttachments(prev => [...prev, { name: file.name, type: file.type, data }]);
-          }
-        };
-        reader.readAsDataURL(file);
-      });
+      if (files.length === 0) return;
+      setIsUploadingAttachments(true);
+      try {
+        const { uploaded, errors } = await uploadStorageFiles(files, 'estimates', { imagesOnly: true });
+        if (uploaded.length > 0) setAttachments((prev) => [...prev, ...uploaded]);
+        if (errors.length > 0) alert(`تعذر رفع بعض المرفقات:\n${errors.join('\n')}`);
+      } finally {
+        setIsUploadingAttachments(false);
+        e.target.value = '';
+      }
     };
 
     const removeAttachment = (index: number) => {
@@ -1050,9 +1051,9 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
         <div className="mb-8 bg-slate-50 p-4 rounded-lg border border-slate-100">
           <div className="flex justify-between items-center mb-4 border-b border-slate-200 pb-2">
             <h3 className="font-semibold text-slate-700">3. المرفقات (صور فقط)</h3>
-            <label className="cursor-pointer bg-slate-200 text-slate-700 hover:bg-slate-300 px-4 py-2 rounded font-medium flex items-center gap-2">
-              <Plus className="w-4 h-4" /> إضافة صورة
-              <input type="file" className="hidden" accept="image/*" multiple onChange={handleFileUpload} />
+            <label className={`bg-slate-200 text-slate-700 hover:bg-slate-300 px-4 py-2 rounded font-medium flex items-center gap-2 ${isUploadingAttachments ? 'opacity-60 cursor-wait pointer-events-none' : 'cursor-pointer'}`}>
+              {isUploadingAttachments ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} {isUploadingAttachments ? 'جاري الرفع...' : 'إضافة صورة'}
+              <input type="file" className="hidden" accept="image/png,image/jpeg,image/webp" multiple disabled={isUploadingAttachments} onChange={handleFileUpload} />
             </label>
           </div>
           {attachments.length === 0 ? (
@@ -1062,7 +1063,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
               {attachments.map((att, i) => (
                 <div key={i} className="border border-slate-200 bg-white p-2 rounded relative group cursor-pointer hover:border-blue-400 hover:shadow-md transition-all" onClick={() => { setGalleryIndex(i); setIsGalleryOpen(true); }}>
                   <button onClick={(e) => { e.stopPropagation(); removeAttachment(i); }} className="absolute top-1 left-1 bg-red-500 hover:bg-red-600 text-white rounded p-1 opacity-0 group-hover:opacity-100 transition-opacity z-10" title="حذف الصورة"><X className="w-4 h-4" /></button>
-                  <img src={att.data} alt={att.name} className="w-full h-32 object-cover rounded" />
+                  <img src={resolveStorageAssetUrl(att.data)} crossOrigin="anonymous" alt={att.name} className="w-full h-32 object-cover rounded" />
                 </div>
               ))}
             </div>

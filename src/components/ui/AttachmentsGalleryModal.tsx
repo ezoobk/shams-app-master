@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { X, ChevronRight, ChevronLeft, Download } from 'lucide-react';
+import { resolveStorageAssetUrl, downloadStorageAsset } from '../../api/storageApi';
 
 export interface AttachmentItem {
   name?: string;
@@ -86,15 +87,17 @@ export const AttachmentsGalleryModal: React.FC<AttachmentsGalleryModalProps> = (
 
         <div className="flex items-center gap-2">
           {currentImage.data && (
-            <a
-              href={currentImage.data}
-              download={currentImage.name || `attachment-${currentIndex + 1}.png`}
+            <button
+              type="button"
               className="p-2 hover:bg-white/10 rounded-lg text-slate-300 hover:text-white transition-colors"
               title="تحميل الصورة"
-              onClick={e => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                void downloadStorageAsset(currentImage.data, currentImage.name || `attachment-${currentIndex + 1}.png`);
+              }}
             >
               <Download className="w-5 h-5" />
-            </a>
+            </button>
           )}
           <button
             onClick={onClose}
@@ -125,7 +128,8 @@ export const AttachmentsGalleryModal: React.FC<AttachmentsGalleryModalProps> = (
         <div className="flex items-center justify-center max-h-full max-w-full">
           <img
             key={currentIndex}
-            src={currentImage.data}
+            src={resolveStorageAssetUrl(currentImage.data)}
+            crossOrigin="anonymous"
             alt={currentImage.name || `مرفق ${currentIndex + 1}`}
             className="max-h-[70vh] sm:max-h-[75vh] max-w-full object-contain rounded-xl shadow-2xl animate-in zoom-in-95 duration-150"
           />

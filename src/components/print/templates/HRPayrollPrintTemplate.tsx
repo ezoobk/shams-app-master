@@ -2,6 +2,7 @@ import React from 'react';
 import { PrintPageWrapper } from '../common/PrintPageWrapper';
 import { PrintCompanyHeader } from '../common/PrintCompanyHeader';
 import { formatCurrency, numberToArabicWords } from '../../../utils/formatters';
+import { resolveStorageAssetUrl } from '../../../api/storageApi';
 import type { AppSettings, User } from '../../../types/index';
 
 export interface HRPayrollItem {
@@ -149,7 +150,7 @@ export const HRPayrollPrintTemplate: React.FC<HRPayrollPrintTemplateProps> = ({
           <div className="text-xs font-bold text-slate-500 mb-1">اعتماد الصرف (المدير العام)</div>
           <div className="h-16 border-b border-dashed border-slate-400 flex items-center justify-center">
             {currentUser?.signature && (
-              <img src={currentUser.signature} alt="توقيع" className="max-h-14 object-contain" />
+              <img src={resolveStorageAssetUrl(currentUser.signature)} crossOrigin="anonymous" alt="توقيع" className="max-h-14 object-contain" />
             )}
           </div>
           <div className="text-xs font-bold text-slate-700 mt-2">الختم والاعتماد الرسمي</div>

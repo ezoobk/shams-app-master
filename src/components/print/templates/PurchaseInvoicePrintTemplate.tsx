@@ -2,6 +2,7 @@ import React from 'react';
 import { PrintPageWrapper } from '../common/PrintPageWrapper';
 import { PrintCompanyHeader } from '../common/PrintCompanyHeader';
 import { formatCurrency } from '../../../utils/formatters';
+import { isImageAttachment, resolveStorageAssetUrl } from '../../../api/storageApi';
 import type { AppSettings, AttachmentItem } from '../../../types/index';
 
 export interface PurchaseInvoiceItem {
@@ -111,7 +112,7 @@ export const PurchaseInvoicePrintTemplate: React.FC<PurchaseInvoicePrintTemplate
         )}
       </PrintPageWrapper>
 
-      {data.attachments && data.attachments.filter((att) => att.type?.startsWith('image/')).map((att, attIdx) => (
+      {data.attachments && data.attachments.filter((att) => isImageAttachment(att)).map((att, attIdx) => (
         <PrintPageWrapper
           key={`pur-att-${attIdx}`}
           id={`pur-att-${attIdx}`}
@@ -120,7 +121,7 @@ export const PurchaseInvoicePrintTemplate: React.FC<PurchaseInvoicePrintTemplate
           className="print:break-before-page w-full h-[95vh] print:h-[95vh] flex flex-col items-center justify-center p-8"
         >
           <h2 className="text-2xl font-bold mb-6 text-center text-slate-800 w-full border-b pb-4">مرفق فاتورة مشتريات: {data.supplierName} ({data.invoiceNumber || data.id})</h2>
-          <img src={att.data} alt={att.name} className="max-w-full max-h-full object-contain" style={{ maxHeight: '85vh' }} />
+          <img src={resolveStorageAssetUrl(att.data)} crossOrigin="anonymous" alt={att.name} className="max-w-full max-h-full object-contain" style={{ maxHeight: '85vh' }} />
         </PrintPageWrapper>
       ))}
     </>

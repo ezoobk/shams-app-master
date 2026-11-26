@@ -1,6 +1,7 @@
 import React from 'react';
 import { PrintPageWrapper } from '../common/PrintPageWrapper';
 import { PrintCompanyHeader } from '../common/PrintCompanyHeader';
+import { isImageAttachment, resolveStorageAssetUrl } from '../../../api/storageApi';
 import type {
   AppSettings,
   AttachmentItem,
@@ -183,7 +184,8 @@ export const ShippingOrderPrintTemplate: React.FC<ShippingOrderPrintTemplateProp
                   <div className="flex flex-col items-center justify-center min-w-[120px]">
                     {soIssuer.signature ? (
                       <img
-                        src={soIssuer.signature}
+                        src={resolveStorageAssetUrl(soIssuer.signature)}
+                        crossOrigin="anonymous"
                         alt="توقيع المصنع"
                         className="max-h-20 max-w-[140px] object-contain relative z-20"
                       />
@@ -197,7 +199,8 @@ export const ShippingOrderPrintTemplate: React.FC<ShippingOrderPrintTemplateProp
                   {soIssuer.stamp && (
                     <div className="w-24 h-24 flex items-center justify-center shrink-0">
                       <img
-                        src={soIssuer.stamp}
+                        src={resolveStorageAssetUrl(soIssuer.stamp)}
+                        crossOrigin="anonymous"
                         alt="ختم المصنع"
                         className="w-full h-full object-contain pointer-events-none select-none z-10 opacity-90"
                         style={{
@@ -301,7 +304,8 @@ export const ShippingOrderPrintTemplate: React.FC<ShippingOrderPrintTemplateProp
                   <div className="flex flex-col items-center justify-center min-w-[120px]">
                     {soIssuer.signature ? (
                       <img
-                        src={soIssuer.signature}
+                        src={resolveStorageAssetUrl(soIssuer.signature)}
+                        crossOrigin="anonymous"
                         alt="توقيع المصنع"
                         className="max-h-20 max-w-[140px] object-contain relative z-20"
                       />
@@ -315,7 +319,8 @@ export const ShippingOrderPrintTemplate: React.FC<ShippingOrderPrintTemplateProp
                   {soIssuer.stamp && (
                     <div className="w-24 h-24 flex items-center justify-center shrink-0">
                       <img
-                        src={soIssuer.stamp}
+                        src={resolveStorageAssetUrl(soIssuer.stamp)}
+                        crossOrigin="anonymous"
                         alt="ختم المصنع"
                         className="w-full h-full object-contain pointer-events-none select-none z-10 opacity-90"
                         style={{
@@ -334,7 +339,7 @@ export const ShippingOrderPrintTemplate: React.FC<ShippingOrderPrintTemplateProp
         </div>
       </PrintPageWrapper>
 
-      {data.attachments && data.attachments.filter((att) => att.type?.startsWith('image/') || att.data).map((att, attIdx) => (
+      {data.attachments && data.attachments.filter((att) => isImageAttachment(att)).map((att, attIdx) => (
         <PrintPageWrapper
           key={`shp-att-${attIdx}`}
           id={`shp-att-${attIdx}`}
@@ -344,7 +349,7 @@ export const ShippingOrderPrintTemplate: React.FC<ShippingOrderPrintTemplateProp
         >
           <PrintCompanyHeader appSettings={appSettings} />
           <h2 className="text-xl font-bold mb-4 text-center text-slate-800 w-full border-b pb-2">مرفق أمر النقل: {data.id} - صورة ({attIdx + 1})</h2>
-          <img src={att.data} alt={att.name || `مرفق ${attIdx + 1}`} className="max-w-full max-h-full object-contain" style={{ maxHeight: '75vh' }} />
+          <img src={resolveStorageAssetUrl(att.data)} crossOrigin="anonymous" alt={att.name || `مرفق ${attIdx + 1}`} className="max-w-full max-h-full object-contain" style={{ maxHeight: '75vh' }} />
         </PrintPageWrapper>
       ))}
     </>

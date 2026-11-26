@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Paperclip,
   ChevronRight,
@@ -8,7 +8,16 @@ import {
   RotateCw,
   X,
   FileText,
+  Download,
+  Loader2,
 } from 'lucide-react';
+import {
+  downloadStorageAsset,
+  fetchPdfBlobUrl,
+  isImageAttachment,
+  isPdfAttachment,
+  resolveStorageAssetUrl,
+} from '../../../api/storageApi';
 import type { AttachmentFile } from '../types';
 
 export interface PurchaseAttachmentViewerProps {
@@ -62,9 +71,45 @@ export const PurchaseAttachmentViewer: React.FC<PurchaseAttachmentViewerProps> =
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [attachments.length]);
 
-  if (attachments.length === 0) return null;
-
   const currentAtt = attachments[activeSideAttachmentIdx] || attachments[0];
+  const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
+  const [isLoadingPdf, setIsLoadingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState('');
+
+  useEffect(() => {
+    if (!currentAtt || !isPdfAttachment(currentAtt)) {
+      setPdfBlobUrl(null);
+      setIsLoadingPdf(false);
+      setPdfError('');
+      return;
+    }
+
+    const controller = new AbortController();
+    let createdBlobUrl: string | null = null;
+    setIsLoadingPdf(true);
+    setPdfError('');
+
+    void fetchPdfBlobUrl(currentAtt.data, controller.signal)
+      .then((url) => {
+        if (url.startsWith('blob:')) createdBlobUrl = url;
+        setPdfBlobUrl(url);
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        setPdfBlobUrl(null);
+        setPdfError(err instanceof Error ? err.message : 'تعذر معاينة ملف PDF.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoadingPdf(false);
+      });
+
+    return () => {
+      controller.abort();
+      if (createdBlobUrl) URL.revokeObjectURL(createdBlobUrl);
+    };
+  }, [currentAtt?.data, currentAtt?.type, currentAtt?.name]);
+
+  if (attachments.length === 0) return null;
 
   return (
     <div className="w-full lg:w-5/12 xl:w-1/2 bg-slate-900 flex flex-col h-full overflow-hidden select-none border-t lg:border-t-0">
@@ -180,7 +225,7 @@ export const PurchaseAttachmentViewer: React.FC<PurchaseAttachmentViewerProps> =
         {(() => {
           if (!currentAtt) return null;
 
-          if (currentAtt.type?.startsWith('image/')) {
+          if (isImageAttachment(currentAtt)) {
             return (
               <div
                 className="transition-transform duration-200 ease-out origin-center"
@@ -189,7 +234,8 @@ export const PurchaseAttachmentViewer: React.FC<PurchaseAttachmentViewerProps> =
                 }}
               >
                 <img
-                  src={currentAtt.data}
+                  src={resolveStorageAssetUrl(currentAtt.data)}
+                  crossOrigin="anonymous"
                   alt={currentAtt.name}
                   className="max-w-full max-h-[72vh] object-contain rounded shadow-2xl border border-slate-700/50"
                 />
@@ -197,13 +243,46 @@ export const PurchaseAttachmentViewer: React.FC<PurchaseAttachmentViewerProps> =
             );
           }
 
-          if (currentAtt.type === 'application/pdf') {
+          if (isPdfAttachment(currentAtt)) {
             return (
-              <iframe
-                src={currentAtt.data}
-                title={currentAtt.name}
-                className="w-full h-full min-h-[500px] rounded border border-slate-700 bg-white"
-              />
+              <div className="w-full h-full flex flex-col gap-2 min-h-[500px]">
+                <div className="flex items-center justify-between bg-slate-800/80 px-3 py-1.5 rounded-lg border border-slate-700 text-xs text-slate-200">
+                  <span className="truncate font-medium">{currentAtt.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => void downloadStorageAsset(currentAtt.data, currentAtt.name || 'document.pdf')}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition-colors shrink-0"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    تحميل PDF
+                  </button>
+                </div>
+                {isLoadingPdf ? (
+                  <div className="flex-1 flex flex-col items-center justify-center text-slate-300 gap-2">
+                    <Loader2 className="w-8 h-8 animate-spin text-indigo-400" />
+                    <span className="text-xs">جاري تحميل معاينة PDF...</span>
+                  </div>
+                ) : pdfBlobUrl ? (
+                  <iframe
+                    src={pdfBlobUrl}
+                    title={currentAtt.name}
+                    className="w-full flex-1 min-h-[460px] rounded border border-slate-700 bg-white"
+                  />
+                ) : (
+                  <div className="flex-1 flex flex-col items-center justify-center text-slate-300 p-6 text-center gap-3">
+                    <FileText className="w-12 h-12 text-indigo-400" />
+                    <div className="text-xs text-red-300">{pdfError || 'تعذر فتح المعاينة المباشرة لملف PDF.'}</div>
+                    <button
+                      type="button"
+                      onClick={() => void downloadStorageAsset(currentAtt.data, currentAtt.name || 'document.pdf')}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
+                    >
+                      <Download className="w-4 h-4" />
+                      تحميل الملف
+                    </button>
+                  </div>
+                )}
+              </div>
             );
           }
 
@@ -238,8 +317,8 @@ export const PurchaseAttachmentViewer: React.FC<PurchaseAttachmentViewerProps> =
                 }`}
                 title={`صورة ${idx + 1}: ${att.name}`}
               >
-                {att.type?.startsWith('image/') ? (
-                  <img src={att.data} alt="" className="w-full h-full object-cover" />
+                {isImageAttachment(att) ? (
+                  <img src={resolveStorageAssetUrl(att.data)} crossOrigin="anonymous" alt="" className="w-full h-full object-cover" />
                 ) : (
                   <div className="w-full h-full bg-slate-700 flex items-center justify-center text-slate-300">
                     <FileText className="w-5 h-5" />

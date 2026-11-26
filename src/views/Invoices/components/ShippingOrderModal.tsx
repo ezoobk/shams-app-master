@@ -1,5 +1,6 @@
 import React from 'react';
-import { Truck, X, Package, MapPin, Calendar, Save, Image as ImageIcon, Plus } from 'lucide-react';
+import { Truck, X, Package, MapPin, Calendar, Save, Image as ImageIcon, Plus, Loader2 } from 'lucide-react';
+import { resolveStorageAssetUrl } from '../../../api/storageApi';
 import { DriverSelect } from '../../../components/ui/DriverSelect';
 import { ShippingCustomerSelect } from './ShippingCustomerSelect';
 import { ShippingOrderItemsTable } from './ShippingOrderItemsTable';
@@ -13,6 +14,7 @@ export interface ShippingOrderModalProps {
   editingShippingOrder: ShippingOrder;
   setEditingShippingOrder: React.Dispatch<React.SetStateAction<ShippingOrder | null>>;
   isSavingShipping: boolean;
+  isUploadingAttachments?: boolean;
   drivers: ShippingOrderDriver[];
   users: AppUser[];
   workOrders: WorkOrder[];
@@ -35,6 +37,7 @@ export const ShippingOrderModal: React.FC<ShippingOrderModalProps> = ({
   editingShippingOrder,
   setEditingShippingOrder,
   isSavingShipping,
+  isUploadingAttachments = false,
   drivers,
   users,
   workOrders,
@@ -257,9 +260,9 @@ export const ShippingOrderModal: React.FC<ShippingOrderModalProps> = ({
                   {editingShippingOrder.attachments?.length || 0}
                 </span>
               </div>
-              <label className="cursor-pointer bg-white text-indigo-700 hover:bg-indigo-50 border border-indigo-200 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors shadow-sm">
-                <Plus className="w-4 h-4" /> إضافة صور
-                <input type="file" className="hidden" accept="image/*" multiple onChange={handleShippingOrderFileUpload} />
+              <label className={`bg-white text-indigo-700 hover:bg-indigo-50 border border-indigo-200 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors shadow-sm ${isUploadingAttachments ? 'opacity-60 cursor-wait pointer-events-none' : 'cursor-pointer'}`}>
+                {isUploadingAttachments ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} {isUploadingAttachments ? 'جاري الرفع...' : 'إضافة صور'}
+                <input type="file" className="hidden" accept="image/png,image/jpeg,image/webp" multiple disabled={isUploadingAttachments} onChange={handleShippingOrderFileUpload} />
               </label>
             </div>
 
@@ -272,7 +275,8 @@ export const ShippingOrderModal: React.FC<ShippingOrderModalProps> = ({
                 {editingShippingOrder.attachments.map((att, i) => (
                   <div key={i} className="group relative border border-slate-200 bg-white rounded-lg p-1.5 overflow-hidden shadow-sm hover:shadow transition-all">
                     <img
-                      src={att.data}
+                      src={resolveStorageAssetUrl(att.data)}
+                      crossOrigin="anonymous"
                       alt={att.name}
                       onClick={() => openGallery(editingShippingOrder.attachments || [], i, `مرفقات أمر النقل ${editingShippingOrder.id}`)}
                       className="w-full h-24 object-cover rounded cursor-pointer group-hover:scale-105 transition-transform duration-200"

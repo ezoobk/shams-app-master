@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { Settings, Clock, Database, Printer } from 'lucide-react';
+import { Settings, Clock, Database, Printer, Loader2 } from 'lucide-react';
 import shamsLogo from '../../assets/shamsLogo.png';
 import { useSettings } from '../../context/SettingsContext';
 import { SubTabNav } from '../../components/ui/SubTabNav';
 import { BackupManagerSection } from './BackupManagerSection';
+import { uploadStorageFile, resolveStorageAssetUrl } from '../../api/storageApi';
 
 export const SettingsView = () => {
   const [activeSubTab, setActiveSubTab] = useState<'general' | 'backups'>('general');
@@ -25,14 +26,27 @@ export const SettingsView = () => {
     alert('يتم إدارة مسار قاعدة البيانات مباشرة عبر الخادم السحابي المركزي.');
   };
 
-  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
+  const [logoUploadError, setLogoUploadError] = useState('');
+
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      setAppSettings({ ...appSettings, logoBase64: ev.target?.result as string });
-    };
-    reader.readAsDataURL(file);
+    setIsUploadingLogo(true);
+    setLogoUploadError('');
+    try {
+      const res = await uploadStorageFile(file, 'logos', { imagesOnly: true });
+      if (!res.success || !res.data) {
+        const msg = res.error || 'فشل رفع شعار الشركة.';
+        setLogoUploadError(msg);
+        alert(msg);
+        return;
+      }
+      setAppSettings({ ...appSettings, logoBase64: res.data.url });
+    } finally {
+      setIsUploadingLogo(false);
+      e.target.value = '';
+    }
   };
 
   return (
@@ -84,11 +98,20 @@ export const SettingsView = () => {
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">شعار الشركة (Logo)</label>
-            <input disabled={!canManage} type="file" accept="image/*" onChange={handleLogoUpload} className="w-full p-1 border border-slate-300 rounded outline-none text-sm bg-slate-50" />
+            <input disabled={!canManage || isUploadingLogo} type="file" accept="image/png,image/jpeg,image/webp" onChange={handleLogoUpload} className="w-full p-1 border border-slate-300 rounded outline-none text-sm bg-slate-50 disabled:opacity-60" />
+            {isUploadingLogo && (
+              <div className="mt-2 flex items-center gap-1.5 text-xs font-medium text-indigo-600">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>جاري رفع الشعار...</span>
+              </div>
+            )}
+            {logoUploadError && (
+              <div className="mt-1.5 text-xs font-medium text-red-600">{logoUploadError}</div>
+            )}
             {(appSettings.logoBase64 || shamsLogo) && (
               <div className="mt-3 border border-slate-200 p-3 rounded bg-slate-50 text-center">
                 <div className="text-xs text-slate-500 mb-2">معاينة الشعار:</div>
-                <img src={appSettings.logoBase64 || shamsLogo} alt="Logo Preview" className="h-20 w-auto object-contain mx-auto" />
+                <img src={resolveStorageAssetUrl(appSettings.logoBase64) || shamsLogo} crossOrigin="anonymous" alt="Logo Preview" className="h-20 w-auto object-contain mx-auto" />
                 {appSettings.logoBase64 && (
                   <button disabled={!canManage} onClick={() => setAppSettings({ ...appSettings, logoBase64: null })} className="text-xs text-red-500 mt-2 hover:underline font-bold bg-white px-2 py-1 border border-red-200 rounded">إزالة الشعار المخصص واستعادة الافتراضي</button>
                 )}

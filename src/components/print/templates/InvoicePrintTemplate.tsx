@@ -2,6 +2,7 @@ import React from 'react';
 import { PrintPageWrapper } from '../common/PrintPageWrapper';
 import { PrintInvoiceHeader } from '../common/PrintInvoiceHeader';
 import { formatCurrency, numberToArabicWords } from '../../../utils/formatters';
+import { isImageAttachment, resolveStorageAssetUrl } from '../../../api/storageApi';
 import type {
   AppSettings,
   AuditLogEntry,
@@ -203,7 +204,8 @@ export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
                     <div className="h-24 w-full flex items-center justify-center">
                       {issuer.signature ? (
                         <img
-                          src={issuer.signature}
+                          src={resolveStorageAssetUrl(issuer.signature)}
+                          crossOrigin="anonymous"
                           alt="التوقيع المعتمد"
                           className="max-h-24 max-w-[190px] object-contain select-none"
                         />
@@ -222,7 +224,8 @@ export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
                     <div className="h-28 w-28 sm:h-32 sm:w-32 flex items-center justify-center">
                       {issuer.stamp ? (
                         <img
-                          src={issuer.stamp}
+                          src={resolveStorageAssetUrl(issuer.stamp)}
+                          crossOrigin="anonymous"
                           alt="الختم الرسمي"
                           className="w-full h-full object-contain pointer-events-none select-none opacity-95"
                           style={{
@@ -349,7 +352,7 @@ export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
 
       {/* Image Attachments */}
       {data.items.map((item) =>
-        item.attachments && item.attachments.filter((att) => att.type?.startsWith('image/') || att.data).map((att, attIdx) => (
+        item.attachments && item.attachments.filter((att) => isImageAttachment(att)).map((att, attIdx) => (
           <PrintPageWrapper
             key={`inv-att-${item.id || attIdx}`}
             id={`att-${item.id}-${attIdx}`}
@@ -358,7 +361,7 @@ export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
             className="print:break-before-page w-full h-[95vh] print:h-[95vh] flex flex-col items-center justify-center p-8"
           >
             <h2 className="text-2xl font-bold mb-6 text-center text-slate-800 w-full border-b pb-4">مرفق: {item.desc} {item.serialNumber ? `(SN: ${item.serialNumber})` : ''}</h2>
-            <img src={att.data} alt={att.name} className="max-w-full max-h-full object-contain" style={{ maxHeight: '85vh' }} />
+            <img src={resolveStorageAssetUrl(att.data)} crossOrigin="anonymous" alt={att.name} className="max-w-full max-h-full object-contain" style={{ maxHeight: '85vh' }} />
           </PrintPageWrapper>
         ))
       )}

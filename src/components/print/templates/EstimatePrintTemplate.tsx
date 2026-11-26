@@ -2,6 +2,7 @@ import React from 'react';
 import { PrintPageWrapper } from '../common/PrintPageWrapper';
 import { formatCurrency } from '../../../utils/formatters';
 import shamsLogo from '../../../assets/shamsLogo.png';
+import { isImageAttachment, resolveStorageAssetUrl } from '../../../api/storageApi';
 import type { AppSettings, AttachmentItem } from '../../../types/index';
 
 export interface EstimateMaterial {
@@ -54,7 +55,8 @@ export const EstimatePrintTemplate: React.FC<EstimatePrintTemplateProps> = ({
           </div>
           <div className="mx-8 flex-shrink-0">
             <img
-              src={appSettings.logoBase64 || shamsLogo}
+              src={resolveStorageAssetUrl(appSettings.logoBase64) || shamsLogo}
+              crossOrigin="anonymous"
               alt="Company Logo"
               className="h-24 w-auto object-contain"
               style={{ maxHeight: '6rem', maxWidth: '16rem', objectFit: 'contain' }}
@@ -170,7 +172,7 @@ export const EstimatePrintTemplate: React.FC<EstimatePrintTemplateProps> = ({
         </div>
       </PrintPageWrapper>
 
-      {data.attachments && data.attachments.filter(att => att.type?.startsWith('image/')).map((att, attIdx) => (
+      {data.attachments && data.attachments.filter((att) => isImageAttachment(att)).map((att, attIdx) => (
         <PrintPageWrapper
           key={`est-att-${attIdx}`}
           id={`est-att-${attIdx}`}
@@ -179,7 +181,7 @@ export const EstimatePrintTemplate: React.FC<EstimatePrintTemplateProps> = ({
           className="print:break-before-page w-full h-[95vh] print:h-[95vh] flex flex-col items-center justify-center p-8"
         >
           <h2 className="text-2xl font-bold mb-6 text-center text-slate-800 w-full border-b pb-4">مرفق التقدير: {data.desc}</h2>
-          <img src={att.data} alt={att.name} className="max-w-full max-h-full object-contain" style={{ maxHeight: '85vh' }} />
+          <img src={resolveStorageAssetUrl(att.data)} crossOrigin="anonymous" alt={att.name} className="max-w-full max-h-full object-contain" style={{ maxHeight: '85vh' }} />
         </PrintPageWrapper>
       ))}
     </>

@@ -18,6 +18,7 @@ export interface AttachmentFile {
   name: string;
   type: string;
   data: string;
+  size?: number;
 }
 
 export interface PurchaseItemDraft extends PurchaseItem {

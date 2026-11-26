@@ -11,6 +11,7 @@ import { formatCurrency, parseDateSafely } from '../../utils/formatters';
 import { CustomerSelect } from '../../components/ui/CustomerSelect';
 import { logAudit } from '../../context/AuditLogContext';
 import { getEstimateAttachments } from '../../api/client';
+import { isImageAttachment, resolveStorageAssetUrl, downloadStorageAsset } from '../../api/storageApi';
 import type { Estimate, AttachmentItem, WorkOrder, Invoice } from '../../types';
 
 interface EstimatesViewProps {
@@ -586,7 +587,7 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
       {viewingAttachmentsFor && (() => {
         const list = viewingAttachmentsFor.attachments || [];
         const currentItem = list[activeAttachmentIndex] || list[0];
-        const isImage = currentItem?.type?.startsWith('image/') || (currentItem?.data && currentItem.data.startsWith('data:image'));
+        const isImage = isImageAttachment(currentItem);
         const total = list.length;
 
         const handlePrev = (e?: React.MouseEvent) => {
@@ -621,16 +622,16 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
               </div>
 
               <div className="flex items-center gap-2">
-                {currentItem && (
-                  <a 
-                    href={currentItem.data} 
-                    download={currentItem.name || `attachment-${activeAttachmentIndex + 1}`}
+                {currentItem && currentItem.data && (
+                  <button
+                    type="button"
+                    onClick={() => void downloadStorageAsset(currentItem.data || '', currentItem.name || `attachment-${activeAttachmentIndex + 1}`)}
                     className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-semibold border border-slate-700 transition-colors"
                     title="تحميل الملف الحالي"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span className="hidden sm:inline">تحميل</span>
-                  </a>
+                  </button>
                 )}
                 <button 
                   onClick={() => { setViewingAttachmentsFor(null); setActiveAttachmentIndex(0); }} 
@@ -670,7 +671,8 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
                   isImage ? (
                     <div className="relative group flex flex-col items-center justify-center">
                       <img 
-                        src={currentItem.data} 
+                        src={resolveStorageAssetUrl(currentItem.data)} 
+                        crossOrigin="anonymous"
                         alt={currentItem.name || 'مرفق'} 
                         className="max-h-[72vh] max-w-[88vw] object-contain rounded-xl shadow-2xl border border-slate-700/40 bg-slate-900/40 transition-transform duration-200" 
                       />
@@ -687,13 +689,13 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
                       </div>
                       <h3 className="font-bold text-lg text-white mb-2">{currentItem.name || 'ملف مرفق غير مدعوم للعرض المباشر'}</h3>
                       <p className="text-slate-400 text-xs mb-6">هذا الملف ليس صورة مباشرة، يمكنك تحميله واستعراضه على جهازك.</p>
-                      <a 
-                        href={currentItem.data} 
-                        download={currentItem.name || 'file'} 
+                      <button
+                        type="button"
+                        onClick={() => void downloadStorageAsset(currentItem.data || '', currentItem.name || 'file')}
                         className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-lg transition-colors flex items-center gap-2"
                       >
                         <Download className="w-4 h-4" /> تحميل الملف
-                      </a>
+                      </button>
                     </div>
                   )
                 ) : (
@@ -720,7 +722,7 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
                 onClick={e => e.stopPropagation()}
               >
                 {list.map((att: AttachmentItem, idx: number) => {
-                  const isImg = att.type?.startsWith('image/') || (att.data && att.data.startsWith('data:image'));
+                  const isImg = isImageAttachment(att);
                   const isActive = idx === activeAttachmentIndex;
                   return (
                     <button
@@ -734,7 +736,7 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
                       title={att.name || `مرفق ${idx + 1}`}
                     >
                       {isImg ? (
-                        <img src={att.data} alt="" className="w-full h-full object-cover" />
+                        <img src={resolveStorageAssetUrl(att.data)} crossOrigin="anonymous" alt="" className="w-full h-full object-cover" />
                       ) : (
                         <FileText className="w-6 h-6 text-slate-400" />
                       )}

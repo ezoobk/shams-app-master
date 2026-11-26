@@ -207,6 +207,7 @@ export const OutboundLogView: React.FC<OutboundLogViewProps> = ({
           editingShippingOrder={shippingForm.editingShippingOrder}
           setEditingShippingOrder={shippingForm.setEditingShippingOrder}
           isSavingShipping={shippingForm.isSavingShipping}
+          isUploadingAttachments={shippingForm.isUploadingAttachments}
           drivers={drivers}
           users={(users || []) as AppUser[]}
           workOrders={workOrders as WorkOrder[]}

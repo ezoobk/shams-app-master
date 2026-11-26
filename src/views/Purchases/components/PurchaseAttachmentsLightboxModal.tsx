@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { X, ChevronRight, ChevronLeft, FileText, Download } from 'lucide-react';
+import { isImageAttachment, resolveStorageAssetUrl, downloadStorageAsset } from '../../../api/storageApi';
 import type { PurchaseInvoice } from '../../../types';
 
 export interface PurchaseAttachmentsLightboxModalProps {
@@ -69,9 +70,10 @@ export const PurchaseAttachmentsLightboxModal: React.FC<PurchaseAttachmentsLight
         className="relative max-w-4xl w-full h-[75vh] flex items-center justify-center"
         onClick={(e) => e.stopPropagation()}
       >
-        {currentAttachment?.type.startsWith('image/') ? (
+        {isImageAttachment(currentAttachment) ? (
           <img
-            src={currentAttachment.data}
+            src={resolveStorageAssetUrl(currentAttachment?.data)}
+            crossOrigin="anonymous"
             alt="Attachment"
             className="max-h-full max-w-full object-contain rounded-lg shadow-2xl"
           />
@@ -79,14 +81,14 @@ export const PurchaseAttachmentsLightboxModal: React.FC<PurchaseAttachmentsLight
           <div className="bg-white p-8 rounded-2xl flex flex-col items-center">
             <FileText className="w-16 h-16 text-indigo-600 mb-3" />
             <div className="font-bold text-slate-800 mb-4">{currentAttachment?.name}</div>
-            <a
-              href={currentAttachment?.data}
-              download={currentAttachment?.name}
+            <button
+              type="button"
+              onClick={() => void downloadStorageAsset(currentAttachment?.data || '', currentAttachment?.name || 'attachment')}
               className="bg-indigo-600 text-white px-5 py-2 rounded-xl font-bold flex items-center gap-2 hover:bg-indigo-700"
             >
               <Download className="w-4 h-4" />
               تحميل المستند
-            </a>
+            </button>
           </div>
         )}
 

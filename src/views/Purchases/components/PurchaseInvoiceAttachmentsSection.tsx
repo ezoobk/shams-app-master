@@ -1,5 +1,6 @@
 import React from 'react';
-import { Paperclip, Plus, Minimize2, Maximize2, FileText, X } from 'lucide-react';
+import { Paperclip, Plus, Minimize2, Maximize2, FileText, X, Loader2 } from 'lucide-react';
+import { isImageAttachment, resolveStorageAssetUrl } from '../../../api/storageApi';
 
 export interface AttachmentItem {
   name: string;
@@ -18,6 +19,7 @@ export interface PurchaseInvoiceAttachmentsSectionProps {
   setSideViewerRotation: (rot: number) => void;
   onFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onRemoveAttachment: (idx: number) => void;
+  isUploadingAttachments?: boolean;
 }
 
 export const PurchaseInvoiceAttachmentsSection: React.FC<PurchaseInvoiceAttachmentsSectionProps> = ({
@@ -30,6 +32,7 @@ export const PurchaseInvoiceAttachmentsSection: React.FC<PurchaseInvoiceAttachme
   setSideViewerRotation,
   onFileUpload,
   onRemoveAttachment,
+  isUploadingAttachments = false,
 }) => {
   return (
     <div className="border border-slate-200 rounded-xl p-3 sm:p-4 bg-slate-50/60">
@@ -74,13 +77,14 @@ export const PurchaseInvoiceAttachmentsSection: React.FC<PurchaseInvoiceAttachme
             </button>
           )}
 
-          <label className="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors shadow-sm inline-flex items-center gap-1.5 flex-shrink-0">
-            <Plus className="w-4 h-4" />
-            إرفاق صورة الفاتورة
+          <label className={`bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold transition-colors shadow-sm inline-flex items-center gap-1.5 flex-shrink-0 ${isUploadingAttachments ? 'opacity-60 cursor-wait pointer-events-none' : 'cursor-pointer'}`}>
+            {isUploadingAttachments ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+            {isUploadingAttachments ? 'جاري رفع المرفقات...' : 'إرفاق صورة الفاتورة'}
             <input
               type="file"
-              accept="image/*,application/pdf"
+              accept="image/png,image/jpeg,image/webp,application/pdf"
               multiple
+              disabled={isUploadingAttachments}
               className="hidden"
               onChange={onFileUpload}
             />
@@ -106,8 +110,8 @@ export const PurchaseInvoiceAttachmentsSection: React.FC<PurchaseInvoiceAttachme
               }`}
               title="انقر لتكبير وعرض المرفق في الجانب"
             >
-              {att.type.startsWith('image/') ? (
-                <img src={att.data} alt={att.name} className="w-full h-full object-cover rounded-lg" />
+              {isImageAttachment(att) ? (
+                <img src={resolveStorageAssetUrl(att.data)} crossOrigin="anonymous" alt={att.name} className="w-full h-full object-cover rounded-lg" />
               ) : (
                 <div className="flex flex-col items-center justify-center text-slate-500">
                   <FileText className="w-8 h-8 text-indigo-500 mb-1" />

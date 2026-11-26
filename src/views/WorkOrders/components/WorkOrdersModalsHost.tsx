@@ -97,6 +97,7 @@ export const WorkOrdersModalsHost: React.FC<WorkOrdersModalsHostProps> = ({
         includeAttachmentsInPrint={shippingModal.includeAttachmentsInPrint}
         setIncludeAttachmentsInPrint={shippingModal.setIncludeAttachmentsInPrint}
         isSavingShipping={shippingModal.isSavingShipping}
+        isUploadingAttachments={shippingModal.isUploadingAttachments}
         onConfirmShipping={() => shippingModal.generateShippingOrder(selectedItemsForInvoice)}
         selectedItemsForInvoice={selectedItemsForInvoice}
         workOrders={workOrders}

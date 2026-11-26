@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { WorkOrder, ShippingOrder, Driver, PrintData, User } from '../../../types';
 import type { ShippingAttachmentItem } from '../types';
 import { bulkUpsert, bulkDelete } from '../../../api/client';
+import { uploadStorageFiles } from '../../../api/storageApi';
 import { logAudit } from '../../../context/AuditLogContext';
 
 export interface UseShippingModalProps {
@@ -32,28 +33,30 @@ export function useShippingModal({
   const [showShippingModal, setShowShippingModal] = useState(false);
   const [driverId, setDriverId] = useState('');
   const [destination, setDestination] = useState('');
+  const [isUploadingAttachments, setIsUploadingAttachments] = useState(false);
   const [shippingCustomerName, setShippingCustomerName] = useState('');
   const [isSavingShipping, setIsSavingShipping] = useState(false);
   const [shippingContents, setShippingContents] = useState<{ [sn: string]: string }>({});
   const [shippingAttachments, setShippingAttachments] = useState<ShippingAttachmentItem[]>([]);
   const [includeAttachmentsInPrint, setIncludeAttachmentsInPrint] = useState(true);
 
-  const handleShippingFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleShippingFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
-    files.forEach((file) => {
-      if (!file.type.startsWith('image/')) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        if (ev.target?.result) {
-          setShippingAttachments((prev) => [
-            ...prev,
-            { name: file.name, type: file.type, data: ev.target!.result as string },
-          ]);
-        }
-      };
-      reader.readAsDataURL(file);
-    });
-    e.target.value = '';
+    if (files.length === 0) return;
+    setIsUploadingAttachments(true);
+    try {
+      const { uploaded, errors } = await uploadStorageFiles(files, 'shipping', { imagesOnly: true });
+      if (uploaded.length > 0) {
+        setShippingAttachments((prev) => [
+          ...prev,
+          ...uploaded.map(({ name, type, data }) => ({ name, type, data })),
+        ]);
+      }
+      if (errors.length > 0) alert(`تعذر رفع بعض الصور:\n${errors.join('\n')}`);
+    } finally {
+      setIsUploadingAttachments(false);
+      e.target.value = '';
+    }
   };
 
   const removeShippingAttachment = (index: number) => {
@@ -323,6 +326,7 @@ export function useShippingModal({
     destination,
     shippingCustomerName,
     isSavingShipping,
+    isUploadingAttachments,
     shippingContents,
     shippingAttachments,
     includeAttachmentsInPrint,

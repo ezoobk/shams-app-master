@@ -59,6 +59,7 @@ export const PurchaseInvoiceEditorModal: React.FC<PurchaseInvoiceEditorModalProp
     netTotal,
     isDraftForm,
     isSaving,
+    isUploadingAttachments,
     saveError,
     handleAddItem,
     handleRemoveItem,
@@ -207,6 +208,7 @@ export const PurchaseInvoiceEditorModal: React.FC<PurchaseInvoiceEditorModalProp
               setSideViewerRotation={setSideViewerRotation}
               onFileUpload={handleFileUpload}
               onRemoveAttachment={handleRemoveAttachment}
+              isUploadingAttachments={isUploadingAttachments}
             />
 
             {/* Items Section */}
