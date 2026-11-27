@@ -1,0 +1,154 @@
+import { useState } from 'react';
+import { apiCalculateInvoice, bulkUpsert } from '../../../../api/client';
+import { logAudit } from '../../../../context/AuditLogContext';
+import { useInvoices } from '../../../../context/InvoicesContext';
+import { useSettings } from '../../../../context/SettingsContext';
+import { useToast } from '../../../../context/ToastContext';
+import { useWorkOrders } from '../../../../context/WorkOrdersContext';
+import type { Invoice } from '../../../../types';
+import { formatCurrency } from '../../../../utils/formatters';
+
+export interface UseInvoiceEditorSaveParams {
+  inv: Invoice;
+  editingInvoice: Invoice;
+  closeEditor: () => void;
+}
+
+export function useInvoiceEditorSave({ inv, editingInvoice, closeEditor }: UseInvoiceEditorSaveParams) {
+  const { setInvoices } = useInvoices();
+  const { setWorkOrders } = useWorkOrders();
+  const { generateIdAsync } = useSettings();
+  const toast = useToast();
+
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const saveChanges = async (asNewBranch: boolean) => {
+    if (inv.items.length === 0) {
+      toast.warning('لا يمكن حفظ فاتورة فارغة.');
+      return;
+    }
+    if (!inv.customerName) {
+      toast.warning('يجب تحديد اسم الزبون.');
+      return;
+    }
+    setIsSaving(true);
+    setSaveError(null);
+
+    try {
+      const mappedItems = (inv.items || []).map((item) => ({
+        sellPrice: Number(item.sellPrice) || 0,
+        requestedQty: Number(item.requestedQty) || 1,
+        desc: item.desc,
+        serialNumber: item.serialNumber,
+      }));
+      const dType: 'percent' | 'fixed' = inv.discountType === 'percent' ? 'percent' : 'fixed';
+      const dVal = Math.max(
+        0,
+        Number(dType === 'percent' ? (inv.discountValue ?? inv.discount) : inv.discount) || 0
+      );
+
+      const calcRes = await apiCalculateInvoice({ items: mappedItems, discountType: dType, discountValue: dVal });
+      if (!calcRes.success || !calcRes.data) {
+        throw new Error(calcRes.error || 'تعذر التحقق من إجمالي الفاتورة عبر الخادم قبل الحفظ.');
+      }
+
+      const finalInvoiceData: Invoice = {
+        ...inv,
+        total: calcRes.data.subtotal,
+        discount: calcRes.data.discount,
+        netTotal: calcRes.data.netTotal,
+      };
+
+      if (asNewBranch || inv.isDraft || !finalInvoiceData.id) {
+        if (finalInvoiceData.isDraft) delete finalInvoiceData.isDraft;
+        const targetType = inv.type === 'مبدئية' ? 'invP' : inv.type === 'إنتاجية' ? 'invTech' : 'invF';
+        finalInvoiceData.id = await generateIdAsync(targetType, inv.customerName);
+        finalInvoiceData.date = new Date().toISOString();
+      }
+
+      const upsertRes = await bulkUpsert('invoices', [finalInvoiceData]);
+      if (!upsertRes.success) {
+        throw new Error(upsertRes.error || 'فشل حفظ الفاتورة على الخادم الرئيسي.');
+      }
+
+      if (asNewBranch || inv.isDraft) {
+        logAudit({
+          actionType: 'create',
+          entityType: 'فواتير المبيعات',
+          entityId: finalInvoiceData.id,
+          title: `إنشاء فاتورة ${finalInvoiceData.type}: ${finalInvoiceData.id}`,
+          details: `العميل: ${finalInvoiceData.customerName || '--'} | الإجمالي: ${finalInvoiceData.totalAmount ? formatCurrency(finalInvoiceData.totalAmount) : '--'} د.ل | عدد البنود: ${finalInvoiceData.items?.length || 0}`,
+          targetCollection: 'invoices',
+          nextState: finalInvoiceData,
+        });
+        setInvoices((prev) => [finalInvoiceData, ...prev.filter((i) => i.id !== finalInvoiceData.id)]);
+      } else {
+        logAudit({
+          actionType: 'edit',
+          entityType: 'فواتير المبيعات',
+          entityId: finalInvoiceData.id,
+          title: `تعديل فاتورة ${finalInvoiceData.type}: ${finalInvoiceData.id}`,
+          details: `العميل: ${finalInvoiceData.customerName || '--'} | الإجمالي: ${finalInvoiceData.totalAmount ? formatCurrency(finalInvoiceData.totalAmount) : '--'} د.ل | عدد البنود: ${finalInvoiceData.items?.length || 0}`,
+          targetCollection: 'invoices',
+          previousState: editingInvoice,
+          nextState: finalInvoiceData,
+        });
+        setInvoices((prev) => prev.map((i) => (i.id === inv.id ? finalInvoiceData : i)));
+      }
+
+      if (inv.type === 'نهائية') {
+        const originalSNs = (editingInvoice.isDraft ? [] : editingInvoice.items)
+          .map((i) => i.serialNumber)
+          .filter((sn): sn is string => Boolean(sn));
+        const currentSNs = finalInvoiceData.items
+          .map((i) => i.serialNumber)
+          .filter((sn): sn is string => Boolean(sn));
+        const toReady = originalSNs.filter((sn) => !currentSNs.includes(sn));
+        const toSold = currentSNs.filter((sn) => !originalSNs.includes(sn));
+
+        if (toReady.length > 0 || toSold.length > 0) {
+          setWorkOrders((prev) =>
+            prev.map((wo) => {
+              let changed = false;
+              const newWoItems = wo.items.map((wi) => {
+                if (toReady.includes(wi.serialNumber)) {
+                  changed = true;
+                  return { ...wi, status: wi.mfgStatus || (wi.status === 'جاهز' ? 'جاهز' : 'قيد التصنيع') };
+                }
+                if (toSold.includes(wi.serialNumber)) {
+                  changed = true;
+                  return {
+                    ...wi,
+                    status: 'مباع',
+                    mfgStatus: wi.mfgStatus || (wi.status === 'جاهز' ? 'جاهز' : 'قيد التصنيع'),
+                  };
+                }
+                return wi;
+              });
+              return changed ? { ...wo, items: newWoItems } : wo;
+            })
+          );
+        }
+      }
+
+      closeEditor();
+    } catch (err: unknown) {
+      console.error('[InvoiceEditorView] Save error:', err);
+      const msg = err instanceof Error ? err.message : 'حدث خطأ غير متوقع أثناء الاتصال بالخادم الرئيسي.';
+      setSaveError(msg);
+      toast.error(
+        `⚠️ تنبيه أمان الفواتير:\n${msg}\n\nلم يتم إغلاق الفاتورة وبياناتك محفوظة في هذه النافذة دون أي فقدان. يرجى التحقق من الاتصال بالشبكة وإعادة المحاولة.`,
+        7000
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return {
+    isSaving,
+    saveError,
+    saveChanges,
+  };
+}
