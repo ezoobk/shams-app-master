@@ -1,0 +1,239 @@
+import type React from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { apiCalculateEstimatePricing } from '../../../../api/client';
+import type {
+  EditableEstimateItem,
+  EstimateCalculatorDraft,
+  EstimateMaterial,
+  MasterMaterial,
+} from '../../../../types';
+import type { PendingPriceUpdateState, PriceChangeEntry } from '../types';
+import { findMasterMaterialMatch } from '../utils/costCalculatorMath';
+
+export interface UseCostCalculatorPricingParams {
+  editingEstimate: EditableEstimateItem | null;
+  initialDraft: EstimateCalculatorDraft | null;
+  isSameEstimate: boolean;
+  materials: EstimateMaterial[];
+  masterMaterials: MasterMaterial[];
+  setMaterials: React.Dispatch<React.SetStateAction<EstimateMaterial[]>>;
+  setMasterMaterials: React.Dispatch<React.SetStateAction<MasterMaterial[]>>;
+  setPriceModal: React.Dispatch<React.SetStateAction<{ matId: number | string; price: number | string } | null>>;
+  calculatorDraftRef: React.MutableRefObject<EstimateCalculatorDraft | null>;
+}
+
+export function useCostCalculatorPricing({
+  editingEstimate,
+  initialDraft,
+  isSameEstimate,
+  materials,
+  masterMaterials,
+  setMaterials,
+  setMasterMaterials,
+  setPriceModal,
+  calculatorDraftRef,
+}: UseCostCalculatorPricingParams) {
+  const [sellPrice, setSellPrice] = useState<number | string>(() => {
+    if (initialDraft && isSameEstimate) return initialDraft.sellPrice;
+    if (editingEstimate && editingEstimate.sellPrice !== undefined) return editingEstimate.sellPrice;
+    return '';
+  });
+
+  const [profitPercentage, setProfitPercentage] = useState<number | string>(() => {
+    if (initialDraft && isSameEstimate) return initialDraft.profitPercentage;
+    if (editingEstimate && editingEstimate.profitPercentage !== undefined) {
+      return editingEstimate.profitPercentage;
+    }
+    return editingEstimate ? '' : 30;
+  });
+
+  const [totalCost, setTotalCost] = useState<number>(() =>
+    editingEstimate && typeof editingEstimate.totalCost === 'number' ? editingEstimate.totalCost : 0
+  );
+  const [profit, setProfit] = useState<number>(() =>
+    editingEstimate && typeof editingEstimate.profit === 'number' ? editingEstimate.profit : 0
+  );
+  const [isCalculatingEstimate, setIsCalculatingEstimate] = useState<boolean>(false);
+  const [pendingPriceUpdate, setPendingPriceUpdate] = useState<PendingPriceUpdateState | null>(null);
+
+  const pricingDriverRef = useRef<'profitPercentage' | 'sellPrice'>(
+    editingEstimate && editingEstimate.profitPercentage === undefined && editingEstimate.sellPrice
+      ? 'sellPrice'
+      : 'profitPercentage'
+  );
+
+  const hasCheckedInitialPricesRef = useRef(false);
+
+  // Check for updated master prices once when an existing estimate is first opened
+  useEffect(() => {
+    if (hasCheckedInitialPricesRef.current) return;
+    hasCheckedInitialPricesRef.current = true;
+    if (editingEstimate && !isSameEstimate) {
+      const outdatedMaterials: PriceChangeEntry[] = [];
+      materials.forEach((mat, idx) => {
+        if (!mat.name) return;
+        const masterMat = findMasterMaterialMatch(mat, masterMaterials);
+        if (masterMat && Number(masterMat.defaultPrice) !== Number(mat.price)) {
+          outdatedMaterials.push({
+            idx,
+            matId: mat.id,
+            masterId: masterMat.id,
+            name: mat.name,
+            oldPrice: Number(mat.price) || 0,
+            newPrice: Number(masterMat.defaultPrice) || 0,
+            action: 'accept',
+            modifiedPrice: Number(masterMat.defaultPrice) || 0,
+          });
+        }
+      });
+      if (outdatedMaterials.length > 0) {
+        setPendingPriceUpdate({ changedMaterials: outdatedMaterials });
+      }
+    }
+  }, [editingEstimate, isSameEstimate, materials, masterMaterials]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      setIsCalculatingEstimate(true);
+      const mappedMats = (materials || []).map((mat) => ({
+        price: Number(mat.price) || 0,
+        qty: Number(mat.qty) || 0,
+        itemName: mat.itemName,
+        name: mat.name,
+        unit: mat.unit,
+        worksOf: mat.worksOf,
+      }));
+
+      const driver = pricingDriverRef.current;
+      const payload =
+        driver === 'sellPrice' && sellPrice !== ''
+          ? { materials: mappedMats, sellPrice: Number(sellPrice) || 0 }
+          : profitPercentage !== ''
+            ? { materials: mappedMats, profitPercentage: Number(profitPercentage) || 0 }
+            : { materials: mappedMats };
+
+      apiCalculateEstimatePricing(payload, controller.signal)
+        .then((res) => {
+          if (!controller.signal.aborted && res.success && res.data) {
+            setTotalCost(res.data.totalCost);
+            setProfit(res.data.profit);
+            if (driver === 'profitPercentage') {
+              if (
+                (res.data.totalCost > 0 || sellPrice !== '') &&
+                (Math.abs((Number(sellPrice) || 0) - res.data.sellPrice) > 0.005 || sellPrice === '')
+              ) {
+                setSellPrice(String(res.data.sellPrice));
+              }
+            } else {
+              const nextPct = String(res.data.profitPercentage);
+              if (
+                Math.abs((Number(profitPercentage) || 0) - res.data.profitPercentage) > 0.005 ||
+                profitPercentage === ''
+              ) {
+                setProfitPercentage(nextPct);
+              }
+            }
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) {
+            setIsCalculatingEstimate(false);
+          }
+        });
+    }, 180);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [materials, profitPercentage, sellPrice]);
+
+  const handlePercentageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    pricingDriverRef.current = 'profitPercentage';
+    setProfitPercentage(e.target.value);
+  };
+
+  const handleSellPriceChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    pricingDriverRef.current = 'sellPrice';
+    setSellPrice(e.target.value);
+  };
+
+  const applyPriceUpdates = (resolvedChanges: PriceChangeEntry[]) => {
+    setMaterials((prev) => {
+      const finalMaterials = prev.map((m) => ({ ...m }));
+      resolvedChanges.forEach((change) => {
+        const matIndex = finalMaterials.findIndex((m) => m.id === change.matId);
+        if (matIndex !== -1) {
+          if (change.action === 'accept') {
+            finalMaterials[matIndex].price = change.newPrice;
+          } else if (change.action === 'modify') {
+            finalMaterials[matIndex].price = change.modifiedPrice;
+          }
+        }
+      });
+      return finalMaterials;
+    });
+    setPendingPriceUpdate(null);
+  };
+
+  const savePriceLocal = (matId: number | string, price: number | string) => {
+    const updated = materials.map((m) => (m.id === matId ? { ...m, price: Number(price) } : m));
+    if (calculatorDraftRef.current) calculatorDraftRef.current.materials = updated;
+    setMaterials(updated);
+    setPriceModal(null);
+  };
+
+  const savePriceMaster = (matId: number | string, price: number | string) => {
+    const mat = materials.find((m) => m.id === matId);
+    if (!mat) return;
+    const masterMat = findMasterMaterialMatch(mat, masterMaterials);
+    const newPrice = Number(price);
+    const targetMaster: MasterMaterial = masterMat || {
+      id: Date.now().toString(),
+      name: mat.fullName || mat.name,
+      shortName: mat.name,
+      defaultPrice: newPrice,
+      unit: mat.unit || 'قطعة',
+      worksOfIds: mat.worksOf ? [mat.worksOf] : [],
+    };
+    const updated = materials.map((m) =>
+      m.id === mat.id ? { ...m, price: newPrice, masterId: targetMaster.id } : m
+    );
+    if (calculatorDraftRef.current) calculatorDraftRef.current.materials = updated;
+    setMaterials(updated);
+
+    const cleanTargetId = String(targetMaster.id).replace(/\.0$/, '').trim();
+    const existsInMaster = masterMaterials.some(
+      (mm) => String(mm.id).replace(/\.0$/, '').trim() === cleanTargetId
+    );
+    if (existsInMaster) {
+      setMasterMaterials((prev) =>
+        prev.map((mm) =>
+          String(mm.id).replace(/\.0$/, '').trim() === cleanTargetId
+            ? { ...mm, defaultPrice: newPrice }
+            : mm
+        )
+      );
+    } else {
+      setMasterMaterials((prev) => [...prev, targetMaster]);
+    }
+    setPriceModal(null);
+  };
+
+  return {
+    sellPrice,
+    profitPercentage,
+    totalCost,
+    profit,
+    isCalculatingEstimate,
+    pendingPriceUpdate,
+    setPendingPriceUpdate,
+    pricingDriverRef,
+    handlePercentageChange,
+    handleSellPriceChange,
+    applyPriceUpdates,
+    savePriceLocal,
+    savePriceMaster,
+  };
+}
