@@ -18,6 +18,10 @@ import {
   enforceUsersUpsertInTx,
   resolveTableFeatureRequirement,
 } from '../middleware/quotaGuard';
+import {
+  collectCollectionInsertNotificationsInTx,
+  scheduleCollectionNotificationsAfterCommit,
+} from '../services/notifications/notificationTriggers';
 import { stripUserSecrets } from './authRoutes';
 import { scheduleTenantChangeBroadcast } from './eventsRoutes';
 
@@ -205,8 +209,22 @@ export function createCollectionRouter(): Router {
         }
       }
 
-      await upsertCollection(table, typedItems);
-      scheduleTenantChangeBroadcast(res, req.tenantContext?.tenantId ?? req.user?.tenantId, table);
+      const tenantId = req.tenantContext?.tenantId ?? req.user?.tenantId;
+      const upsertSummary = await upsertCollection(table, typedItems);
+      if (tenantId && upsertSummary.insertedItems.length > 0) {
+        const candidates = await collectCollectionInsertNotificationsInTx(
+          tenantId,
+          table,
+          upsertSummary.insertedItems
+        );
+        scheduleCollectionNotificationsAfterCommit(
+          res,
+          tenantId,
+          req.user?.id ?? 'system',
+          candidates
+        );
+      }
+      scheduleTenantChangeBroadcast(res, tenantId, table);
       res.json({ success: true });
     })
   );

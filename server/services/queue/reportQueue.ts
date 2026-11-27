@@ -1,6 +1,11 @@
 import { BullMqQueueDriver } from './bullmqDriver';
 import { InProcessQueueDriver } from './inProcessDriver';
-import type { EnqueueReportJobInput, JobQueueDriver, JobQueueDriverName } from './jobQueueTypes';
+import type {
+  EnqueueNotificationJobInput,
+  EnqueueReportJobInput,
+  JobQueueDriver,
+  JobQueueDriverName,
+} from './jobQueueTypes';
 
 let activeDriver: JobQueueDriver | null = null;
 let activeRedisUrlSignature = '';
@@ -23,6 +28,10 @@ export function getActiveQueueDriverName(): JobQueueDriverName {
 
 export async function enqueueReportJob(input: EnqueueReportJobInput): Promise<void> {
   await resolveDriver().enqueueReportJob(input);
+}
+
+export async function enqueueNotificationJob(input: EnqueueNotificationJobInput): Promise<void> {
+  await resolveDriver().enqueueNotificationJob(input);
 }
 
 export async function flushReportQueueForTest(): Promise<void> {

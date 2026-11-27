@@ -34,6 +34,9 @@ const EXPECTED_RLS_TABLES = [
   'agent_devices',
   'super_admin_audit_logs',
   'background_jobs',
+  'notification_settings',
+  'notification_templates',
+  'notification_logs',
 ];
 
 async function expectPgErrorCode(fn: () => Promise<unknown>, expectedCode: string, label: string): Promise<void> {
@@ -85,7 +88,11 @@ export async function verifyRlsIsolation(): Promise<void> {
        WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname = ANY($1::text[])`,
       [EXPECTED_RLS_TABLES]
     );
-    assert.equal(rlsMeta.rowCount, 30, `Expected 30 RLS tables, found ${rlsMeta.rowCount}`);
+    assert.equal(
+      rlsMeta.rowCount,
+      EXPECTED_RLS_TABLES.length,
+      `Expected ${EXPECTED_RLS_TABLES.length} RLS tables, found ${rlsMeta.rowCount}`
+    );
     for (const row of rlsMeta.rows) {
       assert.equal(row.relrowsecurity, true, `RLS not enabled on ${row.relname}`);
       assert.equal(row.relforcerowsecurity, true, `FORCE RLS not enabled on ${row.relname}`);
@@ -239,6 +246,44 @@ export async function verifyRlsIsolation(): Promise<void> {
         'Cross-tenant INSERT into background_jobs'
       );
       await appClient.query('ROLLBACK TO SAVEPOINT sp_job_cross_insert');
+
+      // Case (c4): Cross-tenant notification_settings/templates/logs insert rejected (42501 RLS violation)
+      await appClient.query('SAVEPOINT sp_notif_settings_cross');
+      await expectPgErrorCode(
+        () =>
+          appClient.query(
+            'INSERT INTO notification_settings (tenant_id, is_enabled) VALUES ($1, $2)',
+            [tenantB, true]
+          ),
+        '42501',
+        'Cross-tenant INSERT into notification_settings'
+      );
+      await appClient.query('ROLLBACK TO SAVEPOINT sp_notif_settings_cross');
+
+      await appClient.query('SAVEPOINT sp_notif_tpl_cross');
+      await expectPgErrorCode(
+        () =>
+          appClient.query(
+            'INSERT INTO notification_templates (tenant_id, event_type, channel, body_template) VALUES ($1, $2, $3, $4)',
+            [tenantB, 'invoice_created', 'whatsapp', 'cross']
+          ),
+        '42501',
+        'Cross-tenant INSERT into notification_templates'
+      );
+      await appClient.query('ROLLBACK TO SAVEPOINT sp_notif_tpl_cross');
+
+      await appClient.query('SAVEPOINT sp_notif_log_cross');
+      await expectPgErrorCode(
+        () =>
+          appClient.query(
+            'INSERT INTO notification_logs (tenant_id, event_type, channel, provider_type, recipient_phone, rendered_message) VALUES ($1, $2, $3, $4, $5, $6)',
+            [tenantB, 'manual_test', 'sms', 'mock', '+218910000000', 'cross']
+          ),
+        '42501',
+        'Cross-tenant INSERT into notification_logs'
+      );
+      await appClient.query('ROLLBACK TO SAVEPOINT sp_notif_log_cross');
+
       await appClient.query('COMMIT');
 
       // Case (d): _migrations & DROP TABLE denied for shams_app
@@ -277,7 +322,7 @@ export async function verifyRlsIsolation(): Promise<void> {
     }
 
     console.log(
-      '[RLS Verify] PASSED: 30/30 tables enforce FORCE RLS, fail-closed without tenant, tenantA isolated from tenantB, cross-tenant/audit mutations & DDL/_migrations denied.'
+      `[RLS Verify] PASSED: ${EXPECTED_RLS_TABLES.length}/${EXPECTED_RLS_TABLES.length} tables enforce FORCE RLS, fail-closed without tenant, tenantA isolated from tenantB, cross-tenant/audit mutations & DDL/_migrations denied.`
     );
   } finally {
     // Cleanup seeded test tenants cleanly (cascades to child tables)

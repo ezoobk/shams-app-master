@@ -1,10 +1,17 @@
 import { Queue, Worker, type Job, type JobsOptions } from 'bullmq';
 import IORedis from 'ioredis';
 import { getDefaultAppLogger } from '../../middleware/requestLogger';
-import type { EnqueueReportJobInput, JobQueueDriver } from './jobQueueTypes';
+import { processNotificationJob } from '../notifications/notificationDispatcher';
+import type {
+  EnqueueNotificationJobInput,
+  EnqueueReportJobInput,
+  JobQueueDriver,
+} from './jobQueueTypes';
 import { processReportJob } from './reportJobProcessor';
 
 export const REPORT_QUEUE_NAME = 'shams-report-exports';
+
+type BullMqPayload = EnqueueReportJobInput | EnqueueNotificationJobInput;
 
 export const REPORT_BULLMQ_DEFAULT_JOB_OPTIONS: JobsOptions = {
   attempts: 3,
@@ -29,8 +36,8 @@ export class BullMqQueueDriver implements JobQueueDriver {
   readonly defaultJobOptions: JobsOptions = REPORT_BULLMQ_DEFAULT_JOB_OPTIONS;
   private readonly queueClient: IORedis;
   private readonly workerClient: IORedis | null;
-  private readonly queue: Queue<EnqueueReportJobInput, void, string>;
-  private readonly worker: Worker<EnqueueReportJobInput, void, string> | null;
+  private readonly queue: Queue<BullMqPayload, void, string>;
+  private readonly worker: Worker<BullMqPayload, void, string> | null;
   private closed = false;
 
   constructor(options: BullMqDriverOptions) {
@@ -52,7 +59,7 @@ export class BullMqQueueDriver implements JobQueueDriver {
     });
     this.queueClient.on('error', (err) => safeErrorLog('queue_redis', err));
 
-    this.queue = new Queue<EnqueueReportJobInput, void, string>(REPORT_QUEUE_NAME, {
+    this.queue = new Queue<BullMqPayload, void, string>(REPORT_QUEUE_NAME, {
       connection: this.queueClient,
       defaultJobOptions: this.defaultJobOptions,
     });
@@ -72,11 +79,18 @@ export class BullMqQueueDriver implements JobQueueDriver {
     this.workerClient.on('error', (err) => safeErrorLog('worker_redis', err));
 
     const maxAttempts = this.defaultJobOptions.attempts ?? 3;
-    this.worker = new Worker<EnqueueReportJobInput, void, string>(
+    this.worker = new Worker<BullMqPayload, void, string>(
       REPORT_QUEUE_NAME,
-      async (job: Job<EnqueueReportJobInput, void, string>) => {
+      async (job: Job<BullMqPayload, void, string>) => {
         const attemptNumber = (job.attemptsMade ?? 0) + 1;
-        await processReportJob(job.data, {
+        if (job.name === 'notification.dispatch') {
+          await processNotificationJob(job.data as EnqueueNotificationJobInput, {
+            attemptNumber,
+            maxAttempts,
+          });
+          return;
+        }
+        await processReportJob(job.data as EnqueueReportJobInput, {
           attemptNumber,
           maxAttempts,
         });
@@ -95,6 +109,15 @@ export class BullMqQueueDriver implements JobQueueDriver {
     }
     await this.queue.add('report.export', input, {
       jobId: input.jobId,
+    });
+  }
+
+  async enqueueNotificationJob(input: EnqueueNotificationJobInput): Promise<void> {
+    if (this.closed) {
+      throw new Error('طابور المهام قيد الإغلاق ولا يقبل إشعارات جديدة حالياً.');
+    }
+    await this.queue.add('notification.dispatch', input, {
+      jobId: `notif-${input.logId}`,
     });
   }
 

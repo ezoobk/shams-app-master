@@ -213,6 +213,21 @@ export function buildJobEnqueueRateLimiter() {
   });
 }
 
+export function buildNotificationTestRateLimiter() {
+  const parsedMax = Number.parseInt(process.env.NOTIFICATION_TEST_RATE_LIMIT_MAX || '5', 10);
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: Number.isFinite(parsedMax) && parsedMax > 0 ? parsedMax : 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      success: false,
+      code: 'NOTIFICATION_TEST_RATE_LIMITED',
+      error: 'تم تجاوز الحد المسموح لاختبار الإشعارات (5 محاولات كل 15 دقيقة). يرجى الانتظار.',
+    },
+  });
+}
+
 /**
  * HTTP response compression skipping SSE event-stream endpoints so chunks flush immediately.
  */

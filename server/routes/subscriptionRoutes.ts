@@ -17,6 +17,7 @@ import {
   listTenantSubscriptionInvoicesInTx,
 } from '../services/subscriptionInvoiceService';
 import { fetchTenantSubscriptionStatusInTx, getPublicPlans } from '../services/subscriptionService';
+import { scheduleLifecycleNotificationAfterCommit } from '../services/notifications/notificationTriggers';
 
 const submitReceiptSchema = z.object({
   planCode: z.enum(['starter', 'pro', 'enterprise']),
@@ -78,6 +79,20 @@ export function createSubscriptionRouter(): Router {
       if (!status) {
         res.status(404).json({ success: false, error: 'تعذر العثور على سجل الاشتراك للشركة.' });
         return;
+      }
+      if (status.expiryAlertLevel === 'expiring_soon' && status.daysRemaining !== null) {
+        const expiryDate = (status.currentPeriodEnd || status.trialEndsAt || '').slice(0, 10);
+        scheduleLifecycleNotificationAfterCommit(res, {
+          tenantId,
+          userId: req.user?.id || 'system',
+          eventType: 'subscription_expiry',
+          dedupKey: `subscription_expiry:${tenantId}:${expiryDate || 'soon'}`,
+          variables: {
+            plan_name: status.planNameAr,
+            days_remaining: String(status.daysRemaining),
+            expiry_date: expiryDate || 'قريباً',
+          },
+        });
       }
       res.json({ success: true, data: status });
     })
@@ -216,8 +231,21 @@ export function createSubscriptionRouter(): Router {
       }
 
       const userId = req.user?.id || 'admin';
+      const tenantId = req.tenantContext?.tenantId ?? req.user?.tenantId ?? null;
       const result = await redeemVoucherInTx(userId, parsed.data.code);
       const invoice = await getTenantSubscriptionInvoiceByIdInTx(result.invoiceId);
+      scheduleLifecycleNotificationAfterCommit(res, {
+        tenantId,
+        userId,
+        eventType: 'subscription_activated',
+        dedupKey: `subscription_activated:${result.invoiceId}`,
+        variables: {
+          plan_name: result.planCode,
+          billing_cycle: result.billingCycle,
+          period_end: result.currentPeriodEnd.slice(0, 10),
+          invoice_number: result.invoiceNumber,
+        },
+      });
       res.json({ success: true, data: { ...result, invoice } });
     })
   );

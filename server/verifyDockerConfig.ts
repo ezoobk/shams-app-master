@@ -172,6 +172,7 @@ export async function verifyDockerConfig(): Promise<void> {
     'SUPER_ADMIN_PASSWORD=',
     'REDIS_PASSWORD=',
     'REDIS_URL=',
+    'NOTIFICATIONS_ENCRYPTION_KEY=',
   ]) {
     assert.ok(prodEnv.includes(key), `.env.production.example missing key: ${key}`);
   }

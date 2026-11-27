@@ -11,6 +11,7 @@ import {
   adminListVouchersInTx,
 } from '../services/adminVoucherService';
 import { recordSuperAdminAuditInTx } from '../services/superAdminAuditService';
+import { scheduleLifecycleNotificationAfterCommit } from '../services/notifications/notificationTriggers';
 
 const rejectSchema = z.object({
   rejectionReason: z.string().trim().min(3, 'يرجى كتابة سبب واضح للرفض').max(500),
@@ -59,6 +60,18 @@ export function createAdminBillingRouter(): Router {
           amount: updated.amount,
           invoiceNumber: updated.invoice.invoiceNumber,
           bankReference: updated.bankReference,
+        },
+      });
+      scheduleLifecycleNotificationAfterCommit(res, {
+        tenantId: updated.tenantId,
+        userId: req.user?.id || 'super_admin',
+        eventType: 'subscription_activated',
+        dedupKey: `subscription_activated:${updated.invoice.id}`,
+        variables: {
+          plan_name: updated.planCode,
+          billing_cycle: updated.billingCycle,
+          period_end: `${updated.periodDays} يوماً`,
+          invoice_number: updated.invoice.invoiceNumber,
         },
       });
       res.json({ success: true, data: updated });

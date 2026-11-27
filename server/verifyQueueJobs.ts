@@ -41,6 +41,10 @@ class PausedTestDriver implements JobQueueDriver {
     this.enqueued.push(input);
   }
 
+  async enqueueNotificationJob(): Promise<void> {
+    // No-op in paused report concurrency test driver.
+  }
+
   async flush(): Promise<void> {
     // Intentionally held queued in PostgreSQL to assert atomic concurrency cap cleanly.
   }

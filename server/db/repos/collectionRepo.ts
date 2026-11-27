@@ -189,9 +189,13 @@ async function prepareItemForUpsert(def: TableDef, item: ApiRecord, tenantId: st
   return ensureRequiredColumnsForUpsert(def.table, prepared);
 }
 
-export async function upsertCollection(table: string, items: ApiRecord[]): Promise<void> {
+export interface UpsertCollectionResult {
+  insertedItems: ApiRecord[];
+}
+
+export async function upsertCollection(table: string, items: ApiRecord[]): Promise<UpsertCollectionResult> {
   const def = assertValidTable(table);
-  if (!Array.isArray(items) || items.length === 0) return;
+  if (!Array.isArray(items) || items.length === 0) return { insertedItems: [] };
 
   const ctx = requireTenantContext();
   if (!ctx.tenantId) {
@@ -219,6 +223,7 @@ export async function upsertCollection(table: string, items: ApiRecord[]): Promi
     VALUES (${placeholders})
     ON CONFLICT ${conflictTarget}
     DO UPDATE SET ${updateSql}
+    RETURNING (xmax = 0) AS inserted
   `;
 
   if (def.table === 'users') {
@@ -236,6 +241,7 @@ export async function upsertCollection(table: string, items: ApiRecord[]): Promi
     }
   }
 
+  const insertedItems: ApiRecord[] = [];
   for (const rawItem of items) {
     const prepared = await prepareItemForUpsert(def, rawItem, ctx.tenantId);
     const values: unknown[] = [
@@ -243,7 +249,10 @@ export async function upsertCollection(table: string, items: ApiRecord[]): Promi
       ...def.columns.map((col) => serializePgInput(prepared[col.apiKey], col)),
     ];
     try {
-      await txQuery(sql, values);
+      const res = await txQuery<{ inserted: boolean }>(sql, values);
+      if (res.rows[0]?.inserted === true) {
+        insertedItems.push({ ...rawItem, ...prepared });
+      }
     } catch (err: unknown) {
       const pgErr = err as { code?: string; constraint?: string };
       if (
@@ -255,6 +264,7 @@ export async function upsertCollection(table: string, items: ApiRecord[]): Promi
       throw err;
     }
   }
+  return { insertedItems };
 }
 
 export async function deleteFromCollection(table: string, ids: Array<string | number>): Promise<number> {

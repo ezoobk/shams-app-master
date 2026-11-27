@@ -27,6 +27,7 @@ import { createPgHrDataReader } from './routes/pgRouteDeps';
 import { withTenantTxRoute } from './middleware/routeHelpers';
 import { createStorageRouter } from './routes/storageRoutes';
 import { createJobsRouter } from './routes/jobsRoutes';
+import { createNotificationRouter } from './routes/notificationRoutes';
 import { createSubscriptionRouter } from './routes/subscriptionRoutes';
 import { createAdminBillingRouter } from './routes/adminBillingRoutes';
 import { createSuperAdminRouter } from './routes/superAdminRoutes';
@@ -90,6 +91,9 @@ export function createServerApp(options: CreateServerAppOptions = {}): Express {
 
   // Phase 4.1: Asynchronous Tenant-Isolated Report Export Jobs (BullMQ / Dev InProcess)
   app.use('/api', createJobsRouter());
+
+  // Phase 4.2: Tenant-Isolated WhatsApp & SMS Notifications
+  app.use('/api', createNotificationRouter());
 
   // Tenant-scoped object storage upload, presigning, and HMAC signed delivery
   app.use('/api', createStorageRouter());

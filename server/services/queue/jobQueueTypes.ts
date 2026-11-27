@@ -44,9 +44,16 @@ export interface EnqueueReportJobInput {
   params: ReportJobParams;
 }
 
+export interface EnqueueNotificationJobInput {
+  logId: string;
+  tenantId: string;
+  requestedByUserId: string;
+}
+
 export interface JobQueueDriver {
   readonly driverName: JobQueueDriverName;
   enqueueReportJob(input: EnqueueReportJobInput): Promise<void>;
+  enqueueNotificationJob(input: EnqueueNotificationJobInput): Promise<void>;
   flush(): Promise<void>;
   close(): Promise<void>;
 }

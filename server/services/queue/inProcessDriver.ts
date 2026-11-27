@@ -1,5 +1,11 @@
 import { getDefaultAppLogger } from '../../middleware/requestLogger';
-import type { EnqueueReportJobInput, JobQueueDriver } from './jobQueueTypes';
+import { NotificationValidationError } from '../notifications/notificationCrypto';
+import { processNotificationJob } from '../notifications/notificationDispatcher';
+import type {
+  EnqueueNotificationJobInput,
+  EnqueueReportJobInput,
+  JobQueueDriver,
+} from './jobQueueTypes';
 import { isNonRetryableJobError, processReportJob } from './reportJobProcessor';
 
 const MAX_IN_PROCESS_ATTEMPTS = 3;
@@ -11,17 +17,65 @@ export class InProcessQueueDriver implements JobQueueDriver {
   private closed = false;
 
   async enqueueReportJob(input: EnqueueReportJobInput): Promise<void> {
+    this.scheduleTask(
+      input.jobId,
+      input.tenantId,
+      'in_process_job_failed',
+      async (attemptNumber) => {
+        await processReportJob(input, {
+          attemptNumber,
+          maxAttempts: MAX_IN_PROCESS_ATTEMPTS,
+        });
+      },
+      isNonRetryableJobError
+    );
+  }
+
+  async enqueueNotificationJob(input: EnqueueNotificationJobInput): Promise<void> {
+    this.scheduleTask(
+      input.logId,
+      input.tenantId,
+      'in_process_notification_failed',
+      async (attemptNumber) => {
+        await processNotificationJob(input, {
+          attemptNumber,
+          maxAttempts: MAX_IN_PROCESS_ATTEMPTS,
+        });
+      },
+      (err) => err instanceof NotificationValidationError
+    );
+  }
+
+  private scheduleTask(
+    taskId: string,
+    tenantId: string,
+    logEvent: string,
+    runner: (attemptNumber: number) => Promise<void>,
+    isTerminalError: (err: unknown) => boolean
+  ): void {
     if (this.closed) {
       throw new Error('طابور المهام المحلي مغلق حالياً.');
     }
+
     const task = new Promise<void>((resolve) => {
       setImmediate(async () => {
         try {
-          await this.runWithRetries(input);
+          for (let attempt = 1; attempt <= MAX_IN_PROCESS_ATTEMPTS; attempt += 1) {
+            try {
+              await runner(attempt);
+              return;
+            } catch (err) {
+              if (isTerminalError(err) || attempt >= MAX_IN_PROCESS_ATTEMPTS) {
+                throw err;
+              }
+              const delayMs = BASE_BACKOFF_MS * Math.pow(2, attempt - 1);
+              await new Promise((r) => setTimeout(r, delayMs));
+            }
+          }
         } catch (err) {
           getDefaultAppLogger().warn(
-            { jobId: input.jobId, tenantId: input.tenantId, err: err instanceof Error ? err.message : 'failed' },
-            'in_process_job_failed'
+            { taskId, tenantId, err: err instanceof Error ? err.message : 'failed' },
+            logEvent
           );
         } finally {
           resolve();
@@ -33,25 +87,6 @@ export class InProcessQueueDriver implements JobQueueDriver {
     void task.finally(() => {
       this.inflight.delete(task);
     });
-  }
-
-  private async runWithRetries(input: EnqueueReportJobInput): Promise<void> {
-    for (let attempt = 1; attempt <= MAX_IN_PROCESS_ATTEMPTS; attempt += 1) {
-      try {
-        await processReportJob(input, {
-          attemptNumber: attempt,
-          maxAttempts: MAX_IN_PROCESS_ATTEMPTS,
-        });
-        return;
-      } catch (err) {
-        const terminal = isNonRetryableJobError(err) || attempt >= MAX_IN_PROCESS_ATTEMPTS;
-        if (terminal) {
-          throw err;
-        }
-        const delayMs = BASE_BACKOFF_MS * Math.pow(2, attempt - 1);
-        await new Promise((r) => setTimeout(r, delayMs));
-      }
-    }
   }
 
   async flush(): Promise<void> {
