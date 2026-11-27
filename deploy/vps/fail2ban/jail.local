@@ -1,0 +1,35 @@
+[DEFAULT]
+bantime = 1h
+findtime = 10m
+maxretry = 6
+backend = auto
+banaction = ufw
+
+[sshd]
+enabled = true
+port = __SSH_PORT__
+filter = sshd
+maxretry = 5
+findtime = 10m
+bantime = 2h
+
+[nginx-http-auth]
+enabled = true
+port = http,https
+logpath = __SHAMS_NGINX_LOG_DIR__/error.log
+maxretry = 5
+
+[nginx-botsearch]
+enabled = true
+port = http,https
+logpath = __SHAMS_NGINX_LOG_DIR__/access.log
+maxretry = 4
+
+[shams-nginx-abuse]
+enabled = true
+port = http,https
+filter = filter-shams-nginx
+logpath = __SHAMS_NGINX_LOG_DIR__/access.log
+maxretry = 30
+findtime = 2m
+bantime = 30m

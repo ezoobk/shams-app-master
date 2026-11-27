@@ -27,6 +27,7 @@ ShamsApp.html
 !.env.example
 !.env.production.example
 *.local
+!deploy/vps/fail2ban/jail.local
 
 # SQLite & Local Databases
 *.sqlite
@@ -64,3 +65,7 @@ agent/.env
 agent/data/
 agent/dist/
 agent/*.sqlite*
+
+# VPS Production Logs & Certbot Certificates / Generated TLS Conf (Phase 3.3)
+deploy/logs/
+deploy/certbot/

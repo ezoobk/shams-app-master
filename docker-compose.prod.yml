@@ -127,6 +127,10 @@ services:
       - "443:443"
     volumes:
       - ./deploy/nginx/proxy.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./deploy/certbot/nginx:/etc/nginx/shams-tls:ro
+      - ./deploy/certbot/www:/var/www/certbot:ro
+      - ./deploy/certbot/conf:/etc/letsencrypt:ro
+      - ./deploy/logs/nginx:/var/log/nginx
     networks:
       - shams_app_net
     healthcheck:
@@ -147,6 +151,10 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD required}
     volumes:
       - shams_minio_data:/data
+    # Bound strictly to 127.0.0.1 so Docker never exposes MinIO past UFW
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
     networks:
       - shams_app_net
     healthcheck:
