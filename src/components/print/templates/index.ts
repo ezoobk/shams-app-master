@@ -1,5 +1,6 @@
 export * from './WorkOrderPrintTemplate';
 export * from './InvoicePrintTemplate';
+export * from './ThermalReceiptPrintTemplate';
 export * from './ShippingOrderPrintTemplate';
 export * from './LetterPrintTemplate';
 export * from './EstimatePrintTemplate';

@@ -1,6 +1,7 @@
 import React from 'react';
-import { Download, Printer, FileEdit, Trash2 } from 'lucide-react';
+import { Download, Printer, Receipt, FileEdit, Trash2 } from 'lucide-react';
 import { formatCurrency } from '../../../utils/formatters';
+import type { PrintData } from '../../../types';
 import type { Invoice } from '../types';
 
 export interface InvoicesTableProps {
@@ -15,7 +16,7 @@ export interface InvoicesTableProps {
   handleSort: (key: string) => void;
   getSortIcon: (key: string) => React.ReactNode;
   hasPermission: (resource: string, action: string) => boolean;
-  setPrintData: (val: { type: string; data: unknown } | null) => void;
+  setPrintData: (val: PrintData | null) => void;
   setEditingInvoice: (inv: Invoice) => void;
   setViewState: (state: string) => void;
   deleteInvoice: (inv: Invoice) => void;
@@ -104,9 +105,15 @@ export const InvoicesTable: React.FC<InvoicesTableProps> = ({
                     ) : (
                       <div className="flex gap-2 justify-center">
                         {hasPermission('invoices', 'print') && (
-                          <button onClick={() => setPrintData({ type: 'INVOICE', data: inv })} className="text-slate-600 hover:text-blue-600 bg-slate-100 hover:bg-blue-50 p-2 rounded" title="طباعة">
-                            <Printer className="w-4 h-4" />
-                          </button>
+                          <>
+                            <button onClick={() => setPrintData({ type: 'INVOICE', data: inv, printMode: 'a4' })} className="text-slate-600 hover:text-blue-600 bg-slate-100 hover:bg-blue-50 p-2 rounded" title="طباعة A4">
+                              <Printer className="w-4 h-4" />
+                            </button>
+                            <button onClick={() => setPrintData({ type: 'INVOICE', data: inv, printMode: 'thermal_80mm' })} className="text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2 py-1.5 rounded inline-flex items-center gap-1 text-xs font-bold" title="إيصال حراري (80mm)">
+                              <Receipt className="w-3.5 h-3.5" />
+                              <span>80mm</span>
+                            </button>
+                          </>
                         )}
                         {hasPermission('invoices', 'edit') && (
                           <button onClick={() => { setEditingInvoice(inv); setViewState('edit_invoice'); window.scrollTo(0, 0); }} className="text-slate-600 hover:text-orange-600 bg-slate-100 hover:bg-orange-50 p-2 rounded" title="تعديل">
@@ -174,9 +181,15 @@ export const InvoicesTable: React.FC<InvoicesTableProps> = ({
                   <div className="flex justify-between gap-2 border-t border-slate-100 pt-3">
                     <div className="flex gap-1">
                       {hasPermission('invoices', 'print') && (
-                        <button onClick={() => setPrintData({ type: 'INVOICE', data: inv })} className="text-slate-600 hover:text-blue-600 bg-slate-100 hover:bg-blue-50 p-2 rounded" title="طباعة">
-                          <Printer className="w-4 h-4" />
-                        </button>
+                        <>
+                          <button onClick={() => setPrintData({ type: 'INVOICE', data: inv, printMode: 'a4' })} className="text-slate-600 hover:text-blue-600 bg-slate-100 hover:bg-blue-50 p-2 rounded" title="طباعة A4">
+                            <Printer className="w-4 h-4" />
+                          </button>
+                          <button onClick={() => setPrintData({ type: 'INVOICE', data: inv, printMode: 'thermal_80mm' })} className="text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2 py-1.5 rounded inline-flex items-center gap-1 text-xs font-bold" title="إيصال حراري (80mm)">
+                            <Receipt className="w-3.5 h-3.5" />
+                            <span>80mm</span>
+                          </button>
+                        </>
                       )}
                       {!isDeleted && hasPermission('invoices', 'delete') && (
                         <button onClick={() => deleteInvoice(inv)} className="text-red-500 hover:text-red-600 bg-red-50 hover:bg-red-100 p-2 rounded" title="إلغاء الفاتورة">

@@ -6,6 +6,7 @@ import { useSettings } from '../../context/SettingsContext';
 import { SubTabNav } from '../../components/ui/SubTabNav';
 import { BackupManagerSection } from './BackupManagerSection';
 import { NotificationSettingsPanel } from './NotificationSettingsPanel';
+import { LocalPrintBridgeCard } from './LocalPrintBridgeCard';
 import { uploadStorageFile, resolveStorageAssetUrl } from '../../api/storageApi';
 
 export const SettingsView = () => {
@@ -308,6 +309,8 @@ export const SettingsView = () => {
                 {appSettings.outboundLogPath || 'لم يتم التحديد'}
               </div>
             </div>
+
+            {canManage && <LocalPrintBridgeCard />}
           </div>
         </div>
       </div>

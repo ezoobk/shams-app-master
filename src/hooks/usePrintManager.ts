@@ -5,7 +5,9 @@ import { useAuditLog, logAudit } from '../context/AuditLogContext';
 import { useSettings } from '../context/SettingsContext';
 import { useDatabaseObject } from './useDatabaseObject';
 import { renderAndExportPDF } from '../utils/pdfExporter';
-import type { PrintData, PrintPayload } from '../types';
+import { buildThermalReceiptData } from '../components/print/thermalPrintUtils';
+import { executeThermalPrintWithFallback } from '../api/printBridgeApi';
+import type { Invoice, PrintData, PrintPayload } from '../types';
 
 export interface PrintStatsRecord {
   count: number;
@@ -19,7 +21,7 @@ export interface UsePrintManagerProps {
 
 export function usePrintManager(props?: UsePrintManagerProps) {
   const { onSilentExportComplete } = props || {};
-  const { printData, setPrintData } = usePrint();
+  const { printData, setPrintData, printMode, setThermalNotice } = usePrint();
   const { currentUser } = useAuth();
   const { logs } = useAuditLog();
   const { appSettings } = useSettings();
@@ -253,6 +255,23 @@ export function usePrintManager(props?: UsePrintManagerProps) {
   };
 
   const handlePrintDirect = () => {
+    if (printMode === 'thermal_80mm' && printData?.type.includes('INVOICE')) {
+      const invoicePayload =
+        typeof printData.data === 'object' && printData.data !== null
+          ? (printData.data as Partial<Invoice>)
+          : {};
+      const receipt = buildThermalReceiptData(invoicePayload, appSettings);
+      void executeThermalPrintWithFallback(receipt)
+        .then((res) => {
+          if (res.notice) setThermalNotice(res.notice);
+        })
+        .catch((err: unknown) => {
+          const msg = err instanceof Error ? err.message : 'تعذر بدء الطباعة الحرارية.';
+          setThermalNotice(msg);
+        });
+      return;
+    }
+
     const originalTitle = document.title;
     const dataObj = (printData?.data && typeof printData.data === 'object' ? printData.data : {}) as PrintPayload;
     if (dataObj.id) document.title = String(dataObj.id);

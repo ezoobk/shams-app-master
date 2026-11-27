@@ -401,9 +401,12 @@ export interface PrintPayload {
   [key: string]: unknown;
 }
 
+export type PrintLayoutMode = 'a4' | 'thermal_80mm';
+
 export interface PrintData {
   type: PrintDocumentType | string;
   data: unknown;
+  printMode?: PrintLayoutMode;
   silentExport?: boolean;
   excludeAttachments?: boolean;
 }

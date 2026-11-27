@@ -64,7 +64,8 @@
     "vps:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyVpsTlsConfig.ts').verifyVpsTlsConfigCLI())\"",
     "ops:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyOpsAndLogging.ts').verifyOpsAndLoggingCLI())\"",
     "jobs:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyQueueJobs.ts').verifyQueueJobsCLI())\"",
-    "notifications:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyNotifications.ts').verifyNotificationsCLI())\""
+    "notifications:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyNotifications.ts').verifyNotificationsCLI())\"",
+    "print-bridge:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./agent/src/verifyPrintBridge.ts').verifyPrintBridgeCLI())\""
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1178.0",

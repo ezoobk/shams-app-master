@@ -7,7 +7,8 @@ import { useSettings } from '../../context/SettingsContext';
 import { useCustomers } from '../../context/CustomersContext';
 import { useShippingOrders } from '../../context/ShippingOrdersContext';
 import { formatCurrency } from '../../utils/formatters';
-import { FileText, Save, X, Trash2, Plus, Check, FileEdit, Copy, Package, Factory, SlidersHorizontal, Loader2, AlertCircle, ChevronUp, ChevronDown, FileSignature, UserPlus, Phone, User as UserIcon } from 'lucide-react';
+import { FileText, Save, X, Trash2, Plus, Check, FileEdit, Copy, Package, Factory, SlidersHorizontal, Loader2, AlertCircle, ChevronUp, ChevronDown, FileSignature, UserPlus, Phone, User as UserIcon, Receipt } from 'lucide-react';
+import { usePrint } from '../../context/PrintContext';
 import { bulkUpsert, apiCalculateInvoice } from '../../api/client';
 import { useDatabaseObject } from '../../hooks/useDatabaseObject';
 import { ClausesTransferModal } from './ClausesTransferModal';
@@ -148,7 +149,8 @@ export interface InvoiceEditorViewProps {
 }
 
 export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewState, setActiveTab }: InvoiceEditorViewProps) => {
-    const { currentUser, users } = useAuth();
+    const { currentUser, users, hasPermission } = useAuth();
+    const { setPrintData } = usePrint();
     const [savedNotes, setSavedNotes] = useDatabaseObject<string[]>('shams_savedNotes', []);
     const [savedTerms, setSavedTerms] = useDatabaseObject<string[]>('shams_savedTerms', []);
     const { invoices, setInvoices } = useInvoices();
@@ -1378,6 +1380,18 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
             </div>
           </div>
           <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3">
+            {hasPermission('invoices', 'print') && inv.items.length > 0 && (
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={() => setPrintData({ type: 'INVOICE', data: inv, printMode: 'thermal_80mm' })}
+                className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white px-4 sm:px-5 py-3 sm:py-2.5 rounded-lg font-bold shadow-lg flex items-center justify-center gap-2 text-sm sm:text-base transition-colors"
+                title="معاينة وطباعة إيصال حراري (80mm POS)"
+              >
+                <Receipt className="w-5 h-5" />
+                إيصال حراري (80mm)
+              </button>
+            )}
             {inv.isDraft ? (
               <button 
                 disabled={isSaving}

@@ -1,9 +1,11 @@
 import React from 'react';
 import { ErrorBoundary } from '../common/ErrorBoundary';
+import { usePrint } from '../../context/PrintContext';
 import { PrintToolbar } from './PrintToolbar';
 import {
   WorkOrderPrintTemplate,
   InvoicePrintTemplate,
+  ThermalReceiptPrintTemplate,
   ShippingOrderPrintTemplate,
   LetterPrintTemplate,
   EstimatePrintTemplate,
@@ -78,7 +80,10 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
   handleExportPDFBrowser,
   handlePrintDirect,
 }) => {
+  const { printMode } = usePrint();
   if (!printData) return null;
+
+  const isThermalInvoice = printData.type.includes('INVOICE') && printMode === 'thermal_80mm';
 
   const doc = (typeof printData.data === 'object' && printData.data !== null ? printData.data : {}) as PrintPayload;
 
@@ -207,16 +212,23 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
             />
           )}
           {printData.type.includes('INVOICE') && (
-            <InvoicePrintTemplate
-              data={printData.data as InvoicePrintTemplateProps['data']}
-              appSettings={appSettings}
-              worksOf={worksOf}
-              excludedPages={excludedPages}
-              users={users}
-              logs={logs}
-              currentUser={currentUser}
-              printStats={printStats}
-            />
+            isThermalInvoice ? (
+              <ThermalReceiptPrintTemplate
+                data={printData.data as InvoicePrintTemplateProps['data']}
+                appSettings={appSettings}
+              />
+            ) : (
+              <InvoicePrintTemplate
+                data={printData.data as InvoicePrintTemplateProps['data']}
+                appSettings={appSettings}
+                worksOf={worksOf}
+                excludedPages={excludedPages}
+                users={users}
+                logs={logs}
+                currentUser={currentUser}
+                printStats={printStats}
+              />
+            )
           )}
           {printData.type === 'SHIPPING_ORDER' && (
             <ShippingOrderPrintTemplate

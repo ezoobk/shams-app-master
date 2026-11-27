@@ -1,5 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+  SAFE_PRINTER_NAME_REGEX,
+  type PrintBridgeConfig,
+  type PrintBridgeTransportMode,
+} from './printBridge.js';
 
 export interface AgentConfig {
   cloudApiUrl: string;
@@ -12,6 +17,7 @@ export interface AgentConfig {
   httpTimeoutMs: number;
   bufferDbPath: string;
   retentionDays: number;
+  printBridge: PrintBridgeConfig;
 }
 
 /**
@@ -49,6 +55,57 @@ export function loadAgentEnvFile(envFilePath: string = path.resolve(process.cwd(
 function parsePositiveInt(raw: string | undefined, fallback: number, minVal = 1): number {
   const parsed = Number.parseInt(raw || '', 10);
   return Number.isFinite(parsed) && parsed >= minVal ? parsed : fallback;
+}
+
+export function loadPrintBridgeConfig(
+  overrides: Partial<PrintBridgeConfig> = {}
+): PrintBridgeConfig {
+  const rawEnabled =
+    overrides.enabled ??
+    (process.env.ENABLE_LOCAL_PRINT_BRIDGE || 'false').trim().toLowerCase() === 'true';
+  const port = overrides.port ?? parsePositiveInt(process.env.PRINT_BRIDGE_PORT, 19191, 1024);
+  const token = (overrides.token ?? process.env.PRINT_BRIDGE_TOKEN ?? '').trim();
+
+  const rawOrigins =
+    process.env.PRINT_BRIDGE_ALLOWED_ORIGINS ?? 'http://localhost:3112,http://localhost:5173';
+  const allowedOrigins =
+    overrides.allowedOrigins ??
+    rawOrigins
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+  const rawPrinter = (overrides.printerName ?? process.env.THERMAL_PRINTER_NAME ?? '').trim();
+  if (rawPrinter && !SAFE_PRINTER_NAME_REGEX.test(rawPrinter)) {
+    throw new Error('[PrintBridgeConfig] اسم الطابعة THERMAL_PRINTER_NAME يحتوي محارف غير مسموحة.');
+  }
+
+  const modeEnv = (process.env.PRINT_BRIDGE_MODE ?? 'os_spooler').trim().toLowerCase();
+  const transportMode: PrintBridgeTransportMode =
+    overrides.transportMode ??
+    (modeEnv === 'mock' || modeEnv === 'raw_tcp' ? modeEnv : 'os_spooler');
+
+  const rawTcpHost = (overrides.rawTcpHost ?? process.env.THERMAL_PRINTER_HOST ?? '127.0.0.1').trim();
+  const rawTcpPort =
+    overrides.rawTcpPort ?? parsePositiveInt(process.env.THERMAL_PRINTER_PORT, 9100, 1);
+
+  if (rawEnabled && token.length < 16) {
+    throw new Error(
+      '[PrintBridgeConfig] يتطلب تفعيل جسر الطباعة المحلي وجود PRINT_BRIDGE_TOKEN لا يقل عن 16 محرفاً.'
+    );
+  }
+
+  return {
+    enabled: rawEnabled,
+    host: '127.0.0.1',
+    port,
+    token,
+    allowedOrigins,
+    printerName: rawPrinter || null,
+    transportMode,
+    rawTcpHost,
+    rawTcpPort,
+  };
 }
 
 export function loadAgentConfig(overrides: Partial<AgentConfig> = {}): AgentConfig {
@@ -89,5 +146,6 @@ export function loadAgentConfig(overrides: Partial<AgentConfig> = {}): AgentConf
     httpTimeoutMs,
     bufferDbPath,
     retentionDays,
+    printBridge: loadPrintBridgeConfig(overrides.printBridge),
   };
 }
