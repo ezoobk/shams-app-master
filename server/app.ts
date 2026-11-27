@@ -16,6 +16,7 @@ import {
 } from './middleware/security';
 import { createAttendanceRouter } from './routes/attendanceRoutes';
 import { createAuthRouter } from './routes/authRoutes';
+import { createTwoFactorRouter } from './routes/twoFactorRoutes';
 import { createCollectionRouter } from './routes/collectionRoutes';
 import { createDesktopBridgeRouter } from './routes/desktopBridgeRoutes';
 import { createEstimateRouter } from './routes/estimateRoutes';
@@ -81,6 +82,7 @@ export function createServerApp(options: CreateServerAppOptions = {}): Express {
   // Public, Health, Auth, Onboarding, Subscription Catalog/Status, and Atomic ID generation
   app.use('/api', createSystemRouter());
   app.use('/api', createAuthRouter());
+  app.use('/api', createTwoFactorRouter());
   app.use('/api', createOnboardingRouter());
   app.use('/api', createSubscriptionRouter());
   app.use('/api', createAdminBillingRouter());

@@ -1,6 +1,7 @@
 import React from 'react';
-import { Database, RefreshCw, X, LayoutDashboard, List } from 'lucide-react';
+import { Database, RefreshCw, X, LayoutDashboard, List, Globe } from 'lucide-react';
 import { API_BASE_URL } from '../../api/client';
+import { useI18n } from '../../context/I18nContext';
 
 export interface AppHeaderProps {
   migrationToast: boolean;
@@ -21,6 +22,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   onRetryConnection,
   onOpenSidebar,
 }) => {
+  const { language, toggleLanguage, t } = useI18n();
   return (
     <>
       {/* Migration Success Toast */}
@@ -64,7 +66,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             onClick={onRetryConnection}
             className="bg-white text-red-700 px-3 py-1 rounded text-xs font-bold hover:bg-red-50 transition-colors shadow-sm"
           >
-            إعادة المحاولة الآن
+            {t('header.retryNow')}
           </button>
         </div>
       )}
@@ -73,22 +75,33 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
       {serverOnline === true && (
         <div className="fixed bottom-4 left-4 bg-emerald-700/90 text-white text-xs px-3 py-1.5 rounded-full z-40 flex items-center gap-1.5 shadow-lg backdrop-blur">
           <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse inline-block" />
-          متصل بالخادم الرئيسي
+          {t('header.onlineBadge')}
         </div>
       )}
 
       {/* Mobile Top Bar */}
       <div className="md:hidden fixed top-0 left-0 right-0 h-16 bg-slate-900 text-white z-30 flex items-center justify-between px-4 shadow-lg">
         <h1 className="text-lg font-black flex items-center gap-2">
-          <LayoutDashboard className="w-5 h-5 text-blue-500" /> شمس للأعمال المعدنية
+          <LayoutDashboard className="w-5 h-5 text-blue-500" /> {t('app.title')}
         </h1>
-        <button
-          onClick={onOpenSidebar}
-          className="p-2 bg-slate-800 rounded-lg text-white"
-          title="فتح القائمة الجانبية"
-        >
-          <List className="w-6 h-6" />
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleLanguage}
+            className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs font-bold flex items-center gap-1"
+            aria-label={t('app.switchLangAria')}
+          >
+            <Globe className="w-3.5 h-3.5 text-blue-400" />
+            <span>{language === 'ar' ? 'EN' : 'AR'}</span>
+          </button>
+          <button
+            onClick={onOpenSidebar}
+            className="p-2 bg-slate-800 rounded-lg text-white"
+            title={t('header.openMenu')}
+          >
+            <List className="w-6 h-6" />
+          </button>
+        </div>
       </div>
     </>
   );

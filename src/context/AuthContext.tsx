@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { apiLogin, setAuthToken, getAuthToken, getAuthMe, getCollection, bulkUpsert, bulkDelete } from '../api/client';
+import { verifyTwoFactorChallenge } from '../api/twoFactorApi';
 import {
   getTenantProfile,
   resolveInitialTenantSlug,
@@ -87,7 +88,16 @@ type AuthContextType = {
   setTenantSlug: (slug: string) => void;
   tenantProfile: TenantProfile | null;
   refreshTenantProfile: () => Promise<void>;
-  login: (username: string, password: string, explicitSlug?: string) => Promise<{ success: boolean; error?: string }>;
+  login: (
+    username: string,
+    password: string,
+    explicitSlug?: string
+  ) => Promise<{ success: boolean; requiresTwoFactor?: boolean; challengeToken?: string; error?: string }>;
+  verifyTwoFactorLogin: (
+    challengeToken: string,
+    code: string,
+    explicitSlug?: string
+  ) => Promise<{ success: boolean; error?: string }>;
   completeOnboardingSession: (user: User, slug?: string) => void;
   logout: () => void;
   addUser: (u: Omit<User, 'id'>) => Promise<boolean>;
@@ -355,33 +365,51 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return finalUser;
   };
 
-  const login = async (username: string, password: string, explicitSlug?: string): Promise<{ success: boolean; error?: string }> => {
+  const finalizeAuthenticatedUser = (
+    user: User,
+    cleanSlug?: string,
+    responseTenantSlug?: string | null
+  ): void => {
+    const userWithSlug = user as User & { tenantSlug?: string };
+    const resolvedSlug =
+      cleanSlug || responseTenantSlug || userWithSlug.tenantSlug || undefined;
+    const finalUser = applyAuthenticatedSession(user, resolvedSlug);
+    window.dispatchEvent(new CustomEvent('shams-audit-log', {
+      detail: {
+        actionType: 'login',
+        entityType: 'المستخدمون',
+        entityId: finalUser.id,
+        title: `تسجيل دخول: ${finalUser.displayName}`,
+        details: `اسم الحساب: @${finalUser.username} | الدور: ${finalUser.role === 'admin' ? 'مدير' : 'مستخدم'}`,
+        userId: finalUser.id,
+        userName: finalUser.username,
+        userDisplayName: finalUser.displayName,
+      },
+    }));
+  };
+
+  const login = async (
+    username: string,
+    password: string,
+    explicitSlug?: string
+  ): Promise<{ success: boolean; requiresTwoFactor?: boolean; challengeToken?: string; error?: string }> => {
     try {
       const cleanSlug = explicitSlug?.trim().toLowerCase() || undefined;
       const res = await apiLogin(username.trim(), password, cleanSlug);
+      const requiresTwoFactor = Boolean(res.requiresTwoFactor || res.data?.requiresTwoFactor);
+      const rawChallenge =
+        res.data?.challengeToken ?? (typeof res.challengeToken === 'string' ? res.challengeToken : undefined);
+      const challengeToken = typeof rawChallenge === 'string' && rawChallenge ? rawChallenge : undefined;
+      if (res.success && requiresTwoFactor && challengeToken) {
+        return { success: true, requiresTwoFactor: true, challengeToken };
+      }
       const user = res.data?.user || res.user;
       if (res.success && user) {
-        const userWithSlug = user as User & { tenantSlug?: string };
-        const resolvedSlug =
-          cleanSlug ||
-          (typeof res.data === 'object' && res.data && 'tenantSlug' in res.data
-            ? String((res.data as { tenantSlug?: string }).tenantSlug || '')
-            : '') ||
-          userWithSlug.tenantSlug ||
-          undefined;
-        const finalUser = applyAuthenticatedSession(user, resolvedSlug);
-        window.dispatchEvent(new CustomEvent('shams-audit-log', {
-          detail: {
-            actionType: 'login',
-            entityType: 'المستخدمون',
-            entityId: finalUser.id,
-            title: `تسجيل دخول: ${finalUser.displayName}`,
-            details: `اسم الحساب: @${finalUser.username} | الدور: ${finalUser.role === 'admin' ? 'مدير' : 'مستخدم'}`,
-            userId: finalUser.id,
-            userName: finalUser.username,
-            userDisplayName: finalUser.displayName
-          }
-        }));
+        const resSlug =
+          typeof res.data === 'object' && res.data && 'tenantSlug' in res.data
+            ? String((res.data as { tenantSlug?: string }).tenantSlug || '') || undefined
+            : undefined;
+        finalizeAuthenticatedUser(user, cleanSlug, resSlug);
         return { success: true };
       }
       return { success: false, error: res.error || 'اسم المستخدم أو كلمة المرور غير صحيحة' };
@@ -389,6 +417,27 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       console.error('[AuthContext] Login API call error:', err);
       const message = err instanceof Error ? err.message : undefined;
       return { success: false, error: message || 'حدث خطأ في الاتصال بالخادم أثناء تسجيل الدخول' };
+    }
+  };
+
+  const verifyTwoFactorLogin = async (
+    challengeToken: string,
+    code: string,
+    explicitSlug?: string
+  ): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const cleanSlug = explicitSlug?.trim().toLowerCase() || undefined;
+      const res = await verifyTwoFactorChallenge(challengeToken, code.trim());
+      const user = res.data?.user || res.user;
+      if (res.success && user) {
+        finalizeAuthenticatedUser(user, cleanSlug, res.data?.tenantSlug);
+        return { success: true };
+      }
+      return { success: false, error: res.error || 'رمز التحقق بخطوتين غير صحيح أو منتهي الصلاحية' };
+    } catch (err: unknown) {
+      console.error('[AuthContext] 2FA verify call error:', err);
+      const message = err instanceof Error ? err.message : undefined;
+      return { success: false, error: message || 'تعذر التحقق من رمز المصادقة الثنائية' };
     }
   };
 
@@ -504,6 +553,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       tenantProfile,
       refreshTenantProfile,
       login,
+      verifyTwoFactorLogin,
       completeOnboardingSession,
       logout, 
       addUser, 

@@ -15,6 +15,8 @@ export interface User {
   jobTitle?: string;
   isOwner?: boolean;
   isActive?: boolean;
+  tenantId?: string | null;
+  tenantSlug?: string | null;
   signature?: string;
   stamp?: string;
   allowedPages?: string[];

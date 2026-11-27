@@ -17,7 +17,9 @@ import {
   Lock,
   CreditCard,
   Crown,
+  Globe,
 } from 'lucide-react';
+import { useI18n } from '../../context/I18nContext';
 import { useSubscription } from '../../context/SubscriptionContext';
 
 export interface AppSidebarProps {
@@ -43,48 +45,53 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   getNewCount,
   onRefreshHr,
 }) => {
+  const { language, isRtl, toggleLanguage, t } = useI18n();
   const { hasFeature, isLoading: subLoading } = useSubscription();
   const hrLocked = !subLoading && !hasFeature('hr');
 
   const operationalItems = [
-    { id: 'dashboard', icon: LayoutDashboard, label: 'لوحة التحكم', permitted: hasPermission('dashboard', 'view') },
+    { id: 'dashboard', icon: LayoutDashboard, label: t('nav.dashboard'), permitted: hasPermission('dashboard', 'view') },
     {
       id: 'estimates',
       icon: FileText,
-      label: 'التقديرات والعروض',
+      label: t('nav.estimates'),
       permitted: hasPermission('estimates', 'view') || hasPermission('estimateCategories', 'view'),
     },
-    { id: 'workOrders', icon: Factory, label: 'أوامر التصنيع', permitted: hasPermission('workOrders', 'view') },
-    { id: 'invoices', icon: Archive, label: 'سجل الصادر', permitted: hasPermission('invoices', 'view') },
+    { id: 'workOrders', icon: Factory, label: t('nav.workOrders'), permitted: hasPermission('workOrders', 'view') },
+    { id: 'invoices', icon: Archive, label: t('nav.invoices'), permitted: hasPermission('invoices', 'view') },
     {
       id: 'purchases',
       icon: ShoppingBag,
-      label: 'المشتريات والتوريد',
+      label: t('nav.purchases'),
       permitted: hasPermission('purchases', 'view') || hasPermission('suppliers', 'view'),
     },
     {
       id: 'customers',
       icon: Users,
-      label: 'العملاء والسائقون',
+      label: t('nav.customers'),
       permitted: hasPermission('customers', 'view') || hasPermission('drivers', 'view'),
     },
     {
       id: 'materials',
       icon: Package,
-      label: 'المواد والأصناف',
+      label: t('nav.materials'),
       permitted: hasPermission('materials', 'view') || hasPermission('worksOf', 'view'),
     },
-    { id: 'hr', icon: UserCheck, label: 'الموارد البشرية', permitted: hasPermission('hr', 'view') },
-    { id: 'reports', icon: BarChart3, label: 'التقارير والأداء', permitted: hasPermission('reports', 'view') },
+    { id: 'hr', icon: UserCheck, label: t('nav.hr'), permitted: hasPermission('hr', 'view') },
+    { id: 'reports', icon: BarChart3, label: t('nav.reports'), permitted: hasPermission('reports', 'view') },
   ].filter((item) => item.permitted);
 
   const adminItems = [
-    { id: 'superAdmin', icon: Crown, label: 'لوحة الإدارة العليا', permitted: currentUser.role === 'super_admin' },
-    { id: 'auditLog', icon: ShieldCheck, label: 'سجل حركات النظام', permitted: hasPermission('auditLog', 'view') },
-    { id: 'users', icon: UserCog, label: 'إدارة المستخدمين', permitted: hasPermission('users', 'view') },
-    { id: 'billing', icon: CreditCard, label: 'الاشتراك والفوترة', permitted: currentUser.role === 'admin' },
-    { id: 'settings', icon: Settings, label: 'الإعدادات العامة', permitted: hasPermission('settings', 'view') },
+    { id: 'superAdmin', icon: Crown, label: t('nav.superAdmin'), permitted: currentUser.role === 'super_admin' },
+    { id: 'auditLog', icon: ShieldCheck, label: t('nav.auditLog'), permitted: hasPermission('auditLog', 'view') },
+    { id: 'users', icon: UserCog, label: t('nav.users'), permitted: hasPermission('users', 'view') },
+    { id: 'billing', icon: CreditCard, label: t('nav.billing'), permitted: currentUser.role === 'admin' },
+    { id: 'settings', icon: Settings, label: t('nav.settings'), permitted: hasPermission('settings', 'view') },
   ].filter((item) => item.permitted);
+
+  const sidePositionClass = isRtl
+    ? `right-0 ${isSidebarOpen ? 'translate-x-0' : 'translate-x-full'}`
+    : `left-0 ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`;
 
   return (
     <>
@@ -95,13 +102,11 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
 
       {/* Sidebar Aside */}
       <aside
-        className={`w-64 bg-slate-900 text-slate-300 flex flex-col shadow-2xl z-50 fixed h-full top-0 right-0 transform transition-transform duration-300 md:translate-x-0 ${
-          isSidebarOpen ? 'translate-x-0' : 'translate-x-full'
-        }`}
+        className={`w-64 bg-slate-900 text-slate-300 flex flex-col shadow-2xl z-50 fixed h-full top-0 transform transition-transform duration-300 md:translate-x-0 ${sidePositionClass}`}
       >
-        <div className="p-6 bg-slate-950/50 flex justify-between items-center">
-          <h1 className="text-lg font-black text-white flex items-center gap-2.5">
-            <LayoutDashboard className="w-6 h-6 text-blue-500 flex-shrink-0" /> شمس للأعمال المعدنية
+        <div className="p-6 bg-slate-950/50 flex justify-between items-center gap-2">
+          <h1 className="text-base font-black text-white flex items-center gap-2">
+            <LayoutDashboard className="w-6 h-6 text-blue-500 flex-shrink-0" /> {t('app.title')}
           </h1>
           <button
             onClick={() => setIsSidebarOpen(false)}
@@ -168,7 +173,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
           {adminItems.length > 0 && (
             <div className="pt-4">
               <div className="px-3 pb-2 flex items-center gap-2">
-                <span className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">إدارة النظام</span>
+                <span className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">{t('nav.systemAdminSection')}</span>
                 <div className="flex-1 h-px bg-slate-800/80" />
               </div>
               <div className="space-y-1">
@@ -211,18 +216,34 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
               <div className="text-white font-bold text-sm truncate">{currentUser.displayName}</div>
               <div className="text-slate-400 text-xs truncate">
                 {currentUser.role === 'super_admin'
-                  ? '👑 مدير المنصة'
+                  ? t('role.superAdmin')
                   : currentUser.role === 'admin'
-                    ? '🛡 مدير'
-                    : 'مستخدم'}
+                    ? t('role.admin')
+                    : t('role.user')}
               </div>
             </div>
+          </div>
+          <div className="flex items-center gap-2 mb-2">
+            <button
+              type="button"
+              onClick={toggleLanguage}
+              className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs font-bold transition-colors"
+              aria-label={t('app.switchLangAria')}
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Globe className="w-3.5 h-3.5 text-blue-400" />
+                {t('app.languageLabel')}
+              </span>
+              <span className="rounded bg-slate-900 px-2 py-0.5 font-mono text-[11px] text-blue-300">
+                {language === 'ar' ? 'AR / EN' : 'EN / AR'}
+              </span>
+            </button>
           </div>
           <button
             onClick={logout}
             className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-slate-400 hover:bg-red-900/30 hover:text-red-400 transition-colors text-sm font-medium"
           >
-            <LogOut className="w-4 h-4" /> تسجيل الخروج
+            <LogOut className="w-4 h-4" /> {t('nav.logout')}
           </button>
         </div>
       </aside>

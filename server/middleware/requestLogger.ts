@@ -30,10 +30,20 @@ const REDACT_PATHS = [
   'token',
   'apiKey',
   'voucherCode',
+  'totpCode',
+  'backupCode',
+  'challengeToken',
+  'manualSecret',
+  'backupCodes',
   '*.password',
   '*.token',
   '*.apiKey',
   '*.voucherCode',
+  '*.totpCode',
+  '*.backupCode',
+  '*.challengeToken',
+  '*.manualSecret',
+  '*.backupCodes',
 ];
 
 const requestLogAls = new AsyncLocalStorage<RequestLogContext>();

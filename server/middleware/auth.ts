@@ -12,6 +12,7 @@ let warnedFallbackSecret = false;
 
 const PUBLIC_PATHS = new Set<string>([
   '/api/auth/login',
+  '/api/auth/2fa/verify',
   '/api/auth/refresh',
   '/api/auth/register',
   '/api/onboarding/check-slug',
@@ -51,6 +52,7 @@ export function signAuthToken(payload: AuthenticatedUserPayload): string {
       role: payload.role,
       tenantId: payload.tenantId ?? null,
       permissions: payload.permissions,
+      purpose: 'session',
     },
     getJwtSecret(),
     { expiresIn: '8h' }
@@ -58,13 +60,41 @@ export function signAuthToken(payload: AuthenticatedUserPayload): string {
 }
 
 /**
- * Cryptographically verifies a Bearer/SSE JWT and normalizes its user payload.
+ * Signs a short-lived (5m) single-purpose `2fa_challenge` JWT (never accepted as a session token).
  */
-export function verifyAuthToken(token: string): AuthenticatedUserPayload | null {
+export function signChallengeToken(payload: AuthenticatedUserPayload): string {
+  return jwt.sign(
+    {
+      id: payload.id,
+      uid: payload.uid,
+      username: payload.username,
+      displayName: payload.displayName,
+      role: payload.role,
+      tenantId: payload.tenantId ?? null,
+      permissions: payload.permissions,
+      purpose: '2fa_challenge',
+    },
+    getJwtSecret(),
+    { expiresIn: '5m' }
+  );
+}
+
+function parseVerifiedJwt(
+  token: string,
+  expectedPurpose: 'session' | '2fa_challenge'
+): AuthenticatedUserPayload | null {
   try {
     const raw = jwt.verify(token, getJwtSecret());
     if (typeof raw !== 'object' || raw === null) return null;
     const obj = raw as Record<string, unknown>;
+    const tokenPurpose = typeof obj.purpose === 'string' ? obj.purpose : 'session';
+    if (expectedPurpose === 'session' && obj.purpose === '2fa_challenge') {
+      return null;
+    }
+    if (expectedPurpose === '2fa_challenge' && tokenPurpose !== '2fa_challenge') {
+      return null;
+    }
+
     const id = typeof obj.id === 'string' ? obj.id : typeof obj.userId === 'string' ? obj.userId : '';
     const username = typeof obj.username === 'string' ? obj.username : '';
     const role = typeof obj.role === 'string' ? obj.role : '';
@@ -83,6 +113,7 @@ export function verifyAuthToken(token: string): AuthenticatedUserPayload | null 
       displayName: typeof obj.displayName === 'string' ? obj.displayName : undefined,
       role,
       tenantId,
+      purpose: tokenPurpose === '2fa_challenge' ? '2fa_challenge' : 'session',
       permissions:
         typeof obj.permissions === 'object' && obj.permissions !== null && !Array.isArray(obj.permissions)
           ? (obj.permissions as Record<string, string[]>)
@@ -93,6 +124,20 @@ export function verifyAuthToken(token: string): AuthenticatedUserPayload | null 
   } catch {
     return null;
   }
+}
+
+/**
+ * Cryptographically verifies a Bearer/SSE session JWT while rejecting `2fa_challenge` tokens.
+ */
+export function verifyAuthToken(token: string): AuthenticatedUserPayload | null {
+  return parseVerifiedJwt(token, 'session');
+}
+
+/**
+ * Verifies a short-lived `2fa_challenge` JWT strictly for `POST /api/auth/2fa/verify`.
+ */
+export function verifyChallengeToken(token: string): AuthenticatedUserPayload | null {
+  return parseVerifiedJwt(token, '2fa_challenge');
 }
 
 function timingSafeSecretEquals(provided: string, expected: string): boolean {

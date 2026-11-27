@@ -9,6 +9,7 @@ export interface AuthenticatedUserPayload {
   role: string;
   tenantId?: string | null;
   permissions?: Record<string, string[]>;
+  purpose?: 'session' | '2fa_challenge';
   iat?: number;
   exp?: number;
 }

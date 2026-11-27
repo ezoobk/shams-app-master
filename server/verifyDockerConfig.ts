@@ -173,6 +173,7 @@ export async function verifyDockerConfig(): Promise<void> {
     'REDIS_PASSWORD=',
     'REDIS_URL=',
     'NOTIFICATIONS_ENCRYPTION_KEY=',
+    'TOTP_ENCRYPTION_KEY=',
   ]) {
     assert.ok(prodEnv.includes(key), `.env.production.example missing key: ${key}`);
   }

@@ -65,7 +65,8 @@
     "ops:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyOpsAndLogging.ts').verifyOpsAndLoggingCLI())\"",
     "jobs:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyQueueJobs.ts').verifyQueueJobsCLI())\"",
     "notifications:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyNotifications.ts').verifyNotificationsCLI())\"",
-    "print-bridge:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./agent/src/verifyPrintBridge.ts').verifyPrintBridgeCLI())\""
+    "print-bridge:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./agent/src/verifyPrintBridge.ts').verifyPrintBridgeCLI())\"",
+    "auth2fa:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyAuth2fa.ts').verifyAuth2faCLI())\""
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1178.0",
@@ -86,6 +87,7 @@
     "lucide-react": "^1.30.0",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
+    "qrcode": "^1.5.4",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "sqlite": "^5.1.1",
@@ -102,6 +104,7 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^24.13.3",
     "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.4",

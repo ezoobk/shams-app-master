@@ -207,9 +207,14 @@ export async function apiLogin(
   username: string,
   password: string,
   tenantSlug?: string
-): Promise<ApiResult<{ token: string; user: User }>> {
+): Promise<ApiResult<{ token?: string; user?: User; requiresTwoFactor?: boolean; challengeToken?: string }>> {
   const cleanSlug = tenantSlug?.trim().toLowerCase();
-  const res = await safeFetch<{ token?: string; user?: User }>(`${API_BASE_URL}/api/auth/login`, {
+  const res = await safeFetch<{
+    token?: string;
+    user?: User;
+    requiresTwoFactor?: boolean;
+    challengeToken?: string;
+  }>(`${API_BASE_URL}/api/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -218,6 +223,21 @@ export async function apiLogin(
       ...(cleanSlug ? { tenantSlug: cleanSlug } : {}),
     }),
   });
+  const requiresTwoFactor = Boolean(res.data?.requiresTwoFactor || res.requiresTwoFactor);
+  const challengeToken =
+    typeof res.data?.challengeToken === 'string'
+      ? res.data.challengeToken
+      : typeof res.challengeToken === 'string'
+        ? String(res.challengeToken)
+        : undefined;
+  if (res.success && requiresTwoFactor && challengeToken) {
+    return {
+      success: true,
+      requiresTwoFactor: true,
+      challengeToken,
+      data: { requiresTwoFactor: true, challengeToken },
+    };
+  }
   const token = res.data?.token || res.token;
   const user = res.data?.user || res.user;
   if (res.success && token && user) {

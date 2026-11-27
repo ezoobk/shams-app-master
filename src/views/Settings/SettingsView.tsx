@@ -7,9 +7,12 @@ import { SubTabNav } from '../../components/ui/SubTabNav';
 import { BackupManagerSection } from './BackupManagerSection';
 import { NotificationSettingsPanel } from './NotificationSettingsPanel';
 import { LocalPrintBridgeCard } from './LocalPrintBridgeCard';
+import { TwoFactorAuthCard } from './TwoFactorAuthCard';
 import { uploadStorageFile, resolveStorageAssetUrl } from '../../api/storageApi';
+import { useI18n } from '../../context/I18nContext';
 
 export const SettingsView = () => {
+  const { t } = useI18n();
   const [activeSubTab, setActiveSubTab] = useState<'general' | 'backups' | 'notifications'>('general');
   const { appSettings, setAppSettings, idCounters: localCounters, setIdCounters: setLocalCounters } = useSettings();
   const { hasPermission, sessionTimeoutHours, setSessionTimeoutHours } = useAuth();
@@ -55,22 +58,25 @@ export const SettingsView = () => {
     <div className="max-w-5xl mx-auto pb-20">
       <SubTabNav
         tabs={[
-          { id: 'general', label: 'إعدادات الشركة والنظام', icon: Settings },
-          { id: 'notifications', label: 'إشعارات WhatsApp و SMS', icon: Bell },
-          { id: 'backups', label: 'النسخ الاحتياطي والأمان', icon: Database },
+          { id: 'general', label: t('settings.tabGeneral'), icon: Settings },
+          { id: 'notifications', label: t('settings.tabNotifications'), icon: Bell },
+          { id: 'backups', label: t('settings.tabSecurityBackups'), icon: Database },
         ]}
         activeTab={activeSubTab}
-        onChange={(t) => setActiveSubTab(t as 'general' | 'backups' | 'notifications')}
+        onChange={(tTab) => setActiveSubTab(tTab as 'general' | 'backups' | 'notifications')}
         className="mb-6"
       />
 
       {activeSubTab === 'backups' ? (
-        <BackupManagerSection />
+        <>
+          <TwoFactorAuthCard />
+          <BackupManagerSection />
+        </>
       ) : activeSubTab === 'notifications' ? (
         <NotificationSettingsPanel />
       ) : (
         <>
-          <h2 className="text-2xl font-bold text-slate-800 mb-6 flex items-center gap-2"><Settings className="w-6 h-6 text-slate-500" /> إعدادات الشركة والطباعة</h2>
+          <h2 className="text-2xl font-bold text-slate-800 mb-6 flex items-center gap-2"><Settings className="w-6 h-6 text-slate-500" /> {t('settings.generalHeading')}</h2>
           <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>

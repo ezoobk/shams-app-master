@@ -2,8 +2,8 @@ import bcrypt from 'bcrypt';
 import { Router, type Request, type Response } from 'express';
 import { getPool } from '../db/pool';
 import { getById, getStoreObject } from '../db/repos/collectionRepo';
-import { isValidUuid, runInTenantTransaction } from '../db/tenantContext';
-import { signAuthToken } from '../middleware/auth';
+import { isValidUuid, runInTenantTransaction, txQuery } from '../db/tenantContext';
+import { signAuthToken, signChallengeToken } from '../middleware/auth';
 import { withTenantTxRoute, wrapAsyncHandler } from '../middleware/routeHelpers';
 
 const ALLOWED_TENANT_STATUSES = new Set(['active', 'trial']);
@@ -163,8 +163,22 @@ export function createAuthRouter(): Router {
       }
 
       const isSuperAdmin = matched.role === 'super_admin';
-      const hydratedProfile = await runInTenantTransaction(
-        async () => getById('users', matched.id),
+      const twoFactorAndProfile = await runInTenantTransaction(
+        async () => {
+          let totpEnabled = false;
+          if (!isSuperAdmin && matched.tenant_id && isValidUuid(matched.tenant_id)) {
+            const factorRes = await txQuery<{ is_enabled: boolean }>(
+              'SELECT is_enabled FROM public.user_totp_factors WHERE tenant_id = $1 AND user_id = $2 LIMIT 1',
+              [matched.tenant_id, matched.id]
+            );
+            totpEnabled = factorRes.rows[0]?.is_enabled === true;
+          }
+          if (totpEnabled) {
+            return { totpEnabled: true, hydratedProfile: null };
+          }
+          const hydratedProfile = await getById('users', matched.id);
+          return { totpEnabled: false, hydratedProfile };
+        },
         {
           pool,
           context: {
@@ -175,6 +189,27 @@ export function createAuthRouter(): Router {
           },
         }
       );
+
+      if (twoFactorAndProfile.totpEnabled) {
+        const challengeToken = signChallengeToken({
+          id: matched.id,
+          uid: matched.uid,
+          username: matched.username,
+          displayName: matched.display_name,
+          role: matched.role,
+          tenantId: matched.tenant_id,
+          permissions: matched.permissions ?? undefined,
+        });
+        res.json({
+          success: true,
+          requiresTwoFactor: true,
+          challengeToken,
+          data: { requiresTwoFactor: true, challengeToken },
+        });
+        return;
+      }
+
+      const hydratedProfile = twoFactorAndProfile.hydratedProfile;
 
       const baseSafeUser: Record<string, unknown> = hydratedProfile
         ? stripUserSecrets(hydratedProfile)

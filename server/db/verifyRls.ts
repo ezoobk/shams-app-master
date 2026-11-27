@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { createPool } from './pool';
 import { loadLocalEnvIfPresent } from './migrate';
+import { createPool } from './pool';
+import {
+  expectPgErrorCode,
+  verifyCrossTenantNotificationAndTotpInserts,
+} from './verifyRlsCases';
 
 const EXPECTED_RLS_TABLES = [
   'tenants',
@@ -37,23 +41,8 @@ const EXPECTED_RLS_TABLES = [
   'notification_settings',
   'notification_templates',
   'notification_logs',
+  'user_totp_factors',
 ];
-
-async function expectPgErrorCode(fn: () => Promise<unknown>, expectedCode: string, label: string): Promise<void> {
-  let caughtCode: string | undefined;
-  try {
-    await fn();
-  } catch (err: unknown) {
-    if (typeof err === 'object' && err !== null && 'code' in err) {
-      caughtCode = String((err as { code: unknown }).code);
-    }
-  }
-  assert.equal(
-    caughtCode,
-    expectedCode,
-    `Expected PostgreSQL error ${expectedCode} for "${label}", got ${caughtCode ?? 'NO ERROR'}`
-  );
-}
 
 /**
  * Verifies live Row Level Security isolation using the restricted `shams_app` role.
@@ -247,42 +236,8 @@ export async function verifyRlsIsolation(): Promise<void> {
       );
       await appClient.query('ROLLBACK TO SAVEPOINT sp_job_cross_insert');
 
-      // Case (c4): Cross-tenant notification_settings/templates/logs insert rejected (42501 RLS violation)
-      await appClient.query('SAVEPOINT sp_notif_settings_cross');
-      await expectPgErrorCode(
-        () =>
-          appClient.query(
-            'INSERT INTO notification_settings (tenant_id, is_enabled) VALUES ($1, $2)',
-            [tenantB, true]
-          ),
-        '42501',
-        'Cross-tenant INSERT into notification_settings'
-      );
-      await appClient.query('ROLLBACK TO SAVEPOINT sp_notif_settings_cross');
-
-      await appClient.query('SAVEPOINT sp_notif_tpl_cross');
-      await expectPgErrorCode(
-        () =>
-          appClient.query(
-            'INSERT INTO notification_templates (tenant_id, event_type, channel, body_template) VALUES ($1, $2, $3, $4)',
-            [tenantB, 'invoice_created', 'whatsapp', 'cross']
-          ),
-        '42501',
-        'Cross-tenant INSERT into notification_templates'
-      );
-      await appClient.query('ROLLBACK TO SAVEPOINT sp_notif_tpl_cross');
-
-      await appClient.query('SAVEPOINT sp_notif_log_cross');
-      await expectPgErrorCode(
-        () =>
-          appClient.query(
-            'INSERT INTO notification_logs (tenant_id, event_type, channel, provider_type, recipient_phone, rendered_message) VALUES ($1, $2, $3, $4, $5, $6)',
-            [tenantB, 'manual_test', 'sms', 'mock', '+218910000000', 'cross']
-          ),
-        '42501',
-        'Cross-tenant INSERT into notification_logs'
-      );
-      await appClient.query('ROLLBACK TO SAVEPOINT sp_notif_log_cross');
+      // Case (c4): Cross-tenant notification_settings/templates/logs & user_totp_factors insert rejected (42501 RLS violation)
+      await verifyCrossTenantNotificationAndTotpInserts(appClient, tenantB, `U-B-${runSuffix}`);
 
       await appClient.query('COMMIT');
 
