@@ -1,5 +1,6 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { TenantContextError, withTenantTransaction, type TenantRouteHandler } from '../db/tenantContext';
+import { getDefaultAppLogger, getRequestLogContext, sanitizeUrlForLog } from './requestLogger';
 import { tenantContextMiddleware } from './tenantTransaction';
 
 export type FlexibleRouteHandler = (req: Request, res: Response) => Promise<unknown> | unknown;
@@ -56,13 +57,24 @@ export function wrapAsyncHandler(
  */
 export function apiErrorHandler(
   err: unknown,
-  _req: Request,
+  req: Request,
   res: Response,
   _next: NextFunction
 ): void {
   if (res.headersSent) return;
 
+  const logCtx = getRequestLogContext();
+  const activeLogger = logCtx?.logger ?? getDefaultAppLogger();
+  const commonLogFields = {
+    request_id: logCtx?.requestId ?? null,
+    tenant_id: logCtx?.tenantId ?? req.tenantContext?.tenantId ?? req.user?.tenantId ?? null,
+    user_id: logCtx?.userId ?? req.user?.id ?? null,
+    method: req.method,
+    url: sanitizeUrlForLog(req.originalUrl || req.url),
+  };
+
   if (err instanceof TenantContextError) {
+    activeLogger.warn({ ...commonLogFields, status_code: err.statusCode, err_msg: err.message }, 'api_tenant_error');
     res.status(err.statusCode).json({ success: false, error: err.message });
     return;
   }
@@ -78,5 +90,10 @@ export function apiErrorHandler(
 
   const msg = err instanceof Error ? err.message : 'Internal Server Error';
   const status = explicitStatus ?? (msg.startsWith('CORS Policy:') ? 403 : 500);
+  if (status >= 500) {
+    activeLogger.error({ ...commonLogFields, status_code: status, err_code: errCode, err_msg: msg }, 'api_unhandled_error');
+  } else {
+    activeLogger.warn({ ...commonLogFields, status_code: status, err_code: errCode, err_msg: msg }, 'api_handled_error');
+  }
   res.status(status).json({ success: false, ...(errCode ? { code: errCode } : {}), error: msg });
 }

@@ -68,3 +68,35 @@ curl -fsS "https://${DOMAIN_NAME}/api/health"
 docker compose -f docker-compose.prod.yml --env-file .env.production ps
 ```
 تأكد أن جميع الحاويات (`shams-db`, `shams-api`, `shams-web`, `shams-proxy`) في حالة `healthy`.
+
+---
+
+## 6) السجلات الهيكلية (`Pino`) والنسخ الاحتياطي المشفر (`GPG` + `rclone`) وتمرين الاستعادة
+
+### أ) السجلات الهيكلية عبر Pino
+- تُنتج `shams-api` سجلات JSON منظمة إلى `stdout` مضبوطة عبر `LOG_LEVEL` (الافتراضي `info`)، متضمنةً `request_id` و`X-Request-Id` و`tenant_id` و`duration_ms`، مع تنقية تامة لرموز `Authorization` و`X-Agent-Key` ومعاملات `?ticket=` و`?sig=` و`?key=`.
+
+### ب) إعداد التخزين السحابي المنفصل (`rclone` لـ Cloudflare R2 / S3 / Drive)
+```bash
+sudo apt-get install -y rclone gnupg
+rclone config
+# أنشئ Remote باسم يطابق BACKUP_RCLONE_REMOTE في .env.production (مثال: shams-r2)
+```
+
+### ج) جدولة النسخ الاحتياطي المشفر عبر Cron (7 يومي + 4 أسبوعي)
+```bash
+# sudo crontab -e
+# نسخ احتياطي يومي مشفر بـ AES-256 الساعة 02:15 فجراً (ويُحفظ في weekly تلقائياً كل أحد)
+15 2 * * * /opt/shams-app/deploy/vps/backup-db.sh >> /var/log/shams-backup.log 2>&1
+
+# تمرين استعادة معزول دوري كل أول شهر الساعة 04:00 فجراً للتحقق من الجداول وFORCE RLS
+0 4 1 * * /opt/shams-app/deploy/vps/restore-drill.sh >> /var/log/shams-restore-drill.log 2>&1
+```
+
+### د) تشغيل اختبار الاستعادة يدوياً (Gate 3 Test Restore Drill)
+```bash
+sudo bash deploy/vps/backup-db.sh --weekly
+sudo bash deploy/vps/restore-drill.sh
+```
+يتحقق الاختبار من بصمة `.sha256`، يفك تشفير الأرشيف، ينشئ قاعدة مؤقتة `shams_restore_drill_<ts>`، يثبت وجود الجداول المحمية الـ 29 مع `FORCE RLS` وسجلات `_migrations` و`tenants`، ثم يحذف القاعدة المؤقتة تلقائياً دون مساس بقاعدة الإنتاج `shams_saas`.
+

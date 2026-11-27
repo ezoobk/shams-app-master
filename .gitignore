@@ -69,3 +69,6 @@ agent/*.sqlite*
 # VPS Production Logs & Certbot Certificates / Generated TLS Conf (Phase 3.3)
 deploy/logs/
 deploy/certbot/
+
+# Encrypted Offsite Backups (Phase 3.4)
+deploy/backups/

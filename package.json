@@ -61,7 +61,8 @@
     "admin:seed-super": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/db/seedSuperAdmin.ts').seedSuperAdminCLI())\"",
     "superadmin:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifySuperAdmin.ts').verifySuperAdminCLI())\"",
     "docker:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyDockerConfig.ts').verifyDockerConfigCLI())\"",
-    "vps:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyVpsTlsConfig.ts').verifyVpsTlsConfigCLI())\""
+    "vps:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyVpsTlsConfig.ts').verifyVpsTlsConfigCLI())\"",
+    "ops:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyOpsAndLogging.ts').verifyOpsAndLoggingCLI())\""
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1178.0",
@@ -79,6 +80,7 @@
     "jspdf": "^4.2.1",
     "lucide-react": "^1.30.0",
     "pg": "^8.23.1",
+    "pino": "^10.4.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "sqlite": "^5.1.1",

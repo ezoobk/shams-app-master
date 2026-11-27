@@ -1,8 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import express, { type Express, type Request, type Response } from 'express';
+import type { DestinationStream } from 'pino';
 import { loadLocalEnvIfPresent } from './db/migrate';
 import { authMiddleware } from './middleware/auth';
+import { buildAppLogger, createRequestLoggerMiddleware, getDefaultAppLogger } from './middleware/requestLogger';
 import { requireFeature, requireWritableSubscription } from './middleware/quotaGuard';
 import { apiErrorHandler } from './middleware/routeHelpers';
 import {
@@ -33,6 +35,8 @@ import { createSystemRouter } from './routes/systemRoutes';
 export interface CreateServerAppOptions {
   serveStatic?: boolean;
   distDir?: string;
+  logDestination?: DestinationStream;
+  logLevel?: string;
 }
 
 /**
@@ -42,6 +46,11 @@ export function createServerApp(options: CreateServerAppOptions = {}): Express {
   loadLocalEnvIfPresent(process.cwd());
 
   const app = express();
+  const appLogger =
+    options.logDestination || options.logLevel
+      ? buildAppLogger({ destination: options.logDestination, level: options.logLevel })
+      : getDefaultAppLogger();
+  app.use(createRequestLoggerMiddleware(appLogger));
   const trustProxyRaw = process.env.TRUST_PROXY?.trim();
   if (trustProxyRaw) {
     const parsedHops = Number(trustProxyRaw);

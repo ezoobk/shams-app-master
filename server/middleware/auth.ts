@@ -5,6 +5,7 @@ import { isValidUuid } from '../db/tenantContext';
 import { consumeEventTicket } from '../routes/eventsRoutes';
 import { lookupActiveAgentDeviceByKey } from '../services/agentDeviceService';
 import type { AuthenticatedUserPayload } from '../types/express';
+import { setRequestAuthIdentity } from './requestLogger';
 
 const DEV_FALLBACK_JWT_SECRET = 'shams-dev-secret-key-change-in-production-2026';
 let warnedFallbackSecret = false;
@@ -136,6 +137,7 @@ async function authenticateAgentRequest(req: Request, res: Response, next: NextF
         role: 'agent',
         tenantId: matchedDevice.tenantId.toLowerCase(),
       };
+      setRequestAuthIdentity(req.user.tenantId, req.user.id);
       next();
       return;
     }
@@ -158,6 +160,7 @@ async function authenticateAgentRequest(req: Request, res: Response, next: NextF
           role: 'agent',
           tenantId: configuredTenantId.toLowerCase(),
         };
+        setRequestAuthIdentity(req.user.tenantId, req.user.id);
         next();
         return;
       }
@@ -204,6 +207,7 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
       return;
     }
     req.user = decoded;
+    setRequestAuthIdentity(decoded.tenantId, decoded.id);
     next();
     return;
   }
@@ -251,5 +255,6 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
   }
 
   req.user = decoded;
+  setRequestAuthIdentity(decoded.tenantId, decoded.id);
   next();
 }
