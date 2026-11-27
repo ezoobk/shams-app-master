@@ -36,7 +36,7 @@
     "start": "electron .",
     "build": "vite build",
     "typecheck": "tsc -b --noEmit",
-    "lint": "oxlint",
+    "lint": "oxlint src server tests agent/src",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
