@@ -71,14 +71,6 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
         </div>
       )}
 
-      {/* Server Online Badge */}
-      {serverOnline === true && (
-        <div className="fixed bottom-4 left-4 bg-emerald-700/90 text-white text-xs px-3 py-1.5 rounded-full z-40 flex items-center gap-1.5 shadow-lg backdrop-blur">
-          <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse inline-block" />
-          {t('header.onlineBadge')}
-        </div>
-      )}
-
       {/* Mobile Top Bar */}
       <div className="md:hidden fixed top-0 left-0 right-0 h-16 bg-slate-900 text-white z-30 flex items-center justify-between px-4 shadow-lg">
         <h1 className="text-lg font-black flex items-center gap-2">

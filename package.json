@@ -63,6 +63,7 @@
     "docker:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyDockerConfig.ts').verifyDockerConfigCLI())\"",
     "vps:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyVpsTlsConfig.ts').verifyVpsTlsConfigCLI())\"",
     "ops:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyOpsAndLogging.ts').verifyOpsAndLoggingCLI())\"",
+    "ui:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyUiIntegrity.ts').verifyUiIntegrityCLI())\"",
     "jobs:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyQueueJobs.ts').verifyQueueJobsCLI())\"",
     "notifications:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyNotifications.ts').verifyNotificationsCLI())\"",
     "print-bridge:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./agent/src/verifyPrintBridge.ts').verifyPrintBridgeCLI())\"",
@@ -71,6 +72,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1178.0",
     "@aws-sdk/s3-request-presigner": "^3.1178.0",
+    "@fontsource/ibm-plex-sans-arabic": "^5.3.0",
     "bcrypt": "^6.0.0",
     "bullmq": "^6.7.10",
     "compression": "^1.8.2",

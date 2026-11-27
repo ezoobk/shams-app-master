@@ -1,0 +1,34 @@
+import React from 'react';
+import type { LucideIcon } from 'lucide-react';
+
+export interface PageHeaderProps {
+  title: string;
+  subtitle?: string;
+  icon?: LucideIcon;
+  actions?: React.ReactNode;
+  className?: string;
+}
+
+/**
+ * Unified page header with optional icon, subtitle, and action slot.
+ */
+export const PageHeader: React.FC<PageHeaderProps> = ({
+  title,
+  subtitle,
+  icon: Icon,
+  actions,
+  className = '',
+}) => {
+  return (
+    <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${className}`}>
+      <div>
+        <h1 className="text-2xl font-black text-slate-800 flex items-center gap-2.5">
+          {Icon && <Icon className="w-6 h-6 text-brand-primary shrink-0" />}
+          <span>{title}</span>
+        </h1>
+        {subtitle && <p className="text-sm text-slate-500 mt-1">{subtitle}</p>}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
+    </div>
+  );
+};

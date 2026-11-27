@@ -68,6 +68,12 @@ export type TranslationKey =
   | 'twoFa.disableCurrentPassword'
   | 'twoFa.disableCodeLabel'
   | 'twoFa.disableBtn'
-  | 'twoFa.superAdminUnsupported';
+  | 'twoFa.superAdminUnsupported'
+  | 'ui.confirmTitle'
+  | 'ui.confirmBtn'
+  | 'ui.cancelBtn'
+  | 'ui.closeBtn'
+  | 'ui.emptyTitle'
+  | 'ui.loadingText';
 
 export type TranslationDictionary = Record<TranslationKey, string>;

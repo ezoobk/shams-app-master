@@ -69,4 +69,10 @@ export const EN_TRANSLATIONS: TranslationDictionary = {
   'twoFa.disableCodeLabel': 'Current 6-digit TOTP or Backup Code',
   'twoFa.disableBtn': 'Disable 2FA',
   'twoFa.superAdminUnsupported': 'Tenant-scoped TOTP 2FA is available for company accounts only.',
+  'ui.confirmTitle': 'Confirm Action',
+  'ui.confirmBtn': 'Confirm',
+  'ui.cancelBtn': 'Cancel',
+  'ui.closeBtn': 'Close',
+  'ui.emptyTitle': 'No data available',
+  'ui.loadingText': 'Loading...',
 };

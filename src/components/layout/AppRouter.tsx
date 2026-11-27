@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import {
   FileText,
   Tags,
@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { ErrorBoundary } from '../common/ErrorBoundary';
 import { SubTabNav } from '../ui/SubTabNav';
+import { LoadingSkeleton } from '../ui/LoadingSkeleton';
 import { useSubscription } from '../../context/SubscriptionContext';
 
 import { DashboardView } from '../../views/Dashboard/DashboardView';
@@ -28,13 +29,16 @@ import { CustomersView } from '../../views/Customers/CustomersView';
 import { DriversView } from '../../views/Drivers/DriversView';
 import { MaterialsView } from '../../views/Materials/MaterialsView';
 import { WorksOfView } from '../../views/WorksOf/WorksOfView';
-import { HRView } from '../../views/HR/HRView';
-import { ReportsView } from '../../views/Reports/ReportsView';
 import { SettingsView } from '../../views/Settings/SettingsView';
 import { UsersView } from '../../views/Auth/UsersView';
 import { AuditLogView } from '../../views/Audit/AuditLogView';
 import { SubscriptionBillingView } from '../../views/Billing/SubscriptionBillingView';
-import { SuperAdminDashboardView } from '../../views/SuperAdmin/SuperAdminDashboardView';
+
+const HRView = lazy(() => import('../../views/HR/HRView').then((m) => ({ default: m.HRView })));
+const ReportsView = lazy(() => import('../../views/Reports/ReportsView').then((m) => ({ default: m.ReportsView })));
+const SuperAdminDashboardView = lazy(() =>
+  import('../../views/SuperAdmin/SuperAdminDashboardView').then((m) => ({ default: m.SuperAdminDashboardView }))
+);
 
 import { useCustomers } from '../../context/CustomersContext';
 import { useDrivers } from '../../context/DriversContext';
@@ -229,7 +233,7 @@ export const AppRouter: React.FC<AppRouterProps> = ({
                   ? [{ id: 'customers', label: 'دليل العملاء', icon: Users, count: customers?.length }]
                   : []),
                 ...(hasPermission('drivers', 'view')
-                  ? [{ id: 'drivers', label: 'سجل السائقين والسيارات', icon: Truck, count: drivers?.length }]
+                  ? [{ id: 'drivers', label: 'إدارة السائقين والمركبات', icon: Truck, count: drivers?.length }]
                   : []),
               ]}
               activeTab={!hasPermission('customers', 'view') ? 'drivers' : customersSubTab}
@@ -287,7 +291,9 @@ export const AppRouter: React.FC<AppRouterProps> = ({
         {/* 8. Human Resources (HR) */}
         {activeTab === 'hr' &&
           (subLoading || hasFeature('hr') ? (
-            <HRView refreshKey={hrRefreshKey} />
+            <Suspense fallback={<LoadingSkeleton />}>
+              <HRView refreshKey={hrRefreshKey} />
+            </Suspense>
           ) : (
             <div className="flex flex-col items-center justify-center h-[60vh] text-center animate-in fade-in zoom-in-95 duration-300">
               <div className="bg-amber-50 p-6 rounded-full mb-6 border border-amber-200">
@@ -311,10 +317,18 @@ export const AppRouter: React.FC<AppRouterProps> = ({
           ))}
 
         {/* 9. Reports & Performance Analytics */}
-        {activeTab === 'reports' && <ReportsView setActiveTab={setActiveTab} printStats={printStats} />}
+        {activeTab === 'reports' && (
+          <Suspense fallback={<LoadingSkeleton />}>
+            <ReportsView setActiveTab={setActiveTab} printStats={printStats} />
+          </Suspense>
+        )}
 
         {/* 10. Admin: Settings, Users, Billing, AuditLog, SuperAdmin */}
-        {activeTab === 'superAdmin' && <SuperAdminDashboardView />}
+        {activeTab === 'superAdmin' && (
+          <Suspense fallback={<LoadingSkeleton />}>
+            <SuperAdminDashboardView />
+          </Suspense>
+        )}
         {activeTab === 'settings' && <SettingsView />}
         {activeTab === 'users' && <UsersView />}
         {activeTab === 'billing' && <SubscriptionBillingView />}

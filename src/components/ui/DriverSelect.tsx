@@ -48,7 +48,7 @@ export const DriverSelect = ({ value, onChange, direction = 'down' }: { value?: 
     };
 
     const confirmSave = () => {
-      if (!newDriverData.name || !newDriverData.truckNumber) return alert('الرجاء إدخال اسم السائق ورقم الشاحنة');
+      if (!newDriverData.name || !newDriverData.truckNumber) return alert('الرجاء إدخال اسم السائق ورقم المركبة');
       
       if (editingDriverId === 'new') {
         const newDriver = { id: `D${Date.now()}`, ...newDriverData };

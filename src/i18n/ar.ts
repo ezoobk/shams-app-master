@@ -69,4 +69,10 @@ export const AR_TRANSLATIONS: TranslationDictionary = {
   'twoFa.disableCodeLabel': 'رمز TOTP حالي أو كود استرداد',
   'twoFa.disableBtn': 'تعطيل 2FA',
   'twoFa.superAdminUnsupported': 'إعدادات TOTP الثنائية مخصصة لحسابات الشركات فقط.',
+  'ui.confirmTitle': 'تأكيد الإجراء',
+  'ui.confirmBtn': 'تأكيد',
+  'ui.cancelBtn': 'إلغاء',
+  'ui.closeBtn': 'إغلاق',
+  'ui.emptyTitle': 'لا توجد بيانات',
+  'ui.loadingText': 'جارٍ التحميل...',
 };

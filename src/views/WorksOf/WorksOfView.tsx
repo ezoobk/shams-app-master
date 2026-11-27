@@ -76,7 +76,7 @@ export const WorksOfView = ({ selectedWorkId, setSelectedWorkId }: WorksOfViewPr
     return (
       <div className="max-w-6xl mx-auto flex gap-6">
         <div className="flex-1">
-          <h2 className="text-2xl font-bold text-slate-800 mb-6 flex items-center gap-2"><Settings className="w-6 h-6 text-slate-500" /> إدارة أقسام الأعمال (أعمال الـ)</h2>
+          <h2 className="text-2xl font-bold text-slate-800 mb-6 flex items-center gap-2"><Settings className="w-6 h-6 text-slate-500" /> إدارة أقسام الأعمال والبنود</h2>
           {hasPermission('worksOf', 'create') && <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm mb-6 flex gap-4 items-end">
             <div className="flex-1"><label className="block text-sm font-medium text-slate-700 mb-1">اسم قسم العمل (مثال: الهيكل المعدني)</label><input type="text" className="w-full p-2 border border-slate-300 rounded outline-none" value={wName} onChange={e => setWName(e.target.value)} /></div>
             {hasPermission('worksOf', 'create') && <button onClick={addWorkOf} className="bg-blue-600 text-white px-6 py-2 rounded font-bold hover:bg-blue-700">إضافة قسم</button>}

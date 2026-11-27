@@ -17,7 +17,7 @@ export const DriversView = () => {
   const [dTrailer, setDTrailer] = useState('');
 
   const handleSaveDriver = () => { 
-    if (!dName || !dTruck) return alert('يرجى إدخال اسم السائق ورقم السيارة'); 
+    if (!dName || !dTruck) return alert('يرجى إدخال اسم السائق ورقم المركبة'); 
     
     if (editingId) {
       if (!hasPermission('drivers', 'edit')) return alert('ليس لديك صلاحية لتعديل بيانات السائق');
@@ -49,7 +49,7 @@ export const DriversView = () => {
   return (
     <div className="max-w-7xl mx-auto">
       <div className="flex justify-between items-center mb-6">
-        <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-2"><Truck className="w-6 h-6 text-slate-500" /> إدارة السائقين</h2>
+        <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-2"><Truck className="w-6 h-6 text-slate-500" /> إدارة السائقين والمركبات</h2>
         <div className="flex bg-slate-200 p-1 rounded-lg">
           <button onClick={() => setViewMode('table')} className={`p-1.5 rounded-md transition-colors ${viewMode === 'table' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`} title="عرض كجدول">
             <List className="w-4 h-4" />
@@ -69,7 +69,7 @@ export const DriversView = () => {
           </div>
           <div className="flex-1 min-w-[200px]"><label className="block text-sm font-medium text-slate-700 mb-1">الاسم الكامل (مطلوب)</label><input type="text" className="w-full p-2 border border-slate-300 rounded outline-none focus:border-blue-500" value={dName} onChange={e => setDName(e.target.value)} /></div>
           <div className="flex-1 min-w-[150px]"><label className="block text-sm font-medium text-slate-700 mb-1">رقم الرخصة</label><input type="text" className="w-full p-2 border border-slate-300 rounded outline-none focus:border-blue-500" value={dLicense} onChange={e => setDLicense(e.target.value)} /></div>
-          <div className="flex-1 min-w-[150px]"><label className="block text-sm font-medium text-slate-700 mb-1">رقم السيارة (مطلوب)</label><input type="text" className="w-full p-2 border border-slate-300 rounded outline-none focus:border-blue-500" value={dTruck} onChange={e => setDTruck(e.target.value)} /></div>
+          <div className="flex-1 min-w-[150px]"><label className="block text-sm font-medium text-slate-700 mb-1">رقم المركبة (مطلوب)</label><input type="text" className="w-full p-2 border border-slate-300 rounded outline-none focus:border-blue-500" value={dTruck} onChange={e => setDTruck(e.target.value)} /></div>
           <div className="flex-1 min-w-[150px]"><label className="block text-sm font-medium text-slate-700 mb-1">رقم المقطورة (اختياري)</label><input type="text" className="w-full p-2 border border-slate-300 rounded outline-none focus:border-blue-500" value={dTrailer} onChange={e => setDTrailer(e.target.value)} /></div>
           
           <div className="flex gap-2 w-full md:w-auto mt-4 md:mt-0">

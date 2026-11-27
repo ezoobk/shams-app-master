@@ -65,7 +65,7 @@ export const CustomersView = () => {
               </tr>
             ))}
             {customers.length === 0 && (
-              <tr><td colSpan={3} className="p-8 text-center text-slate-500">لا يوجد عملاء مضافين.</td></tr>
+              <tr><td colSpan={3} className="p-8 text-center text-slate-500">لا يوجد عملاء مضافون.</td></tr>
             )}
           </tbody>
         </table>

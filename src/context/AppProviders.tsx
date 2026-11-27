@@ -13,6 +13,8 @@ import { WorkOrdersProvider } from './WorkOrdersContext';
 import { InvoicesProvider } from './InvoicesContext';
 import { AuthProvider, useAuth } from './AuthContext';
 import { I18nProvider } from './I18nContext';
+import { ToastProvider } from './ToastContext';
+import { ConfirmProvider } from './ConfirmContext';
 import { AuditLogProvider } from './AuditLogContext';
 import { HRProvider } from './HRContext';
 import { SubscriptionProvider } from './SubscriptionContext';
@@ -78,11 +80,15 @@ const AuthGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 export const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return (
     <I18nProvider>
-      <AuthProvider>
-        <AuthGate>
-          {children}
-        </AuthGate>
-      </AuthProvider>
+      <ToastProvider>
+        <ConfirmProvider>
+          <AuthProvider>
+            <AuthGate>
+              {children}
+            </AuthGate>
+          </AuthProvider>
+        </ConfirmProvider>
+      </ToastProvider>
     </I18nProvider>
   );
 };
