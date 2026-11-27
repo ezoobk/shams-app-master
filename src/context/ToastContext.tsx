@@ -13,6 +13,10 @@ export interface ToastItem {
 export interface ToastContextValue {
   toasts: ToastItem[];
   showToast: (message: string, type?: ToastType, durationMs?: number) => string;
+  success: (message: string, durationMs?: number) => string;
+  error: (message: string, durationMs?: number) => string;
+  warning: (message: string, durationMs?: number) => string;
+  info: (message: string, durationMs?: number) => string;
   dismissToast: (id: string) => void;
 }
 
@@ -53,9 +57,14 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [dismissToast]
   );
 
+  const success = useCallback((m: string, d?: number) => showToast(m, 'success', d), [showToast]);
+  const error = useCallback((m: string, d?: number) => showToast(m, 'error', d), [showToast]);
+  const warning = useCallback((m: string, d?: number) => showToast(m, 'warning', d), [showToast]);
+  const info = useCallback((m: string, d?: number) => showToast(m, 'info', d), [showToast]);
+
   const value = useMemo<ToastContextValue>(
-    () => ({ toasts, showToast, dismissToast }),
-    [toasts, showToast, dismissToast]
+    () => ({ toasts, showToast, success, error, warning, info, dismissToast }),
+    [toasts, showToast, success, error, warning, info, dismissToast]
   );
 
   return (

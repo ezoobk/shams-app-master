@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useMaterials } from '../../context/MaterialsContext';
+import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
+import { PageContainer } from '../../components/ui/PageContainer';
+import { PageHeader } from '../../components/ui/PageHeader';
 import { Settings, Trash2, Edit, X, Check, ArrowUp, ArrowDown } from 'lucide-react';
 
 interface WorksOfViewProps {
@@ -11,6 +15,8 @@ interface WorksOfViewProps {
 export const WorksOfView = ({ selectedWorkId, setSelectedWorkId }: WorksOfViewProps) => {
     const { worksOf, setWorksOf, masterItems, setMasterItems } = useMaterials();
     const { hasPermission } = useAuth();
+    const toast = useToast();
+    const confirm = useConfirm();
     const [wName, setWName] = useState('');
     const [itemName, setItemName] = useState('');
     const [editingWorkId, setEditingWorkId] = useState<string | null>(null);
@@ -19,9 +25,19 @@ export const WorksOfView = ({ selectedWorkId, setSelectedWorkId }: WorksOfViewPr
     const [editItemName, setEditItemName] = useState('');
 
     const addWorkOf = () => { 
-      if (!hasPermission('worksOf', 'create')) return alert('ليس لديك صلاحية لإضافة قسم'); if (!wName) return; setWorksOf([...worksOf, { id: `W${Date.now()}`, name: wName, orderIndex: worksOf.length }]); setWName(''); };
+      if (!hasPermission('worksOf', 'create')) { toast.error('ليس لديك صلاحية لإضافة قسم'); return; }
+      if (!wName) return;
+      setWorksOf([...worksOf, { id: `W${Date.now()}`, name: wName, orderIndex: worksOf.length }]);
+      setWName('');
+      toast.success('تم إضافة القسم بنجاح');
+    };
     const addItem = () => { 
-      if (!hasPermission('worksOf', 'create')) return alert('ليس لديك صلاحية لإضافة عنصر'); if (!itemName || !selectedWorkId) return; setMasterItems([...masterItems, { id: `I${Date.now()}`, worksOfId: selectedWorkId, name: itemName, orderIndex: masterItems.length }]); setItemName(''); };
+      if (!hasPermission('worksOf', 'create')) { toast.error('ليس لديك صلاحية لإضافة عنصر'); return; }
+      if (!itemName || !selectedWorkId) return;
+      setMasterItems([...masterItems, { id: `I${Date.now()}`, worksOfId: selectedWorkId, name: itemName, orderIndex: masterItems.length }]);
+      setItemName('');
+      toast.success('تم إضافة البند بنجاح');
+    };
 
     const moveWorkUp = (idx: number) => {
       if (!hasPermission('worksOf', 'edit')) return;
@@ -40,7 +56,7 @@ export const WorksOfView = ({ selectedWorkId, setSelectedWorkId }: WorksOfViewPr
     };
 
     const saveWorkEdit = (id: string) => {
-      if (!hasPermission('worksOf', 'edit')) return alert('ليس لديك صلاحية للتعديل');
+      if (!hasPermission('worksOf', 'edit')) { toast.error('ليس لديك صلاحية للتعديل'); return; }
       if (!editWorkName) return;
       setWorksOf(worksOf.map(w => w.id === id ? { ...w, name: editWorkName } : w));
       setEditingWorkId(null);
@@ -67,16 +83,45 @@ export const WorksOfView = ({ selectedWorkId, setSelectedWorkId }: WorksOfViewPr
     };
 
     const saveItemEdit = (id: string) => {
-      if (!hasPermission('worksOf', 'edit')) return alert('ليس لديك صلاحية للتعديل');
+      if (!hasPermission('worksOf', 'edit')) { toast.error('ليس لديك صلاحية للتعديل'); return; }
       if (!editItemName) return;
       setMasterItems(masterItems.map(i => i.id === id ? { ...i, name: editItemName } : i));
       setEditingItemId(null);
     };
 
+    const handleDeleteWork = async (wId: string, wLabel: string) => {
+      if (!hasPermission('worksOf', 'delete')) { toast.error('ليس لديك صلاحية للحذف'); return; }
+      const ok = await confirm({
+        title: 'حذف قسم العمل',
+        message: `هل أنت متأكد من حذف القسم "${wLabel}" وكافة بنوده؟`,
+        confirmLabel: 'حذف',
+        variant: 'danger',
+      });
+      if (!ok) return;
+      setWorksOf(worksOf.filter(x => x.id !== wId));
+      setMasterItems(masterItems.filter(i => i.worksOfId !== wId));
+      if (selectedWorkId === wId) setSelectedWorkId(null);
+      toast.success('تم حذف القسم');
+    };
+
+    const handleDeleteWorkItem = async (itemId: string) => {
+      if (!hasPermission('worksOf', 'delete')) { toast.error('ليس لديك صلاحية للحذف'); return; }
+      const ok = await confirm({
+        title: 'حذف البند',
+        message: 'هل أنت متأكد من الحذف؟',
+        confirmLabel: 'حذف',
+        variant: 'danger',
+      });
+      if (!ok) return;
+      setMasterItems(masterItems.filter(x => x.id !== itemId));
+      toast.success('تم حذف البند');
+    };
+
     return (
-      <div className="max-w-6xl mx-auto flex gap-6">
+      <PageContainer>
+        <div className="flex flex-col lg:flex-row gap-6">
         <div className="flex-1">
-          <h2 className="text-2xl font-bold text-slate-800 mb-6 flex items-center gap-2"><Settings className="w-6 h-6 text-slate-500" /> إدارة أقسام الأعمال والبنود</h2>
+          <PageHeader title="إدارة أقسام الأعمال والبنود" icon={Settings} className="mb-6" />
           {hasPermission('worksOf', 'create') && <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm mb-6 flex gap-4 items-end">
             <div className="flex-1"><label className="block text-sm font-medium text-slate-700 mb-1">اسم قسم العمل (مثال: الهيكل المعدني)</label><input type="text" className="w-full p-2 border border-slate-300 rounded outline-none" value={wName} onChange={e => setWName(e.target.value)} /></div>
             {hasPermission('worksOf', 'create') && <button onClick={addWorkOf} className="bg-blue-600 text-white px-6 py-2 rounded font-bold hover:bg-blue-700">إضافة قسم</button>}
@@ -116,12 +161,7 @@ export const WorksOfView = ({ selectedWorkId, setSelectedWorkId }: WorksOfViewPr
                           {hasPermission('worksOf', 'delete') && (
                             <button onClick={(e) => { 
                               e.stopPropagation(); 
-                              if (!hasPermission('worksOf', 'delete')) return alert('ليس لديك صلاحية للحذف');
-                              if (window.confirm('هل أنت متأكد من الحذف؟')) { 
-                                setWorksOf(worksOf.filter(x => x.id !== w.id)); 
-                                setMasterItems(masterItems.filter(i => i.worksOfId !== w.id)); 
-                                if (selectedWorkId === w.id) setSelectedWorkId(null); 
-                              } 
+                              void handleDeleteWork(w.id, w.name);
                             }} className="text-red-500 hover:bg-red-50 p-1.5 rounded" title="حذف"><Trash2 className="w-4 h-4" /></button>
                           )}
                           {!hasPermission('worksOf', 'edit') && !hasPermission('worksOf', 'delete') && (
@@ -178,10 +218,7 @@ export const WorksOfView = ({ selectedWorkId, setSelectedWorkId }: WorksOfViewPr
                               </>
                             )}
                             {hasPermission('worksOf', 'delete') && (
-                              <button onClick={() => { 
-                                if (!hasPermission('worksOf', 'delete')) return alert('ليس لديك صلاحية للحذف');
-                                if (window.confirm('هل أنت متأكد من الحذف؟')) setMasterItems(masterItems.filter(x => x.id !== item.id)); 
-                              }} className="text-red-500 hover:bg-red-50 p-1.5 rounded" title="حذف"><Trash2 className="w-4 h-4" /></button>
+                              <button onClick={() => void handleDeleteWorkItem(item.id)} className="text-red-500 hover:bg-red-50 p-1.5 rounded" title="حذف"><Trash2 className="w-4 h-4" /></button>
                             )}
                             {!hasPermission('worksOf', 'edit') && !hasPermission('worksOf', 'delete') && (
                               <span className="text-xs text-slate-400">عرض فقط</span>
@@ -200,7 +237,8 @@ export const WorksOfView = ({ selectedWorkId, setSelectedWorkId }: WorksOfViewPr
             </div>
           </div>
         )}
-      </div>
+        </div>
+      </PageContainer>
     );
   };
 

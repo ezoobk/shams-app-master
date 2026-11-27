@@ -4,6 +4,8 @@ import type { FlattenedWorkOrderItem } from '../types';
 import { getItemStatus } from '../utils/workOrderHelpers';
 import { calculateDurationDays, formatDurationDaysAr, parseDateSafely } from '../../../utils/formatters';
 import { logAudit } from '../../../context/AuditLogContext';
+import { useToast } from '../../../context/ToastContext';
+import { useConfirm } from '../../../context/ConfirmContext';
 
 export interface UseWorkOrderStatusActionsProps {
   workOrders: WorkOrder[];
@@ -22,15 +24,17 @@ export function useWorkOrderStatusActions({
   hasPermission,
   setSelectedItemsForInvoice,
 }: UseWorkOrderStatusActionsProps) {
+  const toast = useToast();
+  const confirm = useConfirm();
   const [statusModalData, setStatusModalData] = useState<{
     item: FlattenedWorkOrderItem;
     woId: string;
     woDate?: string;
   } | null>(null);
 
-  const toggleStatus = (woId: string, serialNumber: string) => {
+  const toggleStatus = async (woId: string, serialNumber: string) => {
     if (!hasPermission('workOrders', 'change_status')) {
-      alert('ليس لديك صلاحية لتغيير حالة التصنيع.');
+      toast.error('ليس لديك صلاحية لتغيير حالة التصنيع.');
       return;
     }
     const targetWo = workOrders.find((wo) => wo.id === woId);
@@ -40,20 +44,24 @@ export function useWorkOrderStatusActions({
     const stats = getItemStatus(targetItem, invoices, shippingOrders);
 
     if (stats.shippingStatus === 'منقولة') {
-      alert(
+      toast.warning(
         `⚠️ حماية النظام ومنع التعارض:\nلا يمكن تغيير حالة التصنيع لمنتج تم شحنه ونقله بالفعل (${
           stats.so?.id || ''
-        }).\nيرجى إلغاء أمر النقل أولاً إذا كنت بحاجة لإعادة المنتج إلى خط التصنيع.`
+        }).\nيرجى إلغاء أمر النقل أولاً إذا كنت بحاجة لإعادة المنتج إلى خط التصنيع.`,
+        6000
       );
       return;
     }
 
     if (stats.saleStatus === 'مباع') {
-      const confirmChange = window.confirm(
-        `تنبيه: هذا المنتج مباع بالفعل بموجب الفاتورة (${
+      const confirmChange = await confirm({
+        title: 'تأكيد تعديل منتج مباع',
+        message: `تنبيه: هذا المنتج مباع بالفعل بموجب الفاتورة (${
           stats.inv?.id || ''
-        }). هل تريد بالتأكيد تعديل حالة أقسام التصنيع؟`
-      );
+        }). هل تريد بالتأكيد تعديل حالة أقسام التصنيع؟`,
+        confirmLabel: 'متابعة التعديل',
+        variant: 'danger',
+      });
       if (!confirmChange) return;
     }
 

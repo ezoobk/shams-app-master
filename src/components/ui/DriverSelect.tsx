@@ -1,11 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useDrivers } from '../../context/DriversContext';
+import { useToast } from '../../context/ToastContext';
 import { Search, ChevronDown, Plus, Edit, X } from 'lucide-react';
 import type { Driver } from '../../types';
 
 export const DriverSelect = ({ value, onChange, direction = 'down' }: { value?: string; onChange: (id: string) => void; direction?: 'up' | 'down' }) => {
     const { drivers, setDrivers } = useDrivers();
+    const toast = useToast();
     const [isOpen, setIsOpen] = useState(false);
     const [search, setSearch] = useState('');
     const wrapperRef = useRef<HTMLDivElement>(null);
@@ -48,7 +50,10 @@ export const DriverSelect = ({ value, onChange, direction = 'down' }: { value?: 
     };
 
     const confirmSave = () => {
-      if (!newDriverData.name || !newDriverData.truckNumber) return alert('الرجاء إدخال اسم السائق ورقم المركبة');
+      if (!newDriverData.name || !newDriverData.truckNumber) {
+        toast.warning('الرجاء إدخال اسم السائق ورقم المركبة');
+        return;
+      }
       
       if (editingDriverId === 'new') {
         const newDriver = { id: `D${Date.now()}`, ...newDriverData };

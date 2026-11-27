@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { formatShippingOrderId } from '../services/shippingOrderService';
+import { useToast } from '../../../context/ToastContext';
 import type {
   ShippingOrder,
   ShippingOrderItem,
@@ -23,6 +24,7 @@ export function useFactoryProducts({
   shippingOrders,
   invoices,
 }: UseFactoryProductsProps) {
+  const toast = useToast();
   const [productSearch, setProductSearch] = useState('');
   const [showAddProducts, setShowAddProducts] = useState(false);
 
@@ -132,7 +134,7 @@ export function useFactoryProducts({
   const handleAddFactoryProduct = (prod: AvailableFactoryProduct) => {
     if (!editingShippingOrder) return;
     if (editingShippingOrder._isCustomOrder) {
-      alert(
+      toast.warning(
         '⚠️ أمر النقل الحالي في وضع "أمر نقل مخصص".\nلإضافة منتجات من المصنع، يرجى التبديل أولاً إلى وضع "منتجات المصنع المباعة".'
       );
       return;
@@ -142,8 +144,9 @@ export function useFactoryProducts({
     const currentCustomer = (editingShippingOrder.customerName || '').trim();
 
     if (currentCustomer && prodCustomer && currentCustomer.toLowerCase() !== prodCustomer.toLowerCase()) {
-      alert(
-        `⚠️ لا يمكن إضافة هذا المنتج:\nأمر النقل مخصص للعميل (${currentCustomer})، بينما هذا المنتج مباع للعميل (${prodCustomer}).\n\nقواعد النظام تمنع شحن منتجات تخص أكثر من عميل واحد في نفس أمر النقل.`
+      toast.warning(
+        `⚠️ لا يمكن إضافة هذا المنتج:\nأمر النقل مخصص للعميل (${currentCustomer})، بينما هذا المنتج مباع للعميل (${prodCustomer}).\n\nقواعد النظام تمنع شحن منتجات تخص أكثر من عميل واحد في نفس أمر النقل.`,
+        6000
       );
       return;
     }
@@ -174,7 +177,7 @@ export function useFactoryProducts({
   const handleDeleteProduct = (indexToRemove: number) => {
     if (!editingShippingOrder) return;
     if ((editingShippingOrder.items || []).length <= 1 && !editingShippingOrder._isNew) {
-      alert(
+      toast.warning(
         'يجب أن يحتوي أمر النقل على منتج واحد على الأقل. لحذف أمر النقل بالكامل، استخدم زر الحذف من القائمة الرئيسية.'
       );
       return;

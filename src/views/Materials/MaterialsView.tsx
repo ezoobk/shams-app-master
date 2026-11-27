@@ -2,6 +2,9 @@ import { useLocalStorage } from '../../hooks/useLocalStorage';
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useMaterials } from '../../context/MaterialsContext';
+import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
+import { PageContainer } from '../../components/ui/PageContainer';
 import { Package, Plus, List, Grid, Trash2, Edit, X, ArrowUp, ArrowDown, Settings, Check, FileText, FileCheck } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatters';
 import type { Invoice, MasterMaterial } from '../../types';
@@ -17,6 +20,8 @@ interface MaterialsViewProps {
 export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsViewProps) => {
     const { masterMaterials, setMasterMaterials, worksOf } = useMaterials();
     const { hasPermission } = useAuth();
+    const toast = useToast();
+    const confirm = useConfirm();
   const [viewMode, setViewMode] = useLocalStorage<'table' | 'grid'>('materials_viewMode', 'table');
     const [editingId, setEditingId] = useState<string | number | null>(null);
     const [editForm, setEditForm] = useState<{ name: string; shortName: string; price: string | number; unit: string }>({ name: '', shortName: '', price: '', unit: '' });
@@ -55,7 +60,10 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
     }, [masterMaterials, sortConfig]);
 
     const toggleTag = (matId: string | number, workId: string) => {
-      if (!hasPermission('materials', 'edit')) return alert('ليس لديك صلاحية لتعديل تصنيفات المواد.');
+      if (!hasPermission('materials', 'edit')) {
+        toast.error('ليس لديك صلاحية لتعديل تصنيفات المواد.');
+        return;
+      }
       setMasterMaterials(masterMaterials.map(m => {
         if (m.id === matId) {
           const currentTags = m.worksOfIds || [];
@@ -67,7 +75,10 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
     };
 
     const addMaterial = () => { 
-      if (!hasPermission('materials', 'create')) return alert('ليس لديك صلاحية لإضافة مادة');
+      if (!hasPermission('materials', 'create')) {
+        toast.error('ليس لديك صلاحية لإضافة مادة');
+        return;
+      }
       if (!newMatForm.name || !newMatForm.price) return;
       
       const finalTags = [...newMatForm.worksOfIds];
@@ -81,13 +92,30 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
         worksOfIds: finalTags
       }]);
       setNewMatForm({ name: '', shortName: '', price: '', unit: '', worksOfIds: [] });
+      toast.success('تم إضافة المادة بنجاح');
     };
 
     const saveEdit = (id: string | number) => { 
-      if (!hasPermission('materials', 'edit')) return alert('ليس لديك صلاحية للتعديل');
+      if (!hasPermission('materials', 'edit')) {
+        toast.error('ليس لديك صلاحية للتعديل');
+        return;
+      }
       const newPrice = Number(editForm.price);
       setMasterMaterials(masterMaterials.map(mm => mm.id === id ? { ...mm, name: editForm.name, shortName: editForm.shortName, defaultPrice: newPrice, unit: editForm.unit } : mm));
       setEditingId(null);
+      toast.success('تم حفظ تعديل المادة');
+    };
+
+    const handleDeleteMaterial = async (mat: MasterMaterial) => {
+      const ok = await confirm({
+        title: 'حذف المادة',
+        message: `هل أنت متأكد من حذف المادة "${mat.name}"؟`,
+        confirmLabel: 'حذف',
+        variant: 'danger',
+      });
+      if (!ok) return;
+      setMasterMaterials(masterMaterials.filter(m => m.id !== mat.id));
+      toast.success('تم حذف المادة');
     };
 
     const toggleSection = (id: string) => {
@@ -134,7 +162,7 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
                             </>
                           )}
                           {hasPermission('materials', 'delete') && (
-                            <button onClick={() => { if (window.confirm('هل أنت متأكد من حذف هذه المادة؟')) setMasterMaterials(masterMaterials.filter(m => m.id !== mm.id)); }} className="text-red-500 bg-red-50 p-2 rounded hover:bg-red-100" title="حذف المادة"><Trash2 className="w-4 h-4" /></button>
+                            <button onClick={() => void handleDeleteMaterial(mm)} className="text-red-500 bg-red-50 p-2 rounded hover:bg-red-100" title="حذف المادة"><Trash2 className="w-4 h-4" /></button>
                           )}
                           {!hasPermission('materials', 'edit') && !hasPermission('materials', 'delete') && (
                             <span className="text-xs text-slate-400 font-medium">عرض فقط</span>
@@ -215,7 +243,7 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
                       </>
                     )}
                     {hasPermission('materials', 'delete') && (
-                      <button onClick={() => { if (window.confirm('هل أنت متأكد من حذف هذه المادة؟')) setMasterMaterials(masterMaterials.filter(m => m.id !== mm.id)); }} className="text-red-500 bg-red-50 p-2 rounded hover:bg-red-100" title="حذف المادة"><Trash2 className="w-4 h-4" /></button>
+                      <button onClick={() => void handleDeleteMaterial(mm)} className="text-red-500 bg-red-50 p-2 rounded hover:bg-red-100" title="حذف المادة"><Trash2 className="w-4 h-4" /></button>
                     )}
                     {!hasPermission('materials', 'edit') && !hasPermission('materials', 'delete') && (
                       <span className="text-xs text-slate-400 font-medium py-1">عرض فقط</span>
@@ -250,7 +278,8 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
 
     const handleCreateMaterialInvoice = (type: 'مبدئية' | 'نهائية') => {
       if (!hasPermission('invoices', 'create')) {
-        return alert('ليس لديك صلاحية لإنشاء فواتير صادرة');
+        toast.error('ليس لديك صلاحية لإنشاء فواتير صادرة');
+        return;
       }
       const newInvoice: Invoice = {
         id: '',
@@ -276,7 +305,8 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
       { id: 'uncategorized', name: 'مواد غير مصنفة', materials: sortedAndFilteredMaterials.filter(m => !m.worksOfIds || m.worksOfIds.length === 0) }
     ].filter(cat => cat.materials.length > 0);
     return (
-      <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm max-w-5xl mx-auto">
+      <PageContainer>
+      <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
         <div className="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
           <div className="flex items-center gap-3">
             <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2"><Settings className="w-6 h-6 text-slate-500" /> إدارة المواد الخام</h2>
@@ -375,5 +405,6 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
           )}
         </div>
       </div>
+      </PageContainer>
     );
   };

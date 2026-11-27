@@ -6,6 +6,8 @@ import { useLetters } from '../../context/LettersContext';
 import { useSettings } from '../../context/SettingsContext';
 import { usePrint } from '../../context/PrintContext';
 import { useCustomers } from '../../context/CustomersContext';
+import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import { Plus, Check, Trash2, Printer, Calendar, List, Grid, X, Edit, ChevronsUpDown, ChevronUp, ChevronDown, Save, Download, Database, Loader2, UserCheck } from 'lucide-react';
 import { bulkUpsert } from '../../api/client';
 
@@ -22,6 +24,8 @@ export const LettersView = ({ searchTerm = '' }: { searchTerm?: string }) => {
     const { generateIdAsync } = useSettings();
     const { setPrintData } = usePrint();
     const { customers, setCustomers } = useCustomers();
+    const toast = useToast();
+    const confirm = useConfirm();
     const [isCreating, setIsCreating] = useLocalStorage('shams_letters_create', false);
     const [isSaving, setIsSaving] = useState(false);
 
@@ -62,7 +66,7 @@ export const LettersView = ({ searchTerm = '' }: { searchTerm?: string }) => {
     };
     
     const handleEditLetter = (letter: Letter) => {
-      if (!hasPermission('invoices', 'edit')) return alert('ليس لديك صلاحية لتعديل الرسائل والمخاطبات.');
+      if (!hasPermission('invoices', 'edit')) { toast.error('ليس لديك صلاحية لتعديل الرسائل والمخاطبات.'); return; }
       
       const matchingUser = users?.find((u: User) => 
         (letter.senderUserId && u.id === letter.senderUserId) || 
@@ -212,12 +216,13 @@ export const LettersView = ({ searchTerm = '' }: { searchTerm?: string }) => {
 
     const handleSave = async () => { 
       if (editingLetterId) {
-        if (!hasPermission('invoices', 'edit')) return alert('ليس لديك صلاحية لتعديل الرسائل والمخاطبات.');
+        if (!hasPermission('invoices', 'edit')) { toast.error('ليس لديك صلاحية لتعديل الرسائل والمخاطبات.'); return; }
       } else {
-        if (!hasPermission('invoices', 'create')) return alert('ليس لديك صلاحية لإنشاء رسائل جديدة.');
+        if (!hasPermission('invoices', 'create')) { toast.error('ليس لديك صلاحية لإنشاء رسائل جديدة.'); return; }
       }
       if (!letterForm.subject || (!letterForm.customerId && !letterForm.customerName)) {
-        return alert('الرجاء إدخال الموضوع والزبون.');
+        toast.warning('الرجاء إدخال الموضوع والزبون.');
+        return;
       }
 
       let effectiveCustId = letterForm.customerId;
@@ -258,7 +263,7 @@ export const LettersView = ({ searchTerm = '' }: { searchTerm?: string }) => {
           };
           const saveRes = await bulkUpsert('letters', [savedLetter]);
           if (!saveRes.success) {
-            alert('فشل حفظ التعديلات على الخادم الرئيسي: ' + (saveRes.error || 'خطأ في الاتصال'));
+            toast.error('فشل حفظ التعديلات على الخادم الرئيسي: ' + (saveRes.error || 'خطأ في الاتصال'));
             return;
           }
           setLetters(letters.map(l => l.id === editingLetterId ? savedLetter : l));
@@ -276,7 +281,7 @@ export const LettersView = ({ searchTerm = '' }: { searchTerm?: string }) => {
           };
           const saveRes = await bulkUpsert('letters', [savedLetter]);
           if (!saveRes.success) {
-            alert('فشل حفظ الرسالة على الخادم الرئيسي: ' + (saveRes.error || 'خطأ في الاتصال'));
+            toast.error('فشل حفظ الرسالة على الخادم الرئيسي: ' + (saveRes.error || 'خطأ في الاتصال'));
             return;
           }
           setLetters([savedLetter, ...letters]);
@@ -287,16 +292,17 @@ export const LettersView = ({ searchTerm = '' }: { searchTerm?: string }) => {
       } catch (err: unknown) {
         console.error('Error saving letter:', err);
         const msg = err instanceof Error ? err.message : undefined;
-        alert('خطأ أثناء حفظ الرسالة: ' + (msg || 'تعذر الاتصال بالخادم الرئيسي'));
+        toast.error('خطأ أثناء حفظ الرسالة: ' + (msg || 'تعذر الاتصال بالخادم الرئيسي'));
       } finally {
         setIsSaving(false);
       }
     };
 
     const handleSaveAsNew = async () => {
-      if (!hasPermission('invoices', 'create')) return alert('ليس لديك صلاحية لإنشاء وحفظ رسائل جديدة.');
+      if (!hasPermission('invoices', 'create')) { toast.error('ليس لديك صلاحية لإنشاء وحفظ رسائل جديدة.'); return; }
       if (!letterForm.subject || (!letterForm.customerId && !letterForm.customerName)) {
-        return alert('الرجاء إدخال الموضوع والزبون.');
+        toast.warning('الرجاء إدخال الموضوع والزبون.');
+        return;
       }
 
       let effectiveCustId = letterForm.customerId;
@@ -333,7 +339,7 @@ export const LettersView = ({ searchTerm = '' }: { searchTerm?: string }) => {
         };
         const saveRes = await bulkUpsert('letters', [newLetter]);
         if (!saveRes.success) {
-          alert('فشل حفظ الرسالة على الخادم الرئيسي: ' + (saveRes.error || 'خطأ في الاتصال'));
+          toast.error('فشل حفظ الرسالة على الخادم الرئيسي: ' + (saveRes.error || 'خطأ في الاتصال'));
           return;
         }
         setLetters([newLetter, ...letters]);
@@ -342,16 +348,17 @@ export const LettersView = ({ searchTerm = '' }: { searchTerm?: string }) => {
       } catch (err: unknown) {
         console.error('Error saving letter as new:', err);
         const msg = err instanceof Error ? err.message : undefined;
-        alert('خطأ أثناء حفظ الرسالة: ' + (msg || 'تعذر الاتصال بالخادم الرئيسي'));
+        toast.error('خطأ أثناء حفظ الرسالة: ' + (msg || 'تعذر الاتصال بالخادم الرئيسي'));
       } finally {
         setIsSaving(false);
       }
     };
 
     const handleSaveLegacy = async () => {
-      if (!hasPermission('invoices', 'create')) return alert('ليس لديك صلاحية لإدراج سجلات خارجية.');
+      if (!hasPermission('invoices', 'create')) { toast.error('ليس لديك صلاحية لإدراج سجلات خارجية.'); return; }
       if ((!legacyAutoId && !legacyForm.id) || !legacyForm.customerName || !legacyForm.subject || !legacyForm.date) {
-        return alert('الرجاء إدخال جميع الحقول المطلوبة.');
+        toast.warning('الرجاء إدخال جميع الحقول المطلوبة.');
+        return;
       }
       
       setIsSaving(true);
@@ -388,21 +395,37 @@ export const LettersView = ({ searchTerm = '' }: { searchTerm?: string }) => {
         };
         const saveRes = await bulkUpsert('letters', [newLetter]);
         if (!saveRes.success) {
-          alert('فشل حفظ السجل الخارجي على الخادم الرئيسي: ' + (saveRes.error || 'خطأ في الاتصال'));
+          toast.error('فشل حفظ السجل الخارجي على الخادم الرئيسي: ' + (saveRes.error || 'خطأ في الاتصال'));
           return;
         }
         setLetters([newLetter, ...letters]);
         setLegacyForm({ id: '', date: new Date().toISOString().split('T')[0], customerName: '', subject: '' });
         setShowLegacyImport(false);
         setLegacyAutoId(true);
-        alert('تم إدراج السجل بنجاح.');
+        toast.success('تم إدراج السجل بنجاح.');
       } catch (err: unknown) {
         console.error('Error saving legacy letter:', err);
         const msg = err instanceof Error ? err.message : undefined;
-        alert('خطأ أثناء إدراج السجل: ' + (msg || 'تعذر الاتصال بالخادم الرئيسي'));
+        toast.error('خطأ أثناء إدراج السجل: ' + (msg || 'تعذر الاتصال بالخادم الرئيسي'));
       } finally {
         setIsSaving(false);
       }
+    };
+
+    const handleDeleteLetter = async (letterId: string) => {
+      if (!hasPermission('invoices', 'delete')) {
+        toast.error('ليس لديك صلاحية');
+        return;
+      }
+      const ok = await confirm({
+        title: 'حذف الرسالة',
+        message: 'هل أنت متأكد من حذف هذه الرسالة؟',
+        confirmLabel: 'حذف',
+        variant: 'danger',
+      });
+      if (!ok) return;
+      setLetters(letters.filter(l => l.id !== letterId));
+      toast.success('تم حذف الرسالة');
     };
 
     const filteredLetters = useMemo(() => {
@@ -896,7 +919,7 @@ export const LettersView = ({ searchTerm = '' }: { searchTerm?: string }) => {
                       <button onClick={() => handleEditLetter(letter)} className="text-orange-500 hover:text-orange-700 bg-orange-50 p-2 rounded-lg ms-2" title="تعديل"><Edit className="w-5 h-5" /></button>
                     )}
                     {hasPermission('invoices', 'delete') && (
-                      <button onClick={() => { if (!hasPermission('invoices', 'delete')) return alert('ليس لديك صلاحية'); if(window.confirm('هل أنت متأكد من حذف هذه الرسالة؟')) setLetters(letters.filter(l => l.id !== letter.id)); }} className="text-red-500 hover:text-red-700 bg-red-50 p-2 rounded-lg ms-2" title="حذف"><Trash2 className="w-5 h-5" /></button>
+                      <button onClick={() => void handleDeleteLetter(letter.id)} className="text-red-500 hover:text-red-700 bg-red-50 p-2 rounded-lg ms-2" title="حذف"><Trash2 className="w-5 h-5" /></button>
                     )}
                   </td>
                 </tr>
@@ -925,7 +948,7 @@ export const LettersView = ({ searchTerm = '' }: { searchTerm?: string }) => {
                         <button onClick={() => handleEditLetter(letter)} className="text-orange-500 hover:bg-orange-50 p-1.5 rounded transition-colors" title="تعديل"><Edit className="w-4 h-4" /></button>
                       )}
                       {hasPermission('invoices', 'delete') && (
-                        <button onClick={() => { if (!hasPermission('invoices', 'delete')) return alert('ليس لديك صلاحية'); if(window.confirm('هل أنت متأكد من حذف هذه الرسالة؟')) setLetters(letters.filter(l => l.id !== letter.id)); }} className="text-red-500 hover:bg-red-50 p-1.5 rounded transition-colors" title="حذف"><Trash2 className="w-4 h-4" /></button>
+                        <button onClick={() => void handleDeleteLetter(letter.id)} className="text-red-500 hover:bg-red-50 p-1.5 rounded transition-colors" title="حذف"><Trash2 className="w-4 h-4" /></button>
                       )}
                     </div>
                   </div>

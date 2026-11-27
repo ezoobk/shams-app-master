@@ -4,6 +4,8 @@ import { useEstimates } from '../../context/EstimatesContext';
 import { useSettings } from '../../context/SettingsContext';
 import { useMaterials } from '../../context/MaterialsContext';
 import { useWorkOrders } from '../../context/WorkOrdersContext';
+import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import { Plus, Trash2, Save, Check, X, Eye, EyeOff, ArrowUp, ArrowDown, Factory, List, ChevronUp, ChevronDown, Search, Loader2 } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatters';
 import { AttachmentsGalleryModal } from '../../components/ui/AttachmentsGalleryModal';
@@ -82,6 +84,8 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
     const { generateId } = useSettings();
     const { masterMaterials, setMasterMaterials, worksOf, setWorksOf, masterItems, setMasterItems } = useMaterials();
     const { workOrders, setWorkOrders } = useWorkOrders();
+    const toast = useToast();
+    const confirm = useConfirm();
     const [isGalleryOpen, setIsGalleryOpen] = useState(false);
     const [galleryIndex, setGalleryIndex] = useState(0);
     const [isUploadingAttachments, setIsUploadingAttachments] = useState(false);
@@ -295,7 +299,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
       try {
         const { uploaded, errors } = await uploadStorageFiles(files, 'estimates', { imagesOnly: true });
         if (uploaded.length > 0) setAttachments((prev) => [...prev, ...uploaded]);
-        if (errors.length > 0) alert(`تعذر رفع بعض المرفقات:\n${errors.join('\n')}`);
+        if (errors.length > 0) toast.error(`تعذر رفع بعض المرفقات:\n${errors.join('\n')}`);
       } finally {
         setIsUploadingAttachments(false);
         e.target.value = '';
@@ -440,15 +444,21 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
       }
     };
 
-    const clearSection = (sectionId: string, sectionName: string) => {
-      if (window.confirm(`هل أنت متأكد من تفريغ جميع البنود في قسم "${sectionName}"؟\nسيعود القسم لحالته الافتراضية.`)) {
-        setMaterials(prev => prev.map(m => {
-          if (m.worksOf === sectionId) {
-            return { ...m, name: '', fullName: '', qty: 1, price: 0, unit: '', masterId: null };
-          }
-          return m;
-        }));
-      }
+    const clearSection = async (sectionId: string, sectionName: string) => {
+      const ok = await confirm({
+        title: 'تفريغ القسم',
+        message: `هل أنت متأكد من تفريغ جميع البنود في قسم "${sectionName}"؟\nسيعود القسم لحالته الافتراضية.`,
+        confirmLabel: 'تفريغ',
+        variant: 'danger',
+      });
+      if (!ok) return;
+      setMaterials(prev => prev.map(m => {
+        if (m.worksOf === sectionId) {
+          return { ...m, name: '', fullName: '', qty: 1, price: 0, unit: '', masterId: null };
+        }
+        return m;
+      }));
+      toast.success(`تم تفريغ قسم "${sectionName}"`);
     };
     const moveMaterial = (id: number | string, direction: 'up' | 'down') => {
       const index = materials.findIndex(m => m.id === id);
@@ -534,11 +544,11 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
     };
 
     const handleSaveClick = (asNew = false) => { 
-      if (editingEstimate && !asNew) { if (!hasPermission(editingContext?.type === 'workOrder' ? 'workOrders' : 'estimates', 'edit')) return alert('ليس لديك صلاحية للتعديل'); } 
-      else { if (!hasPermission(editingContext?.type === 'workOrder' ? 'workOrders' : 'estimates', 'create')) return alert('ليس لديك صلاحية للإضافة'); }
+      if (editingEstimate && !asNew) { if (!hasPermission(editingContext?.type === 'workOrder' ? 'workOrders' : 'estimates', 'edit')) { toast.error('ليس لديك صلاحية للتعديل'); return; } } 
+      else { if (!hasPermission(editingContext?.type === 'workOrder' ? 'workOrders' : 'estimates', 'create')) { toast.error('ليس لديك صلاحية للإضافة'); return; } }
 
-      if (!isSpecsValid()) return alert('الرجاء إدخال جميع المواصفات الفنية الإلزامية بشكل صحيح (بما فيها الارتفاع).');
-      if (checkDuplicateSpecs(asNew)) return alert('يوجد منتج بنفس المواصفات تماماً! لتجنب التكرار يرجى تغيير الأبعاد، الوصف، أو كتابة ملاحظة مميزة.');
+      if (!isSpecsValid()) { toast.warning('الرجاء إدخال جميع المواصفات الفنية الإلزامية بشكل صحيح (بما فيها الارتفاع).'); return; }
+      if (checkDuplicateSpecs(asNew)) { toast.warning('يوجد منتج بنفس المواصفات تماماً! لتجنب التكرار يرجى تغيير الأبعاد، الوصف، أو كتابة ملاحظة مميزة.'); return; }
 
       const cleanedMaterials = materials.filter(mat => {
         const isMasterItem = worksOf.some(w => w.id === mat.worksOf) && masterItems.some(i => i.worksOfId === mat.worksOf && normalizeText(i.name) === normalizeText(mat.itemName || ''));
@@ -678,7 +688,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
           : { materials: mappedMatsForServer, profitPercentage: Number(profitPercentage) || 0 }
       );
       if (!serverCalcRes.success || !serverCalcRes.data) {
-        alert(serverCalcRes.error || 'تعذر التحقق من حساب التقدير عبر الخادم قبل الحفظ.');
+        toast.error(serverCalcRes.error || 'تعذر التحقق من حساب التقدير عبر الخادم قبل الحفظ.');
         return;
       }
 
@@ -758,11 +768,12 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
             finalWOItem.status = 'قيد التصنيع';
             finalWOItem.completedAt = undefined;
             finalWOItem.completionDays = undefined;
-            alert(
+            toast.warning(
               `⚠️ حماية جودة وتطابق التصنيع:\n\n` +
               `تم إرجاع حالة الأقسام التالية إلى (غير مكتمل / قيد التصنيع) بسبب تعديل المواد أو المواصفات التابعة لها:\n` +
               revertedSectionNames.map(s => `• ${s}`).join('\n') +
-              `\n\nتم تحديث حالة المنتج العامة إلى "قيد التصنيع".`
+              `\n\nتم تحديث حالة المنتج العامة إلى "قيد التصنيع".`,
+              7000
             );
           } else if (existingStatuses.length > 0) {
             finalWOItem.sectionStatuses = updatedSectionStatuses;
@@ -1369,7 +1380,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
                   </div>
                   <div className="flex gap-2 mt-4 pt-4 border-t border-slate-200">
                     <button onClick={() => {
-                      if (!newMatForm.name.trim() || newMatForm.defaultPrice === '') return alert('يرجى إدخال اسم المادة والسعر الافتراضي.');
+                      if (!newMatForm.name.trim() || newMatForm.defaultPrice === '') { toast.warning('يرجى إدخال اسم المادة والسعر الافتراضي.'); return; }
                       selectModalMaterial(null);
                       setShowNewMaterialForm(false);
                     }} className="flex-1 bg-blue-600 text-white font-bold py-3 rounded-lg hover:bg-blue-700 shadow-md transition-colors">حفظ واعتماد المادة</button>

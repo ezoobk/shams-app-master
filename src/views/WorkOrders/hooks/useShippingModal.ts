@@ -4,6 +4,8 @@ import type { ShippingAttachmentItem } from '../types';
 import { bulkUpsert, bulkDelete } from '../../../api/client';
 import { uploadStorageFiles } from '../../../api/storageApi';
 import { logAudit } from '../../../context/AuditLogContext';
+import { useToast } from '../../../context/ToastContext';
+import { useConfirm } from '../../../context/ConfirmContext';
 
 export interface UseShippingModalProps {
   workOrders: WorkOrder[];
@@ -30,6 +32,8 @@ export function useShippingModal({
   hasPermission,
   clearSelection,
 }: UseShippingModalProps) {
+  const toast = useToast();
+  const confirm = useConfirm();
   const [showShippingModal, setShowShippingModal] = useState(false);
   const [driverId, setDriverId] = useState('');
   const [destination, setDestination] = useState('');
@@ -52,7 +56,7 @@ export function useShippingModal({
           ...uploaded.map(({ name, type, data }) => ({ name, type, data })),
         ]);
       }
-      if (errors.length > 0) alert(`تعذر رفع بعض الصور:\n${errors.join('\n')}`);
+      if (errors.length > 0) toast.error(`تعذر رفع بعض الصور:\n${errors.join('\n')}`);
     } finally {
       setIsUploadingAttachments(false);
       e.target.value = '';
@@ -65,29 +69,29 @@ export function useShippingModal({
 
   const generateShippingOrder = async (selectedItemsForInvoice: string[]) => {
     if (!hasPermission('invoices', 'create')) {
-      alert('ليس لديك صلاحية لإنشاء أمر نقل.');
+      toast.error('ليس لديك صلاحية لإنشاء أمر نقل.');
       return;
     }
 
     const customerName = (shippingCustomerName || '').trim();
     if (!customerName || customerName.length < 2) {
-      alert('الرجاء كتابة اسم العميل أو الجهة المستلمة بشكل صحيح (حرفين على الأقل).');
+      toast.warning('الرجاء كتابة اسم العميل أو الجهة المستلمة بشكل صحيح (حرفين على الأقل).');
       return;
     }
 
     if (!driverId) {
-      alert('الرجاء اختيار السائق / الناقل.');
+      toast.warning('الرجاء اختيار السائق / الناقل.');
       return;
     }
     const driver = drivers.find((d) => d.id === driverId);
     if (!driver) {
-      alert('بيانات السائق غير صالحة، يرجى إعادة اختياره من القائمة.');
+      toast.warning('بيانات السائق غير صالحة، يرجى إعادة اختياره من القائمة.');
       return;
     }
 
     const cleanDest = (destination || '').trim();
     if (!cleanDest || cleanDest.length < 2) {
-      alert('الرجاء كتابة الوجهة بشكل صحيح ومفصل (حرفين على الأقل).');
+      toast.warning('الرجاء كتابة الوجهة بشكل صحيح ومفصل (حرفين على الأقل).');
       return;
     }
 
@@ -95,16 +99,17 @@ export function useShippingModal({
       .flatMap((wo) => wo.items || [])
       .filter((item) => selectedItemsForInvoice.includes(item.serialNumber));
     if (itemsToShip.length === 0) {
-      alert('لم يتم العثور على أي منتجات صالحة للنقل.');
+      toast.warning('لم يتم العثور على أي منتجات صالحة للنقل.');
       return;
     }
 
     const unready = itemsToShip.filter((i) => (i.mfgStatus || i.status) !== 'جاهز');
     if (unready.length > 0) {
-      alert(
+      toast.warning(
         `⚠️ حماية النظام ومنع النقص:\nلا يمكن شحن المنتجات التالية لأنها غير جاهزة بعد:\n${unready
           .map((u) => `- ${u.desc} (${u.serialNumber})`)
-          .join('\n')}`
+          .join('\n')}`,
+        6000
       );
       return;
     }
@@ -120,10 +125,11 @@ export function useShippingModal({
         )
     );
     if (alreadyShipped.length > 0) {
-      alert(
+      toast.warning(
         `⚠️ حماية النظام:\nالمنتجات التالية تم نقلها وشحنها مسبقاً:\n${alreadyShipped
           .map((a) => `- ${a.desc} (${a.serialNumber})`)
-          .join('\n')}`
+          .join('\n')}`,
+        6000
       );
       return;
     }
@@ -218,7 +224,7 @@ export function useShippingModal({
       setShippingCustomerName('');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
-      alert('⚠️ خطأ في إصدار أمر النقل:\n' + msg);
+      toast.error('⚠️ خطأ في إصدار أمر النقل:\n' + msg);
     } finally {
       setIsSavingShipping(false);
     }
@@ -231,7 +237,7 @@ export function useShippingModal({
     _so?: ShippingOrder;
   }) => {
     if (!hasPermission('invoices', 'delete') && !hasPermission('workOrders', 'edit')) {
-      alert('ليس لديك صلاحية لإلغاء أو تعديل أوامر النقل.');
+      toast.error('ليس لديك صلاحية لإلغاء أو تعديل أوامر النقل.');
       return;
     }
 
@@ -245,9 +251,12 @@ export function useShippingModal({
       );
     const soId = targetSo?.id || item.shippingOrderId || 'أمر النقل';
 
-    const confirmed = window.confirm(
-      `هل أنت متأكد من إلغاء أمر النقل (${soId}) لهذا المنتج؟\n\nالمنتج: ${item.desc} (S/N: ${item.serialNumber})\n\nسيتم إرجاع حالة المنتج فوراً إلى "غير منقولة" في أوامر التصنيع وتحديث سجلات النقل.`
-    );
+    const confirmed = await confirm({
+      title: 'إلغاء أمر النقل',
+      message: `هل أنت متأكد من إلغاء أمر النقل (${soId}) لهذا المنتج؟\n\nالمنتج: ${item.desc} (S/N: ${item.serialNumber})\n\nسيتم إرجاع حالة المنتج فوراً إلى "غير منقولة" في أوامر التصنيع وتحديث سجلات النقل.`,
+      confirmLabel: 'إلغاء النقل',
+      variant: 'danger',
+    });
     if (!confirmed) return;
 
     try {
@@ -313,10 +322,10 @@ export function useShippingModal({
 
       window.dispatchEvent(new CustomEvent('shams-db-change', { detail: 'work_orders' }));
       window.dispatchEvent(new CustomEvent('shams-db-change', { detail: 'shipping_orders' }));
-      alert('✅ تم إلغاء الشحن بنجاح وإرجاع المنتج لحالة "غير منقولة".');
+      toast.success('تم إلغاء الشحن بنجاح وإرجاع المنتج لحالة "غير منقولة".');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
-      alert('حدث خطأ أثناء إلغاء النقل: ' + msg);
+      toast.error('حدث خطأ أثناء إلغاء النقل: ' + msg);
     }
   };
 

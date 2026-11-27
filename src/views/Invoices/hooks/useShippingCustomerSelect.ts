@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { bulkUpsert } from '../../../api/client';
 import { logAudit } from '../../../context/AuditLogContext';
+import { useToast } from '../../../context/ToastContext';
 import { formatShippingOrderId } from '../services/shippingOrderService';
 import type { Customer, ShippingOrder, NewShippingCustomerForm } from '../types';
 
@@ -17,6 +18,7 @@ export function useShippingCustomerSelect({
   editingShippingOrder,
   setEditingShippingOrder,
 }: UseShippingCustomerSelectProps) {
+  const toast = useToast();
   const [shippingCustomerDropdownOpen, setShippingCustomerDropdownOpen] = useState(false);
   const [newShippingCustomerModalOpen, setNewShippingCustomerModalOpen] = useState(false);
   const [newShippingCustomerForm, setNewShippingCustomerForm] = useState<NewShippingCustomerForm>({
@@ -113,7 +115,7 @@ export function useShippingCustomerSelect({
     if (e) e.preventDefault();
     const trimmed = newShippingCustomerForm.name.trim();
     if (!trimmed) {
-      alert('الرجاء إدخال اسم العميل');
+      toast.warning('الرجاء إدخال اسم العميل');
       return;
     }
 

@@ -6,6 +6,10 @@ import { usePrint } from '../../context/PrintContext';
 import { useCustomers } from '../../context/CustomersContext';
 import { useWorkOrders } from '../../context/WorkOrdersContext';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
+import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
+import { PageContainer } from '../../components/ui/PageContainer';
+import { PageHeader } from '../../components/ui/PageHeader';
 import { Plus, Trash2, Edit, FileText, Printer, X, ArrowUp, ArrowDown, Grid, List, Search, ShoppingCart, Factory, FilterX, Paperclip, ChevronRight, ChevronLeft, Download, RefreshCw } from 'lucide-react';
 import { formatCurrency, parseDateSafely } from '../../utils/formatters';
 import { CustomerSelect } from '../../components/ui/CustomerSelect';
@@ -28,6 +32,8 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
     const { customers } = useCustomers();
     const { hasPermission, currentUser } = useAuth();
     const { setPrintData } = usePrint();
+    const toast = useToast();
+    const confirm = useConfirm();
     const [viewMode, setViewMode] = useLocalStorage<'card' | 'table'>('shams_estimates_view_mode', 'card');
     const [viewingAttachmentsFor, setViewingAttachmentsFor] = useState<Estimate | null>(null);
     const [activeAttachmentIndex, setActiveAttachmentIndex] = useState<number>(0);
@@ -169,24 +175,36 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
       else setCart([...cart, { ...JSON.parse(JSON.stringify(estimate)), requestedQty: 1 }]);
     };
 
-    const handleDeleteEstimate = (est: Estimate) => {
-      if (!hasPermission('estimates', 'delete')) return alert('ليس لديك صلاحية للحذف');
-      if (window.confirm('هل أنت متأكد من حذف هذا التقدير؟')) {
-        setEstimates(estimates.filter(e => e.id !== est.id));
-        logAudit({
-          actionType: 'delete',
-          entityType: 'التقديرات',
-          entityId: String(est.id),
-          title: `حذف تقدير: ${est.desc || est.id}`,
-          details: `سعر البيع: ${formatCurrency(est.sellPrice)} | الشاصية: ${est.chassis || '--'}`,
-          targetCollection: 'estimates',
-          previousState: est
-        });
+    const handleDeleteEstimate = async (est: Estimate) => {
+      if (!hasPermission('estimates', 'delete')) {
+        toast.error('ليس لديك صلاحية للحذف');
+        return;
       }
+      const ok = await confirm({
+        title: 'حذف التقدير',
+        message: 'هل أنت متأكد من حذف هذا التقدير؟',
+        confirmLabel: 'حذف',
+        variant: 'danger',
+      });
+      if (!ok) return;
+      setEstimates(estimates.filter(e => e.id !== est.id));
+      logAudit({
+        actionType: 'delete',
+        entityType: 'التقديرات',
+        entityId: String(est.id),
+        title: `حذف تقدير: ${est.desc || est.id}`,
+        details: `سعر البيع: ${formatCurrency(est.sellPrice)} | الشاصية: ${est.chassis || '--'}`,
+        targetCollection: 'estimates',
+        previousState: est
+      });
+      toast.success('تم حذف التقدير');
     };
 
     const handleCreateWorkOrder = () => {
-      if (!hasPermission('workOrders', 'create')) return alert('ليس لديك صلاحية لإنشاء أوامر تصنيع.');
+      if (!hasPermission('workOrders', 'create')) {
+        toast.error('ليس لديك صلاحية لإنشاء أوامر تصنيع.');
+        return;
+      }
       if (cart.length === 0) return;
       const newWOs: WorkOrder[] = [];
       cart.forEach(cartItem => {
@@ -219,9 +237,9 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
     };
 
     const handleCreateProforma = () => {
-      if (!hasPermission('invoices', 'create')) return alert('ليس لديك صلاحية لإصدار فواتير مبدئية.');
-      if (cart.length === 0) return alert('السلة فارغة.');
-      if (!proformaCustomer) return alert('الرجاء اختيار العميل.');
+      if (!hasPermission('invoices', 'create')) { toast.error('ليس لديك صلاحية لإصدار فواتير مبدئية.'); return; }
+      if (cart.length === 0) { toast.warning('السلة فارغة.'); return; }
+      if (!proformaCustomer) { toast.warning('الرجاء اختيار العميل.'); return; }
 
       const customer = customers.find(c => c.id === proformaCustomer);
       const subtotal = cart.reduce((sum, item) => sum + (item.sellPrice * item.requestedQty), 0);
@@ -254,17 +272,19 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
     };
 
     return (
-      <div className="relative pb-40">
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-2xl font-bold text-slate-800">التقديرات المتاحة</h1>
-          <div className="flex items-center gap-4">
-            <div className="flex gap-1 bg-slate-100 p-1 rounded-lg">
-              <button onClick={() => setViewMode('card')} className={`p-1.5 rounded-md ${viewMode === 'card' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-400 hover:text-slate-700'}`} title="عرض بطاقات"><Grid className="w-5 h-5" /></button>
-              <button onClick={() => setViewMode('table')} className={`p-1.5 rounded-md ${viewMode === 'table' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-400 hover:text-slate-700'}`} title="عرض كجدول"><List className="w-5 h-5" /></button>
+      <PageContainer className="relative pb-40">
+        <PageHeader
+          title="التقديرات المتاحة"
+          actions={
+            <div className="flex items-center gap-4">
+              <div className="flex gap-1 bg-slate-100 p-1 rounded-lg">
+                <button onClick={() => setViewMode('card')} className={`p-1.5 rounded-md ${viewMode === 'card' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-400 hover:text-slate-700'}`} title="عرض بطاقات"><Grid className="w-5 h-5" /></button>
+                <button onClick={() => setViewMode('table')} className={`p-1.5 rounded-md ${viewMode === 'table' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-400 hover:text-slate-700'}`} title="عرض كجدول"><List className="w-5 h-5" /></button>
+              </div>
+              {hasPermission('estimates', 'create') && <button onClick={() => { setEditingEstimate(null); setViewState('calculator'); }} className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 flex items-center gap-2 font-medium shadow-sm"><Plus className="w-5 h-5" /> إضافة تقدير جديد</button>}
             </div>
-            {hasPermission('estimates', 'create') && <button onClick={() => { setEditingEstimate(null); setViewState('calculator'); }} className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 flex items-center gap-2 font-medium shadow-sm"><Plus className="w-5 h-5" /> إضافة تقدير جديد</button>}
-          </div>
-        </div>
+          }
+        />
 
         <div className="mb-4 flex flex-col md:flex-row gap-4">
           <div className="flex-1 bg-white p-2 rounded-lg border border-slate-200 shadow-sm flex items-center gap-3">
@@ -344,7 +364,7 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
               {paginatedEstimates.map(est => (
-                <div key={est.id} onDoubleClick={() => { if(!hasPermission('estimates', 'edit')) return alert('ليس لديك صلاحية للتعديل'); handleEditEstimate(est); }} className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm hover:shadow-md transition-shadow cursor-pointer">
+                <div key={est.id} onDoubleClick={() => { if(!hasPermission('estimates', 'edit')) { toast.error('ليس لديك صلاحية للتعديل'); return; } handleEditEstimate(est); }} className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm hover:shadow-md transition-shadow cursor-pointer">
                   <div className="flex justify-between items-start mb-3">
                     <div>
                       <h3 className="font-bold text-lg text-slate-800">{est.desc}</h3>
@@ -362,7 +382,7 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
                       <button onClick={(e) => { e.stopPropagation(); addToCart(est); }} className="text-emerald-600 hover:text-emerald-700 p-2 bg-emerald-50 rounded-lg hover:bg-emerald-100" title="إضافة للسلة"><ShoppingCart className="w-4 h-4" /></button>
                       {hasPermission('estimates', 'print') && <button onClick={(e) => { e.stopPropagation(); setPrintData({ type: 'ESTIMATE', data: est }); }} className="text-slate-400 hover:text-indigo-600 p-2 bg-slate-50 rounded-lg hover:bg-indigo-50" title="طباعة وعرض سريع"><Printer className="w-4 h-4" /></button>}
                       {hasPermission('estimates', 'edit') && <button onClick={() => handleEditEstimate(est)} className="text-slate-400 hover:text-blue-600 p-2 bg-slate-50 rounded-lg hover:bg-blue-50" title="تعديل"><Edit className="w-4 h-4" /></button>}
-                      {hasPermission('estimates', 'delete') && <button onClick={() => handleDeleteEstimate(est)} className="text-slate-400 hover:text-red-500 p-2 bg-slate-50 rounded-lg hover:bg-red-50" title="حذف"><Trash2 className="w-4 h-4" /></button>}
+                      {hasPermission('estimates', 'delete') && <button onClick={() => void handleDeleteEstimate(est)} className="text-slate-400 hover:text-red-500 p-2 bg-slate-50 rounded-lg hover:bg-red-50" title="حذف"><Trash2 className="w-4 h-4" /></button>}
                     </div>
                   </div>
                   <div className="text-sm text-slate-500 mb-4 grid grid-cols-2 gap-y-2">
@@ -422,7 +442,7 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
                 </thead>
                 <tbody>
                   {paginatedEstimates.map(est => (
-                    <tr key={est.id} onDoubleClick={() => { if(!hasPermission('estimates', 'edit')) return alert('ليس لديك صلاحية للتعديل'); handleEditEstimate(est); }} className="border-b border-slate-100 hover:bg-slate-50 cursor-pointer">
+                    <tr key={est.id} onDoubleClick={() => { if(!hasPermission('estimates', 'edit')) { toast.error('ليس لديك صلاحية للتعديل'); return; } handleEditEstimate(est); }} className="border-b border-slate-100 hover:bg-slate-50 cursor-pointer">
                       <td className="p-4">
                         <div className="font-bold text-slate-800">{est.desc}</div>
                         {est.notes && <div className="text-xs text-slate-500 mt-1 max-w-[200px] truncate" title={est.notes}>{est.notes}</div>}
@@ -752,6 +772,6 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
         );
       })()}
 
-      </div>
+      </PageContainer>
     );
   };

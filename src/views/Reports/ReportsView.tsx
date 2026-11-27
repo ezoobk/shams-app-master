@@ -3,6 +3,7 @@ import {
   BarChart3, TrendingUp, Factory, ShoppingBag, Users, Calendar, Download, Printer, Filter
 } from 'lucide-react';
 import { SubTabNav } from '../../components/ui/SubTabNav';
+import { PageContainer } from '../../components/ui/PageContainer';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
 import { useAuth } from '../../context/AuthContext';
 import { useInvoices } from '../../context/InvoicesContext';
@@ -287,6 +288,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ setActiveTab, printSta
   ];
 
   return (
+    <PageContainer>
     <div className="space-y-6">
       {/* Page Header & Unified Filters */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4">
@@ -460,5 +462,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ setActiveTab, printSta
         />
       )}
     </div>
+    </PageContainer>
   );
 };

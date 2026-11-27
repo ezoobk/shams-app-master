@@ -23,6 +23,7 @@ import { useI18n } from '../../context/I18nContext';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { useSettings } from '../../context/SettingsContext';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { TenantBrandBadge } from '../ui/TenantBrandBadge';
 
 export interface AppSidebarProps {
@@ -52,6 +53,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   const { hasFeature, isLoading: subLoading } = useSubscription();
   const { appSettings } = useSettings();
   const { tenantProfile } = useAuth();
+  const toast = useToast();
   const hrLocked = !subLoading && !hasFeature('hr');
   const brandLogo = appSettings?.logoBase64 || null;
   const brandName = tenantProfile?.name || appSettings?.companyNameAr || t('app.title');
@@ -137,7 +139,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                   key={item.id}
                   onClick={() => {
                     if (isPlanLocked) {
-                      alert('ميزة الموارد البشرية والرواتب متاحة بدءاً من الباقة الاحترافية (Pro). يرجى ترقية الباقة لتفعيلها.');
+                      toast.warning('ميزة الموارد البشرية والرواتب متاحة بدءاً من الباقة الاحترافية (Pro). يرجى ترقية الباقة لتفعيلها.');
                       return;
                     }
                     if (item.id === 'hr') {

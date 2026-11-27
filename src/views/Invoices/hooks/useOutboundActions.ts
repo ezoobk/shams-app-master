@@ -3,6 +3,8 @@ import * as XLSX from 'xlsx';
 import type { ExportFilters } from '../../../components/ui/ExportFilterModal';
 import { formatCurrency } from '../../../utils/formatters';
 import { logAudit } from '../../../context/AuditLogContext';
+import { useToast } from '../../../context/ToastContext';
+import { useConfirm } from '../../../context/ConfirmContext';
 import type { Invoice, ShippingOrder, OutboundGeneralRecord, WorkOrder, WorkOrderItem, AppUser } from '../types';
 
 export interface UseOutboundActionsProps {
@@ -41,6 +43,8 @@ export function useOutboundActions({
   filteredShipping,
   filteredGeneral,
 }: UseOutboundActionsProps) {
+  const toast = useToast();
+  const confirm = useConfirm();
   const [exportModalTarget, setExportModalTarget] = useState<string | null>(null);
   const [galleryImages, setGalleryImages] = useState<Array<{ name?: string; type?: string; data: string }>>([]);
   const [galleryIndex, setGalleryIndex] = useState<number>(0);
@@ -74,7 +78,7 @@ export function useOutboundActions({
 
   const handleCreateInvoice = (type: 'مبدئية' | 'نهائية') => {
     if (!hasPermission('invoices', 'create')) {
-      alert('ليس لديك صلاحية لإنشاء الفواتير.');
+      toast.error('ليس لديك صلاحية لإنشاء الفواتير.');
       return;
     }
 
@@ -107,13 +111,15 @@ export function useOutboundActions({
     window.scrollTo(0, 0);
   };
 
-  const deleteInvoice = (inv: Invoice) => {
-    if (!hasPermission('invoices', 'delete')) return alert('ليس لديك صلاحية لحذف الفواتير.');
-    if (
-      window.confirm(
-        'هل أنت متأكد من حذف هذه الفاتورة؟ (سيتم إرجاع المنتجات المباعة لحالتها السابقة في أوامر التصنيع وسيتم نقل الفاتورة إلى سجل المحذوفات)'
-      )
-    ) {
+  const deleteInvoice = async (inv: Invoice) => {
+    if (!hasPermission('invoices', 'delete')) { toast.error('ليس لديك صلاحية لحذف الفواتير.'); return; }
+    const ok = await confirm({
+      title: 'حذف الفاتورة',
+      message: 'هل أنت متأكد من حذف هذه الفاتورة؟ (سيتم إرجاع المنتجات المباعة لحالتها السابقة في أوامر التصنيع وسيتم نقل الفاتورة إلى سجل المحذوفات)',
+      confirmLabel: 'حذف الفاتورة',
+      variant: 'danger',
+    });
+    if (ok) {
       if (inv.type === 'نهائية') {
         const sns = (inv.items || []).map((i) => i.serialNumber).filter(Boolean);
         setWorkOrders((prev: WorkOrder[]) =>
@@ -146,9 +152,15 @@ export function useOutboundActions({
     }
   };
 
-  const deleteShippingOrder = (so: ShippingOrder) => {
-    if (!hasPermission('invoices', 'delete')) return alert('ليس لديك صلاحية لحذف أوامر النقل.');
-    if (window.confirm('هل أنت متأكد من حذف أمر النقل هذا من السجل؟ (سيتم إرجاع حالة المنتجات لـ "غير منقولة")')) {
+  const deleteShippingOrder = async (so: ShippingOrder) => {
+    if (!hasPermission('invoices', 'delete')) { toast.error('ليس لديك صلاحية لحذف أوامر النقل.'); return; }
+    const ok = await confirm({
+      title: 'حذف أمر النقل',
+      message: 'هل أنت متأكد من حذف أمر النقل هذا من السجل؟ (سيتم إرجاع حالة المنتجات لـ "غير منقولة")',
+      confirmLabel: 'حذف أمر النقل',
+      variant: 'danger',
+    });
+    if (ok) {
       const sns = (so.items || []).map((i) => (i.serialNumber || i.sn)?.trim()).filter(Boolean);
       setWorkOrders((prev: WorkOrder[]) =>
         prev.map((wo) => {

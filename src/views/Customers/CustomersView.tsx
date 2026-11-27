@@ -2,33 +2,59 @@ import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { Users, Trash2, Edit, Save, X } from 'lucide-react';
 import { useCustomers } from '../../context/CustomersContext';
+import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
+import { PageContainer } from '../../components/ui/PageContainer';
+import { PageHeader } from '../../components/ui/PageHeader';
 import type { Customer } from '../../types';
 
 export const CustomersView = () => {
   const { customers, setCustomers } = useCustomers();
   const { hasPermission } = useAuth();
+  const toast = useToast();
+  const confirm = useConfirm();
   const [cName, setCName] = useState('');
   const [cPhone, setCPhone] = useState('');
   
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
 
   const addCustomer = () => { 
-    if (!hasPermission('customers', 'create')) return alert('ليس لديك صلاحية لإضافة عميل جديد');
+    if (!hasPermission('customers', 'create')) {
+      toast.error('ليس لديك صلاحية لإضافة عميل جديد');
+      return;
+    }
     if (!cName) return; 
     setCustomers([{ id: `C${Date.now()}`, name: cName, phone: cPhone, notes: '' }, ...customers]); 
     setCName(''); 
-    setCPhone(''); 
+    setCPhone('');
+    toast.success('تم إضافة العميل بنجاح');
   };
   
   const saveEditedCustomer = () => {
-    if (!editingCustomer || !editingCustomer.name) return alert('الرجاء إدخال اسم العميل');
+    if (!editingCustomer || !editingCustomer.name) {
+      toast.warning('الرجاء إدخال اسم العميل');
+      return;
+    }
     setCustomers(customers.map(c => c.id === editingCustomer.id ? editingCustomer : c));
     setEditingCustomer(null);
+    toast.success('تم تحديث بيانات العميل بنجاح');
+  };
+
+  const handleDeleteCustomer = async (customer: Customer) => {
+    const ok = await confirm({
+      title: 'حذف العميل',
+      message: `هل أنت متأكد من حذف العميل "${customer.name}"؟`,
+      confirmLabel: 'حذف',
+      variant: 'danger',
+    });
+    if (!ok) return;
+    setCustomers(customers.filter(x => x.id !== customer.id));
+    toast.success('تم حذف العميل');
   };
 
   return (
-    <div className="max-w-4xl mx-auto relative">
-      <h2 className="text-2xl font-bold text-slate-800 mb-6 flex items-center gap-2"><Users className="w-6 h-6 text-slate-500" /> إدارة العملاء</h2>
+    <PageContainer className="relative">
+      <PageHeader title="إدارة العملاء" icon={Users} />
       
       {hasPermission('customers', 'create') && (
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm mb-8 flex flex-col md:flex-row gap-4 items-end">
@@ -56,7 +82,7 @@ export const CustomersView = () => {
                       </button>
                     )}
                     {hasPermission('customers', 'delete') && (
-                      <button onClick={() => { if(window.confirm('هل أنت متأكد من حذف العميل؟')) setCustomers(customers.filter(x => x.id !== c.id))}} className="text-red-500 hover:text-red-700 hover:bg-red-50 p-2 rounded transition-colors" title="حذف">
+                      <button onClick={() => void handleDeleteCustomer(c)} className="text-red-500 hover:text-red-700 hover:bg-red-50 p-2 rounded transition-colors" title="حذف">
                         <Trash2 className="w-4 h-4" />
                       </button>
                     )}
@@ -96,6 +122,6 @@ export const CustomersView = () => {
           </div>
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 };

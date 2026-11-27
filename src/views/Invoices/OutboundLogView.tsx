@@ -10,6 +10,7 @@ import { useSettings } from '../../context/SettingsContext';
 import { useCustomers } from '../../context/CustomersContext';
 import { AttachmentsGalleryModal } from '../../components/ui/AttachmentsGalleryModal';
 import { ExportFilterModal } from '../../components/ui/ExportFilterModal';
+import { PageContainer } from '../../components/ui/PageContainer';
 import { LettersView } from '../Letters/LettersView';
 import { useOutboundFilters } from './hooks/useOutboundFilters';
 import { useOutboundActions } from './hooks/useOutboundActions';
@@ -86,6 +87,7 @@ export const OutboundLogView: React.FC<OutboundLogViewProps> = ({
   });
 
   return (
+    <PageContainer maxWidth="full">
     <div className="w-full 2xl:max-w-[1800px] mx-auto">
       <ExportFilterModal
         isOpen={actions.exportModalTarget === 'general'}
@@ -245,5 +247,6 @@ export const OutboundLogView: React.FC<OutboundLogViewProps> = ({
         title={actions.galleryTitle}
       />
     </div>
+    </PageContainer>
   );
 };

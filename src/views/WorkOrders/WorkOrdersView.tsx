@@ -9,6 +9,8 @@ import { usePrint } from '../../context/PrintContext';
 import { useMaterials } from '../../context/MaterialsContext';
 import { useShippingOrders } from '../../context/ShippingOrdersContext';
 import { useInvoices } from '../../context/InvoicesContext';
+import { useToast } from '../../context/ToastContext';
+import { PageContainer } from '../../components/ui/PageContainer';
 
 import type { ExportFilters } from '../../components/ui/ExportFilterModal';
 import type { FlattenedWorkOrderItem } from './types';
@@ -51,6 +53,7 @@ export const WorkOrdersView: React.FC<WorkOrdersViewProps> = ({
   const { customers } = useCustomers();
   const { setEditingEstimate, setEditingContext } = useEstimates();
   const { hasPermission, currentUser } = useAuth();
+  const toast = useToast();
 
   const [showExportModal, setShowExportModal] = useState(false);
   const [showTechnicianInvoiceModal, setShowTechnicianInvoiceModal] = useState(false);
@@ -140,14 +143,14 @@ export const WorkOrdersView: React.FC<WorkOrdersViewProps> = ({
 
   const handlePrepareShippingModal = () => {
     if (selectionState.selectedItemsFull.some((i) => i.mfgStatus !== 'جاهز')) {
-      alert('لا يمكن نقل المنتجات إلا بعد أن تصبح جاهزة.');
+      toast.warning('لا يمكن نقل المنتجات إلا بعد أن تصبح جاهزة.');
       return;
     }
     const uniqueCustomers = new Set(
       selectionState.selectedItemsFull.map((i) => i.inv?.customerName || i.customerName).filter(Boolean)
     );
     if (uniqueCustomers.size > 1) {
-      alert('لا يمكن إنشاء أمر نقل واحد لمنتجات تابعة لزبائن مختلفين.');
+      toast.warning('لا يمكن إنشاء أمر نقل واحد لمنتجات تابعة لزبائن مختلفين.');
       return;
     }
     const detectedCustomer =
@@ -182,7 +185,7 @@ export const WorkOrdersView: React.FC<WorkOrdersViewProps> = ({
   };
 
   return (
-    <div className="relative pb-40">
+    <PageContainer className="relative pb-40">
       <WorkOrdersHeader
         viewMode={filterState.viewMode}
         onViewModeChange={filterState.setViewMode}
@@ -280,7 +283,7 @@ export const WorkOrdersView: React.FC<WorkOrdersViewProps> = ({
           }
         }}
       />
-    </div>
+    </PageContainer>
   );
 };
 

@@ -4,6 +4,9 @@ import { Building2, Trash2, Edit, Save, X, Search, Phone, MapPin, Plus, Shopping
 import { useSuppliers } from '../../context/SuppliersContext';
 import { usePurchases } from '../../context/PurchasesContext';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
+import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
+import { PageContainer } from '../../components/ui/PageContainer';
 import type { Supplier } from '../../types';
 
 interface SuppliersViewProps {
@@ -14,6 +17,8 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
   const { suppliers, setSuppliers } = useSuppliers();
   const { purchaseInvoices } = usePurchases();
   const { hasPermission } = useAuth();
+  const toast = useToast();
+  const confirm = useConfirm();
   const [sName, setSName] = useState('');
   const [sPhone, setSPhone] = useState('');
   const [sAddress, setSAddress] = useState('');
@@ -34,8 +39,8 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
   };
 
   const addSupplier = () => { 
-    if (!hasPermission('suppliers', 'create')) return alert('ليس لديك صلاحية لإضافة مورد جديد');
-    if (!sName.trim()) return alert('الرجاء إدخال اسم المورد');
+    if (!hasPermission('suppliers', 'create')) { toast.error('ليس لديك صلاحية لإضافة مورد جديد'); return; }
+    if (!sName.trim()) { toast.warning('الرجاء إدخال اسم المورد'); return; }
     
     const newSupplier: Supplier = {
       id: `S${Date.now()}`,
@@ -50,14 +55,32 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
     setSPhone(''); 
     setSAddress('');
     setSNotes('');
+    toast.success('تم إضافة المورد بنجاح');
   };
   
   const saveEditedSupplier = () => {
-    if (!hasPermission('suppliers', 'edit')) return alert('ليس لديك صلاحية لتعديل المورد');
-    if (!editingSupplier || !editingSupplier.name.trim()) return alert('الرجاء إدخال اسم المورد');
+    if (!hasPermission('suppliers', 'edit')) { toast.error('ليس لديك صلاحية لتعديل المورد'); return; }
+    if (!editingSupplier || !editingSupplier.name.trim()) { toast.warning('الرجاء إدخال اسم المورد'); return; }
     
     setSuppliers(suppliers.map(s => s.id === editingSupplier.id ? editingSupplier : s));
     setEditingSupplier(null);
+    toast.success('تم تحديث بيانات المورد بنجاح');
+  };
+
+  const handleDeleteSupplier = async (s: Supplier) => {
+    if (!hasPermission('suppliers', 'delete')) {
+      toast.error('ليس لديك صلاحية لحذف المورد');
+      return;
+    }
+    const ok = await confirm({
+      title: 'حذف المورد',
+      message: `هل أنت متأكد من حذف المورد "${s.name}"؟`,
+      confirmLabel: 'حذف',
+      variant: 'danger',
+    });
+    if (!ok) return;
+    setSuppliers(suppliers.filter(x => x.id !== s.id));
+    toast.success('تم حذف المورد');
   };
 
   const filteredSuppliers = suppliers.filter(s => {
@@ -70,7 +93,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
   });
 
   return (
-    <div className="max-w-6xl mx-auto relative pb-20">
+    <PageContainer className="relative pb-20">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-black text-slate-800 flex items-center gap-2.5">
@@ -221,12 +244,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
                       )}
                       {hasPermission('suppliers', 'delete') && (
                         <button
-                          onClick={() => {
-                            if (!hasPermission('suppliers', 'delete')) return alert('ليس لديك صلاحية لحذف المورد');
-                            if (window.confirm(`هل أنت متأكد من حذف المورد "${s.name}"؟`)) {
-                              setSuppliers(suppliers.filter(x => x.id !== s.id));
-                            }
-                          }}
+                          onClick={() => void handleDeleteSupplier(s)}
                           className="text-slate-400 hover:text-red-600 hover:bg-red-50 p-1.5 rounded-lg transition-colors"
                           title="حذف المورد"
                         >
@@ -357,12 +375,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
                           )}
                           {hasPermission('suppliers', 'delete') && (
                             <button
-                              onClick={() => {
-                                if (!hasPermission('suppliers', 'delete')) return alert('ليس لديك صلاحية لحذف المورد');
-                                if (window.confirm(`هل أنت متأكد من حذف المورد "${s.name}"؟`)) {
-                                  setSuppliers(suppliers.filter(x => x.id !== s.id));
-                                }
-                              }}
+                              onClick={() => void handleDeleteSupplier(s)}
                               className="text-red-500 hover:text-red-700 hover:bg-red-50 p-2 rounded-lg transition-colors"
                               title="حذف المورد"
                             >
@@ -464,6 +477,6 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
           </div>
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 };

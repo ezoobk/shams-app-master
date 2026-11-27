@@ -1,6 +1,8 @@
 import React from 'react';
 import { Download, Printer, FileEdit, Trash2 } from 'lucide-react';
 import type { OutboundGeneralRecord, Invoice, ShippingOrder, Letter } from '../types';
+import { useConfirm } from '../../../context/ConfirmContext';
+import { useToast } from '../../../context/ToastContext';
 
 export interface GeneralOutboundTableProps {
   viewMode: 'table' | 'grid';
@@ -47,6 +49,8 @@ export const GeneralOutboundTable: React.FC<GeneralOutboundTableProps> = ({
   setLetters,
   setExportModalTarget,
 }) => {
+  const confirm = useConfirm();
+  const toast = useToast();
   const handlePrintRecord = (record: OutboundGeneralRecord) => {
     if (record.sourceType === 'invoice' || record.sourceType === 'tech_invoice') {
       setPrintData({ type: 'INVOICE', data: record.original });
@@ -57,15 +61,21 @@ export const GeneralOutboundTable: React.FC<GeneralOutboundTableProps> = ({
     }
   };
 
-  const handleDeleteRecord = (record: OutboundGeneralRecord) => {
+  const handleDeleteRecord = async (record: OutboundGeneralRecord) => {
     if (record.sourceType === 'invoice' || record.sourceType === 'tech_invoice') {
       deleteInvoice(record.original);
     } else if (record.sourceType === 'shipping') {
       deleteShippingOrder(record.original);
     } else if (record.sourceType === 'letter') {
-      if (window.confirm('هل أنت متأكد من حذف هذه الرسالة؟')) {
-        setLetters(letters.filter((l) => l.id !== record.original.id));
-      }
+      const ok = await confirm({
+        title: 'حذف المراسلة',
+        message: 'هل أنت متأكد من حذف هذه الرسالة؟',
+        confirmLabel: 'حذف',
+        variant: 'danger',
+      });
+      if (!ok) return;
+      setLetters(letters.filter((l) => l.id !== record.original.id));
+      toast.success('تم حذف الرسالة');
     }
   };
 

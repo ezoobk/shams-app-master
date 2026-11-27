@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, Plus, Trash2, ArrowRight, ArrowLeft, Check, Edit2, MoveUp, MoveDown, Search, ListPlus } from 'lucide-react';
+import { useConfirm } from '../../context/ConfirmContext';
 
 interface ClausesTransferModalProps {
   isOpen: boolean;
@@ -22,6 +23,7 @@ export const ClausesTransferModal: React.FC<ClausesTransferModalProps> = ({
   onUpdateLibrary,
   defaultSuggestions = []
 }) => {
+  const confirm = useConfirm();
   // Parse lines from current multiline text
   const parseLines = (text: string) => {
     if (!text) return [];
@@ -138,8 +140,14 @@ export const ClausesTransferModal: React.FC<ClausesTransferModalProps> = ({
   };
 
   // Delete item permanently from Library
-  const handleDeleteFromLibrary = (itemText: string) => {
-    if (window.confirm('هل أنت متأكد من حذف هذا النموذج من القائمة المحفوظة؟')) {
+  const handleDeleteFromLibrary = async (itemText: string) => {
+    const ok = await confirm({
+      title: 'حذف من القائمة المحفوظة',
+      message: 'هل أنت متأكد من حذف هذا النموذج من القائمة المحفوظة؟',
+      confirmLabel: 'حذف',
+      variant: 'danger',
+    });
+    if (ok) {
       const updatedLib = library.filter(i => i !== itemText);
       setLibrary(updatedLib);
       onUpdateLibrary(updatedLib);

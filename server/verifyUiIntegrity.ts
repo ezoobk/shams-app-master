@@ -76,8 +76,8 @@ export function verifyUiIntegrityCLI(): void {
   let confirmCount = 0;
   for (const file of srcFiles) {
     const content = fs.readFileSync(file, 'utf8');
-    const aMatches = content.match(/\balert\s*\(/g);
-    const cMatches = content.match(/\b(?:window\.)?confirm\s*\(/g);
+    const aMatches = content.match(/(?<![.\w])(?:window\.)?alert\s*\(/g);
+    const cMatches = content.match(/\bwindow\.confirm\s*\(|(?<!await\s+)(?<![.\w])confirm\s*\(/g);
     if (aMatches) alertCount += aMatches.length;
     if (cMatches) confirmCount += cMatches.length;
   }

@@ -3,6 +3,8 @@ import { formatShippingOrderId, persistShippingOrder } from '../services/shippin
 import { uploadStorageFiles } from '../../../api/storageApi';
 import { useShippingCustomerSelect } from './useShippingCustomerSelect';
 import { useFactoryProducts } from './useFactoryProducts';
+import { useToast } from '../../../context/ToastContext';
+import { useConfirm } from '../../../context/ConfirmContext';
 import type {
   ShippingOrder,
   ShippingOrderItem,
@@ -43,6 +45,8 @@ export function useShippingOrderForm({
   hasPermission,
   handlePrintShippingOrder,
 }: UseShippingOrderFormProps) {
+  const toast = useToast();
+  const confirm = useConfirm();
   const [editingShippingOrder, setEditingShippingOrder] = useState<ShippingOrder | null>(null);
   const [isSavingShipping, setIsSavingShipping] = useState<boolean>(false);
   const [isUploadingAttachments, setIsUploadingAttachments] = useState<boolean>(false);
@@ -168,7 +172,7 @@ export function useShippingOrderForm({
           prev ? { ...prev, attachments: [...(prev.attachments || []), ...uploaded] } : prev
         );
       }
-      if (errors.length > 0) alert(`تعذر رفع بعض الصور:\n${errors.join('\n')}`);
+      if (errors.length > 0) toast.error(`تعذر رفع بعض الصور:\n${errors.join('\n')}`);
     } finally {
       setIsUploadingAttachments(false);
       e.target.value = '';
@@ -187,7 +191,7 @@ export function useShippingOrderForm({
 
   const handleCreateShippingOrder = async () => {
     if (!hasPermission('invoices', 'create')) {
-      alert('ليس لديك صلاحية لإنشاء أوامر النقل.');
+      toast.error('ليس لديك صلاحية لإنشاء أوامر النقل.');
       return;
     }
 
@@ -241,13 +245,23 @@ export function useShippingOrderForm({
       });
 
       setEditingShippingOrder(null);
-      if (isNew && window.confirm('تم إنشاء وحفظ أمر النقل بنجاح! هل ترغب في طباعته الآن؟')) {
-        handlePrintShippingOrder(savedOrder);
+      toast.success('تم إنشاء وحفظ أمر النقل بنجاح');
+      if (isNew) {
+        const printNow = await confirm({
+          title: 'طباعة أمر النقل',
+          message: 'تم إنشاء وحفظ أمر النقل بنجاح! هل ترغب في طباعته الآن؟',
+          confirmLabel: 'طباعة الآن',
+          cancelLabel: 'لاحقاً',
+          variant: 'primary',
+        });
+        if (printNow) {
+          handlePrintShippingOrder(savedOrder);
+        }
       }
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : 'خطأ غير معروف';
       console.error('Error saving shipping order:', err);
-      alert(`حدث خطأ أثناء حفظ أمر النقل: ${errMsg}`);
+      toast.error(`حدث خطأ أثناء حفظ أمر النقل: ${errMsg}`);
     } finally {
       setIsSavingShipping(false);
     }

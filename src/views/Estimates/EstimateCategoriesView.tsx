@@ -1,44 +1,67 @@
 import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useEstimates } from '../../context/EstimatesContext';
+import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
+import { PageContainer } from '../../components/ui/PageContainer';
+import { PageHeader } from '../../components/ui/PageHeader';
 import { Plus, Trash2, Edit, Tags } from 'lucide-react';
 
 export const EstimateCategoriesView = () => {
     const { estimates, estimateCategories, setEstimateCategories } = useEstimates();
     const { hasPermission } = useAuth();
+    const toast = useToast();
+    const confirm = useConfirm();
     const [catName, setCatName] = useState('');
     const [editingId, setEditingId] = useState<string | null>(null);
     const [editName, setEditName] = useState('');
 
     const addCategory = () => { 
-      if (!hasPermission('estimateCategories', 'create')) return alert('ليس لديك صلاحية لإضافة تصنيف');
+      if (!hasPermission('estimateCategories', 'create')) {
+        toast.error('ليس لديك صلاحية لإضافة تصنيف');
+        return;
+      }
       if (!catName.trim()) return;
       setEstimateCategories([...estimateCategories, { id: `cat${Date.now()}`, name: catName.trim() }]);
       setCatName('');
+      toast.success('تم إضافة التصنيف بنجاح');
     };
 
     const saveEdit = (id: string) => { 
-      if (!hasPermission('estimateCategories', 'edit')) return alert('ليس لديك صلاحية للتعديل');
+      if (!hasPermission('estimateCategories', 'edit')) {
+        toast.error('ليس لديك صلاحية للتعديل');
+        return;
+      }
       if (!editName.trim()) return;
       setEstimateCategories(estimateCategories.map(c => c.id === id ? { ...c, name: editName.trim() } : c));
       setEditingId(null);
       setEditName('');
+      toast.success('تم تحديث التصنيف');
     };
 
-    const deleteCategory = (id: string) => { 
-      if (!hasPermission('estimateCategories', 'delete')) return alert('ليس لديك صلاحية للحذف');
-      if (estimates.some(e => e.categoryId === id)) {
-        alert('لا يمكن حذف هذا التصنيف لأنه مستخدم في تقديرات سابقة. قم بتغيير تصنيف التقديرات المرتبطة به أولاً.');
+    const deleteCategory = async (id: string) => { 
+      if (!hasPermission('estimateCategories', 'delete')) {
+        toast.error('ليس لديك صلاحية للحذف');
         return;
       }
-      if (window.confirm('هل أنت متأكد من حذف هذا التصنيف؟')) {
-        setEstimateCategories(estimateCategories.filter(c => c.id !== id));
+      if (estimates.some(e => e.categoryId === id)) {
+        toast.warning('لا يمكن حذف هذا التصنيف لأنه مستخدم في تقديرات سابقة. قم بتغيير تصنيف التقديرات المرتبطة به أولاً.');
+        return;
       }
+      const ok = await confirm({
+        title: 'حذف التصنيف',
+        message: 'هل أنت متأكد من حذف هذا التصنيف؟',
+        confirmLabel: 'حذف',
+        variant: 'danger',
+      });
+      if (!ok) return;
+      setEstimateCategories(estimateCategories.filter(c => c.id !== id));
+      toast.success('تم حذف التصنيف');
     };
 
     return (
-      <div className="max-w-4xl mx-auto pb-20">
-        <h2 className="text-2xl font-bold text-slate-800 mb-6 flex items-center gap-2"><Tags className="w-6 h-6 text-slate-500" /> إدارة تصنيفات المنتجات (التقديرات)</h2>
+      <PageContainer className="pb-20">
+        <PageHeader title="إدارة تصنيفات المنتجات (التقديرات)" icon={Tags} />
         
         {hasPermission('estimateCategories', 'create') && <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm mb-6">
           <h3 className="font-bold text-slate-800 mb-4 border-b border-slate-100 pb-2">إضافة تصنيف جديد</h3>
@@ -83,7 +106,7 @@ export const EstimateCategoriesView = () => {
                       {editingId !== cat.id && (
                         <div className="flex justify-center gap-2">
                           {hasPermission('estimateCategories', 'edit') && <button onClick={() => { setEditingId(cat.id); setEditName(cat.name); }} className="text-blue-500 hover:text-blue-700 bg-blue-50 p-2 rounded" title="تعديل"><Edit className="w-4 h-4" /></button>}
-                          {hasPermission('estimateCategories', 'delete') && <button onClick={() => deleteCategory(cat.id)} className="text-red-500 hover:text-red-700 bg-red-50 p-2 rounded" title="حذف"><Trash2 className="w-4 h-4" /></button>}
+                          {hasPermission('estimateCategories', 'delete') && <button onClick={() => void deleteCategory(cat.id)} className="text-red-500 hover:text-red-700 bg-red-50 p-2 rounded" title="حذف"><Trash2 className="w-4 h-4" /></button>}
                           {!hasPermission('estimateCategories', 'edit') && !hasPermission('estimateCategories', 'delete') && <span className="text-xs text-slate-400">عرض فقط</span>}
                         </div>
                       )}
@@ -98,6 +121,6 @@ export const EstimateCategoriesView = () => {
           </table>
 </div>
         </div>
-      </div>
+      </PageContainer>
     );
   };

@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatters';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
+import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import type { WorkOrderItem, Invoice, InvoiceItem } from '../../types';
 
 interface TechnicianInvoiceModalProps {
@@ -44,6 +46,8 @@ export const TechnicianInvoiceModal: React.FC<TechnicianInvoiceModalProps> = ({
   allInvoices,
   onConfirm
 }) => {
+  const toast = useToast();
+  const confirm = useConfirm();
   const [specialties, setSpecialties] = useLocalStorage<string[]>(
     'shams_technician_specialties',
     DEFAULT_SPECIALTIES
@@ -179,23 +183,26 @@ export const TechnicianInvoiceModal: React.FC<TechnicianInvoiceModalProps> = ({
     }, 0);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!technicianName.trim()) {
-      alert('الرجاء إدخال اسم الفني / المستفيد.');
+      toast.warning('الرجاء إدخال اسم الفني / المستفيد.');
       return;
     }
 
     if (activeItems.length === 0) {
-      alert('الرجاء تحديد منتج واحد على الأقل لإصدار الفاتورة.');
+      toast.warning('الرجاء تحديد منتج واحد على الأقل لإصدار الفاتورة.');
       return;
     }
 
     if (hasAnyExactConflictInActive) {
-      const confirmForce = window.confirm(
-        'تنبيه: هناك منتجات تم إصدار فاتورة إنتاجية سابقة لها في نفس هذا المجال بالتحديد!\nهل أنت متأكد من المتابعة والاستمرار؟'
-      );
+      const confirmForce = await confirm({
+        title: 'تنبيه تعارض فاتورة إنتاجية',
+        message: 'تنبيه: هناك منتجات تم إصدار فاتورة إنتاجية سابقة لها في نفس هذا المجال بالتحديد!\nهل أنت متأكد من المتابعة والاستمرار؟',
+        confirmLabel: 'متابعة',
+        variant: 'danger',
+      });
       if (!confirmForce) return;
     }
 

@@ -15,6 +15,7 @@ import { ClausesTransferModal } from './ClausesTransferModal';
 import { InvoiceItemPickerModal } from './InvoiceItemPickerModal';
 import { logAudit } from '../../context/AuditLogContext';
 import { useAuth, type User } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import type { Invoice, InvoiceItem, MasterMaterial, Estimate, WorkOrderItem } from '../../types';
 
 const DEFAULT_TERMS = [
@@ -160,6 +161,7 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
     const { generateIdAsync } = useSettings();
     const { customers, setCustomers } = useCustomers();
     const { shippingOrders } = useShippingOrders();
+    const toast = useToast();
     const [inv, setInv] = useState<Invoice>(() => {
       const initial = JSON.parse(JSON.stringify(editingInvoice)) as Invoice;
       const isNewInvoice = Boolean(initial.isDraft || !initial.id);
@@ -288,7 +290,7 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
       if (e) e.preventDefault();
       const trimmed = newCustomerForm.name.trim();
       if (!trimmed) {
-        alert('الرجاء إدخال اسم العميل');
+        toast.warning('الرجاء إدخال اسم العميل');
         return;
       }
 
@@ -574,8 +576,8 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
     }, [inv.type, inv.items, inv.id, estimates, workOrders, invoices, shippingOrders]);
 
     const saveChanges = async (asNewBranch: boolean) => {
-      if (inv.items.length === 0) return alert('لا يمكن حفظ فاتورة فارغة.');
-      if (!inv.customerName) return alert('يجب تحديد اسم الزبون.');
+      if (inv.items.length === 0) { toast.warning('لا يمكن حفظ فاتورة فارغة.'); return; }
+      if (!inv.customerName) { toast.warning('يجب تحديد اسم الزبون.'); return; }
 
       setIsSaving(true);
       setSaveError(null);
@@ -676,7 +678,7 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
         console.error('[InvoiceEditorView] Save error:', err);
         const msg = err instanceof Error ? err.message : 'حدث خطأ غير متوقع أثناء الاتصال بالخادم الرئيسي.';
         setSaveError(msg);
-        alert(`⚠️ تنبيه أمان الفواتير:\n${msg}\n\nلم يتم إغلاق الفاتورة وبياناتك محفوظة في هذه النافذة دون أي فقدان. يرجى التحقق من الاتصال بالشبكة وإعادة المحاولة.`);
+        toast.error(`⚠️ تنبيه أمان الفواتير:\n${msg}\n\nلم يتم إغلاق الفاتورة وبياناتك محفوظة في هذه النافذة دون أي فقدان. يرجى التحقق من الاتصال بالشبكة وإعادة المحاولة.`, 7000);
       } finally {
         setIsSaving(false);
       }

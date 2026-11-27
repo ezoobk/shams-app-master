@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useLocalStorage } from '../../../hooks/useLocalStorage';
+import { useToast } from '../../../context/ToastContext';
 import type { WorkOrder, WorkOrderItem, Invoice, Customer, ShippingOrder, User } from '../../../types';
 import { getItemStatus } from '../utils/workOrderHelpers';
 
@@ -26,6 +27,7 @@ export function useWorkOrdersSelection({
   setActiveTab,
   setTabStates,
 }: UseWorkOrdersSelectionProps) {
+  const toast = useToast();
   const [selectedItemsForInvoice, setSelectedItemsForInvoice] = useLocalStorage<string[]>(
     'wo_selectedItems',
     []
@@ -60,22 +62,22 @@ export function useWorkOrdersSelection({
 
   const createFinalInvoice = () => {
     if (!hasPermission('invoices', 'create')) {
-      alert('ليس لديك صلاحية لإصدار فاتورة نهائية.');
+      toast.error('ليس لديك صلاحية لإصدار فاتورة نهائية.');
       return;
     }
     if (selectedItemsForInvoice.length === 0) {
-      alert('الرجاء تحديد منتجات.');
+      toast.warning('الرجاء تحديد منتجات.');
       return;
     }
     const selectedItems = workOrders
       .flatMap((wo) => wo.items || [])
       .filter((item) => selectedItemsForInvoice.includes(item.serialNumber));
     if (selectedItems.some((i) => getItemStatus(i, invoices, shippingOrders).saleStatus === 'مباع')) {
-      alert('لا يمكن إصدار فاتورة لمنتجات مباعة مسبقاً.');
+      toast.warning('لا يمكن إصدار فاتورة لمنتجات مباعة مسبقاً.');
       return;
     }
     if (!finalCustomer) {
-      alert('الرجاء اختيار العميل.');
+      toast.warning('الرجاء اختيار العميل.');
       return;
     }
 

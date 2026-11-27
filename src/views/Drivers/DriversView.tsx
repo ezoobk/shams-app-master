@@ -3,11 +3,17 @@ import { useAuth } from '../../context/AuthContext';
 import { Truck, Trash2, List, Grid, Edit, Save, X } from 'lucide-react';
 import { useDrivers } from '../../context/DriversContext';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
+import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
+import { PageContainer } from '../../components/ui/PageContainer';
+import { PageHeader } from '../../components/ui/PageHeader';
 import type { Driver } from '../../types';
 
 export const DriversView = () => {
   const { drivers, setDrivers } = useDrivers();
   const { hasPermission } = useAuth();
+  const toast = useToast();
+  const confirm = useConfirm();
   const [viewMode, setViewMode] = useLocalStorage('drivers_viewMode', 'table');
   
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -17,22 +23,36 @@ export const DriversView = () => {
   const [dTrailer, setDTrailer] = useState('');
 
   const handleSaveDriver = () => { 
-    if (!dName || !dTruck) return alert('يرجى إدخال اسم السائق ورقم المركبة'); 
+    if (!dName || !dTruck) {
+      toast.warning('يرجى إدخال اسم السائق ورقم المركبة');
+      return;
+    }
     
     if (editingId) {
-      if (!hasPermission('drivers', 'edit')) return alert('ليس لديك صلاحية لتعديل بيانات السائق');
+      if (!hasPermission('drivers', 'edit')) {
+        toast.error('ليس لديك صلاحية لتعديل بيانات السائق');
+        return;
+      }
       setDrivers(drivers.map(d => d.id === editingId ? { ...d, name: dName, license: dLicense, truckNumber: dTruck, trailerNumber: dTrailer } : d));
       setEditingId(null);
+      toast.success('تم تحديث بيانات السائق بنجاح');
     } else {
-      if (!hasPermission('drivers', 'create')) return alert('ليس لديك صلاحية لإضافة سائق جديد');
-      setDrivers([{ id: `D${Date.now()}`, name: dName, license: dLicense, truckNumber: dTruck, trailerNumber: dTrailer }, ...drivers]); 
+      if (!hasPermission('drivers', 'create')) {
+        toast.error('ليس لديك صلاحية لإضافة سائق جديد');
+        return;
+      }
+      setDrivers([{ id: `D${Date.now()}`, name: dName, license: dLicense, truckNumber: dTruck, trailerNumber: dTrailer }, ...drivers]);
+      toast.success('تم إضافة السائق بنجاح');
     }
     
     setDName(''); setDLicense(''); setDTruck(''); setDTrailer(''); 
   };
 
   const startEdit = (driver: Driver) => {
-    if (!hasPermission('drivers', 'edit')) return alert('ليس لديك صلاحية لتعديل بيانات السائق');
+    if (!hasPermission('drivers', 'edit')) {
+      toast.error('ليس لديك صلاحية لتعديل بيانات السائق');
+      return;
+    }
     setEditingId(driver.id);
     setDName(driver.name);
     setDLicense(driver.license || '');
@@ -46,19 +66,34 @@ export const DriversView = () => {
     setDName(''); setDLicense(''); setDTruck(''); setDTrailer('');
   };
 
+  const handleDeleteDriver = async (driver: Driver) => {
+    const ok = await confirm({
+      title: 'حذف السائق',
+      message: `متأكد من حذف هذا السائق (${driver.name})؟`,
+      confirmLabel: 'حذف',
+      variant: 'danger',
+    });
+    if (!ok) return;
+    setDrivers(drivers.filter(x => x.id !== driver.id));
+    toast.success('تم حذف السائق');
+  };
+
   return (
-    <div className="max-w-7xl mx-auto">
-      <div className="flex justify-between items-center mb-6">
-        <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-2"><Truck className="w-6 h-6 text-slate-500" /> إدارة السائقين والمركبات</h2>
-        <div className="flex bg-slate-200 p-1 rounded-lg">
-          <button onClick={() => setViewMode('table')} className={`p-1.5 rounded-md transition-colors ${viewMode === 'table' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`} title="عرض كجدول">
-            <List className="w-4 h-4" />
-          </button>
-          <button onClick={() => setViewMode('grid')} className={`p-1.5 rounded-md transition-colors ${viewMode === 'grid' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`} title="عرض كبطاقات">
-            <Grid className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title="إدارة السائقين والمركبات"
+        icon={Truck}
+        actions={
+          <div className="flex bg-slate-200 p-1 rounded-lg">
+            <button onClick={() => setViewMode('table')} className={`p-1.5 rounded-md transition-colors ${viewMode === 'table' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`} title="عرض كجدول">
+              <List className="w-4 h-4" />
+            </button>
+            <button onClick={() => setViewMode('grid')} className={`p-1.5 rounded-md transition-colors ${viewMode === 'grid' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`} title="عرض كبطاقات">
+              <Grid className="w-4 h-4" />
+            </button>
+          </div>
+        }
+      />
       
       {(hasPermission('drivers', 'create') || editingId) && (
         <div className={`bg-white p-6 rounded-xl border shadow-sm mb-8 flex flex-wrap gap-4 items-end transition-colors ${editingId ? 'border-blue-300 ring-4 ring-blue-50' : 'border-slate-200'}`}>
@@ -93,7 +128,7 @@ export const DriversView = () => {
                 <tr>
                   <th className="p-4">اسم السائق</th>
                   <th className="p-4 text-center">رقم الرخصة</th>
-                  <th className="p-4 text-center">رقم السيارة</th>
+                  <th className="p-4 text-center">رقم المركبة</th>
                   <th className="p-4 text-center">رقم المقطورة</th>
                   <th className="p-4 text-center">الإجراءات</th>
                 </tr>
@@ -108,7 +143,7 @@ export const DriversView = () => {
                     <td className="p-4 text-center">
                       <div className="flex gap-2 justify-center">
                         {hasPermission('drivers', 'edit') && <button onClick={() => startEdit(d)} className="text-blue-500 hover:bg-blue-50 p-2 rounded transition-colors" title="تعديل"><Edit className="w-4 h-4" /></button>}
-                        {hasPermission('drivers', 'delete') && <button onClick={() => { if(window.confirm('متأكد من حذف هذا السائق؟')) setDrivers(drivers.filter(x => x.id !== d.id)); }} className="text-red-500 hover:bg-red-50 p-2 rounded transition-colors" title="حذف"><Trash2 className="w-4 h-4" /></button>}
+                        {hasPermission('drivers', 'delete') && <button onClick={() => void handleDeleteDriver(d)} className="text-red-500 hover:bg-red-50 p-2 rounded transition-colors" title="حذف"><Trash2 className="w-4 h-4" /></button>}
                       </div>
                     </td>
                   </tr>
@@ -135,7 +170,7 @@ export const DriversView = () => {
                   
                   <div className="flex-1 space-y-3 mb-4">
                     <div className="bg-slate-50 p-2 rounded-lg flex justify-between items-center">
-                      <span className="text-xs uppercase font-bold text-slate-400">رقم السيارة</span>
+                      <span className="text-xs uppercase font-bold text-slate-400">رقم المركبة</span>
                       <span className="font-mono font-bold text-slate-700 text-sm">{d.truckNumber}</span>
                     </div>
                     
@@ -152,7 +187,7 @@ export const DriversView = () => {
 
                   <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 mt-auto">
                     {hasPermission('drivers', 'edit') && <button onClick={() => startEdit(d)} className="flex-1 text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 py-2 rounded-lg font-bold text-sm flex items-center justify-center gap-1 transition-colors"><Edit className="w-4 h-4" /> تعديل</button>}
-                    {hasPermission('drivers', 'delete') && <button onClick={() => { if(window.confirm('متأكد من حذف هذا السائق؟')) setDrivers(drivers.filter(x => x.id !== d.id)); }} className="text-red-500 hover:text-red-600 bg-red-50 hover:bg-red-100 p-2 rounded-lg transition-colors" title="حذف"><Trash2 className="w-4 h-4" /></button>}
+                    {hasPermission('drivers', 'delete') && <button onClick={() => void handleDeleteDriver(d)} className="text-red-500 hover:text-red-600 bg-red-50 hover:bg-red-100 p-2 rounded-lg transition-colors" title="حذف"><Trash2 className="w-4 h-4" /></button>}
                   </div>
                 </div>
               ))
@@ -160,7 +195,7 @@ export const DriversView = () => {
           </div>
         )}
       </div>
-    </div>
+    </PageContainer>
   );
 };
 

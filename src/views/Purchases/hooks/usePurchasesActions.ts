@@ -3,6 +3,8 @@ import * as XLSX from 'xlsx';
 import { parseDateSafely } from '../../../utils/formatters';
 import type { PurchaseInvoice } from '../../../types';
 import type { ExportFilters } from '../../../components/ui/ExportFilterModal';
+import { useToast } from '../../../context/ToastContext';
+import { useConfirm } from '../../../context/ConfirmContext';
 
 export interface UsePurchasesActionsProps {
   purchaseInvoices: PurchaseInvoice[];
@@ -20,21 +22,29 @@ export function usePurchasesActions({
   hasPrintPermission,
   setPrintData,
 }: UsePurchasesActionsProps) {
+  const toast = useToast();
+  const confirm = useConfirm();
   const [showExportModal, setShowExportModal] = useState(false);
   const [viewingAttachmentsFor, setViewingAttachmentsFor] = useState<PurchaseInvoice | null>(null);
   const [activeAttachmentIdx, setActiveAttachmentIdx] = useState(0);
   const [viewingInvoiceDetails, setViewingInvoiceDetails] = useState<PurchaseInvoice | null>(null);
 
-  const handleDeleteInvoice = (id: string) => {
-    if (!hasDeletePermission) return alert('ليس لديك صلاحية لحذف فاتورة المشتريات');
-    if (window.confirm('هل أنت متأكد من حذف فاتورة المشتريات هذه نهائياً؟')) {
-      setPurchaseInvoices((prev) => prev.filter((inv) => inv.id !== id));
-      if (viewingInvoiceDetails?.id === id) setViewingInvoiceDetails(null);
-    }
+  const handleDeleteInvoice = async (id: string) => {
+    if (!hasDeletePermission) { toast.error('ليس لديك صلاحية لحذف فاتورة المشتريات'); return; }
+    const ok = await confirm({
+      title: 'حذف فاتورة المشتريات',
+      message: 'هل أنت متأكد من حذف فاتورة المشتريات هذه نهائياً؟',
+      confirmLabel: 'حذف',
+      variant: 'danger',
+    });
+    if (!ok) return;
+    setPurchaseInvoices((prev) => prev.filter((inv) => inv.id !== id));
+    if (viewingInvoiceDetails?.id === id) setViewingInvoiceDetails(null);
+    toast.success('تم حذف فاتورة المشتريات');
   };
 
   const handlePrintInvoice = (inv: PurchaseInvoice) => {
-    if (!hasPrintPermission) return alert('ليس لديك صلاحية للطباعة');
+    if (!hasPrintPermission) { toast.error('ليس لديك صلاحية للطباعة'); return; }
     setPrintData({ type: 'PURCHASE_INVOICE', data: inv });
   };
 

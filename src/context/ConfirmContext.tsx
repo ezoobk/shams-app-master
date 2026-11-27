@@ -6,6 +6,8 @@ export interface ConfirmOptions {
   message: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  confirmText?: string;
+  cancelText?: string;
   variant?: 'danger' | 'primary';
 }
 
@@ -52,8 +54,8 @@ export const ConfirmProvider: React.FC<{ children: React.ReactNode }> = ({ child
         isOpen={dialogOptions !== null}
         title={dialogOptions?.title}
         message={dialogOptions?.message ?? ''}
-        confirmLabel={dialogOptions?.confirmLabel}
-        cancelLabel={dialogOptions?.cancelLabel}
+        confirmLabel={dialogOptions?.confirmLabel ?? dialogOptions?.confirmText}
+        cancelLabel={dialogOptions?.cancelLabel ?? dialogOptions?.cancelText}
         variant={dialogOptions?.variant}
         onConfirm={() => settle(true)}
         onCancel={() => settle(false)}

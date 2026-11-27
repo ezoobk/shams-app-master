@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useToast } from '../../../context/ToastContext';
 import type { WorkOrder, Invoice } from '../../../types';
 import type { LegacyWorkOrderRow } from '../types';
 
@@ -29,6 +30,7 @@ export function useLegacyImport({
   generateId,
   hasPermission,
 }: UseLegacyImportProps) {
+  const toast = useToast();
   const [showLegacyImportModal, setShowLegacyImportModal] = useState(false);
   const [legacyItems, setLegacyItems] = useState<LegacyWorkOrderRow[]>([createEmptyLegacyRow()]);
 
@@ -48,18 +50,18 @@ export function useLegacyImport({
 
   const handleSaveLegacyItems = () => {
     if (!hasPermission('workOrders', 'create')) {
-      alert('ليس لديك صلاحية لإضافة أوامر عمل أو أرصدة افتتاحية.');
+      toast.error('ليس لديك صلاحية لإضافة أوامر عمل أو أرصدة افتتاحية.');
       return;
     }
     const validItems = legacyItems.filter((i) => i.serialNumber && i.desc);
     if (validItems.length === 0) {
-      alert('الرجاء إدخال رقم تصنيع ووصف لمنتج واحد على الأقل.');
+      toast.warning('الرجاء إدخال رقم تصنيع ووصف لمنتج واحد على الأقل.');
       return;
     }
 
     const hasInvalidSold = validItems.some((i) => i.isSold && !i.customerName);
     if (hasInvalidSold) {
-      alert('يجب تحديد اسم الزبون للمنتجات المباعة.');
+      toast.warning('يجب تحديد اسم الزبون للمنتجات المباعة.');
       return;
     }
 
@@ -117,7 +119,7 @@ export function useLegacyImport({
       setInvoices((prev) => [...newInvoices, ...prev]);
     }
 
-    alert('تم إدخال الأرصدة الافتتاحية بنجاح!');
+    toast.success('تم إدخال الأرصدة الافتتاحية بنجاح!');
     setShowLegacyImportModal(false);
     setLegacyItems([createEmptyLegacyRow()]);
   };

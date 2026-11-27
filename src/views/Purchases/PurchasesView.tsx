@@ -5,6 +5,7 @@ import { useSuppliers } from '../../context/SuppliersContext';
 import { useMaterials } from '../../context/MaterialsContext';
 import { usePrint } from '../../context/PrintContext';
 import { useSettings } from '../../context/SettingsContext';
+import { PageContainer } from '../../components/ui/PageContainer';
 
 import { usePurchasesFilters } from './hooks/usePurchasesFilters';
 import { usePurchasesActions } from './hooks/usePurchasesActions';
@@ -70,7 +71,8 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
   });
 
   return (
-    <div className="space-y-4">
+    <PageContainer>
+      <div className="space-y-4">
       {/* Filters, Search, Totals & Actions Bar */}
       <PurchasesFiltersBar
         viewMode={filters.viewMode}
@@ -163,6 +165,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
         setActiveIdx={actions.setActiveAttachmentIdx}
         onClose={() => actions.setViewingAttachmentsFor(null)}
       />
-    </div>
+      </div>
+    </PageContainer>
   );
 };

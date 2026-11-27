@@ -9,6 +9,7 @@ import { formatShippingOrderId } from '../services/shippingOrderService';
 import type { ShippingOrder, ShippingOrderItem, ShippingOrderDriver, AppUser, WorkOrder } from '../types';
 import type { useShippingCustomerSelect } from '../hooks/useShippingCustomerSelect';
 import type { useFactoryProducts } from '../hooks/useFactoryProducts';
+import { useConfirm } from '../../../context/ConfirmContext';
 
 export interface ShippingOrderModalProps {
   editingShippingOrder: ShippingOrder;
@@ -51,23 +52,31 @@ export const ShippingOrderModal: React.FC<ShippingOrderModalProps> = ({
   customerSelect,
   factoryProducts,
 }) => {
+  const confirm = useConfirm();
   const { hasFactoryProductsInOrder, setShowAddProducts } = factoryProducts;
 
-  const handleSwitchToFactoryMode = () => {
+  const handleSwitchToFactoryMode = async () => {
     if (editingShippingOrder.items?.length > 0 && editingShippingOrder._isCustomOrder) {
-      if (!window.confirm('التحويل إلى وضع منتجات المصنع سيتطلب أن تكون المنتجات مباعة بالمصنع. هل تريد المتابعة؟')) {
-        return;
-      }
+      const ok = await confirm({
+        title: 'التبديل إلى وضع منتجات المصنع',
+        message: 'التحويل إلى وضع منتجات المصنع سيتطلب أن تكون المنتجات مباعة بالمصنع. هل تريد المتابعة؟',
+        confirmLabel: 'متابعة',
+        variant: 'primary',
+      });
+      if (!ok) return;
     }
     setEditingShippingOrder({ ...editingShippingOrder, _isCustomOrder: false });
     setShowAddProducts(true);
   };
 
-  const handleSwitchToCustomMode = () => {
+  const handleSwitchToCustomMode = async () => {
     if (hasFactoryProductsInOrder) {
-      const confirmed = window.confirm(
-        `⚠️ تنبيه أمني:\nأمر النقل يحتوي حالياً على منتجات مباعة من المصنع للعميل (${editingShippingOrder.customerName}).\n\nلا يمكن تحويل أمر النقل إلى "مخصص" مع الاحتفاظ بمنتجات المصنع المباعة لمنع تغيير اسم المشتري.\n\nهل ترغب في تفريغ منتجات المصنع من هذا الأمر والتحويل إلى أمر نقل مخصص؟`
-      );
+      const confirmed = await confirm({
+        title: 'تحويل إلى أمر نقل مخصص',
+        message: `⚠️ تنبيه أمني:\nأمر النقل يحتوي حالياً على منتجات مباعة من المصنع للعميل (${editingShippingOrder.customerName}).\n\nلا يمكن تحويل أمر النقل إلى "مخصص" مع الاحتفاظ بمنتجات المصنع المباعة لمنع تغيير اسم المشتري.\n\nهل ترغب في تفريغ منتجات المصنع من هذا الأمر والتحويل إلى أمر نقل مخصص؟`,
+        confirmLabel: 'تفريغ وتحويل',
+        variant: 'danger',
+      });
       if (confirmed) {
         const newId = formatShippingOrderId(editingShippingOrder.id, '', editingShippingOrder.date);
         setEditingShippingOrder({

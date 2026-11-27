@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { bulkUpsert } from '../../../api/client';
 import { uploadStorageFiles } from '../../../api/storageApi';
+import { useToast } from '../../../context/ToastContext';
 import type { PurchaseInvoice, PurchaseItem, Supplier, MasterMaterial } from '../../../types';
 import type { AttachmentFile } from '../types';
 
@@ -29,6 +30,7 @@ export function usePurchaseEditor({
   hasEditPermission,
   idCountersRef,
 }: UsePurchaseEditorProps) {
+  const toast = useToast();
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [editingInvoiceId, setEditingInvoiceId] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -74,7 +76,7 @@ export function usePurchaseEditor({
   }, [manualDraft, attachments.length, validItems.length]);
 
   const handleOpenNewInvoice = () => {
-    if (!hasCreatePermission) return alert('ليس لديك صلاحية لإنشاء فاتورة مشتريات');
+    if (!hasCreatePermission) { toast.error('ليس لديك صلاحية لإنشاء فاتورة مشتريات'); return; }
     setEditingInvoiceId(null);
     setInvoiceDate(new Date().toISOString().split('T')[0]);
     setSelectedSupplierId('');
@@ -96,7 +98,7 @@ export function usePurchaseEditor({
   };
 
   const handleEditInvoice = (inv: PurchaseInvoice) => {
-    if (!hasEditPermission) return alert('ليس لديك صلاحية لتعديل فاتورة المشتريات');
+    if (!hasEditPermission) { toast.error('ليس لديك صلاحية لتعديل فاتورة المشتريات'); return; }
     setEditingInvoiceId(inv.id);
     setInvoiceDate(inv.date ? inv.date.split('T')[0] : new Date().toISOString().split('T')[0]);
     setSelectedSupplierId(inv.supplierId || (inv.supplierName ? '__manual__' : ''));
@@ -182,7 +184,7 @@ export function usePurchaseEditor({
   };
 
   const handleQuickAddSupplier = () => {
-    if (!quickSupplierName.trim()) return alert('الرجاء كتابة اسم المورد');
+    if (!quickSupplierName.trim()) { toast.warning('الرجاء كتابة اسم المورد'); return; }
     const newId = `S${Date.now()}`;
     const newSup: Supplier = {
       id: newId,
@@ -209,7 +211,7 @@ export function usePurchaseEditor({
       if (errors.length > 0) {
         const msg = `تعذر رفع بعض المرفقات:\n${errors.join('\n')}`;
         setSaveError(msg);
-        alert(msg);
+        toast.error(msg);
       }
     } finally {
       setIsUploadingAttachments(false);
@@ -229,13 +231,14 @@ export function usePurchaseEditor({
   };
 
   const handleSaveInvoice = async () => {
-    if (!supplierName.trim()) return alert('الرجاء اختيار أو إدخال اسم المورد');
+    if (!supplierName.trim()) { toast.warning('الرجاء اختيار أو إدخال اسم المورد'); return; }
 
     const hasAttachments = attachments.length > 0;
     const hasItems = validItems.length > 0;
 
     if (!hasAttachments && !hasItems) {
-      return alert('يجب إما إدراج بنود الفاتورة أو إرفاق صورة الفاتورة الورقية لحفظها كمسودة تحتاج الإكمال.');
+      toast.warning('يجب إما إدراج بنود الفاتورة أو إرفاق صورة الفاتورة الورقية لحفظها كمسودة تحتاج الإكمال.');
+      return;
     }
 
     setIsSaving(true);
@@ -306,8 +309,9 @@ export function usePurchaseEditor({
       const msg = err instanceof Error ? err.message : 'حدث خطأ غير متوقع أثناء حفظ فاتورة المشتريات على الخادم.';
       console.error('[PurchasesView] Save error:', err);
       setSaveError(msg);
-      alert(
-        `⚠️ تنبيه أمان فواتير المشتريات:\n${msg}\n\nلم يتم إغلاق الفاتورة وبياناتك محفوظة. يرجى التحقق من الاتصال بالشبكة وإعادة المحاولة.`
+      toast.error(
+        `⚠️ تنبيه أمان فواتير المشتريات:\n${msg}\n\nلم يتم إغلاق الفاتورة وبياناتك محفوظة. يرجى التحقق من الاتصال بالشبكة وإعادة المحاولة.`,
+        6000
       );
     } finally {
       setIsSaving(false);
