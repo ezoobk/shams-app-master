@@ -121,7 +121,7 @@ export const TenantsManagerTab: React.FC<TenantsManagerTabProps> = ({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="بحث باسم الشركة أو المعرّف (slug)..."
-            className="w-full pr-9 pl-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+            className="w-full ps-9 pe-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
           />
         </div>
         <select
@@ -139,7 +139,7 @@ export const TenantsManagerTab: React.FC<TenantsManagerTabProps> = ({
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
-        <table className="w-full text-right text-sm">
+        <table className="w-full text-start text-sm">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600">
               <th className="py-3 px-4">الشركة / المعرّف</th>

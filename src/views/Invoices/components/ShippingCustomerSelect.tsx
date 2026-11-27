@@ -97,7 +97,7 @@ export const ShippingCustomerSelect: React.FC<ShippingCustomerSelectProps> = ({
               ? editingShippingOrder.customerName || 'يحدد تلقائياً فور اختيار المنتج المباع...'
               : 'ابحث أو اختر أو اكتب اسم العميل...'
           }
-          className={`w-full p-2.5 pl-14 border rounded-lg outline-none text-sm font-semibold transition-all ${
+          className={`w-full p-2.5 pe-14 border rounded-lg outline-none text-sm font-semibold transition-all ${
             isLocked
               ? 'bg-slate-100 text-slate-800 border-slate-300 cursor-not-allowed select-none'
               : 'bg-white text-slate-800 border-blue-400 focus:ring-2 focus:ring-blue-100'

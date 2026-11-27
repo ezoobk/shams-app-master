@@ -184,7 +184,7 @@ export const NotificationTemplatesLogsCard: React.FC<NotificationTemplatesLogsCa
               value={testPhone}
               onChange={(e) => setTestPhone(e.target.value)}
               placeholder="0911234567"
-              className="rounded-lg border border-slate-300 px-3 py-2 text-left text-sm outline-none focus:border-indigo-500"
+              className="rounded-lg border border-slate-300 px-3 py-2 text-end text-sm outline-none focus:border-indigo-500"
             />
           </label>
           <label className="flex w-36 flex-col gap-1 text-xs font-bold text-slate-700">
@@ -239,7 +239,7 @@ export const NotificationTemplatesLogsCard: React.FC<NotificationTemplatesLogsCa
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-right text-xs">
+            <table className="w-full text-start text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500">
                   <th className="py-2 px-2">الحدث</th>

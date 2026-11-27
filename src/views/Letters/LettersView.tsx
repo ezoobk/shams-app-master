@@ -669,7 +669,7 @@ export const LettersView = ({ searchTerm = '' }: { searchTerm?: string }) => {
                   return (
                   <div className="overflow-x-auto bg-white border border-slate-300 rounded-lg p-2">
                     <div className="overflow-x-auto w-full">
-<table className="w-full text-right text-sm">
+<table className="w-full text-start text-sm">
                       <thead>
                         <tr className="bg-slate-100">
                           {tableContent.headers.map((h, i) => (
@@ -745,11 +745,11 @@ export const LettersView = ({ searchTerm = '' }: { searchTerm?: string }) => {
               </button>
               
               {showAddMenu && (
-                <div className="absolute top-1/2 -translate-y-1/2 right-full mr-2 bg-white border border-slate-200 shadow-xl rounded-xl p-2 flex flex-col gap-1 w-48 z-50 animate-in fade-in zoom-in-95">
-                  <button onClick={() => { addBlock('header'); setShowAddMenu(false); }} className="add-opt text-right px-4 py-2 hover:bg-slate-50 focus:bg-slate-100 rounded font-bold text-slate-700 outline-none">عنوان رئيسي (Heading)</button>
-                  <button onClick={() => { addBlock('text'); setShowAddMenu(false); }} className="add-opt text-right px-4 py-2 hover:bg-slate-50 focus:bg-slate-100 rounded font-bold text-slate-700 outline-none">نص عادي (Paragraph)</button>
-                  <button onClick={() => { addBlock('list'); setShowAddMenu(false); }} className="add-opt text-right px-4 py-2 hover:bg-slate-50 focus:bg-slate-100 rounded font-bold text-slate-700 outline-none">قائمة نقطية (Bullets)</button>
-                  <button onClick={() => { addBlock('table'); setShowAddMenu(false); }} className="add-opt text-right px-4 py-2 hover:bg-slate-50 focus:bg-slate-100 rounded font-bold text-slate-700 outline-none">جدول بيانات (Table)</button>
+                <div className="absolute top-1/2 -translate-y-1/2 right-full ms-2 bg-white border border-slate-200 shadow-xl rounded-xl p-2 flex flex-col gap-1 w-48 z-50 animate-in fade-in zoom-in-95">
+                  <button onClick={() => { addBlock('header'); setShowAddMenu(false); }} className="add-opt text-start px-4 py-2 hover:bg-slate-50 focus:bg-slate-100 rounded font-bold text-slate-700 outline-none">عنوان رئيسي (Heading)</button>
+                  <button onClick={() => { addBlock('text'); setShowAddMenu(false); }} className="add-opt text-start px-4 py-2 hover:bg-slate-50 focus:bg-slate-100 rounded font-bold text-slate-700 outline-none">نص عادي (Paragraph)</button>
+                  <button onClick={() => { addBlock('list'); setShowAddMenu(false); }} className="add-opt text-start px-4 py-2 hover:bg-slate-50 focus:bg-slate-100 rounded font-bold text-slate-700 outline-none">قائمة نقطية (Bullets)</button>
+                  <button onClick={() => { addBlock('table'); setShowAddMenu(false); }} className="add-opt text-start px-4 py-2 hover:bg-slate-50 focus:bg-slate-100 rounded font-bold text-slate-700 outline-none">جدول بيانات (Table)</button>
                 </div>
               )}
             </div>
@@ -873,7 +873,7 @@ export const LettersView = ({ searchTerm = '' }: { searchTerm?: string }) => {
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
           {viewMode === 'table' ? (
 <div className="overflow-x-auto w-full">
-<table className="w-full text-right">
+<table className="w-full text-start">
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 text-sm">
               <tr>
                 <th className="p-4 w-64 whitespace-nowrap cursor-pointer group select-none hover:bg-slate-100 transition-colors" onClick={() => handleSort('id')}>الرقم الإشاري {getSortIcon('id')}</th>
@@ -893,10 +893,10 @@ export const LettersView = ({ searchTerm = '' }: { searchTerm?: string }) => {
                   <td className="p-4 text-center">
                     <button onClick={() => setPrintData({ type: 'LETTER', data: letter })} className="text-blue-600 hover:text-blue-800 bg-blue-50 p-2 rounded-lg" title="طباعة / تصدير PDF"><Printer className="w-5 h-5" /></button>
                     {hasPermission('invoices', 'edit') && (
-                      <button onClick={() => handleEditLetter(letter)} className="text-orange-500 hover:text-orange-700 bg-orange-50 p-2 rounded-lg mr-2" title="تعديل"><Edit className="w-5 h-5" /></button>
+                      <button onClick={() => handleEditLetter(letter)} className="text-orange-500 hover:text-orange-700 bg-orange-50 p-2 rounded-lg ms-2" title="تعديل"><Edit className="w-5 h-5" /></button>
                     )}
                     {hasPermission('invoices', 'delete') && (
-                      <button onClick={() => { if (!hasPermission('invoices', 'delete')) return alert('ليس لديك صلاحية'); if(window.confirm('هل أنت متأكد من حذف هذه الرسالة؟')) setLetters(letters.filter(l => l.id !== letter.id)); }} className="text-red-500 hover:text-red-700 bg-red-50 p-2 rounded-lg mr-2" title="حذف"><Trash2 className="w-5 h-5" /></button>
+                      <button onClick={() => { if (!hasPermission('invoices', 'delete')) return alert('ليس لديك صلاحية'); if(window.confirm('هل أنت متأكد من حذف هذه الرسالة؟')) setLetters(letters.filter(l => l.id !== letter.id)); }} className="text-red-500 hover:text-red-700 bg-red-50 p-2 rounded-lg ms-2" title="حذف"><Trash2 className="w-5 h-5" /></button>
                     )}
                   </td>
                 </tr>

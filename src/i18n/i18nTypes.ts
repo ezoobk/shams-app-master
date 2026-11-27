@@ -74,6 +74,22 @@ export type TranslationKey =
   | 'ui.cancelBtn'
   | 'ui.closeBtn'
   | 'ui.emptyTitle'
-  | 'ui.loadingText';
+  | 'ui.loadingText'
+  | 'appearance.brandSectionTitle'
+  | 'appearance.brandAccentLabel'
+  | 'appearance.brandAccentHint'
+  | 'appearance.deviceSectionTitle'
+  | 'appearance.deviceLocalOnlyNote'
+  | 'appearance.tableDensityLabel'
+  | 'appearance.densityComfortable'
+  | 'appearance.densityCompact'
+  | 'appearance.fontScaleLabel'
+  | 'appearance.fontNormal'
+  | 'appearance.fontLarge'
+  | 'appearance.accentBlue'
+  | 'appearance.accentIndigo'
+  | 'appearance.accentEmerald'
+  | 'appearance.accentSlate'
+  | 'appearance.accentTeal';
 
 export type TranslationDictionary = Record<TranslationKey, string>;

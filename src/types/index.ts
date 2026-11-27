@@ -326,6 +326,8 @@ export interface Letter {
   lastUpdated?: string;
 }
 
+export type BrandAccent = 'blue' | 'indigo' | 'emerald' | 'slate' | 'teal';
+
 export interface AppSettings {
   companyNameAr: string;
   companyNameEn: string;
@@ -339,6 +341,7 @@ export interface AppSettings {
   printScale?: number;
   currency?: string;
   invoicePrefix?: string;
+  brandAccent?: BrandAccent;
 }
 
 export type PrintDocumentType =

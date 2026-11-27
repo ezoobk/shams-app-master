@@ -131,7 +131,7 @@ export const LocalPrintBridgeCard: React.FC = () => {
             value={config.bridgeUrl}
             onChange={(e) => setConfig({ ...config, bridgeUrl: e.target.value })}
             placeholder="http://127.0.0.1:19191"
-            className="p-2 bg-white border border-slate-300 rounded text-sm text-left outline-none focus:border-indigo-500"
+            className="p-2 bg-white border border-slate-300 rounded text-sm text-end outline-none focus:border-indigo-500"
           />
         </label>
 
@@ -143,7 +143,7 @@ export const LocalPrintBridgeCard: React.FC = () => {
             value={config.token}
             onChange={(e) => setConfig({ ...config, token: e.target.value })}
             placeholder="أدخل التوكن المحلي من agent/.env..."
-            className="p-2 bg-white border border-slate-300 rounded text-sm text-left outline-none focus:border-indigo-500"
+            className="p-2 bg-white border border-slate-300 rounded text-sm text-end outline-none focus:border-indigo-500"
           />
         </label>
 
@@ -155,7 +155,7 @@ export const LocalPrintBridgeCard: React.FC = () => {
             value={config.printerName}
             onChange={(e) => setConfig({ ...config, printerName: e.target.value })}
             placeholder="XP-80C"
-            className="p-2 bg-white border border-slate-300 rounded text-sm text-left outline-none focus:border-indigo-500"
+            className="p-2 bg-white border border-slate-300 rounded text-sm text-end outline-none focus:border-indigo-500"
           />
         </label>
       </div>

@@ -34,7 +34,7 @@ export const WorkOrderPrintPromptModal: React.FC<WorkOrderPrintPromptModalProps>
           </button>
         </div>
 
-        <div className="p-6 text-right space-y-4">
+        <div className="p-6 text-start space-y-4">
           <div className="flex items-start gap-3 bg-blue-50/70 p-3.5 rounded-xl border border-blue-100">
             <ImageIcon className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
             <div className="text-sm text-slate-700 leading-relaxed">

@@ -28,7 +28,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   render() {
     if (this.state.hasError) {
       return (
-        <div className="p-8 text-red-600 font-bold bg-red-50 border border-red-200 rounded-xl max-w-4xl mx-auto my-8 text-right" dir="rtl">
+        <div className="p-8 text-red-600 font-bold bg-red-50 border border-red-200 rounded-xl max-w-4xl mx-auto my-8 text-start" dir="rtl">
           <h1 className="text-2xl mb-2 text-red-800">{this.props.title || 'حدث خطأ أثناء عرض المحتوى'}</h1>
           <p className="mb-4 text-slate-700 text-sm">واجه التطبيق مشكلة أثناء عرض هذا الجزء.</p>
           <p className="mb-4 text-slate-800 font-mono text-xs bg-white p-3 rounded border border-red-200 text-left" dir="ltr">

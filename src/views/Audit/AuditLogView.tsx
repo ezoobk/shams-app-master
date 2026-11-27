@@ -494,7 +494,7 @@ export const AuditLogView: React.FC = () => {
               value={searchQuery}
               onChange={e => { setSearchQuery(e.target.value); setCurrentPage(1); }}
               placeholder="بحث بالبيان، الكود، المستخدم..."
-              className="w-full pl-3 pr-9 py-2.5 rounded-xl border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none text-sm transition-all"
+              className="w-full pe-3 ps-9 py-2.5 rounded-xl border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none text-sm transition-all"
             />
           </div>
 
@@ -566,7 +566,7 @@ export const AuditLogView: React.FC = () => {
 
         {/* Action Type Filter Pills */}
         <div className="flex items-center gap-1.5 flex-wrap pt-1">
-          <span className="text-xs font-bold text-slate-400 ml-1">نوع العملية:</span>
+          <span className="text-xs font-bold text-slate-400 me-1">نوع العملية:</span>
           {[
             { id: 'all', label: 'الكل' },
             { id: 'create', label: 'إضافة (+)' },
@@ -595,7 +595,7 @@ export const AuditLogView: React.FC = () => {
       {/* Audit Log Table */}
       <div className="bg-white rounded-2xl shadow-xs border border-slate-200/80 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-right border-collapse">
+          <table className="w-full text-start border-collapse">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 text-xs font-bold uppercase tracking-wider">
                 <th className="p-4 w-12 text-center">#</th>
@@ -819,7 +819,7 @@ export const AuditLogView: React.FC = () => {
                   <div className="text-slate-500 font-medium">
                     بواسطة: <span className="font-bold text-slate-700">{inspectLog.revertedBy || '--'}</span>
                     {inspectLog.revertedAt && (
-                      <span className="font-mono mr-1">({formatDateTime(inspectLog.revertedAt).date})</span>
+                      <span className="font-mono ms-1">({formatDateTime(inspectLog.revertedAt).date})</span>
                     )}
                   </div>
                 </div>
@@ -960,7 +960,7 @@ export const AuditLogView: React.FC = () => {
               <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2 text-xs">
                 <div className="flex justify-between">
                   <span className="text-slate-400 font-bold">بيان الحركة:</span>
-                  <span className="font-bold text-slate-800 text-left line-clamp-1">{revertingLog.title}</span>
+                  <span className="font-bold text-slate-800 text-end line-clamp-1">{revertingLog.title}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-400 font-bold">القسم / الكيان:</span>

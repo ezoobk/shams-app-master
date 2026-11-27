@@ -33,8 +33,8 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
     };
 
     const getSortIcon = (key: MaterialSortKey) => {
-      if (sortConfig.key !== key) return <span className="opacity-30 group-hover:opacity-60 inline-block align-middle mr-1"><ArrowUp className="w-3.5 h-3.5" /></span>;
-      return sortConfig.direction === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-blue-600 inline-block align-middle mr-1" /> : <ArrowDown className="w-3.5 h-3.5 text-blue-600 inline-block align-middle mr-1" />;
+      if (sortConfig.key !== key) return <span className="opacity-30 group-hover:opacity-60 inline-block align-middle ms-1"><ArrowUp className="w-3.5 h-3.5" /></span>;
+      return sortConfig.direction === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-blue-600 inline-block align-middle ms-1" /> : <ArrowDown className="w-3.5 h-3.5 text-blue-600 inline-block align-middle ms-1" />;
     };
 
     const sortedAndFilteredMaterials = React.useMemo(() => {
@@ -99,7 +99,7 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
       
       return viewMode === 'table' ? (
         <div className="overflow-x-auto w-full bg-white">
-          <table className="w-full text-right text-sm">
+          <table className="w-full text-start text-sm">
             <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
               <tr>
                 <th className="p-4 w-16 text-center cursor-pointer group select-none" onClick={() => requestSort('id')}># {getSortIcon('id')}</th>
@@ -348,7 +348,7 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
             <div key={category.id} className="border border-slate-200 rounded-lg overflow-hidden bg-white shadow-sm transition-all">
               <button 
                 onClick={() => toggleSection(category.id)}
-                className="w-full flex items-center justify-between p-4 bg-slate-50 hover:bg-slate-100 transition-colors text-right outline-none focus:bg-slate-100"
+                className="w-full flex items-center justify-between p-4 bg-slate-50 hover:bg-slate-100 transition-colors text-start outline-none focus:bg-slate-100"
               >
                 <div className="flex items-center gap-3">
                   <Package className="w-5 h-5 text-slate-500" />

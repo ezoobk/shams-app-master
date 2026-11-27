@@ -52,7 +52,7 @@ export const WorkOrdersTable: React.FC<WorkOrdersTableProps> = ({
 }) => {
   return (
     <div className="overflow-x-auto bg-white rounded-xl shadow-sm border border-slate-200">
-      <table className="w-full text-right border-collapse">
+      <table className="w-full text-start border-collapse">
         <thead>
           <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 text-sm">
             <th className="p-4 w-12 text-center">اختيار</th>

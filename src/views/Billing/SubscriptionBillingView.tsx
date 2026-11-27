@@ -169,7 +169,7 @@ export const SubscriptionBillingView: React.FC = () => {
                 key={plan.code}
                 type="button"
                 onClick={() => setSelectedPlanCode(plan.code)}
-                className={`text-right rounded-2xl border-2 p-5 transition-all flex flex-col justify-between ${
+                className={`text-start rounded-2xl border-2 p-5 transition-all flex flex-col justify-between ${
                   isSelected
                     ? 'border-blue-600 bg-blue-50/40 shadow-md'
                     : 'border-slate-200 bg-white hover:border-slate-300'

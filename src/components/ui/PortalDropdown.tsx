@@ -29,7 +29,7 @@ export const PortalDropdown = ({ coords, suggestions, highlightedIndex, onSelect
     <div ref={containerRef} style={{ position: 'absolute', top: coords.top + 4, left: coords.left, width: coords.width, zIndex: 99999 }} className="bg-white border border-slate-300 shadow-2xl rounded-lg max-h-56 overflow-y-auto" onMouseDown={e => e.preventDefault()}>
       {suggestions.map((mm, idx) => (
         <div key={mm.id} className={`p-3 cursor-pointer flex justify-between items-center border-b border-slate-100 ${highlightedIndex === idx ? 'bg-blue-100' : 'hover:bg-blue-50'}`} onClick={() => onSelect(mm)} onMouseEnter={() => onHover(idx)}>
-          <span className="font-semibold text-slate-700">{mm.name} {mm.shortName ? <span className="text-sm text-slate-400 bg-slate-100 px-1 rounded ml-1 font-normal">{mm.shortName}</span> : ''}</span>
+          <span className="font-semibold text-slate-700">{mm.name} {mm.shortName ? <span className="text-sm text-slate-400 bg-slate-100 px-1 rounded me-1 font-normal">{mm.shortName}</span> : ''}</span>
           <span className="text-blue-600 text-sm font-bold dir-ltr">{formatCurrency(mm.defaultPrice)}</span>
         </div>
       ))}

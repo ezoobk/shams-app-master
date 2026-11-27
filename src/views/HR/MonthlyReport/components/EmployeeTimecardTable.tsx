@@ -43,7 +43,7 @@ export const EmployeeTimecardTable: React.FC<EmployeeTimecardTableProps> = ({
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
       <div className="overflow-x-auto w-full">
-        <table className="w-full text-right text-xs">
+        <table className="w-full text-start text-xs">
           <thead className="bg-slate-50/80 text-slate-600 border-b border-slate-200 font-bold uppercase tracking-wider">
             <tr>
               <th className="p-3 w-10 text-center">اليوم</th>

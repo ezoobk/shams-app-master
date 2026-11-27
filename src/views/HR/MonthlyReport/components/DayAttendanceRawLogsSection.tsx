@@ -113,7 +113,7 @@ export const DayAttendanceRawLogsSection: React.FC<DayAttendanceRawLogsSectionPr
 
       {/* Logs list */}
       {editingDayLogs.length > 0 ? (
-        <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+        <div className="space-y-1.5 max-h-48 overflow-y-auto ps-1">
           {editingDayLogs.map((l, idx) => {
             const isMan = l.source === 'manual' || Boolean(l.notes && l.notes.includes('يدو'));
             const isRawEditing = editingRawLogId === l.id;

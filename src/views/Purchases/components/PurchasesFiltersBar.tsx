@@ -289,7 +289,7 @@ export const PurchasesFiltersBar: React.FC<PurchasesFiltersBarProps> = ({
             )}
             <button
               onClick={clearAllFilters}
-              className="text-red-600 hover:underline mr-auto font-bold flex items-center gap-1"
+              className="text-red-600 hover:underline ms-auto font-bold flex items-center gap-1"
             >
               <FilterX className="w-3.5 h-3.5" /> إلغاء كل التصفيات
             </button>

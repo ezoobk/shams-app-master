@@ -302,7 +302,7 @@ export const ClausesTransferModal: React.FC<ClausesTransferModalProps> = ({
                     <Search className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-2.5" />
                     <input
                       type="text"
-                      className="w-full pr-8 pl-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-blue-500"
+                      className="w-full ps-8 pe-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-blue-500"
                       placeholder="بحث في النماذج..."
                       value={searchTerm}
                       onChange={e => setSearchTerm(e.target.value)}
@@ -555,7 +555,7 @@ export const ClausesTransferModal: React.FC<ClausesTransferModalProps> = ({
 
         {/* Footer */}
         <div className="p-3 sm:p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-3">
-          <div className="text-xs text-slate-500 text-center sm:text-right">
+          <div className="text-xs text-slate-500 text-center sm:text-start">
             <span>عدد البنود التي ستظهر في الفاتورة: </span>
             <span className="font-bold text-blue-600">{included.length} بنود</span>
           </div>

@@ -38,7 +38,7 @@ export const PayrollTable: React.FC<PayrollTableProps> = ({
             placeholder="بحث في كشف المسير باسم الموظف، القسم، أو كود البصمة..."
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="w-full pr-9 pl-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 outline-none focus:bg-white focus:border-blue-500 transition-colors"
+            className="w-full ps-9 pe-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 outline-none focus:bg-white focus:border-blue-500 transition-colors"
           />
         </div>
       </div>
@@ -46,7 +46,7 @@ export const PayrollTable: React.FC<PayrollTableProps> = ({
       {/* Detailed Payroll Table */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="overflow-x-auto w-full">
-          <table className="w-full text-right text-xs">
+          <table className="w-full text-start text-xs">
             <thead className="bg-slate-50/90 text-slate-600 border-b border-slate-200 font-bold uppercase tracking-wider">
               <tr>
                 <th className="p-3 w-10 text-center">#</th>
@@ -268,7 +268,7 @@ export const PayrollTable: React.FC<PayrollTableProps> = ({
             {filteredItems.length > 0 && (
               <tfoot className="bg-slate-100 font-bold border-t-2 border-slate-300 text-slate-900">
                 <tr>
-                  <td colSpan={4} className="p-3 text-right">
+                  <td colSpan={4} className="p-3 text-start">
                     الإجمالي العام:
                   </td>
                   <td className="p-3 text-center font-mono dir-ltr">

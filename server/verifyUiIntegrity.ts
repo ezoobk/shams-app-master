@@ -17,8 +17,11 @@ const UI1_NEW_FILES = [
   'src/components/ui/EmptyState.tsx',
   'src/components/ui/LoadingSkeleton.tsx',
   'src/components/ui/ConfirmDialog.tsx',
+  'src/components/ui/TenantBrandBadge.tsx',
   'src/context/ToastContext.tsx',
   'src/context/ConfirmContext.tsx',
+  'src/hooks/useUIPreferences.ts',
+  'src/views/Settings/AppearanceSettingsCard.tsx',
 ];
 
 function walkTsFiles(dir: string): string[] {
@@ -93,6 +96,16 @@ export function verifyUiIntegrityCLI(): void {
   console.log(`ALERT_CONFIRM_HITS=${alertCount + confirmCount} (alert=${alertCount}, confirm=${confirmCount})`);
   console.log(`ANY_HITS=${anyHitsInNewFiles}`);
 
+  const sidebarContent = fs.readFileSync(path.join(root, 'src/components/layout/AppSidebar.tsx'), 'utf8');
+  const headerContent = fs.readFileSync(path.join(root, 'src/components/layout/AppHeader.tsx'), 'utf8');
+  const shamsLogoInShell = sidebarContent.includes('shamsLogo') || headerContent.includes('shamsLogo');
+
+  const indexCss = fs.readFileSync(path.join(root, 'src/index.css'), 'utf8');
+  const printIsolationOk =
+    indexCss.includes('data-font-scale="large"') &&
+    indexCss.includes(':not(.print-page') &&
+    indexCss.includes('@media print');
+
   const failures: string[] = [];
   if (!htmlLangDirOk) failures.push('index.html must have <html lang="ar" dir="rtl">');
   if (externalFontLinks > 0) failures.push(`Found ${externalFontLinks} external Google Fonts references`);
@@ -101,6 +114,8 @@ export function verifyUiIntegrityCLI(): void {
     failures.push(`Oversized new UI files (> 350 lines): ${JSON.stringify(oversizedNewFiles)}`);
   }
   if (anyHitsInNewFiles > 0) failures.push(`Found ${anyHitsInNewFiles} 'any' usages in new UI files`);
+  if (shamsLogoInShell) failures.push('shamsLogo must NOT be used in AppSidebar.tsx or AppHeader.tsx');
+  if (!printIsolationOk) failures.push('Print isolation rules missing in src/index.css');
 
   if (failures.length > 0) {
     console.error('UI_INTEGRITY_FAILED:\n- ' + failures.join('\n- '));

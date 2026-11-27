@@ -83,7 +83,7 @@ export const WorksOfView = ({ selectedWorkId, setSelectedWorkId }: WorksOfViewPr
           </div>}
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
             <div className="overflow-x-auto w-full">
-<table className="w-full text-right text-sm">
+<table className="w-full text-start text-sm">
               <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
                 <tr><th className="p-4 w-16 text-center">#</th><th className="p-4">اسم القسم</th><th className="p-4 w-48 text-center">إجراء</th></tr>
               </thead>
@@ -147,7 +147,7 @@ export const WorksOfView = ({ selectedWorkId, setSelectedWorkId }: WorksOfViewPr
             </div>}
             <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
               <div className="overflow-x-auto w-full">
-<table className="w-full text-right text-sm">
+<table className="w-full text-start text-sm">
                 <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
                   <tr><th className="p-4 w-16 text-center">#</th><th className="p-4">اسم البند</th><th className="p-4 w-48 text-center">إجراء</th></tr>
                 </thead>

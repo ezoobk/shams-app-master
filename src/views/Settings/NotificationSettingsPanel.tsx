@@ -75,7 +75,7 @@ export const NotificationSettingsPanel: React.FC = () => {
   if (subLoading) {
     return (
       <div className="flex items-center justify-center rounded-xl border border-slate-200 bg-white p-10 text-sm text-slate-500">
-        <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+        <Loader2 className="me-2 h-4 w-4 animate-spin" />
         جاري التحقق من مزايا الباقة...
       </div>
     );
@@ -112,7 +112,7 @@ export const NotificationSettingsPanel: React.FC = () => {
   if (isLoading || !settings) {
     return (
       <div className="flex items-center justify-center rounded-xl border border-slate-200 bg-white p-10 text-sm text-slate-500">
-        <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+        <Loader2 className="me-2 h-4 w-4 animate-spin" />
         جاري تحميل إعدادات الإشعارات...
       </div>
     );
@@ -242,7 +242,7 @@ export const NotificationSettingsPanel: React.FC = () => {
               value={settings.defaultAdminPhone ?? ''}
               onChange={(e) => setSettings({ ...settings, defaultAdminPhone: e.target.value })}
               placeholder="0911234567"
-              className="rounded-lg border border-slate-300 px-3 py-2 text-left text-sm outline-none focus:border-indigo-500"
+              className="rounded-lg border border-slate-300 px-3 py-2 text-end text-sm outline-none focus:border-indigo-500"
             />
           </label>
 
@@ -257,7 +257,7 @@ export const NotificationSettingsPanel: React.FC = () => {
               value={apiTokenInput}
               onChange={(e) => setApiTokenInput(e.target.value)}
               placeholder={settings.hasCredentials ? 'اتركه فارغاً للإبقاء على المفتاح المشفّر الحالي' : 'أدخل التوكن أو مفتاح API...'}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-left text-sm outline-none focus:border-indigo-500"
+              className="rounded-lg border border-slate-300 px-3 py-2 text-end text-sm outline-none focus:border-indigo-500"
             />
           </label>
 
@@ -270,7 +270,7 @@ export const NotificationSettingsPanel: React.FC = () => {
                 value={settings.whatsappPhoneNumberId ?? ''}
                 onChange={(e) => setSettings({ ...settings, whatsappPhoneNumberId: e.target.value })}
                 placeholder="109876543210123"
-                className="rounded-lg border border-slate-300 px-3 py-2 text-left text-sm outline-none focus:border-indigo-500"
+                className="rounded-lg border border-slate-300 px-3 py-2 text-end text-sm outline-none focus:border-indigo-500"
               />
             </label>
           )}
@@ -285,7 +285,7 @@ export const NotificationSettingsPanel: React.FC = () => {
                   value={settings.smsGatewayUrl ?? ''}
                   onChange={(e) => setSettings({ ...settings, smsGatewayUrl: e.target.value })}
                   placeholder="https://sms.example.com/api/send"
-                  className="rounded-lg border border-slate-300 px-3 py-2 text-left text-sm outline-none focus:border-indigo-500"
+                  className="rounded-lg border border-slate-300 px-3 py-2 text-end text-sm outline-none focus:border-indigo-500"
                 />
               </label>
               <label className="flex flex-col gap-1 text-xs font-bold text-slate-700">
@@ -296,7 +296,7 @@ export const NotificationSettingsPanel: React.FC = () => {
                   value={settings.smsSenderId ?? ''}
                   onChange={(e) => setSettings({ ...settings, smsSenderId: e.target.value })}
                   placeholder="SHAMS"
-                  className="rounded-lg border border-slate-300 px-3 py-2 text-left text-sm outline-none focus:border-indigo-500"
+                  className="rounded-lg border border-slate-300 px-3 py-2 text-end text-sm outline-none focus:border-indigo-500"
                 />
               </label>
             </>

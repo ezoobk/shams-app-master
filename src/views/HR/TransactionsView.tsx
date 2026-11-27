@@ -244,7 +244,7 @@ export const TransactionsView: React.FC = () => {
         <div className="flex items-center gap-3 w-full md:w-auto flex-wrap">
           {/* Month selector */}
           <div className="flex items-center gap-2 bg-slate-100 p-1.5 rounded-xl border border-slate-200">
-            <Calendar className="w-4 h-4 text-slate-500 mr-1" />
+            <Calendar className="w-4 h-4 text-slate-500 ms-1" />
             <span className="text-xs font-bold text-slate-600">شهر الاستحقاق:</span>
             <input
               type="month"
@@ -335,7 +335,7 @@ export const TransactionsView: React.FC = () => {
             placeholder="بحث باسم الموظف أو سبب الحركة..."
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
-            className="w-full pr-9 pl-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 outline-none focus:bg-white focus:border-blue-500 transition-colors"
+            className="w-full ps-9 pe-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 outline-none focus:bg-white focus:border-blue-500 transition-colors"
           />
         </div>
 
@@ -372,7 +372,7 @@ export const TransactionsView: React.FC = () => {
       {/* Transactions Table */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="overflow-x-auto w-full">
-          <table className="w-full text-right text-sm">
+          <table className="w-full text-start text-sm">
             <thead className="bg-slate-50/80 text-slate-600 border-b border-slate-200 text-xs font-bold uppercase tracking-wider">
               <tr>
                 <th className="p-3.5 w-12 text-center">#</th>

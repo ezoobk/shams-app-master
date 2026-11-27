@@ -107,7 +107,7 @@ export const WorkOrderShippingModal: React.FC<WorkOrderShippingModalProps> = ({
                 <MapPin className="absolute right-3 top-2.5 text-slate-400 w-5 h-5" />
                 <input
                   type="text"
-                  className="w-full pl-4 pr-10 py-2 border border-slate-300 rounded-lg outline-none focus:border-emerald-500 font-medium"
+                  className="w-full pe-4 ps-10 py-2 border border-slate-300 rounded-lg outline-none focus:border-emerald-500 font-medium"
                   value={destination}
                   onChange={e => setDestination(e.target.value)}
                   placeholder="مثال: طرابلس - طريق الشط"

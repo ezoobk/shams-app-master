@@ -28,7 +28,7 @@ export const MonthlyMatrixTable: React.FC<MonthlyMatrixTableProps> = ({
             placeholder="بحث باسم الموظف أو القسم..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pr-9 pl-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 outline-none focus:bg-white focus:border-blue-500 transition-colors"
+            className="w-full ps-9 pe-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 outline-none focus:bg-white focus:border-blue-500 transition-colors"
           />
         </div>
         <button
@@ -43,7 +43,7 @@ export const MonthlyMatrixTable: React.FC<MonthlyMatrixTableProps> = ({
       {/* Main Table */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="overflow-x-auto w-full">
-          <table className="w-full text-right text-sm">
+          <table className="w-full text-start text-sm">
             <thead className="bg-slate-50/80 text-slate-600 border-b border-slate-200 text-xs font-bold uppercase tracking-wider">
               <tr>
                 <th className="p-3.5 w-12 text-center">#</th>

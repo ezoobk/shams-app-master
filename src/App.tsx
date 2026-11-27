@@ -13,10 +13,12 @@ import { PrintPreviewModal } from './components/print';
 import { useRealtimeSync } from './hooks/useRealtimeSync';
 import { usePrintManager } from './hooks/usePrintManager';
 import { useBadgeCounters } from './hooks/useBadgeCounters';
+import { useUIPreferences } from './hooks/useUIPreferences';
 
 export default function App() {
   const { currentUser, logout, hasPermission, users, tenantProfile } = useAuth();
   const { appSettings, setAppSettings } = useSettings();
+  useUIPreferences(appSettings?.brandAccent);
   const { worksOf } = useMaterials();
   const { logs } = useAuditLog();
 

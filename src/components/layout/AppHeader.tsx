@@ -1,7 +1,10 @@
 import React from 'react';
-import { Database, RefreshCw, X, LayoutDashboard, List, Globe } from 'lucide-react';
+import { Database, RefreshCw, X, List, Globe } from 'lucide-react';
 import { API_BASE_URL } from '../../api/client';
 import { useI18n } from '../../context/I18nContext';
+import { useSettings } from '../../context/SettingsContext';
+import { useAuth } from '../../context/AuthContext';
+import { TenantBrandBadge } from '../ui/TenantBrandBadge';
 
 export interface AppHeaderProps {
   migrationToast: boolean;
@@ -23,6 +26,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   onOpenSidebar,
 }) => {
   const { language, toggleLanguage, t } = useI18n();
+  const { appSettings } = useSettings();
+  const { tenantProfile } = useAuth();
+  const brandLogo = appSettings?.logoBase64 || null;
+  const brandName = tenantProfile?.name || appSettings?.companyNameAr || t('app.title');
   return (
     <>
       {/* Migration Success Toast */}
@@ -32,7 +39,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           <div className="font-bold text-sm md:text-base">تم ترحيل البيانات بنجاح إلى قاعدة بيانات SQLite!</div>
           <button
             onClick={() => setMigrationToast(false)}
-            className="mr-auto hover:bg-emerald-700 p-1 rounded-full"
+            className="ms-auto hover:bg-emerald-700 p-1 rounded-full"
             title="إغلاق"
           >
             <X className="w-4 h-4" />
@@ -47,7 +54,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           <div className="font-bold text-sm md:text-base">{syncErrorMessage}</div>
           <button
             onClick={() => setSyncErrorMessage(null)}
-            className="mr-auto hover:bg-amber-700 p-1 rounded-full"
+            className="ms-auto hover:bg-amber-700 p-1 rounded-full"
             title="إغلاق"
           >
             <X className="w-4 h-4" />
@@ -73,8 +80,9 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 
       {/* Mobile Top Bar */}
       <div className="md:hidden fixed top-0 left-0 right-0 h-16 bg-slate-900 text-white z-30 flex items-center justify-between px-4 shadow-lg">
-        <h1 className="text-lg font-black flex items-center gap-2">
-          <LayoutDashboard className="w-5 h-5 text-blue-500" /> {t('app.title')}
+        <h1 className="text-base font-black flex items-center gap-2 min-w-0">
+          <TenantBrandBadge logoPath={brandLogo} companyName={brandName} size="sm" />
+          <span className="truncate">{brandName}</span>
         </h1>
         <div className="flex items-center gap-2">
           <button

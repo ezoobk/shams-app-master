@@ -292,7 +292,7 @@ export function InvoiceItemPickerModal<T extends PickerItemBase>({
                 isEstimateType ? 'بحث ببيان التقدير، الشاصية، الأبعاد...' :
                 'بحث برقم السيريال S/N، البيان، الشاصية...'
               }
-              className="w-full text-xs sm:text-sm pr-9 pl-8 py-2 bg-slate-50 border border-slate-300 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
+              className="w-full text-xs sm:text-sm ps-9 pe-8 py-2 bg-slate-50 border border-slate-300 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
             />
             {searchTerm && (
               <button
@@ -553,7 +553,7 @@ export function InvoiceItemPickerModal<T extends PickerItemBase>({
 
                     {/* Price & Single Add Action */}
                     <div className="flex items-center gap-3 self-end sm:self-center flex-shrink-0">
-                      <div className="text-left font-mono font-bold text-sm text-slate-800">
+                      <div className="text-end font-mono font-bold text-sm text-slate-800">
                         {isMaterialType && formatCurrency(item.defaultPrice || 0) + ' د.ل'}
                         {isEstimateType && formatCurrency(item.sellPrice || 0) + ' د.ل'}
                         {isReadyProductType && (item.sellPrice ? formatCurrency(item.sellPrice) + ' د.ل' : '')}

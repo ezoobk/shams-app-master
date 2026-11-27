@@ -135,7 +135,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
               <input
                 type="text"
                 placeholder="09XXXXXXXX"
-                className="w-full p-2 border border-slate-300 rounded-lg outline-none focus:border-blue-500 text-sm font-mono text-right"
+                className="w-full p-2 border border-slate-300 rounded-lg outline-none focus:border-blue-500 text-sm font-mono text-start"
                 value={sPhone}
                 onChange={e => setSPhone(e.target.value)}
               />
@@ -175,7 +175,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
 
       {/* Search */}
       <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-sm mb-4 flex items-center gap-3">
-        <Search className="w-5 h-5 text-slate-400 mr-1" />
+        <Search className="w-5 h-5 text-slate-400 ms-1" />
         <input
           type="text"
           placeholder="بحث بالاسم، رقم الهاتف، العنوان، أو الملاحظات..."
@@ -285,7 +285,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
       ) : (
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="overflow-x-auto w-full">
-            <table className="w-full text-right text-sm">
+            <table className="w-full text-start text-sm">
               <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
                 <tr>
                   <th className="p-4 w-12 text-center">#</th>
@@ -407,7 +407,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
               </button>
             </div>
             
-            <div className="p-6 space-y-4 text-right">
+            <div className="p-6 space-y-4 text-start">
               <div>
                 <label className="block text-sm font-bold text-slate-700 mb-1">اسم المورد / الشركة *</label>
                 <input
@@ -423,7 +423,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
                   type="text"
                   value={editingSupplier.phone || ''}
                   onChange={e => setEditingSupplier({ ...editingSupplier, phone: e.target.value })}
-                  className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:border-blue-500 text-sm font-mono text-right"
+                  className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:border-blue-500 text-sm font-mono text-start"
                 />
               </div>
               <div>

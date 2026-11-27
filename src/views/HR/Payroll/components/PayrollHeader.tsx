@@ -165,7 +165,7 @@ export const PayrollHeader: React.FC<PayrollHeaderProps> = ({
                 {showPrintDropdown && (
                   <>
                     <div className="fixed inset-0 z-40" onClick={onClosePrintDropdown} />
-                    <div className="absolute left-0 mt-2 w-84 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 text-right animate-in fade-in zoom-in-95">
+                    <div className="absolute left-0 mt-2 w-84 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 text-start animate-in fade-in zoom-in-95">
                       <div className="px-4 py-2 border-b border-slate-100 flex items-center justify-between">
                         <span className="text-xs font-black text-slate-800">مستندات وخيارات الطباعة</span>
                         <span className="text-[10px] text-slate-500 font-mono">شهر {selectedMonth}</span>
@@ -177,7 +177,7 @@ export const PayrollHeader: React.FC<PayrollHeaderProps> = ({
                           onClosePrintDropdown();
                           onPrintMaster();
                         }}
-                        className="w-full px-4 py-3 text-right hover:bg-slate-50 transition-colors flex items-start gap-3 border-b border-slate-100 group"
+                        className="w-full px-4 py-3 text-start hover:bg-slate-50 transition-colors flex items-start gap-3 border-b border-slate-100 group"
                       >
                         <div className="p-2 bg-blue-50 text-blue-600 rounded-xl shrink-0 mt-0.5 group-hover:bg-blue-600 group-hover:text-white transition-colors">
                           <FileText className="w-4 h-4" />
@@ -196,7 +196,7 @@ export const PayrollHeader: React.FC<PayrollHeaderProps> = ({
                           onClosePrintDropdown();
                           onPrintPayslips();
                         }}
-                        className="w-full px-4 py-3 text-right hover:bg-emerald-50/50 transition-colors flex items-start gap-3 group"
+                        className="w-full px-4 py-3 text-start hover:bg-emerald-50/50 transition-colors flex items-start gap-3 group"
                       >
                         <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl shrink-0 mt-0.5 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
                           <Layers className="w-4 h-4" />

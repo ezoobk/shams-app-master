@@ -378,7 +378,7 @@ export const EmployeesView: React.FC = () => {
             placeholder="بحث باسم الموظف، المسمى الوظيفي، أو كود البصمة..."
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
-            className="w-full pr-9 pl-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 outline-none focus:bg-white focus:border-blue-500 transition-colors"
+            className="w-full ps-9 pe-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 outline-none focus:bg-white focus:border-blue-500 transition-colors"
           />
         </div>
 
@@ -469,7 +469,7 @@ export const EmployeesView: React.FC = () => {
       {viewMode === 'table' && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="overflow-x-auto w-full">
-            <table className="w-full text-right text-sm">
+            <table className="w-full text-start text-sm">
               <thead className="bg-slate-50/80 text-slate-600 border-b border-slate-200 text-xs font-bold uppercase tracking-wider">
                 <tr>
                   <th className="p-3 w-10 text-center">
@@ -1012,7 +1012,7 @@ export const EmployeesView: React.FC = () => {
                 </div>
 
                 {/* Shift Checkbox Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 max-h-52 overflow-y-auto pr-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 max-h-52 overflow-y-auto ps-1">
                   {shifts.map(s => {
                     const currentSelected = editingEmp.shiftIds || (editingEmp.shiftId ? [editingEmp.shiftId] : []);
                     const isSelected = currentSelected.includes(s.id);
@@ -1280,7 +1280,7 @@ export const EmployeesView: React.FC = () => {
               </div>
 
               {/* Shift list */}
-              <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+              <div className="space-y-2 max-h-60 overflow-y-auto ps-1">
                 {shifts.map(s => {
                   const isChecked = bulkSelectedShiftIds.includes(s.id);
                   return (

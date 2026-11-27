@@ -737,7 +737,7 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
             <div className="relative">
               <input 
                 type="text" 
-                className="w-full p-2.5 pl-10 border border-slate-300 rounded-lg outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-bold text-slate-800 text-sm transition-all" 
+                className="w-full p-2.5 pe-10 border border-slate-300 rounded-lg outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-bold text-slate-800 text-sm transition-all" 
                 value={inv.customerName || ''} 
                 onChange={e => {
                   setInv({ ...inv, customerName: e.target.value });
@@ -1127,7 +1127,7 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
 
           {/* Desktop / Tablet Table Layout (screens >= 768px) */}
           <div className="hidden md:block overflow-x-auto rounded-lg border border-slate-200">
-            <table className="w-full text-right text-sm">
+            <table className="w-full text-start text-sm">
               <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
                 <tr>
                   <th className="p-3 text-center w-14">#</th>
@@ -1429,7 +1429,7 @@ export const InvoiceEditorView = ({ editingInvoice, setEditingInvoice, setViewSt
         {/* New Customer Modal */}
         {newCustomerModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in">
-            <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6 text-right" dir="rtl">
+            <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6 text-start" dir="rtl">
               <div className="flex justify-between items-center border-b border-slate-200 pb-3 mb-4">
                 <div className="flex items-center gap-2">
                   <div className="w-9 h-9 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center font-bold">

@@ -47,7 +47,7 @@ export const ShippingOrdersTable: React.FC<ShippingOrdersTableProps> = ({
     <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
       {viewMode === 'table' ? (
         <div className="overflow-x-auto w-full">
-          <table className="w-full text-right text-sm">
+          <table className="w-full text-start text-sm">
             <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
               <tr>
                 <th className="p-4 w-64 whitespace-nowrap cursor-pointer group select-none hover:bg-slate-100 transition-colors" onClick={() => handleSort('id')}>

@@ -128,7 +128,7 @@ export const ReceiptsReviewTab: React.FC<ReceiptsReviewTabProps> = ({
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
-        <table className="w-full text-right text-sm">
+        <table className="w-full text-start text-sm">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600">
               <th className="py-3 px-4">الشركة</th>

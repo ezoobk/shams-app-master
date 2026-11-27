@@ -243,13 +243,13 @@ export const SalesCustomersTab: React.FC<SalesCustomersTabProps> = ({
               value={customerSearch}
               onChange={e => setCustomerSearch(e.target.value)}
               placeholder="بحث باسم العميل..."
-              className="w-full pr-9 pl-3 py-2 text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
+              className="w-full ps-9 pe-3 py-2 text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
             />
           </div>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-right text-xs sm:text-sm">
+          <table className="w-full text-start text-xs sm:text-sm">
             <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
               <tr>
                 <th className="p-3.5 font-bold">#</th>

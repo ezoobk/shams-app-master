@@ -575,7 +575,7 @@ export const OvertimeView: React.FC = () => {
               placeholder="بحث بالموظف أو الكود..."
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className="w-full pr-8 pl-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-blue-500"
+              className="w-full ps-8 pe-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-blue-500"
             />
           </div>
 
@@ -696,7 +696,7 @@ export const OvertimeView: React.FC = () => {
               {/* Right Column: Calculation Formula & Decision Action Buttons */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between sm:justify-end gap-3.5 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
                 {/* Financial Equation Box */}
-                <div className="bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-center sm:text-left min-w-[200px]">
+                <div className="bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-center sm:text-end min-w-[200px]">
                   <div className="text-[10px] text-slate-500 font-bold mb-0.5">معادلة احتساب القيمة</div>
                   <div className="text-xs font-mono font-bold text-slate-800 dir-ltr flex items-center justify-center sm:justify-start gap-1">
                     <span className="text-purple-700 text-sm font-black">{period.hours} س</span>

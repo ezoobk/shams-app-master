@@ -324,7 +324,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ setActiveTab, printSta
         {/* Date Filter Bar */}
         <div className="pt-3 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="flex items-center gap-1 text-xs font-bold text-slate-500 ml-1">
+            <span className="flex items-center gap-1 text-xs font-bold text-slate-500 me-1">
               <Filter className="w-3.5 h-3.5" />
               الفترة:
             </span>

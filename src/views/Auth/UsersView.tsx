@@ -326,7 +326,7 @@ export const UsersView = () => {
           <label className="block text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
             <KeyRound className="w-5 h-5 text-indigo-600" />
             صلاحيات الصفحات والإجراءات
-            {form.role === 'admin' && <span className="text-indigo-600 text-xs font-bold mr-2">(المدير يملك كافة الصلاحيات تلقائياً)</span>}
+            {form.role === 'admin' && <span className="text-indigo-600 text-xs font-bold ms-2">(المدير يملك كافة الصلاحيات تلقائياً)</span>}
           </label>
           
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -533,7 +533,7 @@ export const UsersView = () => {
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-right text-sm">
+          <table className="w-full text-start text-sm">
             <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
               <tr>
                 <th className="p-4">الاسم والصفة</th>

@@ -395,7 +395,7 @@ export const TechnicianInvoiceModal: React.FC<TechnicianInvoiceModalProps> = ({
             </div>
 
             <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-              <table className="w-full text-right text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 font-bold">
                   <tr>
                     <th className="p-3 text-center w-10">#</th>

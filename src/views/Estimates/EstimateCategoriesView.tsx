@@ -50,7 +50,7 @@ export const EstimateCategoriesView = () => {
 
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="overflow-x-auto w-full">
-<table className="w-full text-right">
+<table className="w-full text-start">
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 text-sm">
               <tr>
                 <th className="p-4 w-16 text-center">#</th>

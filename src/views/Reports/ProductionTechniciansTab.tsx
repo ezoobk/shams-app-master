@@ -294,7 +294,7 @@ export const ProductionTechniciansTab: React.FC<ProductionTechniciansTabProps> =
             <p className="text-xs text-slate-500">عدد الوحدات المنجزة والتخصصات من واقع فواتير الإنتاجية</p>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-right text-xs sm:text-sm">
+            <table className="w-full text-start text-xs sm:text-sm">
               <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
                 <tr>
                   <th className="p-3.5 font-bold">اسم الفني</th>
@@ -337,7 +337,7 @@ export const ProductionTechniciansTab: React.FC<ProductionTechniciansTabProps> =
             <p className="text-xs text-slate-500">الوحدات الجاهزة التي لم تصدر لها فاتورة بيع نهائية بعد</p>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-right text-xs sm:text-sm">
+            <table className="w-full text-start text-xs sm:text-sm">
               <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
                 <tr>
                   <th className="p-3.5 font-bold">الرقم التسلسلي</th>

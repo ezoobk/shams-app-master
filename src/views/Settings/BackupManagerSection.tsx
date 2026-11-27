@@ -759,7 +759,7 @@ export const BackupManagerSection: React.FC = () => {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-right text-sm">
+            <table className="w-full text-start text-sm">
               <thead className="bg-slate-100/70 border-b border-slate-200 text-slate-600 font-bold text-xs uppercase">
                 <tr>
                   <th className="p-3.5 text-center w-12">#</th>
@@ -906,7 +906,7 @@ export const BackupManagerSection: React.FC = () => {
                   <input
                     type="text"
                     dir="ltr"
-                    className="flex-1 p-2.5 border border-slate-300 rounded-lg outline-none focus:border-indigo-500 font-mono text-xs text-left"
+                    className="flex-1 p-2.5 border border-slate-300 rounded-lg outline-none focus:border-indigo-500 font-mono text-xs text-end"
                     placeholder="E:\ShamsBackups أو G:\My Drive\ShamsBackups"
                     value={editingDest.path || ''}
                     onChange={e => setEditingDest({ ...editingDest, path: e.target.value })}
@@ -1016,7 +1016,7 @@ export const BackupManagerSection: React.FC = () => {
                 <input
                   type="text"
                   dir="ltr"
-                  className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:border-blue-500 font-mono text-xs text-left"
+                  className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:border-blue-500 font-mono text-xs text-end"
                   placeholder="shams-backup@project.iam.gserviceaccount.com"
                   value={gDriveConfig.serviceAccountEmail || ''}
                   onChange={e => setGDriveConfig({ ...gDriveConfig, serviceAccountEmail: e.target.value.trim() })}
@@ -1031,7 +1031,7 @@ export const BackupManagerSection: React.FC = () => {
                 <textarea
                   dir="ltr"
                   rows={3}
-                  className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:border-blue-500 font-mono text-[11px] text-left"
+                  className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:border-blue-500 font-mono text-[11px] text-end"
                   placeholder="-----BEGIN RSA PRIVATE KEY-----&#10;...&#10;-----END RSA PRIVATE KEY-----"
                   value={gDriveConfig.serviceAccountKey || ''}
                   onChange={e => setGDriveConfig({ ...gDriveConfig, serviceAccountKey: e.target.value })}
@@ -1046,7 +1046,7 @@ export const BackupManagerSection: React.FC = () => {
                 <input
                   type="text"
                   dir="ltr"
-                  className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:border-blue-500 font-mono text-xs text-left"
+                  className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:border-blue-500 font-mono text-xs text-end"
                   placeholder="مثال: 1a2B3c4D5e6F7g8H9..."
                   value={gDriveConfig.folderId || ''}
                   onChange={e => setGDriveConfig({ ...gDriveConfig, folderId: e.target.value.trim() })}

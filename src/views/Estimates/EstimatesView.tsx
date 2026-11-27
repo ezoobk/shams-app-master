@@ -268,9 +268,9 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
 
         <div className="mb-4 flex flex-col md:flex-row gap-4">
           <div className="flex-1 bg-white p-2 rounded-lg border border-slate-200 shadow-sm flex items-center gap-3">
-            <Search className="w-5 h-5 text-slate-400 mr-2" />
+            <Search className="w-5 h-5 text-slate-400 ms-2" />
             <input type="text" placeholder="ابحث بالوصف، الشاصية، أو الملاحظات..." className="w-full bg-transparent outline-none p-1" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
-            {searchTerm && <button onClick={() => setSearchTerm('')} className="text-slate-400 hover:text-red-500 mr-2 p-1"><X className="w-5 h-5" /></button>}
+            {searchTerm && <button onClick={() => setSearchTerm('')} className="text-slate-400 hover:text-red-500 ms-2 p-1"><X className="w-5 h-5" /></button>}
           </div>
           <select className="border border-slate-200 rounded-lg p-2 bg-white shadow-sm outline-none w-full md:w-56 text-slate-700 font-medium shrink-0" value={sortBy} onChange={e => setSortBy(e.target.value)}>
             <option value="date">ترتيب حسب: التاريخ (الأحدث)</option>
@@ -371,12 +371,12 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
                     <div>الأبعاد: <span className="font-semibold text-slate-700">{est.length}x{est.width}x{est.height}m</span></div>
                     <div>المرفقات: 
                       {est.attachments && est.attachments.length > 0 ? (
-                        <span onClick={(e) => { e.stopPropagation(); handleOpenAttachments(est); }} className="inline-flex items-center gap-1 text-blue-600 bg-blue-50 px-2 rounded cursor-pointer hover:bg-blue-100 transition-colors mr-1">
+                        <span onClick={(e) => { e.stopPropagation(); handleOpenAttachments(est); }} className="inline-flex items-center gap-1 text-blue-600 bg-blue-50 px-2 rounded cursor-pointer hover:bg-blue-100 transition-colors ms-1">
                           <Paperclip className="w-3 h-3" />
                           <span className="font-bold text-xs">{est.attachments.length}</span>
                         </span>
                       ) : (
-                        <span className="text-slate-400 text-xs mr-1">لا يوجد</span>
+                        <span className="text-slate-400 text-xs ms-1">لا يوجد</span>
                       )}
                     </div>
                     {est.notes && <div className="col-span-2 bg-yellow-50 p-2 rounded text-yellow-800 text-xs mt-2 border border-yellow-200">ملاحظات: {est.notes}</div>}
@@ -393,7 +393,7 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
         ) : (
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm mb-8">
             <div className="overflow-x-auto">
-              <table className="w-full text-right text-sm">
+              <table className="w-full text-start text-sm">
                 <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
                   <tr>
                     <th className="p-4">المنتج / الوصف</th>
@@ -550,7 +550,7 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
                 {cart.map(item => (
                   <div key={item.id} className="bg-blue-50 border border-blue-200 rounded-lg p-3 min-w-[220px] flex-shrink-0 relative shadow-sm">
                     <button onClick={() => setCart(cart.filter(c => c.id !== item.id))} className="absolute top-2 left-2 text-slate-400 hover:text-red-500"><X className="w-4 h-4" /></button>
-                    <div className="font-bold text-sm text-blue-900 truncate pl-6 mb-1">{item.desc}</div>
+                    <div className="font-bold text-sm text-blue-900 truncate pe-6 mb-1">{item.desc}</div>
                     <div className="text-xs text-slate-500 mb-2 truncate">شاصية: {item.chassis}</div>
                     <div className="flex items-center gap-2 mt-2 bg-white p-1 rounded border border-blue-100">
                       <span className="text-xs text-slate-500 px-1">الكمية:</span>
@@ -559,7 +559,7 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
                   </div>
                 ))}
               </div>
-              <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto items-center shrink-0 border-t lg:border-t-0 lg:border-r border-slate-200 pt-4 lg:pt-0 lg:pr-6">
+              <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto items-center shrink-0 border-t lg:border-t-0 lg:border-r border-slate-200 pt-4 lg:pt-0 lg:ps-6">
                 {hasPermission('workOrders', 'create') && (
                   <button onClick={handleCreateWorkOrder} className="w-full sm:w-auto bg-emerald-600 text-white px-6 py-3 rounded-lg font-bold hover:bg-emerald-700 shadow-md flex justify-center items-center gap-2"><Factory className="w-5 h-5" /> أوامر عمل للمصنع</button>
                 )}

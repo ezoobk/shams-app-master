@@ -151,7 +151,7 @@ export const HRView: React.FC<HRViewProps> = ({ refreshKey }) => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-shrink-0 mr-3">
+          <div className="flex items-center gap-2 flex-shrink-0 ms-3">
             {autoSyncState.status === 'error' && (
               <button
                 type="button"

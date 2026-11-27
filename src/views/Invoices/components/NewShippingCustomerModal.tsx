@@ -41,7 +41,7 @@ export const NewShippingCustomerModal: React.FC<NewShippingCustomerModalProps> =
           </button>
         </div>
 
-        <form onSubmit={onSave} className="p-4 sm:p-6 space-y-4 text-right">
+        <form onSubmit={onSave} className="p-4 sm:p-6 space-y-4 text-start">
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">اسم العميل / الشركة *</label>
             <input

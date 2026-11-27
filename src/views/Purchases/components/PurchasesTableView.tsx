@@ -43,7 +43,7 @@ export const PurchasesTableView: React.FC<PurchasesTableViewProps> = ({
   return (
     <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden mb-6">
       <div className="overflow-x-auto w-full">
-        <table className="w-full text-right text-sm">
+        <table className="w-full text-start text-sm">
           <thead className="bg-slate-50 text-slate-700 border-b border-slate-200 text-xs font-bold uppercase tracking-wider">
             <tr>
               <th className="py-3 px-3 w-12 text-center text-slate-400">#</th>
@@ -125,7 +125,7 @@ export const PurchasesTableView: React.FC<PurchasesTableViewProps> = ({
                   <td className="py-3.5 px-4">
                     {inv.items && inv.items.length > 0 ? (
                       <div className="text-xs text-slate-700 leading-relaxed">
-                        <span className="font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded text-[10px] ml-1.5 whitespace-nowrap">
+                        <span className="font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded text-[10px] me-1.5 whitespace-nowrap">
                           {inv.items.length} {inv.items.length === 1 ? 'صنف' : 'أصناف'}
                         </span>
                         <span

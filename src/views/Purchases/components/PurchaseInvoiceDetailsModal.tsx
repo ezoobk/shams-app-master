@@ -62,7 +62,7 @@ export const PurchaseInvoiceDetailsModal: React.FC<PurchaseInvoiceDetailsModalPr
           </div>
         </div>
 
-        <div className="p-4 sm:p-6 space-y-6 text-right overflow-y-auto">
+        <div className="p-4 sm:p-6 space-y-6 text-start overflow-y-auto">
           {/* Meta Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200 text-sm">
             <div>
@@ -105,7 +105,7 @@ export const PurchaseInvoiceDetailsModal: React.FC<PurchaseInvoiceDetailsModalPr
           <div>
             <h4 className="font-bold text-sm text-slate-800 mb-2">قائمة الأصناف والبنود</h4>
             <div className="border border-slate-200 rounded-xl overflow-hidden">
-              <table className="w-full text-right text-sm">
+              <table className="w-full text-start text-sm">
                 <thead className="bg-slate-100 text-slate-700 text-xs">
                   <tr>
                     <th className="p-3 text-center w-10">#</th>

@@ -48,7 +48,7 @@ export const ReceiptsHistoryCard: React.FC<ReceiptsHistoryCardProps> = ({ receip
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-right text-sm">
+          <table className="w-full text-start text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-xs font-bold text-slate-500">
                 <th className="py-2.5 px-3">التاريخ</th>

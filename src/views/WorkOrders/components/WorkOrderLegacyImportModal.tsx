@@ -42,7 +42,7 @@ export const WorkOrderLegacyImportModal: React.FC<WorkOrderLegacyImportModalProp
 
         <div className="p-6 overflow-y-auto flex-1">
           <div className="overflow-x-auto w-full">
-            <table className="w-full text-right text-sm mb-4">
+            <table className="w-full text-start text-sm mb-4">
               <thead className="bg-slate-100 text-slate-600">
                 <tr>
                   <th className="p-2 w-10"></th>

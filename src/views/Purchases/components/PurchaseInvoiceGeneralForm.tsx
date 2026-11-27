@@ -133,7 +133,7 @@ export const PurchaseInvoiceGeneralForm: React.FC<PurchaseInvoiceGeneralFormProp
             <input
               type="text"
               placeholder="رقم الهاتف"
-              className="p-2 border border-indigo-200 rounded-lg text-sm bg-white font-mono text-right"
+              className="p-2 border border-indigo-200 rounded-lg text-sm bg-white font-mono text-start"
               value={quickSupplierPhone}
               onChange={(e) => setQuickSupplierPhone(e.target.value)}
             />

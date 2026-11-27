@@ -73,7 +73,7 @@ export const SettlementFinancialBreakdown: React.FC<SettlementFinancialBreakdown
               value={settlementLeavePayout || ''}
               onChange={(e) => onLeavePayoutChange(parseFloat(e.target.value) || 0)}
               placeholder="0.00"
-              className="w-24 p-1 bg-white border border-emerald-300 rounded text-left font-mono font-bold text-xs"
+              className="w-24 p-1 bg-white border border-emerald-300 rounded text-end font-mono font-bold text-xs"
             />
           </div>
           <div className="flex justify-between items-center text-[11px]">
@@ -85,7 +85,7 @@ export const SettlementFinancialBreakdown: React.FC<SettlementFinancialBreakdown
               value={settlementGratuity || ''}
               onChange={(e) => onGratuityChange(parseFloat(e.target.value) || 0)}
               placeholder="0.00"
-              className="w-24 p-1 bg-white border border-emerald-300 rounded text-left font-mono font-bold text-xs"
+              className="w-24 p-1 bg-white border border-emerald-300 rounded text-end font-mono font-bold text-xs"
             />
           </div>
         </div>
@@ -134,7 +134,7 @@ export const SettlementFinancialBreakdown: React.FC<SettlementFinancialBreakdown
               value={settlementOtherDeductions || ''}
               onChange={(e) => onOtherDeductionsChange(parseFloat(e.target.value) || 0)}
               placeholder="0.00"
-              className="w-24 p-1 bg-white border border-red-300 rounded text-left font-mono font-bold text-xs"
+              className="w-24 p-1 bg-white border border-red-300 rounded text-end font-mono font-bold text-xs"
             />
           </div>
         </div>

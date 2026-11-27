@@ -126,7 +126,7 @@ export const PurchaseAttachmentViewer: React.FC<PurchaseAttachmentViewerProps> =
         {/* Navigation Arrows & Zoom Tools */}
         <div className="flex items-center gap-1">
           {attachments.length > 1 && (
-            <div className="flex items-center bg-slate-700/80 rounded-lg p-0.5 ml-2 border border-slate-600">
+            <div className="flex items-center bg-slate-700/80 rounded-lg p-0.5 me-2 border border-slate-600">
               <button
                 type="button"
                 onClick={handlePrev}
@@ -191,7 +191,7 @@ export const PurchaseAttachmentViewer: React.FC<PurchaseAttachmentViewerProps> =
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 hover:bg-red-500/20 hover:text-red-400 rounded text-slate-400 transition-colors ml-1"
+            className="p-1.5 hover:bg-red-500/20 hover:text-red-400 rounded text-slate-400 transition-colors me-1"
             title="تصغير وإخفاء العرض الجانبي"
           >
             <X className="w-4 h-4" />

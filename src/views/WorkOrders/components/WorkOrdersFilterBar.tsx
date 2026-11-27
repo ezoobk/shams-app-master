@@ -72,7 +72,7 @@ export const WorkOrdersFilterBar: React.FC<WorkOrdersFilterBarProps> = ({
           <input
             type="text"
             placeholder="بحث برقم التسلسل، الشاصية، الفاتورة، العميل، أمر العمل، النقل، أو التاريخ..."
-            className="w-full pl-4 pr-10 py-2 bg-slate-50 border border-slate-200 rounded outline-none focus:border-blue-500"
+            className="w-full pe-4 ps-10 py-2 bg-slate-50 border border-slate-200 rounded outline-none focus:border-blue-500"
             value={searchTerm}
             onChange={(e) => onSearchChange(e.target.value)}
           />

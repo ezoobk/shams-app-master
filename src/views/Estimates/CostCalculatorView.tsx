@@ -906,7 +906,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
         <div className="flex flex-col lg:flex-row-reverse gap-6 mb-8 items-start">
           <div className="w-full lg:w-1/4 sticky top-6 self-start bg-slate-50 border border-slate-200 rounded-lg p-4 shadow-sm">
             <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2 border-b border-slate-200 pb-2"><List className="w-5 h-5 text-blue-600" /> قائمة الأقسام</h3>
-            <ul className="space-y-2 max-h-[80vh] overflow-y-auto pr-1">
+            <ul className="space-y-2 max-h-[80vh] overflow-y-auto ps-1">
               {(() => {
                 const usedSectionIds = [...new Set(materials.map(m => m.worksOf).filter((w): w is string => typeof w === 'string' && w.length > 0))];
                 const sectionsToRender: SectionViewItem[] = [
@@ -924,7 +924,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
                             const el = document.getElementById(`section-${w.id}`);
                             if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
                           }}
-                          className="min-w-0 flex-1 text-right outline-none"
+                          className="min-w-0 flex-1 text-start outline-none"
                         >
                           <span className={`font-semibold text-sm truncate block ${w.isDeleted ? 'text-red-500' : 'text-slate-700 group-hover:text-blue-700'}`}>{w.name}</span>
                         </button>
@@ -961,7 +961,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
                         {expandedSections[w.id] ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
                       </div>
                       <h3 className="font-bold text-slate-800 text-lg flex items-center gap-2">
-                        {w.name} {w.isDeleted && <span className="text-xs text-red-500 bg-red-50 px-2 py-0.5 rounded mr-2">(محذوف)</span>}
+                        {w.name} {w.isDeleted && <span className="text-xs text-red-500 bg-red-50 px-2 py-0.5 rounded ms-2">(محذوف)</span>}
                         <span className="text-sm font-semibold px-3 py-1 bg-slate-200/70 text-slate-700 rounded-full mr-2" dir="ltr">{formatCurrency(sectionTotal)}</span>
                       </h3>
                     </button>
@@ -971,7 +971,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
                   </div>
                   {expandedSections[w.id] && (
                     <div className="overflow-x-auto">
-                      <table className="w-full text-right text-sm">
+                      <table className="w-full text-start text-sm">
                         <thead className="bg-white text-slate-600 border-b border-slate-200">
                           <tr>
                             <th className="p-3 w-8 text-center border-r border-slate-200">#</th>
@@ -1009,7 +1009,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
                                 />
                               </td>
                               <td className="p-2 border-r border-slate-100 group" onClick={() => { setMaterialModal({ matId: mat.id, worksOfId: w.id }); setModalSearch(''); }}>
-                                <div className={`w-full p-2 border rounded whitespace-pre-wrap leading-tight overflow-hidden text-right min-h-[40px] cursor-pointer hover:border-blue-400 transition-colors ${!mat.name ? 'text-slate-400 bg-slate-50 border-dashed border-slate-300' : 'bg-white border-slate-300 text-slate-800 font-semibold shadow-sm'}`}>
+                                <div className={`w-full p-2 border rounded whitespace-pre-wrap leading-tight overflow-hidden text-start min-h-[40px] cursor-pointer hover:border-blue-400 transition-colors ${!mat.name ? 'text-slate-400 bg-slate-50 border-dashed border-slate-300' : 'bg-white border-slate-300 text-slate-800 font-semibold shadow-sm'}`}>
                                   {mat.name || mat.fullName || 'اضغط لاختيار المادة...'}
                                 </div>
                               </td>
@@ -1027,7 +1027,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
                                     <button onClick={() => moveMaterial(mat.id, 'up')} className="text-slate-400 hover:text-blue-500 disabled:opacity-30 p-0.5 rounded hover:bg-blue-50 bg-white shadow-sm border"><ArrowUp className="w-3 h-3" /></button>
                                     <button onClick={() => moveMaterial(mat.id, 'down')} className="text-slate-400 hover:text-blue-500 disabled:opacity-30 p-0.5 rounded hover:bg-blue-50 bg-white shadow-sm border"><ArrowDown className="w-3 h-3" /></button>
                                   </div>
-                                  <button onClick={() => removeMaterial(mat.id)} className="text-slate-400 hover:text-red-500 p-2 bg-white border rounded shadow-sm hover:bg-red-50 ml-1" disabled={materials.length === 1}><Trash2 className="w-4 h-4" /></button>
+                                  <button onClick={() => removeMaterial(mat.id)} className="text-slate-400 hover:text-red-500 p-2 bg-white border rounded shadow-sm hover:bg-red-50 me-1" disabled={materials.length === 1}><Trash2 className="w-4 h-4" /></button>
                                 </div>
                               </td>
                             </tr>
@@ -1071,14 +1071,14 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
         </div>
 
         <div className="bg-slate-800 p-6 rounded-xl text-white shadow-md flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="flex gap-8 border-b md:border-b-0 md:border-l border-slate-600 pb-4 md:pb-0 md:pl-8 w-full md:w-auto items-center">
+          <div className="flex gap-8 border-b md:border-b-0 md:border-l border-slate-600 pb-4 md:pb-0 md:pe-8 w-full md:w-auto items-center">
             <div><div className="text-slate-400 text-sm mb-1 flex items-center gap-1.5">إجمالي التكلفة {isCalculatingEstimate && <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-400" />}</div><div className="text-2xl font-bold text-red-400 dir-ltr">{formatCurrency(totalCost)}</div></div>
             <div><div className="text-slate-400 text-sm mb-1">صافي الربح</div><div className="text-2xl font-bold text-green-400 dir-ltr">{formatCurrency(profit)}</div></div>
           </div>
           <div className="flex flex-col md:flex-row items-center gap-4 w-full md:w-auto">
             <div className="w-full md:w-32">
               <label className="text-slate-400 text-xs block mb-1">نسبة الربح %</label>
-              <div className="relative"><input type="number" step="any" className="w-full p-2.5 bg-slate-700 border border-slate-600 rounded-lg text-white font-bold outline-none text-center text-lg pl-6" value={profitPercentage} onChange={handlePercentageChange} /><span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">%</span></div>
+              <div className="relative"><input type="number" step="any" className="w-full p-2.5 bg-slate-700 border border-slate-600 rounded-lg text-white font-bold outline-none text-center text-lg pe-6" value={profitPercentage} onChange={handlePercentageChange} /><span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">%</span></div>
             </div>
             <div className="w-full md:w-48">
               <label className="text-slate-400 text-xs block mb-1">سعر البيع المقترح</label>
@@ -1393,7 +1393,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
                   <button 
                     key={mm.id} 
                     onClick={() => selectModalMaterial(mm)}
-                    className="w-full text-right bg-white p-4 rounded-lg border border-slate-200 shadow-sm hover:border-blue-400 hover:shadow-md transition-all flex justify-between items-center group"
+                    className="w-full text-start bg-white p-4 rounded-lg border border-slate-200 shadow-sm hover:border-blue-400 hover:shadow-md transition-all flex justify-between items-center group"
                   >
                     <div className="flex flex-col">
                       <span className="font-bold text-slate-800 text-lg">{mm.shortName || mm.name}</span>
@@ -1412,7 +1412,7 @@ export const CostCalculatorView = ({ setViewState }: { setViewState: (state: str
                       setNewMatForm({ name: modalSearch.trim(), shortName: modalSearch.trim(), defaultPrice: '', unit: 'قطعة' });
                       setShowNewMaterialForm(true);
                     }}
-                    className="w-full text-right bg-blue-50 p-4 rounded-lg border-2 border-dashed border-blue-400 shadow-sm hover:bg-blue-100 transition-all flex justify-between items-center"
+                    className="w-full text-start bg-blue-50 p-4 rounded-lg border-2 border-dashed border-blue-400 shadow-sm hover:bg-blue-100 transition-all flex justify-between items-center"
                   >
                     <div className="flex items-center gap-3">
                       <div className="bg-blue-600 text-white p-2 rounded-lg"><Plus className="w-5 h-5" /></div>

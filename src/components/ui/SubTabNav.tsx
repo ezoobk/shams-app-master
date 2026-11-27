@@ -58,7 +58,7 @@ export const SubTabNav: React.FC<SubTabNavProps> = ({
         })}
       </div>
       {(title || description) && (
-        <div className="text-left hidden md:block px-2">
+        <div className="text-end hidden md:block px-2">
           {title && <div className="text-xs font-bold text-slate-700">{title}</div>}
           {description && <div className="text-[11px] text-slate-400">{description}</div>}
         </div>

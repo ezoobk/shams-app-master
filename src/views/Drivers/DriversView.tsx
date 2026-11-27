@@ -88,7 +88,7 @@ export const DriversView = () => {
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         {viewMode === 'table' ? (
           <div className="overflow-x-auto w-full">
-            <table className="w-full text-right text-sm">
+            <table className="w-full text-start text-sm">
               <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
                 <tr>
                   <th className="p-4">اسم السائق</th>

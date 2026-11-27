@@ -140,7 +140,7 @@ export const ShippingOrderModal: React.FC<ShippingOrderModalProps> = ({
           </button>
         </div>
 
-        <div className="p-4 sm:p-6 space-y-6 text-right overflow-y-auto flex-1">
+        <div className="p-4 sm:p-6 space-y-6 text-start overflow-y-auto flex-1">
           <div className="bg-gradient-to-r from-slate-100 to-indigo-50/60 p-3 rounded-xl border border-slate-200 flex flex-col sm:flex-row justify-between sm:items-center gap-3">
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-slate-700 shrink-0">نوع أمر النقل:</span>

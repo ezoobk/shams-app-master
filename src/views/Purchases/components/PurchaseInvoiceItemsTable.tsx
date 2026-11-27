@@ -60,7 +60,7 @@ export const PurchaseInvoiceItemsTable: React.FC<PurchaseInvoiceItemsTableProps>
 
       <div className="border border-slate-200 rounded-xl overflow-hidden shadow-sm bg-white">
         <div className="overflow-x-auto">
-          <table className="w-full text-right text-sm min-w-[550px]">
+          <table className="w-full text-start text-sm min-w-[550px]">
             <thead className="bg-slate-100 text-slate-700 border-b border-slate-200 text-xs">
               <tr>
                 <th className="p-2.5 w-8 text-center">#</th>

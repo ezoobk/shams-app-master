@@ -230,7 +230,7 @@ export const HRAuditTab: React.FC<HRAuditTabProps> = ({
             </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-right text-xs sm:text-sm">
+            <table className="w-full text-start text-xs sm:text-sm">
               <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
                 <tr>
                   <th className="p-3.5 font-bold">الشهر</th>

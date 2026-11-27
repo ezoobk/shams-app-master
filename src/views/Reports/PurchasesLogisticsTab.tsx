@@ -238,7 +238,7 @@ export const PurchasesLogisticsTab: React.FC<PurchasesLogisticsTabProps> = ({
               <div className="flex flex-wrap gap-2">
                 {data.destinationsRanking.slice(0, 8).map(d => (
                   <span key={d.dest} className="text-xs font-bold bg-slate-100 text-slate-700 px-3 py-1 rounded-full border border-slate-200">
-                    {d.dest} <span className="text-blue-600 font-mono mr-1">({d.count})</span>
+                    {d.dest} <span className="text-blue-600 font-mono ms-1">({d.count})</span>
                   </span>
                 ))}
               </div>
@@ -266,13 +266,13 @@ export const PurchasesLogisticsTab: React.FC<PurchasesLogisticsTabProps> = ({
               value={materialSearch}
               onChange={e => setMaterialSearch(e.target.value)}
               placeholder="بحث باسم المادة..."
-              className="w-full pr-9 pl-3 py-2 text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-amber-500"
+              className="w-full ps-9 pe-3 py-2 text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-amber-500"
             />
           </div>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-right text-xs sm:text-sm">
+          <table className="w-full text-start text-xs sm:text-sm">
             <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
               <tr>
                 <th className="p-3.5 font-bold">اسم الصنف / المادة</th>
@@ -296,7 +296,7 @@ export const PurchasesLogisticsTab: React.FC<PurchasesLogisticsTabProps> = ({
                   <tr key={m.name} className="hover:bg-slate-50">
                     <td className="p-3.5 font-bold text-slate-900">
                       {m.name}
-                      <span className="text-[11px] font-normal text-slate-400 mr-1.5">({m.unit})</span>
+                      <span className="text-[11px] font-normal text-slate-400 ms-1.5">({m.unit})</span>
                     </td>
                     <td className="p-3.5 text-center font-mono font-bold text-slate-700">{m.totalQty}</td>
                     {canViewFinancials && <td className="p-3.5 font-mono text-emerald-700">{formatCurrency(m.minPrice)}</td>}

@@ -157,7 +157,7 @@ export const PurchaseInvoiceEditorModal: React.FC<PurchaseInvoiceEditorModalProp
         >
           {/* Form Fields Column */}
           <div
-            className={`p-3 sm:p-6 space-y-5 text-right overflow-y-auto ${
+            className={`p-3 sm:p-6 space-y-5 text-start overflow-y-auto ${
               isSideViewerOpen && attachments.length > 0
                 ? 'w-full lg:w-7/12 xl:w-1/2 border-l border-slate-200'
                 : 'w-full'

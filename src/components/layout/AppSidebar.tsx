@@ -21,6 +21,9 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../../context/I18nContext';
 import { useSubscription } from '../../context/SubscriptionContext';
+import { useSettings } from '../../context/SettingsContext';
+import { useAuth } from '../../context/AuthContext';
+import { TenantBrandBadge } from '../ui/TenantBrandBadge';
 
 export interface AppSidebarProps {
   isSidebarOpen: boolean;
@@ -47,7 +50,11 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
 }) => {
   const { language, isRtl, toggleLanguage, t } = useI18n();
   const { hasFeature, isLoading: subLoading } = useSubscription();
+  const { appSettings } = useSettings();
+  const { tenantProfile } = useAuth();
   const hrLocked = !subLoading && !hasFeature('hr');
+  const brandLogo = appSettings?.logoBase64 || null;
+  const brandName = tenantProfile?.name || appSettings?.companyNameAr || t('app.title');
 
   const operationalItems = [
     { id: 'dashboard', icon: LayoutDashboard, label: t('nav.dashboard'), permitted: hasPermission('dashboard', 'view') },
@@ -105,8 +112,9 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
         className={`w-64 bg-slate-900 text-slate-300 flex flex-col shadow-2xl z-50 fixed h-full top-0 transform transition-transform duration-300 md:translate-x-0 ${sidePositionClass}`}
       >
         <div className="p-6 bg-slate-950/50 flex justify-between items-center gap-2">
-          <h1 className="text-base font-black text-white flex items-center gap-2">
-            <LayoutDashboard className="w-6 h-6 text-blue-500 flex-shrink-0" /> {t('app.title')}
+          <h1 className="text-base font-black text-white flex items-center gap-2.5 min-w-0">
+            <TenantBrandBadge logoPath={brandLogo} companyName={brandName} size="md" />
+            <span className="truncate">{brandName}</span>
           </h1>
           <button
             onClick={() => setIsSidebarOpen(false)}

@@ -84,7 +84,7 @@ export const DriverSelect = ({ value, onChange, direction = 'down' }: { value?: 
                   type="text"
                   autoFocus
                   placeholder="ابحث بالاسم أو رقم الشاحنة..."
-                  className="w-full pl-2 pr-8 py-1.5 border border-slate-300 rounded-lg text-sm outline-none focus:border-blue-500"
+                  className="w-full pe-2 ps-8 py-1.5 border border-slate-300 rounded-lg text-sm outline-none focus:border-blue-500"
                   value={search}
                   onChange={e => setSearch(e.target.value)}
                 />

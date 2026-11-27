@@ -39,7 +39,7 @@ export const CustomersView = () => {
       )}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto w-full">
-        <table className="w-full text-right text-sm">
+        <table className="w-full text-start text-sm">
           <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
             <tr><th className="p-4">اسم العميل</th><th className="p-4">رقم الهاتف</th><th className="p-4 w-32 text-center">الإجراءات</th></tr>
           </thead>
@@ -79,7 +79,7 @@ export const CustomersView = () => {
               <h3 className="font-bold text-slate-800 text-lg">تعديل بيانات العميل</h3>
               <button onClick={() => setEditingCustomer(null)} className="p-1.5 hover:bg-slate-200 rounded-lg transition-colors"><X className="w-5 h-5" /></button>
             </div>
-            <div className="p-6 space-y-4 text-right">
+            <div className="p-6 space-y-4 text-start">
               <div>
                 <label className="block text-sm font-bold text-slate-700 mb-1">اسم العميل / الشركة</label>
                 <input type="text" value={editingCustomer.name || ''} onChange={e => setEditingCustomer({...editingCustomer, name: e.target.value})} className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:border-blue-500" />

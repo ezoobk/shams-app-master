@@ -193,7 +193,7 @@ export const OutboundFiltersBar: React.FC<OutboundFiltersBarProps> = ({
           <input
             type="text"
             placeholder="بحث بالمرجع، العميل، السائق، الفني، التخصص، الوجهة أو الموضوع..."
-            className="w-full pl-4 pr-10 py-2 bg-slate-50 border border-slate-200 rounded outline-none focus:border-blue-500"
+            className="w-full pe-4 ps-10 py-2 bg-slate-50 border border-slate-200 rounded outline-none focus:border-blue-500"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />

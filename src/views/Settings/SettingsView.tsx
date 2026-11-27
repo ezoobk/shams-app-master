@@ -8,6 +8,8 @@ import { BackupManagerSection } from './BackupManagerSection';
 import { NotificationSettingsPanel } from './NotificationSettingsPanel';
 import { LocalPrintBridgeCard } from './LocalPrintBridgeCard';
 import { TwoFactorAuthCard } from './TwoFactorAuthCard';
+import { AppearanceSettingsCard } from './AppearanceSettingsCard';
+import { useSubscription } from '../../context/SubscriptionContext';
 import { uploadStorageFile, resolveStorageAssetUrl } from '../../api/storageApi';
 import { useI18n } from '../../context/I18nContext';
 
@@ -16,6 +18,7 @@ export const SettingsView = () => {
   const [activeSubTab, setActiveSubTab] = useState<'general' | 'backups' | 'notifications'>('general');
   const { appSettings, setAppSettings, idCounters: localCounters, setIdCounters: setLocalCounters } = useSettings();
   const { hasPermission, sessionTimeoutHours, setSessionTimeoutHours } = useAuth();
+  const { isReadOnly } = useSubscription();
   const canManage = hasPermission('settings', 'manage');
   
   const handleCounterChange = (key: string, val: number) => {
@@ -320,6 +323,12 @@ export const SettingsView = () => {
           </div>
         </div>
       </div>
+      <AppearanceSettingsCard
+        brandAccent={appSettings.brandAccent}
+        onChangeBrandAccent={(accent) => setAppSettings({ ...appSettings, brandAccent: accent })}
+        canManageBrand={canManage}
+        isReadOnly={isReadOnly}
+      />
       </>
       )}
     </div>

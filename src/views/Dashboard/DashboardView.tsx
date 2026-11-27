@@ -1375,7 +1375,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {/* أزرار الاختصارات السريعة المباشرة لأقسام الموارد البشرية */}
           {canViewHRShortcuts && (
             <div className="mt-3.5 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold text-slate-400 ml-1">اختصارات سريعة:</span>
+              <span className="text-xs font-bold text-slate-400 me-1">اختصارات سريعة:</span>
               
               <button
                 onClick={() => handleGoToAttendance()}
@@ -1483,7 +1483,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="بحث بالرقم أو البيان..."
-                className="text-xs pr-9 pl-7 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent w-44 md:w-52"
+                className="text-xs ps-9 pe-7 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent w-44 md:w-52"
               />
               {searchQuery && (
                 <button
@@ -1546,7 +1546,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {/* View Mode 1: Table View (عرض بشكل كامل دون أي تمرير أفقي) */}
         {viewMode === 'table' && (
           <div className="w-full overflow-hidden">
-            <table className="w-full table-fixed text-right text-sm border-collapse">
+            <table className="w-full table-fixed text-start text-sm border-collapse">
               <colgroup>
                 <col className="w-[16%]" />
                 <col className="w-[32%]" />
@@ -1556,10 +1556,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </colgroup>
               <thead>
                 <tr className="bg-slate-50/90 border-b border-slate-200 text-xs font-bold text-slate-500">
-                  <th className="py-3 px-4 text-right">نوع السجل</th>
-                  <th className="py-3 px-4 text-right">الرقم الإشاري / المعرف</th>
-                  <th className="py-3 px-4 text-right">البيان / العميل / الموضوع</th>
-                  <th className="py-3 px-4 text-right">التاريخ</th>
+                  <th className="py-3 px-4 text-start">نوع السجل</th>
+                  <th className="py-3 px-4 text-start">الرقم الإشاري / المعرف</th>
+                  <th className="py-3 px-4 text-start">البيان / العميل / الموضوع</th>
+                  <th className="py-3 px-4 text-start">التاريخ</th>
                   <th className="py-3 px-4 text-center">فتح</th>
                 </tr>
               </thead>

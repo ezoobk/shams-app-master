@@ -736,7 +736,7 @@ export const AttendanceView: React.FC = () => {
             </button>
             <button
               onClick={handleSetToday}
-              className="text-xs px-2.5 py-1 bg-white text-blue-600 font-bold rounded-lg shadow-xs hover:bg-blue-50 transition-colors mr-1"
+              className="text-xs px-2.5 py-1 bg-white text-blue-600 font-bold rounded-lg shadow-xs hover:bg-blue-50 transition-colors ms-1"
             >
               اليوم
             </button>
@@ -855,7 +855,7 @@ export const AttendanceView: React.FC = () => {
             placeholder="بحث بالاسم أو رقم البصمة..."
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
-            className="w-full pr-9 pl-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 outline-none focus:bg-white focus:border-blue-500 transition-colors"
+            className="w-full ps-9 pe-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 outline-none focus:bg-white focus:border-blue-500 transition-colors"
           />
         </div>
 
@@ -906,7 +906,7 @@ export const AttendanceView: React.FC = () => {
       {/* Attendance Table */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="overflow-x-auto w-full">
-          <table className="w-full text-right text-sm">
+          <table className="w-full text-start text-sm">
             <thead className="bg-slate-50/80 text-slate-600 border-b border-slate-200 text-xs font-bold uppercase tracking-wider">
               <tr>
                 <th className="p-3.5 w-12 text-center">#</th>
@@ -1578,7 +1578,7 @@ export const AttendanceView: React.FC = () => {
 
                 {/* Logs list */}
                 {viewingEmpLogs.length > 0 ? (
-                  <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                  <div className="space-y-1.5 max-h-48 overflow-y-auto ps-1">
                     {viewingEmpLogs.map((l, idx) => {
                       const isMan = l.source === 'manual' || Boolean(l.notes && l.notes.includes('يدو'));
                       return (

@@ -99,7 +99,7 @@ export const ShippingOrderItemsTable: React.FC<ShippingOrderItemsTableProps> = (
                   placeholder="بحث بالرقم التسلسلي (SN)، الوصف، الشاصية، الزبون..."
                   value={productSearch}
                   onChange={(e) => setProductSearch(e.target.value)}
-                  className="w-full pl-3 pr-9 py-2 bg-white border border-slate-300 rounded-lg text-xs outline-none focus:border-emerald-500"
+                  className="w-full pe-3 ps-9 py-2 bg-white border border-slate-300 rounded-lg text-xs outline-none focus:border-emerald-500"
                 />
               </div>
               <div className="flex items-center gap-2 bg-white px-3 py-1.5 border border-slate-200 rounded-lg text-xs shrink-0 flex-wrap">
@@ -162,15 +162,15 @@ export const ShippingOrderItemsTable: React.FC<ShippingOrderItemsTableProps> = (
 
       <div className="border border-slate-200 rounded-xl overflow-hidden shadow-xs bg-white">
         <div className="overflow-x-auto">
-          <table className="w-full text-right border-collapse">
+          <table className="w-full text-start border-collapse">
             <thead>
               <tr className="bg-slate-100/90 text-slate-700 text-xs font-bold border-b border-slate-200">
                 <th className="p-2.5 text-center w-10">#</th>
-                <th className="p-2.5 text-right min-w-[220px]">البيان / وصف المنتج *</th>
-                <th className="p-2.5 text-right min-w-[140px]">الرقم التسلسلي (SN)</th>
-                <th className="p-2.5 text-right min-w-[120px]">رقم الشاصية</th>
+                <th className="p-2.5 text-start min-w-[220px]">البيان / وصف المنتج *</th>
+                <th className="p-2.5 text-start min-w-[140px]">الرقم التسلسلي (SN)</th>
+                <th className="p-2.5 text-start min-w-[120px]">رقم الشاصية</th>
                 <th className="p-2.5 text-center min-w-[180px]">الأبعاد (طول × عرض × ارتفاع) م</th>
-                <th className="p-2.5 text-right min-w-[180px]">المحتويات / الملاحظات</th>
+                <th className="p-2.5 text-start min-w-[180px]">المحتويات / الملاحظات</th>
                 <th className="p-2.5 text-center w-12">حذف</th>
               </tr>
             </thead>
