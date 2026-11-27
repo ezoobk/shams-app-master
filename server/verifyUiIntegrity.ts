@@ -75,9 +75,12 @@ export function verifyUiIntegrityCLI(): void {
   let alertCount = 0;
   let confirmCount = 0;
   for (const file of srcFiles) {
-    const content = fs.readFileSync(file, 'utf8');
-    const aMatches = content.match(/(?<![.\w])(?:window\.)?alert\s*\(/g);
-    const cMatches = content.match(/\bwindow\.confirm\s*\(|(?<!await\s+)(?<![.\w])confirm\s*\(/g);
+    const rawContent = fs.readFileSync(file, 'utf8');
+    const codeOnly = rawContent
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/.*$/gm, '');
+    const aMatches = codeOnly.match(/(?<![.\w])(?:window\.)?alert\s*\(/g);
+    const cMatches = codeOnly.match(/\bwindow\.confirm\s*\(|(?<!await\s+)(?<![.\w])confirm\s*\(/g);
     if (aMatches) alertCount += aMatches.length;
     if (cMatches) confirmCount += cMatches.length;
   }
@@ -114,6 +117,9 @@ export function verifyUiIntegrityCLI(): void {
     failures.push(`Oversized new UI files (> 350 lines): ${JSON.stringify(oversizedNewFiles)}`);
   }
   if (anyHitsInNewFiles > 0) failures.push(`Found ${anyHitsInNewFiles} 'any' usages in new UI files`);
+  if (alertCount + confirmCount > 0) {
+    failures.push(`Found ${alertCount + confirmCount} browser alert/confirm calls (must be 0)`);
+  }
   if (shamsLogoInShell) failures.push('shamsLogo must NOT be used in AppSidebar.tsx or AppHeader.tsx');
   if (!printIsolationOk) failures.push('Print isolation rules missing in src/index.css');
 

@@ -5,6 +5,8 @@ import type {
 } from '../../../../types';
 import type { CalculateSettlementRequest, ServerSettlementResult } from '../../../../api/servicesApi';
 import type { SettlementPreviewData } from '../types';
+import { useToast } from '../../../../context/ToastContext';
+import { useConfirm } from '../../../../context/ConfirmContext';
 
 export interface UseSettlementProps {
   employees: HREmployee[];
@@ -26,6 +28,8 @@ export function useSettlement({
   createSettlement,
   onPrintSettlement,
 }: UseSettlementProps) {
+  const toast = useToast();
+  const confirm = useConfirm();
   const [showSettlementModal, setShowSettlementModal] = useState(false);
   const [viewSettlementsHistoryModal, setViewSettlementsHistoryModal] = useState(false);
 
@@ -153,12 +157,12 @@ export function useSettlement({
 
   const handleConfirmSaveSettlement = async () => {
     if (!settlementEmpId) {
-      alert('يرجى اختيار الموظف ومراجعة الحسابات أولاً');
+      toast.warning('يرجى اختيار الموظف ومراجعة الحسابات أولاً');
       return;
     }
     const emp = employees.find((e) => e.id === settlementEmpId);
     if (!emp) {
-      alert('يرجى اختيار الموظف ومراجعة الحسابات أولاً');
+      toast.warning('يرجى اختيار الموظف ومراجعة الحسابات أولاً');
       return;
     }
 
@@ -181,7 +185,7 @@ export function useSettlement({
     });
 
     if (!verified) {
-      alert('تعذر التحقق من حساب المخالصة من الخادم. يرجى المحاولة مجدداً.');
+      toast.error('تعذر التحقق من حساب المخالصة من الخادم. يرجى المحاولة مجدداً.');
       return;
     }
 
@@ -230,12 +234,16 @@ export function useSettlement({
 
     await createSettlement(settlementObj);
     setShowSettlementModal(false);
+    toast.success('تم حفظ واعتماد مخالصة نهاية الخدمة بنجاح');
 
-    if (
-      window.confirm(
-        'تم حفظ واعتماد مخالصة نهاية الخدمة وإلغاء تنشيط الموظف بنجاح! هل تريد طباعة وثيقة المخالصة الرسمية وإبراء الذمة الآن؟'
-      )
-    ) {
+    const printNow = await confirm({
+      title: 'طباعة وثيقة المخالصة',
+      message: 'تم حفظ واعتماد مخالصة نهاية الخدمة وإلغاء تنشيط الموظف بنجاح! هل تريد طباعة وثيقة المخالصة الرسمية وإبراء الذمة الآن؟',
+      confirmLabel: 'طباعة الآن',
+      cancelLabel: 'لاحقاً',
+      variant: 'primary',
+    });
+    if (printNow) {
       onPrintSettlement(settlementObj);
     }
   };

@@ -3,6 +3,7 @@ import { History, X, Trash2 } from 'lucide-react';
 import type { HRPayrollRecord } from '../../../../types';
 import { formatCurrency } from '../../../../utils/formatters';
 import { formatMonthArabic } from '../utils/payrollCalculations';
+import { useConfirm } from '../../../../context/ConfirmContext';
 
 export interface PayrollHistoryModalProps {
   payrollRecords: HRPayrollRecord[];
@@ -19,6 +20,7 @@ export const PayrollHistoryModal: React.FC<PayrollHistoryModalProps> = ({
   onDeleteRecord,
   onClose,
 }) => {
+  const confirm = useConfirm();
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-xs">
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl overflow-hidden animate-in zoom-in-95">
@@ -77,8 +79,13 @@ export const PayrollHistoryModal: React.FC<PayrollHistoryModalProps> = ({
                 {hasDeletePermission && (
                   <button
                     onClick={async () => {
-                      if (!window.confirm(`هل أنت متأكد من حذف سجل اعتماد شهر (${rec.month})؟`))
-                        return;
+                      const ok = await confirm({
+                        title: 'حذف سجل اعتماد المسير',
+                        message: `هل أنت متأكد من حذف سجل اعتماد شهر (${rec.month})؟`,
+                        confirmLabel: 'حذف',
+                        variant: 'danger',
+                      });
+                      if (!ok) return;
                       await onDeleteRecord(rec.month);
                     }}
                     className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"

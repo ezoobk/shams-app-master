@@ -3,6 +3,7 @@ import { usePrint } from '../context/PrintContext';
 import { useAuth } from '../context/AuthContext';
 import { useAuditLog, logAudit } from '../context/AuditLogContext';
 import { useSettings } from '../context/SettingsContext';
+import { useToast } from '../context/ToastContext';
 import { useDatabaseObject } from './useDatabaseObject';
 import { renderAndExportPDF } from '../utils/pdfExporter';
 import { buildThermalReceiptData } from '../components/print/thermalPrintUtils';
@@ -25,6 +26,7 @@ export function usePrintManager(props?: UsePrintManagerProps) {
   const { currentUser } = useAuth();
   const { logs } = useAuditLog();
   const { appSettings } = useSettings();
+  const toast = useToast();
 
   const [printStats, setPrintStats] = useDatabaseObject<Record<string, PrintStatsRecord>>('shams_print_stats', {});
   const [excludedPages, setExcludedPages] = useState<string[]>([]);
@@ -224,7 +226,7 @@ export function usePrintManager(props?: UsePrintManagerProps) {
   const handleExportPDFBrowser = async (asShare: boolean = false) => {
     const printArea = document.getElementById('print-content-area');
     if (!printArea) {
-      alert('تعذّر العثور على منطقة المحتوى. حاول مجدداً.');
+      toast.error('تعذّر العثور على منطقة المحتوى. حاول مجدداً.');
       return;
     }
 
@@ -248,7 +250,7 @@ export function usePrintManager(props?: UsePrintManagerProps) {
     } catch (err: unknown) {
       console.error('PDF export error:', err);
       const msg = err instanceof Error ? err.message : String(err);
-      alert(`حدث خطأ أثناء تصدير PDF: ${msg}`);
+      toast.error(`حدث خطأ أثناء تصدير PDF: ${msg}`);
     } finally {
       setIsExportingPDF(false);
     }

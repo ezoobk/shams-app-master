@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useHR } from '../../context/HRContext';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import {
   Clock, Plus, Edit2, Trash2, Users, X, ArrowRightLeft
 } from 'lucide-react';
@@ -15,6 +17,8 @@ export const ShiftsView: React.FC = () => {
     setEmployees
   } = useHR();
   const { hasPermission } = useAuth();
+  const toast = useToast();
+  const confirm = useConfirm();
 
   const [editingShift, setEditingShift] = useState<HRShift | null>(null);
   const [isNewShift, setIsNewShift] = useState(false);
@@ -68,23 +72,28 @@ export const ShiftsView: React.FC = () => {
   // Save shift
   const handleSaveModal = async () => {
     if (!editingShift) return;
-    if (!editingShift.name.trim()) return alert('الرجاء كتابة اسم جدول العمل / الوردية');
+    if (!editingShift.name.trim()) { toast.warning('الرجاء كتابة اسم جدول العمل / الوردية'); return; }
 
     await saveShift(editingShift);
     setEditingShift(null);
+    toast.success('تم حفظ جدول العمل بنجاح');
   };
 
   // Delete shift
   const handleDelete = async (shift: HRShift) => {
     const count = getEmployeeCountForShift(shift.id, shift.isDefault);
-    if (count > 0) {
-      if (!window.confirm(`هناك ${count} موظفاً مرتبطاً بهذا الجدول. عند حذفه، سيتحولون للجدول الافتراضي. هل تريد المتابعة؟`)) {
-        return;
-      }
-    } else {
-      if (!window.confirm(`هل أنت متأكد من حذف الوردية: "${shift.name}"؟`)) return;
-    }
+    const ok = await confirm({
+      title: 'حذف جدول العمل / الوردية',
+      message:
+        count > 0
+          ? `هناك ${count} موظفاً مرتبطاً بهذا الجدول. عند حذفه، سيتحولون للجدول الافتراضي. هل تريد المتابعة؟`
+          : `هل أنت متأكد من حذف الوردية: "${shift.name}"؟`,
+      confirmLabel: 'حذف الوردية',
+      variant: 'danger',
+    });
+    if (!ok) return;
     await deleteShift(shift.id);
+    toast.success('تم حذف الوردية');
   };
 
   // Open assign modal
@@ -130,7 +139,7 @@ export const ShiftsView: React.FC = () => {
 
     await setEmployees(updatedEmployees);
     setAssigningShift(null);
-    alert(`تم تحديث جدول العمل لـ (${selectedEmpIds.length}) موظف بنجاح.`);
+    toast.success(`تم تحديث جدول العمل لـ (${selectedEmpIds.length}) موظف بنجاح.`);
   };
 
   const toggleSelectAll = () => {

@@ -14,7 +14,7 @@ export interface ConfirmDialogProps {
 }
 
 /**
- * Accessible confirmation modal replacing browser window.confirm().
+ * Accessible confirmation modal component.
  */
 export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   isOpen,

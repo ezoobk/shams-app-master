@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useHR, isLogMatchingEmployee } from '../../context/HRContext';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import {
   Clock, Calendar, RefreshCw, Search, Download, Plus, CheckCircle2,
   AlertTriangle, XCircle, HelpCircle, ChevronRight, ChevronLeft, Eye, X,
@@ -24,6 +25,7 @@ export const AttendanceView: React.FC = () => {
     syncStats
   } = useHR();
   const { hasPermission } = useAuth();
+  const toast = useToast();
 
   const [selectedDate, setSelectedDate] = useState<string>(() => {
     const today = new Date();
@@ -270,7 +272,7 @@ export const AttendanceView: React.FC = () => {
       }
     } catch (err: unknown) {
       console.error('Error in handleQuickToggleAttendance:', err);
-      alert('حدث خطأ أثناء تعديل حالة الحضور: ' + (err instanceof Error ? err.message : String(err)));
+      toast.error('حدث خطأ أثناء تعديل حالة الحضور: ' + (err instanceof Error ? err.message : String(err)));
     }
   };
 
@@ -285,14 +287,14 @@ export const AttendanceView: React.FC = () => {
       await setAttendanceLogs(cleanLogs);
     } catch (err: unknown) {
       console.error('Error in handleResetManualDay:', err);
-      alert('حدث خطأ أثناء إعادة الضبط: ' + (err instanceof Error ? err.message : String(err)));
+      toast.error('حدث خطأ أثناء إعادة الضبط: ' + (err instanceof Error ? err.message : String(err)));
     }
   };
 
   // Add manual punch
   const handleAddManualPunch = async () => {
-    if (!manualEmpId) return alert('الرجاء اختيار الموظف');
-    if (!manualTime) return alert('الرجاء إدخال وقت البصمة');
+    if (!manualEmpId) { toast.warning('الرجاء اختيار الموظف'); return; }
+    if (!manualTime) { toast.warning('الرجاء إدخال وقت البصمة'); return; }
 
     const emp = employees.find(e => e.id === manualEmpId);
     const fullTimeStr = `${selectedDate} ${manualTime}:00`;
@@ -311,7 +313,7 @@ export const AttendanceView: React.FC = () => {
     await setAttendanceLogs([newLog, ...attendanceLogs]);
     setShowManualPunchModal(false);
     setManualNotes('');
-    alert('تمت إضافة البصمة اليدوية بنجاح.');
+    toast.success('تمت إضافة البصمة اليدوية بنجاح.');
   };
 
   // ── Selected Employee Detailed Punch Slots & Analysis ───────────────────────
@@ -672,7 +674,7 @@ export const AttendanceView: React.FC = () => {
 
   const handleCustomAddPunch = async () => {
     if (!viewingEmp) return;
-    if (!inlineAddTime) return alert('الرجاء إدخال وقت البصمة');
+    if (!inlineAddTime) { toast.warning('الرجاء إدخال وقت البصمة'); return; }
 
     const fullTimeStr = `${selectedDate} ${inlineAddTime}:00`;
     const newLogId = `MANUAL_CUSTOM_${Date.now()}`;

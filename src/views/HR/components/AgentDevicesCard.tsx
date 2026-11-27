@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useSubscription } from '../../../context/SubscriptionContext';
+import { useConfirm } from '../../../context/ConfirmContext';
+import { useToast } from '../../../context/ToastContext';
 import {
   createAgentDevice,
   deleteAgentDevice,
@@ -32,6 +34,8 @@ function formatDateTimeAr(iso: string | null): string {
 export const AgentDevicesCard: React.FC = () => {
   const { currentUser } = useAuth();
   const { hasFeature, isLoading: subLoading } = useSubscription();
+  const confirm = useConfirm();
+  const toast = useToast();
 
   const isAdmin = currentUser?.role === 'admin';
   const zktecoAllowed = !subLoading && hasFeature('zkteco');
@@ -109,11 +113,13 @@ export const AgentDevicesCard: React.FC = () => {
   };
 
   const handleRotate = async (agent: AgentDeviceView) => {
-    if (
-      !window.confirm(
-        `هل تريد تدوير مفتاح الوكيل "${agent.name}"؟\nسيتوقف المفتاح القديم عن العمل فوراً ولن يعود قادراً على إرسال البصمات.`
-      )
-    ) {
+    const ok = await confirm({
+      title: 'تدوير مفتاح الوكيل',
+      message: `هل تريد تدوير مفتاح الوكيل "${agent.name}"؟\nسيتوقف المفتاح القديم عن العمل فوراً ولن يعود قادراً على إرسال البصمات.`,
+      confirmLabel: 'تدوير المفتاح',
+      variant: 'danger',
+    });
+    if (!ok) {
       return;
     }
     setBusyId(agent.id);
@@ -125,6 +131,7 @@ export const AgentDevicesCard: React.FC = () => {
         return;
       }
       setIssuedKeyBanner({ deviceName: res.data.device.name, apiKey: res.data.apiKey });
+      toast.success('تم تدوير مفتاح الوكيل بنجاح');
       await loadAgents();
     } finally {
       setBusyId(null);
@@ -132,11 +139,13 @@ export const AgentDevicesCard: React.FC = () => {
   };
 
   const handleDelete = async (agent: AgentDeviceView) => {
-    if (
-      !window.confirm(
-        `هل تريد حذف الوكيل "${agent.name}" نهائياً؟\nلن تتأثر سجلات الحضور المرفوعة مسبقاً، لكن الوكيل المحلي سيفقد الصلاحية فوراً.`
-      )
-    ) {
+    const ok = await confirm({
+      title: 'حذف جهاز البصمة',
+      message: `هل تريد حذف الوكيل "${agent.name}" نهائياً؟\nلن تتأثر سجلات الحضور المرفوعة مسبقاً، لكن الوكيل المحلي سيفقد الصلاحية فوراً.`,
+      confirmLabel: 'حذف الوكيل',
+      variant: 'danger',
+    });
+    if (!ok) {
       return;
     }
     setBusyId(agent.id);
@@ -147,6 +156,7 @@ export const AgentDevicesCard: React.FC = () => {
         setErrorMsg(res.error || 'فشل حذف جهاز الوكيل.');
         return;
       }
+      toast.success('تم حذف الوكيل بنجاح');
       await loadAgents();
     } finally {
       setBusyId(null);

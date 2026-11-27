@@ -1,6 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { useHR } from '../../context/HRContext';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import {
   Users, Search, Plus, Edit2, Trash2, RefreshCw, X, DollarSign, CheckCircle2,
   Clock, Layers, Fingerprint, UserCheck
@@ -22,6 +24,8 @@ export const EmployeesView: React.FC = () => {
     hrSettings
   } = useHR();
   const { hasPermission } = useAuth();
+  const toast = useToast();
+  const confirm = useConfirm();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDept, setSelectedDept] = useState('all');
@@ -146,20 +150,22 @@ export const EmployeesView: React.FC = () => {
   // Save employee changes
   const handleSaveModal = async () => {
     if (!editingEmp) return;
-    if (!editingEmp.name.trim()) return alert('الرجاء إدخال اسم الموظف');
+    if (!editingEmp.name.trim()) { toast.warning('الرجاء إدخال اسم الموظف'); return; }
 
     const isZk = editingEmp.isZkLinked !== false;
     const trimmedBadge = String(editingEmp.badgeNumber || '').trim();
 
     if (isZk) {
       if (!trimmedBadge) {
-        return alert('الرجاء إدخال رقم البصمة في الجهاز (Badge Number) للموظف المربوط بجهاز البصمة');
+        toast.warning('الرجاء إدخال رقم البصمة في الجهاز (Badge Number) للموظف المربوط بجهاز البصمة');
+        return;
       }
       const duplicate = employees.find(
         e => e.id !== editingEmp.id && e.isZkLinked !== false && String(e.badgeNumber || '').trim() === trimmedBadge
       );
       if (duplicate) {
-        return alert(`رقم البصمة (${trimmedBadge}) مستخدم بالفعل للموظف: "${duplicate.name}". يرجى إدخال رقم بصمة آخر.`);
+        toast.warning(`رقم البصمة (${trimmedBadge}) مستخدم بالفعل للموظف: "${duplicate.name}". يرجى إدخال رقم بصمة آخر.`);
+        return;
       }
     } else {
       // Non-biometric employee: badge is optional
@@ -168,7 +174,8 @@ export const EmployeesView: React.FC = () => {
           e => e.id !== editingEmp.id && String(e.badgeNumber || '').trim() === trimmedBadge
         );
         if (duplicate) {
-          return alert(`الرقم الوظيفي أو الكود (${trimmedBadge}) مستخدم بالفعل للموظف: "${duplicate.name}".`);
+          toast.warning(`الرقم الوظيفي أو الكود (${trimmedBadge}) مستخدم بالفعل للموظف: "${duplicate.name}".`);
+          return;
         }
       }
     }
@@ -194,7 +201,8 @@ export const EmployeesView: React.FC = () => {
   const handleBulkAssignShifts = async () => {
     if (selectedIds.length === 0) return;
     if (bulkSelectedShiftIds.length === 0) {
-      return alert('الرجاء اختيار وردية واحدة على الأقل');
+      toast.warning('الرجاء اختيار وردية واحدة على الأقل');
+      return;
     }
 
     const updated = employees.map(emp => {
@@ -211,41 +219,61 @@ export const EmployeesView: React.FC = () => {
     await setEmployees(updated);
     setShowBulkShiftModal(false);
     setSelectedIds([]);
-    alert(`تم تعيين جداول العمل لـ (${selectedIds.length}) موظف بنجاح.`);
+    toast.success(`تم تعيين جداول العمل لـ (${selectedIds.length}) موظف بنجاح.`);
   };
 
   // Delete single employee
   const handleDelete = async (emp: HREmployee) => {
-    if (!window.confirm(`هل أنت متأكد من حذف الموظف: "${emp.name}"؟`)) return;
+    const ok = await confirm({
+      title: 'حذف موظف',
+      message: `هل أنت متأكد من حذف الموظف: "${emp.name}"؟`,
+      confirmLabel: 'حذف الموظف',
+      variant: 'danger',
+    });
+    if (!ok) return;
     await deleteEmployee(emp.id);
     setSelectedIds(prev => prev.filter(id => id !== emp.id));
+    toast.success('تم حذف الموظف');
   };
 
   // Bulk delete selected employees
   const handleBulkDelete = async () => {
     if (selectedIds.length === 0) return;
-    if (!window.confirm(`هل أنت متأكد من حذف (${selectedIds.length}) موظف دفعة واحدة من المنظومة؟`)) return;
+    const ok = await confirm({
+      title: 'حذف مجموعة موظفين',
+      message: `هل أنت متأكد من حذف (${selectedIds.length}) موظف دفعة واحدة من المنظومة؟`,
+      confirmLabel: 'حذف المحددين',
+      variant: 'danger',
+    });
+    if (!ok) return;
     await deleteEmployeesBulk(selectedIds);
     setSelectedIds([]);
+    toast.success('تم حذف الموظفين المحددين');
   };
 
   // Match active employees with physical device (purges removed employees)
   const handleMatchActive = async () => {
     const ip = hrSettings.zkDeviceIp || '192.168.16.200';
-    if (!window.confirm(
-      `هل تريد مطابقة الموظفين مع جهاز البصمة (${ip})؟\n\n` +
-      `سيتم استيراد واعتماد الموظفين النشطين في الجهاز فقط، وحذف الموظفين القدامى غير المسجلين في الجهاز من المنظومة نهائياً.`
-    )) return;
+    const ok = await confirm({
+      title: 'مطابقة الموظفين مع جهاز البصمة',
+      message:
+        `هل تريد مطابقة الموظفين مع جهاز البصمة (${ip})؟\n\n` +
+        `سيتم استيراد واعتماد الموظفين النشطين في الجهاز فقط، وحذف الموظفين القدامى غير المسجلين في الجهاز من المنظومة نهائياً.`,
+      confirmLabel: 'بدء المطابقة',
+      variant: 'danger',
+    });
+    if (!ok) return;
 
     const res = await triggerSync({ matchActiveOnly: true, purgeMissing: true });
     if (res.success) {
-      alert(
+      toast.success(
         `تمت المطابقة بنجاح!\n` +
         `• الموظفون النشطون في الجهاز: ${res.activeUsersCount || res.totalUsers}\n` +
-        `• الموظفون القدامى الذين تم حذفهم: ${res.purgedUsersCount || 0}`
+        `• الموظفون القدامى الذين تم حذفهم: ${res.purgedUsersCount || 0}`,
+        6000
       );
     } else {
-      alert(`تعذرت المطابقة مع الجهاز: ${res.error}`);
+      toast.error(`تعذرت المطابقة مع الجهاز: ${res.error}`);
     }
   };
 

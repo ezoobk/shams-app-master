@@ -10,6 +10,8 @@ import type {
   PrintData,
 } from '../../../../types';
 import type { PayrollTotals } from '../types';
+import { useToast } from '../../../../context/ToastContext';
+import { useConfirm } from '../../../../context/ConfirmContext';
 
 export interface UsePayrollActionsProps {
   setPrintData: (data: PrintData | null) => void;
@@ -25,6 +27,8 @@ export function usePayrollActions({
   deletePayrollRecord,
   currentUserDisplayName,
 }: UsePayrollActionsProps) {
+  const toast = useToast();
+  const confirm = useConfirm();
   const [showApproveModal, setShowApproveModal] = useState(false);
   const [showPrintDropdown, setShowPrintDropdown] = useState(false);
   const [viewHistoryModal, setViewHistoryModal] = useState(false);
@@ -107,7 +111,7 @@ export function usePayrollActions({
   ) => {
     if (!selectedMonth) return;
     if (targetItems.length === 0) {
-      alert('لا توجد بيانات موظفين للطباعة');
+      toast.warning('لا توجد بيانات موظفين للطباعة');
       return;
     }
 
@@ -222,14 +226,16 @@ export function usePayrollActions({
 
   const handleUnfinalize = async (selectedMonth: string, onSuccess: () => void) => {
     if (!selectedMonth) return;
-    if (
-      !window.confirm(
-        `هل أنت متأكد من إلغاء اعتماد مسير شهر (${selectedMonth})؟ سيتم تحويله إلى مسودة حية قابلة للاحتساب والتعديل المباشر.`
-      )
-    )
-      return;
+    const ok = await confirm({
+      title: 'إلغاء اعتماد مسير الرواتب',
+      message: `هل أنت متأكد من إلغاء اعتماد مسير شهر (${selectedMonth})؟ سيتم تحويله إلى مسودة حية قابلة للاحتساب والتعديل المباشر.`,
+      confirmLabel: 'إلغاء الاعتماد',
+      variant: 'danger',
+    });
+    if (!ok) return;
 
     await deletePayrollRecord(selectedMonth);
+    toast.success('تم إلغاء اعتماد مسير الشهر وإعادته لمسودة');
     onSuccess();
   };
 

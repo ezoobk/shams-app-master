@@ -1,6 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { useHR } from '../../context/HRContext';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import {
   DollarSign, Plus, Edit2, Trash2, Search, Calendar,
   TrendingDown, TrendingUp, AlertCircle, X, Lock
@@ -17,6 +19,8 @@ export const TransactionsView: React.FC = () => {
     deleteTransaction
   } = useHR();
   const { hasPermission, currentUser } = useAuth();
+  const toast = useToast();
+  const confirm = useConfirm();
 
   const currentYearMonth = useMemo(() => new Date().toISOString().slice(0, 7), []);
   const [selectedMonth, setSelectedMonth] = useState<string>(currentYearMonth);
@@ -151,7 +155,7 @@ export const TransactionsView: React.FC = () => {
   const handleEdit = (t: HRTransaction) => {
     const tMonth = t.month || (t.date ? t.date.slice(0, 7) : '');
     if (isMonthLocked(tMonth)) {
-      alert(`لا يمكن تعديل هذه الحركة لأن شهر استحقاقها (${tMonth}) ${getMonthLockReason(tMonth)}.\n\nلحماية السجلات المحاسبية المعتمدة، لا يمكن تعديل الحركات إلا بعد إلغاء اعتماد مسير ذلك الشهر أولاً من صفحة مسير الرواتب.`);
+      toast.warning(`لا يمكن تعديل هذه الحركة لأن شهر استحقاقها (${tMonth}) ${getMonthLockReason(tMonth)}.\n\nلحماية السجلات المحاسبية المعتمدة، لا يمكن تعديل الحركات إلا بعد إلغاء اعتماد مسير ذلك الشهر أولاً من صفحة مسير الرواتب.`, 6000);
       return;
     }
     setEditingTrans({ ...t });
@@ -161,12 +165,12 @@ export const TransactionsView: React.FC = () => {
   // Save modal with duplicate prevention & closed month enforcement
   const handleSaveModal = async () => {
     if (!editingTrans) return;
-    if (!editingTrans.employeeId) return alert('الرجاء اختيار الموظف');
-    if (!editingTrans.amount || editingTrans.amount <= 0) return alert('الرجاء إدخال مبلغ صحيح أكبر من صفر');
+    if (!editingTrans.employeeId) { toast.warning('الرجاء اختيار الموظف'); return; }
+    if (!editingTrans.amount || editingTrans.amount <= 0) { toast.warning('الرجاء إدخال مبلغ صحيح أكبر من صفر'); return; }
 
     const transMonth = editingTrans.month || currentYearMonth;
     if (isMonthLocked(transMonth)) {
-      alert(`عذراً، لا يمكن قيد حركة مالية لشهر (${transMonth}) لأن ${getMonthLockReason(transMonth)}.\n\nلحماية السجلات المحاسبية، يمكن قيد السلفيات والبدلات فقط على الأشهر الحالية المفتوحة أو المستقبلية.`);
+      toast.warning(`عذراً، لا يمكن قيد حركة مالية لشهر (${transMonth}) لأن ${getMonthLockReason(transMonth)}.\n\nلحماية السجلات المحاسبية، يمكن قيد السلفيات والبدلات فقط على الأشهر الحالية المفتوحة أو المستقبلية.`, 6000);
       return;
     }
 
@@ -188,15 +192,19 @@ export const TransactionsView: React.FC = () => {
         editingTrans.type === 'deduction' ? 'خصم جزائي' :
         editingTrans.type === 'bonus' ? 'مكافأة تشجيعية' : 'بدل إضافي';
 
-      const confirmDup = window.confirm(
-        `⚠️ تنبيه منع التكرار والخطأ:\n\n` +
-        `توجد حركة مالية مسجلة مسبقاً بنفس البيانات تماماً للموظف (${emp?.name || editingTrans.employeeName}):\n` +
-        `• النوع: ${typeLabel}\n` +
-        `• المبلغ: ${formatCurrency(editingTrans.amount)} د.ل\n` +
-        `• شهر الاستحقاق: ${transMonth}\n` +
-        `• تاريخ الحركة السابقة: ${duplicate.date}\n\n` +
-        `هل أنت متأكد تماماً من رغبتك في تكرار هذه السلفة/الحركة وإضافتها مجدداً؟`
-      );
+      const confirmDup = await confirm({
+        title: 'تنبيه منع التكرار والخطأ',
+        message:
+          `⚠️ تنبيه منع التكرار والخطأ:\n\n` +
+          `توجد حركة مالية مسجلة مسبقاً بنفس البيانات تماماً للموظف (${emp?.name || editingTrans.employeeName}):\n` +
+          `• النوع: ${typeLabel}\n` +
+          `• المبلغ: ${formatCurrency(editingTrans.amount)} د.ل\n` +
+          `• شهر الاستحقاق: ${transMonth}\n` +
+          `• تاريخ الحركة السابقة: ${duplicate.date}\n\n` +
+          `هل أنت متأكد تماماً من رغبتك في تكرار هذه السلفة/الحركة وإضافتها مجدداً؟`,
+        confirmLabel: 'نعم، إضافة رغم التكرار',
+        variant: 'danger',
+      });
       if (!confirmDup) return;
     }
 
@@ -220,11 +228,18 @@ export const TransactionsView: React.FC = () => {
   const handleDelete = async (t: HRTransaction) => {
     const tMonth = t.month || (t.date ? t.date.slice(0, 7) : '');
     if (isMonthLocked(tMonth)) {
-      alert(`لا يمكن حذف هذه الحركة لأن شهر استحقاقها (${tMonth}) ${getMonthLockReason(tMonth)}.\n\nلحماية السجلات المحاسبية، يجب إلغاء اعتماد مسير الرواتب لذلك الشهر أولاً قبل حذف حركاته.`);
+      toast.warning(`لا يمكن حذف هذه الحركة لأن شهر استحقاقها (${tMonth}) ${getMonthLockReason(tMonth)}.\n\nلحماية السجلات المحاسبية، يجب إلغاء اعتماد مسير الرواتب لذلك الشهر أولاً قبل حذف حركاته.`, 6000);
       return;
     }
-    if (!window.confirm(`هل أنت متأكد من حذف هذه الحركة بقيمة (${formatCurrency(t.amount)} د.ل) للموظف: ${t.employeeName}؟`)) return;
+    const ok = await confirm({
+      title: 'حذف حركة مالية',
+      message: `هل أنت متأكد من حذف هذه الحركة بقيمة (${formatCurrency(t.amount)} د.ل) للموظف: ${t.employeeName}؟`,
+      confirmLabel: 'حذف الحركة',
+      variant: 'danger',
+    });
+    if (!ok) return;
     await deleteTransaction(t.id);
+    toast.success('تم حذف الحركة المالية');
   };
 
   return (

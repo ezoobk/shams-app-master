@@ -41,9 +41,13 @@ import {
 } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { logAudit } from '../../context/AuditLogContext';
+import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 
 export const BackupManagerSection: React.FC = () => {
   const { hasPermission, currentUser } = useAuth();
+  const toast = useToast();
+  const confirm = useConfirm();
   const canManage = hasPermission('settings', 'manage');
 
   const [backups, setBackups] = useState<BackupItem[]>([]);
@@ -174,9 +178,12 @@ export const BackupManagerSection: React.FC = () => {
   // 2. استعادة نسخة احتياطية
   const handleRestore = async (backup: BackupItem) => {
     if (!canManage) return;
-    const confirm1 = window.confirm(
-      `⚠️ تحذير أمني هام:\n\nأنت على وشك استعادة قاعدة البيانات من النسخة:\n${backup.fileName}\nبتاريخ: ${new Date(backup.createdAt).toLocaleString('ar-LY')}\n\nسيتم استبدال البيانات الحالية بالكامل ببيانات هذه النسخة.\n(سيقوم النظام تلقائياً بحفظ نسخة أمان من قاعدة البيانات الحالية قبل الاستبدال).\n\nهل تريد المتابعة بالتأكيد؟`
-    );
+    const confirm1 = await confirm({
+      title: 'استعادة نسخة احتياطية',
+      message: `⚠️ تحذير أمني هام:\n\nأنت على وشك استعادة قاعدة البيانات من النسخة:\n${backup.fileName}\nبتاريخ: ${new Date(backup.createdAt).toLocaleString('ar-LY')}\n\nسيتم استبدال البيانات الحالية بالكامل ببيانات هذه النسخة.\n(سيقوم النظام تلقائياً بحفظ نسخة أمان من قاعدة البيانات الحالية قبل الاستبدال).\n\nهل تريد المتابعة بالتأكيد؟`,
+      confirmLabel: 'تأكيد الاستعادة',
+      variant: 'danger',
+    });
     if (!confirm1) return;
 
     setIsRestoring(backup.fileName);
@@ -208,7 +215,12 @@ export const BackupManagerSection: React.FC = () => {
   // 3. حذف نسخة احتياطية
   const handleDelete = async (fileName: string) => {
     if (!canManage) return;
-    const confirmed = window.confirm(`هل أنت متأكد من حذف ملف النسخة الاحتياطية:\n${fileName}؟`);
+    const confirmed = await confirm({
+      title: 'حذف النسخة الاحتياطية',
+      message: `هل أنت متأكد من حذف ملف النسخة الاحتياطية:\n${fileName}؟`,
+      confirmLabel: 'حذف الملف',
+      variant: 'danger',
+    });
     if (!confirmed) return;
 
     try {
@@ -288,7 +300,7 @@ export const BackupManagerSection: React.FC = () => {
 
   const handleSaveDestination = async () => {
     if (!editingDest.name || !editingDest.path) {
-      alert('الرجاء إدخال اسم المسار ومسار المجلد.');
+      toast.warning('الرجاء إدخال اسم المسار ومسار المجلد.');
       return;
     }
     const current = config.destinations || [];
@@ -308,7 +320,13 @@ export const BackupManagerSection: React.FC = () => {
   };
 
   const handleDeleteDestination = async (destId: string, destName: string) => {
-    if (!window.confirm(`هل أنت متأكد من إزالة المسار:\n[${destName}] من مسارات الحفظ؟`)) return;
+    const ok = await confirm({
+      title: 'إزالة مسار الحفظ',
+      message: `هل أنت متأكد من إزالة المسار:\n[${destName}] من مسارات الحفظ؟`,
+      confirmLabel: 'إزالة المسار',
+      variant: 'danger',
+    });
+    if (!ok) return;
     const updated = (config.destinations || []).filter(d => d.id !== destId);
     const newCfg = { ...config, destinations: updated };
     setConfig(newCfg);
@@ -357,7 +375,7 @@ export const BackupManagerSection: React.FC = () => {
   // 7. إدارة Google Drive السحابي المباشر (Cloud API)
   const handleTestGDrive = async () => {
     if (!gDriveConfig.serviceAccountEmail || !gDriveConfig.serviceAccountKey) {
-      alert('الرجاء إدخال بريد حساب الخدمة (Service Account Email) والمفتاح الخاص (Private Key).');
+      toast.warning('الرجاء إدخال بريد حساب الخدمة (Service Account Email) والمفتاح الخاص (Private Key).');
       return;
     }
     setIsTestingGDrive(true);
@@ -409,10 +427,10 @@ export const BackupManagerSection: React.FC = () => {
           }));
           showNotification('success', 'تم استخراج بيانات الاعتماد من ملف JSON بنجاح.');
         } else {
-          alert('الملف المرفق ليس ملف Google Service Account JSON صالح (ينقصه client_email أو private_key).');
+          toast.error('الملف المرفق ليس ملف Google Service Account JSON صالح (ينقصه client_email أو private_key).');
         }
       } catch (err) {
-        alert('ملف غير صالح أو تالف.');
+        toast.error('ملف غير صالح أو تالف.');
       }
     };
     reader.readAsText(file);

@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useHR } from '../../context/HRContext';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import {
   Settings, RefreshCw, CheckCircle2, AlertTriangle,
   Clock, DollarSign, Calendar, Save, Check, Wifi, HardDrive, ShieldCheck
@@ -25,6 +27,8 @@ export const ZKSettingsView: React.FC = () => {
     isSyncing
   } = useHR();
   const { hasPermission } = useAuth();
+  const toast = useToast();
+  const confirm = useConfirm();
 
   const [formSettings, setFormSettings] = useState({
     zkConnectionMode: hrSettings.zkConnectionMode || 'direct',
@@ -66,32 +70,44 @@ export const ZKSettingsView: React.FC = () => {
 
   // Full historic punch logs sync
   const handleFullSync = async () => {
-    if (!window.confirm('هل تريد إجراء مزامنة لجميع سجلات البصمات من الجهاز؟ لن يتم المساس ببيانات الموظفين.')) return;
+    const ok = await confirm({
+      title: 'مزامنة سجلات البصمات',
+      message: 'هل تريد إجراء مزامنة لجميع سجلات البصمات من الجهاز؟ لن يتم المساس ببيانات الموظفين.',
+      confirmLabel: 'بدء المزامنة',
+      variant: 'primary',
+    });
+    if (!ok) return;
     const res = await triggerSync({ fullSync: true, logsOnly: true });
     if (res.success) {
-      alert(`تمت مزامنة البصمات بنجاح! تم استيراد (${res.insertedLogsCount || 0}) حركة بصمة جديدة.`);
+      toast.success(`تمت مزامنة البصمات بنجاح! تم استيراد (${res.insertedLogsCount || 0}) حركة بصمة جديدة.`);
     } else {
-      alert(`فشلت المزامنة: ${res.error}`);
+      toast.error(`فشلت المزامنة: ${res.error}`);
     }
   };
 
   // Match active employees with physical device
   const handleMatchActive = async () => {
     const ip = formSettings.zkDeviceIp || '192.168.16.200';
-    if (!window.confirm(
-      `هل تريد مطابقة الموظفين مع جهاز البصمة (${ip})؟\n\n` +
-      `سيتم استيراد الموظفين النشطين في الجهاز فقط، وحذف الموظفين القدامى غير المسجلين في الجهاز من المنظومة.`
-    )) return;
+    const ok = await confirm({
+      title: 'مطابقة الموظفين مع جهاز البصمة',
+      message:
+        `هل تريد مطابقة الموظفين مع جهاز البصمة (${ip})؟\n\n` +
+        `سيتم استيراد الموظفين النشطين في الجهاز فقط، وحذف الموظفين القدامى غير المسجلين في الجهاز من المنظومة.`,
+      confirmLabel: 'بدء المطابقة',
+      variant: 'danger',
+    });
+    if (!ok) return;
 
     const res = await triggerSync({ matchActiveOnly: true, purgeMissing: true });
     if (res.success) {
-      alert(
+      toast.success(
         `تمت المطابقة بنجاح!\n` +
         `• الموظفون النشطون في الجهاز: ${res.activeUsersCount || res.totalUsers}\n` +
-        `• الموظفون القدامى الذين تم حذفهم: ${res.purgedUsersCount || 0}`
+        `• الموظفون القدامى الذين تم حذفهم: ${res.purgedUsersCount || 0}`,
+        6000
       );
     } else {
-      alert(`تعذرت المطابقة: ${res.error}`);
+      toast.error(`تعذرت المطابقة: ${res.error}`);
     }
   };
 

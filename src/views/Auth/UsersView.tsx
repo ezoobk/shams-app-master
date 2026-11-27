@@ -4,6 +4,10 @@ import type { User } from '../../context/AuthContext';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { UserCog, Plus, Edit, Trash2, Save, X, Check, Shield, ShieldOff, Eye, EyeOff, KeyRound, FileSignature, Stamp, Upload, LayoutDashboard, Layers, Zap, Loader2, Crown, Lock } from 'lucide-react';
 import { uploadStorageFile, resolveStorageAssetUrl } from '../../api/storageApi';
+import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
+import { PageContainer } from '../../components/ui/PageContainer';
+import { PageHeader } from '../../components/ui/PageHeader';
 
 const EMPTY_FORM = {
   username: '',
@@ -19,6 +23,8 @@ const EMPTY_FORM = {
 export const UsersView = () => {
   const { users, addUser, updateUser, deleteUser, currentUser, hasPermission } = useAuth();
   const { subscription, isReadOnly } = useSubscription();
+  const toast = useToast();
+  const confirm = useConfirm();
   const canManage = hasPermission('users', 'manage');
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -50,7 +56,7 @@ export const UsersView = () => {
       if (!res.success || !res.data) {
         const msg = res.error || 'فشل رفع الصورة';
         setError(msg);
-        alert(msg);
+        toast.error(msg);
         return;
       }
       setForm((f) => ({ ...f, [field]: res.data!.url }));
@@ -61,7 +67,10 @@ export const UsersView = () => {
   };
 
   const startEdit = (u: User) => {
-    if (!canManage) return alert('ليس لديك صلاحية لتعديل المستخدمين');
+    if (!canManage) {
+      toast.error('ليس لديك صلاحية لتعديل المستخدمين');
+      return;
+    }
     setEditingId(u.id);
     let perms = u.permissions;
     // Migration fallback for edit
@@ -163,23 +172,23 @@ export const UsersView = () => {
   };
 
   return (
-    <div className="max-w-5xl mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <div className="flex items-center gap-3">
-          <UserCog className="w-7 h-7 text-slate-500" />
-          <h2 className="text-2xl font-black text-slate-800">إدارة المستخدمين والصلاحيات</h2>
-        </div>
-        {subscription && (
-          <div className={`px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 ${isSeatLimitReached ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-indigo-50 border-indigo-200 text-indigo-800'}`}>
-            <span>المقاعد المستخدمة:</span>
-            <span className="font-mono">
-              {subscription.maxUsers === null
-                ? `${subscription.activeUsersCount} / غير محدود`
-                : `${subscription.activeUsersCount} / ${subscription.maxUsers}`}
-            </span>
-          </div>
-        )}
-      </div>
+    <PageContainer>
+      <PageHeader
+        title="إدارة المستخدمين والصلاحيات"
+        icon={UserCog}
+        actions={
+          subscription ? (
+            <div className={`px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 ${isSeatLimitReached ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-indigo-50 border-indigo-200 text-indigo-800'}`}>
+              <span>المقاعد المستخدمة:</span>
+              <span className="font-mono">
+                {subscription.maxUsers === null
+                  ? `${subscription.activeUsersCount} / غير محدود`
+                  : `${subscription.activeUsersCount} / ${subscription.maxUsers}`}
+              </span>
+            </div>
+          ) : undefined
+        }
+      />
 
       {isSeatLimitReached && canManage && (
         <div className="bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 rounded-xl mb-6 text-xs font-bold flex items-center gap-2">
@@ -599,7 +608,22 @@ export const UsersView = () => {
                               <Lock className="w-4 h-4" />
                             </span>
                           ) : u.id !== currentUser?.id && (
-                            <button disabled={isReadOnly} onClick={() => { if(window.confirm('هل أنت متأكد من حذف المستخدم؟')) deleteUser(u.id); }} className="text-red-500 hover:bg-red-50 disabled:opacity-40 p-2 rounded transition-colors" title="حذف">
+                            <button
+                              disabled={isReadOnly}
+                              onClick={async () => {
+                                const ok = await confirm({
+                                  title: 'حذف المستخدم',
+                                  message: `هل أنت متأكد من حذف المستخدم "${u.displayName || u.username}"؟`,
+                                  confirmLabel: 'حذف المستخدم',
+                                  variant: 'danger',
+                                });
+                                if (!ok) return;
+                                deleteUser(u.id);
+                                toast.success('تم حذف المستخدم');
+                              }}
+                              className="text-red-500 hover:bg-red-50 disabled:opacity-40 p-2 rounded transition-colors"
+                              title="حذف"
+                            >
                               <Trash2 className="w-4 h-4" />
                             </button>
                           ))}
@@ -615,6 +639,6 @@ export const UsersView = () => {
           </table>
         </div>
       </div>
-    </div>
+    </PageContainer>
   );
 };

@@ -2,6 +2,8 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useHR } from '../../context/HRContext';
 import { useAuth } from '../../context/AuthContext';
 import { usePrint } from '../../context/PrintContext';
+import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import {
   Clock, Calendar, CheckCircle2, XCircle, AlertCircle,
   Check, X, RotateCcw, Printer, Search, Filter,
@@ -21,6 +23,8 @@ export const OvertimeView: React.FC = () => {
   } = useHR();
   const { currentUser, hasPermission } = useAuth();
   const { setPrintData } = usePrint();
+  const toast = useToast();
+  const confirm = useConfirm();
 
   // Selected date (defaults to today)
   const todayStr = useMemo(() => new Date().toISOString().slice(0, 10), []);
@@ -226,10 +230,16 @@ export const OvertimeView: React.FC = () => {
   const handleBulkApprove = async () => {
     const pendings = detectedPeriods.filter(p => p.status === 'pending');
     if (pendings.length === 0) {
-      alert('لا توجد فترات إضافي معلقة بانتظار الاعتماد');
+      toast.info('لا توجد فترات إضافي معلقة بانتظار الاعتماد');
       return;
     }
-    if (!window.confirm(`هل أنت متأكد من اعتماد جميع فترات الإضافي المعلقة لليوم (${pendings.length} فترة) بإجمالي ${stats.pendingHours} ساعة؟`)) {
+    const ok = await confirm({
+      title: 'اعتماد العمل الإضافي الجماعي',
+      message: `هل أنت متأكد من اعتماد جميع فترات الإضافي المعلقة لليوم (${pendings.length} فترة) بإجمالي ${stats.pendingHours} ساعة؟`,
+      confirmLabel: 'اعتماد الكل',
+      variant: 'primary',
+    });
+    if (!ok) {
       return;
     }
 
@@ -261,7 +271,7 @@ export const OvertimeView: React.FC = () => {
   const handleBulkReject = async () => {
     const pendings = detectedPeriods.filter(p => p.status === 'pending');
     if (pendings.length === 0) {
-      alert('لا توجد فترات إضافي معلقة للرفض');
+      toast.info('لا توجد فترات إضافي معلقة للرفض');
       return;
     }
     const reason = window.prompt(

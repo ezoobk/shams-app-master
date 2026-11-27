@@ -2,6 +2,7 @@ import React from 'react';
 import { FileCheck, X, Printer, Trash2 } from 'lucide-react';
 import type { HREndOfServiceSettlement } from '../../../../types';
 import { formatCurrency } from '../../../../utils/formatters';
+import { useConfirm } from '../../../../context/ConfirmContext';
 
 export interface SettlementsHistoryModalProps {
   settlements: HREndOfServiceSettlement[];
@@ -18,6 +19,7 @@ export const SettlementsHistoryModal: React.FC<SettlementsHistoryModalProps> = (
   onDeleteSettlement,
   onClose,
 }) => {
+  const confirm = useConfirm();
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-xs">
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-3xl overflow-hidden animate-in zoom-in-95 flex flex-col max-h-[85vh]">
@@ -99,12 +101,13 @@ export const SettlementsHistoryModal: React.FC<SettlementsHistoryModalProps> = (
                 {hasDeletePermission && (
                   <button
                     onClick={async () => {
-                      if (
-                        !window.confirm(
-                          `هل أنت متأكد من حذف مخالصة الموظف (${s.employeeName})؟\nسيتم إعادة تنشيط الموظف وإعادة فتح حركاته المالية المعلقة.`
-                        )
-                      )
-                        return;
+                      const ok = await confirm({
+                        title: 'حذف مخالصة نهاية الخدمة',
+                        message: `هل أنت متأكد من حذف مخالصة الموظف (${s.employeeName})؟\nسيتم إعادة تنشيط الموظف وإعادة فتح حركاته المالية المعلقة.`,
+                        confirmLabel: 'حذف المخالصة',
+                        variant: 'danger',
+                      });
+                      if (!ok) return;
                       await onDeleteSettlement(s.id);
                     }}
                     className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"

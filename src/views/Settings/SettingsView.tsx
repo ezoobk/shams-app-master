@@ -12,9 +12,13 @@ import { AppearanceSettingsCard } from './AppearanceSettingsCard';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { uploadStorageFile, resolveStorageAssetUrl } from '../../api/storageApi';
 import { useI18n } from '../../context/I18nContext';
+import { useToast } from '../../context/ToastContext';
+import { PageContainer } from '../../components/ui/PageContainer';
+import { PageHeader } from '../../components/ui/PageHeader';
 
 export const SettingsView = () => {
   const { t } = useI18n();
+  const toast = useToast();
   const [activeSubTab, setActiveSubTab] = useState<'general' | 'backups' | 'notifications'>('general');
   const { appSettings, setAppSettings, idCounters: localCounters, setIdCounters: setLocalCounters } = useSettings();
   const { hasPermission, sessionTimeoutHours, setSessionTimeoutHours } = useAuth();
@@ -31,7 +35,7 @@ export const SettingsView = () => {
   const [dbPath] = useState('الخادم السحابي الموحد');
 
   const handleChangeDbPath = () => {
-    alert('يتم إدارة مسار قاعدة البيانات مباشرة عبر الخادم السحابي المركزي.');
+    toast.info('يتم إدارة مسار قاعدة البيانات مباشرة عبر الخادم السحابي المركزي.');
   };
 
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
@@ -47,7 +51,7 @@ export const SettingsView = () => {
       if (!res.success || !res.data) {
         const msg = res.error || 'فشل رفع شعار الشركة.';
         setLogoUploadError(msg);
-        alert(msg);
+        toast.error(msg);
         return;
       }
       setAppSettings({ ...appSettings, logoBase64: res.data.url });
@@ -58,7 +62,7 @@ export const SettingsView = () => {
   };
 
   return (
-    <div className="max-w-5xl mx-auto pb-20">
+    <PageContainer className="pb-20">
       <SubTabNav
         tabs={[
           { id: 'general', label: t('settings.tabGeneral'), icon: Settings },
@@ -79,7 +83,7 @@ export const SettingsView = () => {
         <NotificationSettingsPanel />
       ) : (
         <>
-          <h2 className="text-2xl font-bold text-slate-800 mb-6 flex items-center gap-2"><Settings className="w-6 h-6 text-slate-500" /> {t('settings.generalHeading')}</h2>
+          <PageHeader title={t('settings.generalHeading')} icon={Settings} />
           <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
@@ -309,7 +313,7 @@ export const SettingsView = () => {
                   <div className="text-sm text-slate-500 mb-2">قم باختيار المجلد الذي سيتم حفظ الفواتير فيه بصيغة PDF تلقائياً عند اعتمادها.</div>
                 </div>
                 <button disabled={!canManage} onClick={() => {
-                  alert('حفظ سجل الصادر التلقائي محلياً غير مدعوم في متصفح الويب. يمكنك تنزيل ومشاركة الفواتير مباشرة كـ PDF.');
+                  toast.info('حفظ سجل الصادر التلقائي محلياً غير مدعوم في متصفح الويب. يمكنك تنزيل ومشاركة الفواتير مباشرة كـ PDF.');
                 }} className="bg-indigo-600 text-white px-4 py-2 rounded font-bold hover:bg-indigo-700 shadow-sm text-sm shrink-0">
                   تغيير المسار
                 </button>
@@ -331,6 +335,6 @@ export const SettingsView = () => {
       />
       </>
       )}
-    </div>
+    </PageContainer>
   );
 };

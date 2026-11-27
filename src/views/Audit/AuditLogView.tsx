@@ -22,10 +22,13 @@ import {
 } from 'lucide-react';
 import { useAuditLog, type AuditLogEntry, type AuditActionType } from '../../context/AuditLogContext';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
+import { PageContainer } from '../../components/ui/PageContainer';
 
 export const AuditLogView: React.FC = () => {
   const { logs, isLoading, clearLogs, revertAction } = useAuditLog();
   const { users, currentUser } = useAuth();
+  const toast = useToast();
 
   // Filters state
   const [searchQuery, setSearchQuery] = useState('');
@@ -262,7 +265,7 @@ export const AuditLogView: React.FC = () => {
   // Export to Excel
   const handleExportExcel = () => {
     if (filteredLogs.length === 0) {
-      alert('لا توجد بيانات لتصديرها.');
+      toast.warning('لا توجد بيانات لتصديرها.');
       return;
     }
 
@@ -302,7 +305,7 @@ export const AuditLogView: React.FC = () => {
   const handleConfirmClear = async () => {
     if (clearOption === 'all') {
       if (clearConfirmText.trim() !== 'تأكيد') {
-        alert('يرجى كتابة كلمة (تأكيد) لتأكيد مسح كافة السجلات');
+        toast.warning('يرجى كتابة كلمة (تأكيد) لتأكيد مسح كافة السجلات');
         return;
       }
       await clearLogs();
@@ -345,6 +348,7 @@ export const AuditLogView: React.FC = () => {
   };
 
   return (
+    <PageContainer>
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* Top Header Card */}
       <div className="bg-white rounded-2xl shadow-xs border border-slate-200/80 p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -1105,5 +1109,6 @@ export const AuditLogView: React.FC = () => {
         </div>
       )}
     </div>
+    </PageContainer>
   );
 };

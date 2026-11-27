@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { isLogMatchingEmployee } from '../../../../context/HRContext';
+import { useToast } from '../../../../context/ToastContext';
+import { useConfirm } from '../../../../context/ConfirmContext';
 import { resolveSlotScheduledTime } from '../utils/slotCalculator';
 import { generateMissingDayLogs, generateMissingMonthLogs } from '../utils/bulkAutofill';
 import type {
@@ -42,6 +44,8 @@ export function useAttendanceActions({
   employeeTimecardData,
   hasCreatePermission,
 }: UseAttendanceActionsProps) {
+  const toast = useToast();
+  const confirm = useConfirm();
   const [punchingCell, setPunchingCell] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -89,7 +93,7 @@ export function useAttendanceActions({
 
   const handleEditExistingPunch = async (logId: string, newTime: string, dateStr: string) => {
     if (!selectedEmployee) return;
-    if (!newTime) return alert('الرجاء إدخال وقت البصمة الجديد');
+    if (!newTime) { toast.warning('الرجاء إدخال وقت البصمة الجديد'); return; }
     const fullTimeStr = `${dateStr} ${newTime}:00`;
 
     const updated = attendanceLogs.map((l) => {
@@ -125,7 +129,7 @@ export function useAttendanceActions({
   ) => {
     if (!selectedEmployee) return;
     if (!hasCreatePermission) {
-      alert('ليس لديك صلاحية لتعديل سجلات الحضور');
+      toast.error('ليس لديك صلاحية لتعديل سجلات الحضور');
       return;
     }
 
@@ -162,7 +166,7 @@ export function useAttendanceActions({
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       console.error('Error adding direct punch:', err);
-      alert('حدث خطأ أثناء إضافة البصمة المباشرة: ' + msg);
+      toast.error('حدث خطأ أثناء إضافة البصمة المباشرة: ' + msg);
     } finally {
       setPunchingCell(null);
     }
@@ -171,7 +175,7 @@ export function useAttendanceActions({
   const handleFillAllMissingForDay = async (targetDate: string) => {
     if (!selectedEmployee) return;
     if (!hasCreatePermission) {
-      alert('ليس لديك صلاحية لتعديل سجلات الحضور');
+      toast.error('ليس لديك صلاحية لتعديل سجلات الحضور');
       return;
     }
 
@@ -270,7 +274,7 @@ export function useAttendanceActions({
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       console.error('Error in handleQuickToggleAttendanceForDay:', err);
-      alert('حدث خطأ أثناء تعديل حالة الحضور: ' + msg);
+      toast.error('حدث خطأ أثناء تعديل حالة الحضور: ' + msg);
     }
   };
 
@@ -289,7 +293,7 @@ export function useAttendanceActions({
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       console.error('Error in handleResetManualDay:', err);
-      alert('حدث خطأ أثناء إعادة الضبط: ' + msg);
+      toast.error('حدث خطأ أثناء إعادة الضبط: ' + msg);
     }
   };
 
@@ -300,7 +304,7 @@ export function useAttendanceActions({
     inlineAddNotes: string
   ) => {
     if (!selectedEmployee || !editingDayDate) return;
-    if (!inlineAddTime) return alert('الرجاء إدخال وقت البصمة');
+    if (!inlineAddTime) { toast.warning('الرجاء إدخال وقت البصمة'); return; }
 
     const fullTimeStr = `${editingDayDate} ${inlineAddTime}:00`;
     const newLogId = `MANUAL_CUSTOM_${Date.now()}`;
@@ -330,15 +334,17 @@ export function useAttendanceActions({
     );
 
     if (workDaysToFill.length === 0) {
-      alert('لا توجد أيام عمل ناقصة أو غائبة في هذا الشهر لتعبئتها.');
+      toast.info('لا توجد أيام عمل ناقصة أو غائبة في هذا الشهر لتعبئتها.');
       return;
     }
 
-    if (
-      !confirm(
-        `هل أنت متأكد من تعبئة الحضور لكافة أيام العمل غير المسجلة (${workDaysToFill.length} يوم) لهذا الموظف؟`
-      )
-    ) {
+    const ok = await confirm({
+      title: 'تعبئة أيام العمل الناقصة',
+      message: `هل أنت متأكد من تعبئة الحضور لكافة أيام العمل غير المسجلة (${workDaysToFill.length} يوم) لهذا الموظف؟`,
+      confirmLabel: 'تعبئة الحضور',
+      variant: 'primary',
+    });
+    if (!ok) {
       return;
     }
 
@@ -360,7 +366,7 @@ export function useAttendanceActions({
       });
 
       await setAttendanceLogs([...newLogs, ...cleanLogs]);
-      alert(`تمت تعبئة ${workDaysToFill.length} يوم عمل بنجاح.`);
+      toast.success(`تمت تعبئة ${workDaysToFill.length} يوم عمل بنجاح.`);
     } finally {
       setIsProcessing(false);
     }

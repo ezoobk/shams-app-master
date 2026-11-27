@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useHR } from '../../context/HRContext';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
 import { SubTabNav } from '../../components/ui/SubTabNav';
+import { PageContainer } from '../../components/ui/PageContainer';
 import {
   Clock, Users, Calendar, DollarSign, FileText, Settings, ArrowRightLeft, TrendingUp,
   RefreshCw, CheckCircle2, AlertCircle, X, ShieldCheck
@@ -106,6 +107,7 @@ export const HRView: React.FC<HRViewProps> = ({ refreshKey }) => {
   ];
 
   return (
+    <PageContainer>
     <div className="space-y-4">
       {/* Auto-Sync Status Notification Banner */}
       {showStatusBanner && autoSyncState.status !== 'idle' && (
@@ -204,5 +206,6 @@ export const HRView: React.FC<HRViewProps> = ({ refreshKey }) => {
       {activeTab === 'reports' && <MonthlyReportView />}
       {activeTab === 'zk_settings' && <ZKSettingsView />}
     </div>
+    </PageContainer>
   );
 };

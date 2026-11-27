@@ -3,6 +3,7 @@ import { Search, UserX, Eye, FileCheck, Printer } from 'lucide-react';
 import type { HRPayrollItem, HREndOfServiceSettlement } from '../../../../types';
 import { formatCurrency } from '../../../../utils/formatters';
 import type { PayrollTotals } from '../types';
+import { useToast } from '../../../../context/ToastContext';
 
 export interface PayrollTableProps {
   filteredItems: HRPayrollItem[];
@@ -27,6 +28,7 @@ export const PayrollTable: React.FC<PayrollTableProps> = ({
   onPrintSettlement,
   onPrintPayslips,
 }) => {
+  const toast = useToast();
   return (
     <div className="space-y-4">
       {/* Search Bar */}
@@ -233,7 +235,7 @@ export const PayrollTable: React.FC<PayrollTableProps> = ({
                             onClick={() => {
                               const found = settlements.find((s) => s.id === item.settlementId);
                               if (found) onPrintSettlement(found);
-                              else alert('تعذر العثور على سجل المخالصة');
+                              else toast.error('تعذر العثور على سجل المخالصة');
                             }}
                             className="p-1.5 hover:bg-amber-50 text-amber-700 rounded-lg transition-colors"
                             title="طباعة وثيقة المخالصة الرسمية وإبراء الذمة"
