@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useHR } from '../../context/HRContext';
-import { useLocalStorage } from '../../hooks/useLocalStorage';
+import { useNavigation } from '../../context/NavigationContext';
 import { SubTabNav } from '../../components/ui/SubTabNav';
 import { PageContainer } from '../../components/ui/PageContainer';
 import {
@@ -31,7 +31,9 @@ export const HRView: React.FC<HRViewProps> = ({ refreshKey }) => {
     isSyncing
   } = useHR();
 
-  const [activeTab, setActiveTab] = useLocalStorage<string>('shams_hr_tab', 'attendance');
+  const { navParams, updateNavParams } = useNavigation();
+  const activeTab = navParams.hrTab ?? 'attendance';
+  const setActiveTab = (tab: string) => updateNavParams({ hrTab: tab });
   const [showStatusBanner, setShowStatusBanner] = useState(true);
   const [autoSyncState, setAutoSyncState] = useState<{
     status: 'idle' | 'syncing' | 'success' | 'error';

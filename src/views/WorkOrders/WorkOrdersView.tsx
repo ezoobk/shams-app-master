@@ -10,6 +10,7 @@ import { useMaterials } from '../../context/MaterialsContext';
 import { useShippingOrders } from '../../context/ShippingOrdersContext';
 import { useInvoices } from '../../context/InvoicesContext';
 import { useToast } from '../../context/ToastContext';
+import { useNavigation } from '../../context/NavigationContext';
 import { PageContainer } from '../../components/ui/PageContainer';
 
 import type { ExportFilters } from '../../components/ui/ExportFilterModal';
@@ -107,14 +108,14 @@ export const WorkOrdersView: React.FC<WorkOrdersViewProps> = ({
   });
 
   // Print & Gallery Hook
+  const { activeTab } = useNavigation();
   const printState = useWorkOrderPrint({ setPrintData });
 
   // Escape key handler
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        const currentTab = window.localStorage.getItem('shams_activeTab')?.replace(/"/g, '');
-        if (currentTab !== 'workOrders') return;
+        if (activeTab !== 'workOrders') return;
 
         if (statusActions.statusModalData) statusActions.setStatusModalData(null);
         else if (printState.isGalleryOpen) printState.closeGallery();
@@ -132,6 +133,7 @@ export const WorkOrdersView: React.FC<WorkOrdersViewProps> = ({
     legacyImport,
     selectionState,
     statusActions,
+    activeTab,
   ]);
 
   const handleOpenMaterials = (item: FlattenedWorkOrderItem) => {

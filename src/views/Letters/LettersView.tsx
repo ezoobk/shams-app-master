@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { useAuth, type User } from '../../context/AuthContext';
 import * as XLSX from 'xlsx';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
+import { useNavigation } from '../../context/NavigationContext';
 import { useLetters } from '../../context/LettersContext';
 import { useSettings } from '../../context/SettingsContext';
 import { usePrint } from '../../context/PrintContext';
@@ -26,7 +27,14 @@ export const LettersView = ({ searchTerm = '' }: { searchTerm?: string }) => {
     const { customers, setCustomers } = useCustomers();
     const toast = useToast();
     const confirm = useConfirm();
-    const [isCreating, setIsCreating] = useLocalStorage('shams_letters_create', false);
+    const { activeTab, navParams, navSeq } = useNavigation();
+    const [isCreating, setIsCreating] = useState<boolean>(() => Boolean(navParams.lettersCreate));
+    const prevNavSeqRef = useRef(navSeq);
+    useEffect(() => {
+      if (prevNavSeqRef.current === navSeq) return;
+      prevNavSeqRef.current = navSeq;
+      setIsCreating(Boolean(navParams.lettersCreate));
+    }, [navSeq, navParams.lettersCreate]);
     const [isSaving, setIsSaving] = useState(false);
 
     const getDefaultLetterForm = () => ({ 
@@ -176,15 +184,14 @@ export const LettersView = ({ searchTerm = '' }: { searchTerm?: string }) => {
     };
     useEffect(() => {
       const handler = (e: KeyboardEvent) => {
-        const currentTab = window.localStorage.getItem('shams_activeTab')?.replace(/"/g, '');
         if (e.key === 'Escape') {
           if (showLegacyImport) setShowLegacyImport(false);
-          else if (isCreating && currentTab === 'invoices') setIsCreating(false);
+          else if (isCreating && activeTab === 'invoices') setIsCreating(false);
         }
       };
       document.addEventListener('keydown', handler);
       return () => document.removeEventListener('keydown', handler);
-    }, [isCreating, showLegacyImport]);
+    }, [isCreating, showLegacyImport, activeTab]);
 
     const addBlock = (type: LetterBlock['type']) => {
       const newBlock: LetterBlock = { 

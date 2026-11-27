@@ -18,40 +18,43 @@ import { ConfirmProvider } from './ConfirmContext';
 import { AuditLogProvider } from './AuditLogContext';
 import { HRProvider } from './HRContext';
 import { SubscriptionProvider } from './SubscriptionContext';
+import { NavigationProvider } from './NavigationContext';
 import { LoginView } from '../views/Auth/LoginView';
 
 const AuthenticatedProviders: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return (
     <SubscriptionProvider>
-      <AuditLogProvider>
-        <PrintProvider>
-          <SettingsProvider>
-            <CustomersProvider>
-              <SuppliersProvider>
-                <PurchasesProvider>
-                  <DriversProvider>
-                    <LettersProvider>
-                      <ShippingOrdersProvider>
-                        <MaterialsProvider>
-                          <EstimatesProvider>
-                            <WorkOrdersProvider>
-                              <InvoicesProvider>
-                                <HRProvider>
-                                  {children}
-                                </HRProvider>
-                              </InvoicesProvider>
-                            </WorkOrdersProvider>
-                          </EstimatesProvider>
-                        </MaterialsProvider>
-                      </ShippingOrdersProvider>
-                    </LettersProvider>
-                  </DriversProvider>
-                </PurchasesProvider>
-              </SuppliersProvider>
-            </CustomersProvider>
-          </SettingsProvider>
-        </PrintProvider>
-      </AuditLogProvider>
+      <NavigationProvider>
+        <AuditLogProvider>
+          <PrintProvider>
+            <SettingsProvider>
+              <CustomersProvider>
+                <SuppliersProvider>
+                  <PurchasesProvider>
+                    <DriversProvider>
+                      <LettersProvider>
+                        <ShippingOrdersProvider>
+                          <MaterialsProvider>
+                            <EstimatesProvider>
+                              <WorkOrdersProvider>
+                                <InvoicesProvider>
+                                  <HRProvider>
+                                    {children}
+                                  </HRProvider>
+                                </InvoicesProvider>
+                              </WorkOrdersProvider>
+                            </EstimatesProvider>
+                          </MaterialsProvider>
+                        </ShippingOrdersProvider>
+                      </LettersProvider>
+                    </DriversProvider>
+                  </PurchasesProvider>
+                </SuppliersProvider>
+              </CustomersProvider>
+            </SettingsProvider>
+          </PrintProvider>
+        </AuditLogProvider>
+      </NavigationProvider>
     </SubscriptionProvider>
   );
 };

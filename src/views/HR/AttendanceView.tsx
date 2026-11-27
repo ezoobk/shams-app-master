@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useHR, isLogMatchingEmployee } from '../../context/HRContext';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { useNavigation } from '../../context/NavigationContext';
 import {
   Clock, Calendar, RefreshCw, Search, Download, Plus, CheckCircle2,
   AlertTriangle, XCircle, HelpCircle, ChevronRight, ChevronLeft, Eye, X,
@@ -37,26 +38,17 @@ export const AttendanceView: React.FC = () => {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDept, setSelectedDept] = useState<string>('all');
-  const [statusFilter, setStatusFilter] = useState<string>(() => {
-    try {
-      const saved = window.localStorage.getItem('shams_hr_attendance_statusFilter');
-      if (saved) {
-        window.localStorage.removeItem('shams_hr_attendance_statusFilter');
-        return JSON.parse(saved);
-      }
-    } catch {}
-    return 'all';
-  });
+  const { navParams, navSeq } = useNavigation();
+  const [statusFilter, setStatusFilter] = useState<string>(
+    () => navParams.hrAttendanceStatusFilter ?? 'all'
+  );
+  const prevNavSeqRef = React.useRef(navSeq);
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem('shams_hr_attendance_statusFilter');
-      if (saved) {
-        window.localStorage.removeItem('shams_hr_attendance_statusFilter');
-        setStatusFilter(JSON.parse(saved));
-      }
-    } catch {}
-  }, []);
+    if (prevNavSeqRef.current === navSeq) return;
+    prevNavSeqRef.current = navSeq;
+    setStatusFilter(navParams.hrAttendanceStatusFilter ?? 'all');
+  }, [navSeq, navParams.hrAttendanceStatusFilter]);
   const [selectedZkFilter, setSelectedZkFilter] = useState<string>('all');
   const [viewingEmpId, setViewingEmpId] = useState<string | null>(null);
   const [slotInputTimes, setSlotInputTimes] = useState<Record<string, string>>({});

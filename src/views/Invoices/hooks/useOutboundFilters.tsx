@@ -1,6 +1,7 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react';
 import { useLocalStorage } from '../../../hooks/useLocalStorage';
+import { useNavigation } from '../../../context/NavigationContext';
 import type { Invoice, ShippingOrder, OutboundGeneralRecord, SortConfig, Letter } from '../types';
 
 export interface UseOutboundFiltersProps {
@@ -50,29 +51,24 @@ function compareRecords(a: unknown, b: unknown, sortConfig: SortConfig): number 
 }
 
 export function useOutboundFilters({ invoices, shippingOrders, letters, deletedInvoices }: UseOutboundFiltersProps) {
-  const [activeSubTab, setActiveSubTab] = useLocalStorage<string>('shams_outbound_tab', 'general');
+  const { navParams, navSeq, updateNavParams } = useNavigation();
+  const activeSubTab = navParams.outboundTab ?? 'general';
+  const setActiveSubTab = useCallback(
+    (tab: string) => {
+      updateNavParams({ outboundTab: tab });
+    },
+    [updateNavParams]
+  );
   const [searchTerm, setSearchTerm] = useState<string>('');
 
-  const [filterType, setFilterType] = useState<string>(() => {
-    try {
-      const saved = window.localStorage.getItem('shams_outbound_filterType');
-      if (saved) {
-        window.localStorage.removeItem('shams_outbound_filterType');
-        return JSON.parse(saved);
-      }
-    } catch {}
-    return 'الكل';
-  });
+  const [filterType, setFilterType] = useState<string>(() => navParams.outboundFilterType ?? 'الكل');
 
+  const prevNavSeqRef = useRef(navSeq);
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem('shams_outbound_filterType');
-      if (saved) {
-        window.localStorage.removeItem('shams_outbound_filterType');
-        setFilterType(JSON.parse(saved));
-      }
-    } catch {}
-  }, [activeSubTab]);
+    if (prevNavSeqRef.current === navSeq) return;
+    prevNavSeqRef.current = navSeq;
+    setFilterType(navParams.outboundFilterType ?? 'الكل');
+  }, [navSeq, navParams.outboundFilterType]);
 
   const [filterSpecialty, setFilterSpecialty] = useLocalStorage<string>('shams_outbound_filterSpecialty', 'الكل');
   const [filterTechnician, setFilterTechnician] = useLocalStorage<string>('shams_outbound_filterTechnician', 'الكل');

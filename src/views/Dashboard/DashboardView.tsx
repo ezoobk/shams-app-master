@@ -10,6 +10,7 @@ import { useHR } from '../../context/HRContext';
 import { useAuth } from '../../context/AuthContext';
 import { useAuditLog } from '../../context/AuditLogContext';
 import { useSubscription } from '../../context/SubscriptionContext';
+import { useNavigation } from '../../context/NavigationContext';
 import type {
   AuditLogEntry,
   Estimate,
@@ -107,6 +108,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const { hasPermission, currentUser } = useAuth();
   const { logs } = useAuditLog();
   const { isLoading: subLoading, hasFeature } = useSubscription();
+  const { navigate } = useNavigation();
   const hrFeatureAllowed = !subLoading && hasFeature('hr');
 
   // Granular dashboard permissions
@@ -231,11 +233,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }, [finalInvoices]);
 
   const handleGoToInvoicesArchive = (filter: 'نهائية' | 'الكل' = 'نهائية') => {
-    try {
-      window.localStorage.setItem('shams_outbound_tab', JSON.stringify('invoices'));
-      window.localStorage.setItem('shams_outbound_filterType', JSON.stringify(filter));
-    } catch {}
-    setActiveTab('invoices');
+    navigate('invoices', { outboundTab: 'invoices', outboundFilterType: filter });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -259,10 +257,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }, [thisYearPurchaseInvoices]);
 
   const handleGoToPurchases = () => {
-    try {
-      window.localStorage.setItem('shams_purchases_subtab', JSON.stringify('invoices'));
-    } catch {}
-    setActiveTab('purchases');
+    navigate('purchases', { purchasesSubTab: 'invoices' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -321,24 +316,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }, [todayDailyAnalysis]);
 
   const handleGoToHR = (tab: string = 'attendance') => {
-    try {
-      window.localStorage.setItem('shams_hr_tab', JSON.stringify(tab));
-      window.localStorage.removeItem('shams_hr_attendance_statusFilter');
-    } catch {}
-    setActiveTab('hr');
+    navigate('hr', { hrTab: tab });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleGoToAttendance = (statusFilter?: string) => {
-    try {
-      window.localStorage.setItem('shams_hr_tab', JSON.stringify('attendance'));
-      if (statusFilter) {
-        window.localStorage.setItem('shams_hr_attendance_statusFilter', JSON.stringify(statusFilter));
-      } else {
-        window.localStorage.removeItem('shams_hr_attendance_statusFilter');
-      }
-    } catch {}
-    setActiveTab('hr');
+    navigate('hr', {
+      hrTab: 'attendance',
+      ...(statusFilter ? { hrAttendanceStatusFilter: statusFilter } : {}),
+    });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -530,10 +516,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   // Navigation handler
   const handleNavigate = (activity: RecentActivityItem) => {
-    if (activity.subTab) {
-      window.localStorage.setItem('shams_outbound_tab', JSON.stringify(activity.subTab));
-    }
-    setActiveTab(activity.tab);
+    navigate(activity.tab, activity.subTab ? { outboundTab: activity.subTab } : undefined);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -597,17 +580,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   // Click handler for a Work Order movement item
   const handleMovementClick = (movement: WorkOrderMovement) => {
     if (movement.actionCategory === 'shipping') {
-      try {
-        window.localStorage.setItem('shams_outbound_tab', JSON.stringify('shipping'));
-      } catch {}
-      setActiveTab('invoices');
+      navigate('invoices', { outboundTab: 'shipping' });
     } else if (movement.actionCategory === 'sale') {
-      try {
-        window.localStorage.setItem('shams_outbound_tab', JSON.stringify('invoices'));
-      } catch {}
-      setActiveTab('invoices');
+      navigate('invoices', { outboundTab: 'invoices' });
     } else {
-      setActiveTab('workOrders');
+      navigate('workOrders');
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -878,10 +855,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {canQaShipping && (
             <button
               onClick={() => {
-                window.localStorage.setItem('wo_filterMfg', JSON.stringify('جاهز'));
-                window.localStorage.setItem('wo_filterSale', JSON.stringify('مباع'));
-                window.localStorage.setItem('wo_filterShipping', JSON.stringify('غير منقولة'));
-                setActiveTab('workOrders');
+                navigate('workOrders', {
+                  workOrdersFilter: {
+                    mfgStatus: 'جاهز',
+                    saleStatus: 'مباع',
+                    shippingStatus: 'غير منقولة',
+                  },
+                });
                 window.scrollTo(0, 0);
               }}
               className="flex-1 min-w-[180px] bg-white p-4 rounded-xl border border-slate-200 shadow-sm hover:shadow-md hover:border-orange-500 hover:-translate-y-1 transition-all flex flex-col items-center justify-center gap-3 text-slate-700 hover:text-orange-600 cursor-pointer"
@@ -896,9 +876,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {canQaLetters && (
             <button
               onClick={() => {
-                window.localStorage.setItem('shams_outbound_tab', JSON.stringify('letters'));
-                window.localStorage.setItem('shams_letters_create', JSON.stringify(true));
-                setActiveTab('invoices');
+                navigate('invoices', {
+                  outboundTab: 'letters',
+                  lettersCreate: true,
+                });
                 window.scrollTo(0, 0);
               }}
               className="flex-1 min-w-[180px] bg-white p-4 rounded-xl border border-slate-200 shadow-sm hover:shadow-md hover:border-purple-500 hover:-translate-y-1 transition-all flex flex-col items-center justify-center gap-3 text-slate-700 hover:text-purple-600 cursor-pointer"

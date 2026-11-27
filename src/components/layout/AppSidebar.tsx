@@ -24,13 +24,12 @@ import { useSubscription } from '../../context/SubscriptionContext';
 import { useSettings } from '../../context/SettingsContext';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { useNavigation } from '../../context/NavigationContext';
 import { TenantBrandBadge } from '../ui/TenantBrandBadge';
 
 export interface AppSidebarProps {
   isSidebarOpen: boolean;
   setIsSidebarOpen: (val: boolean) => void;
-  activeTab: string;
-  setActiveTab: (tab: string) => void;
   currentUser: { displayName: string; role?: string };
   logout: () => void;
   hasPermission: (resource: string, action: string) => boolean;
@@ -41,14 +40,13 @@ export interface AppSidebarProps {
 export const AppSidebar: React.FC<AppSidebarProps> = ({
   isSidebarOpen,
   setIsSidebarOpen,
-  activeTab,
-  setActiveTab,
   currentUser,
   logout,
   hasPermission,
   getNewCount,
   onRefreshHr,
 }) => {
+  const { activeTab, navigate } = useNavigation();
   const { language, isRtl, toggleLanguage, t } = useI18n();
   const { hasFeature, isLoading: subLoading } = useSubscription();
   const { appSettings } = useSettings();
@@ -145,7 +143,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                     if (item.id === 'hr') {
                       onRefreshHr();
                     }
-                    setActiveTab(item.id);
+                    navigate(item.id);
                     setIsSidebarOpen(false);
                     window.scrollTo(0, 0);
                   }}
@@ -194,7 +192,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                     <button
                       key={item.id}
                       onClick={() => {
-                        setActiveTab(item.id);
+                        navigate(item.id);
                         setIsSidebarOpen(false);
                         window.scrollTo(0, 0);
                       }}

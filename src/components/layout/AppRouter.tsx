@@ -15,6 +15,7 @@ import { ErrorBoundary } from '../common/ErrorBoundary';
 import { SubTabNav } from '../ui/SubTabNav';
 import { LoadingSkeleton } from '../ui/LoadingSkeleton';
 import { useSubscription } from '../../context/SubscriptionContext';
+import { useNavigation } from '../../context/NavigationContext';
 
 import { DashboardView } from '../../views/Dashboard/DashboardView';
 import { EstimatesView } from '../../views/Estimates/EstimatesView';
@@ -50,8 +51,6 @@ import type { PrintStatsRecord } from '../../hooks/usePrintManager';
 import type { Invoice } from '../../types';
 
 export interface AppRouterProps {
-  activeTab: string;
-  setActiveTab: (tab: string) => void;
   isPermitted: boolean;
   hasPermission: (resource: string, action: string) => boolean;
   viewState: string;
@@ -61,23 +60,11 @@ export interface AppRouterProps {
   setEditingInvoice: (inv: import('../../types').Invoice | null) => void;
   selectedWorkId: string | null;
   setSelectedWorkId: (id: string | null) => void;
-  purchasesSubTab: 'invoices' | 'suppliers';
-  setPurchasesSubTab: (sub: 'invoices' | 'suppliers') => void;
-  customersSubTab: 'customers' | 'drivers';
-  setCustomersSubTab: (sub: 'customers' | 'drivers') => void;
-  estimatesSubTab: 'estimates' | 'categories';
-  setEstimatesSubTab: (sub: 'estimates' | 'categories') => void;
-  materialsSubTab: 'materials' | 'worksOf';
-  setMaterialsSubTab: (sub: 'materials' | 'worksOf') => void;
-  purchasesSupplierFilter: string;
-  setPurchasesSupplierFilter: (filter: string) => void;
   hrRefreshKey: number;
   printStats: Record<string, PrintStatsRecord>;
 }
 
 export const AppRouter: React.FC<AppRouterProps> = ({
-  activeTab,
-  setActiveTab,
   isPermitted,
   hasPermission,
   viewState,
@@ -87,19 +74,17 @@ export const AppRouter: React.FC<AppRouterProps> = ({
   setEditingInvoice,
   selectedWorkId,
   setSelectedWorkId,
-  purchasesSubTab,
-  setPurchasesSubTab,
-  customersSubTab,
-  setCustomersSubTab,
-  estimatesSubTab,
-  setEstimatesSubTab,
-  materialsSubTab,
-  setMaterialsSubTab,
-  purchasesSupplierFilter,
-  setPurchasesSupplierFilter,
   hrRefreshKey,
   printStats,
 }) => {
+  const { activeTab, navParams, navigate, updateNavParams } = useNavigation();
+  const setActiveTab = React.useCallback((tab: string) => navigate(tab), [navigate]);
+  const purchasesSubTab = navParams.purchasesSubTab ?? 'invoices';
+  const customersSubTab = navParams.customersSubTab ?? 'customers';
+  const estimatesSubTab = navParams.estimatesSubTab ?? 'estimates';
+  const materialsSubTab = navParams.materialsSubTab ?? 'materials';
+  const purchasesSupplierFilter = navParams.supplierFilter ?? '';
+
   const { customers } = useCustomers();
   const { drivers } = useDrivers();
   const { suppliers } = useSuppliers();
@@ -141,7 +126,7 @@ export const AppRouter: React.FC<AppRouterProps> = ({
                   : []),
               ]}
               activeTab={!hasPermission('estimates', 'view') ? 'categories' : estimatesSubTab}
-              onChange={(id) => setEstimatesSubTab(id as 'estimates' | 'categories')}
+              onChange={(id) => updateNavParams({ estimatesSubTab: id as 'estimates' | 'categories' })}
               title="التقديرات والعروض"
               description="إدارة عروض الأسعار والتصنيفات"
             />
@@ -202,7 +187,7 @@ export const AppRouter: React.FC<AppRouterProps> = ({
                   : []),
               ]}
               activeTab={!hasPermission('purchases', 'view') ? 'suppliers' : purchasesSubTab}
-              onChange={(id) => setPurchasesSubTab(id as 'invoices' | 'suppliers')}
+              onChange={(id) => updateNavParams({ purchasesSubTab: id as 'invoices' | 'suppliers' })}
               title="المشتريات والتوريد"
               description="سجل فواتير المشتريات ودليل الموردين والشركات"
             />
@@ -210,15 +195,14 @@ export const AppRouter: React.FC<AppRouterProps> = ({
             hasPermission('suppliers', 'view') ? (
               <SuppliersView
                 onViewSupplierInvoices={(supplierIdOrName: string) => {
-                  setPurchasesSupplierFilter(supplierIdOrName);
-                  setPurchasesSubTab('invoices');
+                  navigate('purchases', { purchasesSubTab: 'invoices', supplierFilter: supplierIdOrName });
                   window.scrollTo(0, 0);
                 }}
               />
             ) : (
               <PurchasesView
                 initialSupplierFilter={purchasesSupplierFilter}
-                onClearSupplierFilter={() => setPurchasesSupplierFilter('')}
+                onClearSupplierFilter={() => updateNavParams({ supplierFilter: '' })}
               />
             )}
           </div>
@@ -237,7 +221,7 @@ export const AppRouter: React.FC<AppRouterProps> = ({
                   : []),
               ]}
               activeTab={!hasPermission('customers', 'view') ? 'drivers' : customersSubTab}
-              onChange={(id) => setCustomersSubTab(id as 'customers' | 'drivers')}
+              onChange={(id) => updateNavParams({ customersSubTab: id as 'customers' | 'drivers' })}
               title="العملاء والنقل"
               description="دليل العملاء وبيانات السائقين ووسائل النقل"
             />
@@ -263,7 +247,7 @@ export const AppRouter: React.FC<AppRouterProps> = ({
                   : []),
               ]}
               activeTab={!hasPermission('materials', 'view') ? 'worksOf' : materialsSubTab}
-              onChange={(id) => setMaterialsSubTab(id as 'materials' | 'worksOf')}
+              onChange={(id) => updateNavParams({ materialsSubTab: id as 'materials' | 'worksOf' })}
               title="المواد والأصناف"
               description="تسعير المواد وتهيئة أقسام وبنود الأعمال"
             />

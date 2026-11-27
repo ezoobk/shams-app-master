@@ -1,5 +1,6 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useLocalStorage } from '../../../hooks/useLocalStorage';
+import { useNavigation } from '../../../context/NavigationContext';
 import type { WorkOrder, Invoice, ShippingOrder } from '../../../types';
 import type { FlattenedWorkOrderItem, WorkOrderSortConfig } from '../types';
 import {
@@ -19,10 +20,27 @@ export function useWorkOrdersFilter({
   invoices,
   shippingOrders,
 }: UseWorkOrdersFilterProps) {
+  const { navParams, navSeq } = useNavigation();
   const [searchTerm, setSearchTerm] = useLocalStorage('wo_searchTerm', '');
-  const [filterMfgStatus, setFilterMfgStatus] = useLocalStorage('wo_filterMfg', 'الكل');
-  const [filterSaleStatus, setFilterSaleStatus] = useLocalStorage('wo_filterSale', 'الكل');
-  const [filterShipping, setFilterShipping] = useLocalStorage('wo_filterShipping', 'الكل');
+  const [filterMfgStatus, setFilterMfgStatus] = useState<string>(
+    () => navParams.workOrdersFilter?.mfgStatus ?? 'الكل'
+  );
+  const [filterSaleStatus, setFilterSaleStatus] = useState<string>(
+    () => navParams.workOrdersFilter?.saleStatus ?? 'الكل'
+  );
+  const [filterShipping, setFilterShipping] = useState<string>(
+    () => navParams.workOrdersFilter?.shippingStatus ?? 'الكل'
+  );
+
+  const prevNavSeqRef = useRef(navSeq);
+  useEffect(() => {
+    if (prevNavSeqRef.current === navSeq) return;
+    prevNavSeqRef.current = navSeq;
+    const nextFilter = navParams.workOrdersFilter;
+    setFilterMfgStatus(nextFilter?.mfgStatus ?? 'الكل');
+    setFilterSaleStatus(nextFilter?.saleStatus ?? 'الكل');
+    setFilterShipping(nextFilter?.shippingStatus ?? 'الكل');
+  }, [navSeq, navParams.workOrdersFilter]);
   const [filterProductivity, setFilterProductivity] = useLocalStorage(
     'wo_filterProductivity',
     'الكل'

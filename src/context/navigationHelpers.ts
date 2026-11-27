@@ -1,0 +1,248 @@
+export interface WorkOrdersNavFilter {
+  mfgStatus?: string;
+  saleStatus?: string;
+  shippingStatus?: string;
+}
+
+export interface NavigationParams {
+  outboundTab?: string;
+  outboundFilterType?: string;
+  workOrdersFilter?: WorkOrdersNavFilter;
+  hrTab?: string;
+  hrAttendanceStatusFilter?: string;
+  purchasesSubTab?: 'invoices' | 'suppliers';
+  supplierFilter?: string;
+  customersSubTab?: 'customers' | 'drivers';
+  estimatesSubTab?: 'estimates' | 'categories';
+  materialsSubTab?: 'materials' | 'worksOf';
+  lettersCreate?: boolean;
+}
+
+export interface NavigationHistoryState {
+  tab: string;
+  params: NavigationParams;
+  depth: number;
+  userId?: string;
+}
+
+export interface HistoryAdapter {
+  readonly state: unknown;
+  pushState: (data: unknown, unused: string) => void;
+  replaceState: (data: unknown, unused: string) => void;
+  back: () => void;
+}
+
+export type PermissionCheckFn = (resource: string, action: string) => boolean;
+
+const FALLBACK_TAB_ORDER = [
+  'dashboard',
+  'workOrders',
+  'estimates',
+  'invoices',
+  'purchases',
+  'customers',
+  'materials',
+  'reports',
+  'settings',
+] as const;
+
+const LEGACY_TAB_MAP: Record<string, { tab: string; extra: Partial<NavigationParams> }> = {
+  suppliers: { tab: 'purchases', extra: { purchasesSubTab: 'suppliers' } },
+  drivers: { tab: 'customers', extra: { customersSubTab: 'drivers' } },
+  estimateCategories: { tab: 'estimates', extra: { estimatesSubTab: 'categories' } },
+  worksOf: { tab: 'materials', extra: { materialsSubTab: 'worksOf' } },
+};
+
+export function sanitizeNavigationParams(params?: NavigationParams): NavigationParams {
+  if (!params) return {};
+  const next: NavigationParams = {};
+  if (params.outboundTab !== undefined) next.outboundTab = params.outboundTab;
+  if (params.outboundFilterType !== undefined) next.outboundFilterType = params.outboundFilterType;
+  if (params.hrTab !== undefined) next.hrTab = params.hrTab;
+  if (params.hrAttendanceStatusFilter !== undefined) {
+    next.hrAttendanceStatusFilter = params.hrAttendanceStatusFilter;
+  }
+  if (params.purchasesSubTab !== undefined) next.purchasesSubTab = params.purchasesSubTab;
+  if (params.supplierFilter !== undefined) next.supplierFilter = params.supplierFilter;
+  if (params.customersSubTab !== undefined) next.customersSubTab = params.customersSubTab;
+  if (params.estimatesSubTab !== undefined) next.estimatesSubTab = params.estimatesSubTab;
+  if (params.materialsSubTab !== undefined) next.materialsSubTab = params.materialsSubTab;
+  if (params.lettersCreate !== undefined) next.lettersCreate = params.lettersCreate;
+  if (params.workOrdersFilter) {
+    const wo: WorkOrdersNavFilter = {};
+    if (params.workOrdersFilter.mfgStatus !== undefined) wo.mfgStatus = params.workOrdersFilter.mfgStatus;
+    if (params.workOrdersFilter.saleStatus !== undefined) wo.saleStatus = params.workOrdersFilter.saleStatus;
+    if (params.workOrdersFilter.shippingStatus !== undefined) {
+      wo.shippingStatus = params.workOrdersFilter.shippingStatus;
+    }
+    if (Object.keys(wo).length > 0) next.workOrdersFilter = wo;
+  }
+  return next;
+}
+
+export function normalizeNavigationTarget(
+  tab: string,
+  params?: NavigationParams
+): { tab: string; params: NavigationParams } {
+  const cleanParams = sanitizeNavigationParams(params);
+  const legacy = LEGACY_TAB_MAP[tab];
+  if (legacy) {
+    return { tab: legacy.tab, params: { ...legacy.extra, ...cleanParams } };
+  }
+  return { tab, params: cleanParams };
+}
+
+export function areNavParamsEqual(a: NavigationParams, b: NavigationParams): boolean {
+  if (
+    a.outboundTab !== b.outboundTab ||
+    a.outboundFilterType !== b.outboundFilterType ||
+    a.hrTab !== b.hrTab ||
+    a.hrAttendanceStatusFilter !== b.hrAttendanceStatusFilter ||
+    a.purchasesSubTab !== b.purchasesSubTab ||
+    a.supplierFilter !== b.supplierFilter ||
+    a.customersSubTab !== b.customersSubTab ||
+    a.estimatesSubTab !== b.estimatesSubTab ||
+    a.materialsSubTab !== b.materialsSubTab ||
+    a.lettersCreate !== b.lettersCreate
+  ) {
+    return false;
+  }
+  const woA = a.workOrdersFilter;
+  const woB = b.workOrdersFilter;
+  if (!woA && !woB) return true;
+  if (!woA || !woB) return false;
+  return (
+    woA.mfgStatus === woB.mfgStatus &&
+    woA.saleStatus === woB.saleStatus &&
+    woA.shippingStatus === woB.shippingStatus
+  );
+}
+
+export function isSameNavigationTarget(
+  current: { tab: string; params: NavigationParams },
+  next: { tab: string; params: NavigationParams }
+): boolean {
+  return current.tab === next.tab && areNavParamsEqual(current.params, next.params);
+}
+
+export function isTabPermittedForNavigation(
+  tab: string,
+  hasPermission: PermissionCheckFn,
+  hrFeatureAllowed: boolean
+): boolean {
+  if (tab === 'purchases') return hasPermission('purchases', 'view') || hasPermission('suppliers', 'view');
+  if (tab === 'customers') return hasPermission('customers', 'view') || hasPermission('drivers', 'view');
+  if (tab === 'estimates') {
+    return hasPermission('estimates', 'view') || hasPermission('estimateCategories', 'view');
+  }
+  if (tab === 'materials') return hasPermission('materials', 'view') || hasPermission('worksOf', 'view');
+  if (tab === 'hr') return hasPermission('hr', 'view') && hrFeatureAllowed;
+  return hasPermission(tab, 'view');
+}
+
+export function resolvePermittedTab(
+  requestedTab: string,
+  hasPermission: PermissionCheckFn,
+  hrFeatureAllowed: boolean,
+  fallbackTab = 'dashboard'
+): string {
+  if (isTabPermittedForNavigation(requestedTab, hasPermission, hrFeatureAllowed)) return requestedTab;
+  if (isTabPermittedForNavigation(fallbackTab, hasPermission, hrFeatureAllowed)) return fallbackTab;
+  for (const candidate of FALLBACK_TAB_ORDER) {
+    if (isTabPermittedForNavigation(candidate, hasPermission, hrFeatureAllowed)) return candidate;
+  }
+  return fallbackTab;
+}
+
+export function parseHistoryState(raw: unknown): NavigationHistoryState | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.tab !== 'string' || !obj.tab) return null;
+  const rawParams =
+    obj.params && typeof obj.params === 'object' ? (obj.params as NavigationParams) : undefined;
+  const depth = typeof obj.depth === 'number' && obj.depth >= 0 ? obj.depth : 0;
+  const userId = typeof obj.userId === 'string' ? obj.userId : undefined;
+  const normalized = normalizeNavigationTarget(obj.tab, rawParams);
+  return {
+    tab: normalized.tab,
+    params: normalized.params,
+    depth,
+    ...(userId ? { userId } : {}),
+  };
+}
+
+export function buildInitialHistoryState(
+  rawState: unknown,
+  hasPermission: PermissionCheckFn,
+  hrFeatureAllowed: boolean,
+  userId?: string
+): NavigationHistoryState {
+  const parsed = parseHistoryState(rawState);
+  if (parsed && (!userId || !parsed.userId || parsed.userId === userId)) {
+    const safeTab = resolvePermittedTab(parsed.tab, hasPermission, hrFeatureAllowed);
+    return {
+      tab: safeTab,
+      params: safeTab === parsed.tab ? parsed.params : {},
+      depth: parsed.depth,
+      ...(userId ? { userId } : {}),
+    };
+  }
+  return {
+    tab: resolvePermittedTab('dashboard', hasPermission, hrFeatureAllowed),
+    params: {},
+    depth: 0,
+    ...(userId ? { userId } : {}),
+  };
+}
+
+export function computeNavigateState(
+  current: NavigationHistoryState,
+  targetTab: string,
+  targetParams?: NavigationParams,
+  userId?: string
+): { state: NavigationHistoryState; changed: boolean } {
+  const normalized = normalizeNavigationTarget(targetTab, targetParams);
+  if (isSameNavigationTarget(current, normalized)) {
+    return { state: current, changed: false };
+  }
+  return {
+    state: {
+      tab: normalized.tab,
+      params: normalized.params,
+      depth: current.depth + 1,
+      ...(userId ? { userId } : {}),
+    },
+    changed: true,
+  };
+}
+
+export function computePopStateTransition(
+  rawEventState: unknown,
+  hasPermission: PermissionCheckFn,
+  hrFeatureAllowed: boolean,
+  userId?: string
+): { state: NavigationHistoryState; fellBack: boolean } {
+  const parsed = parseHistoryState(rawEventState);
+  if (!parsed || (userId && parsed.userId && parsed.userId !== userId)) {
+    return {
+      state: {
+        tab: resolvePermittedTab('dashboard', hasPermission, hrFeatureAllowed),
+        params: {},
+        depth: 0,
+        ...(userId ? { userId } : {}),
+      },
+      fellBack: true,
+    };
+  }
+  const permittedTab = resolvePermittedTab(parsed.tab, hasPermission, hrFeatureAllowed);
+  const fellBack = permittedTab !== parsed.tab;
+  return {
+    state: {
+      tab: permittedTab,
+      params: fellBack ? {} : parsed.params,
+      depth: fellBack ? 0 : parsed.depth,
+      ...(userId ? { userId } : {}),
+    },
+    fellBack,
+  };
+}

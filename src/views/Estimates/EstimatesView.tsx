@@ -8,6 +8,7 @@ import { useWorkOrders } from '../../context/WorkOrdersContext';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
 import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
+import { useNavigation } from '../../context/NavigationContext';
 import { PageContainer } from '../../components/ui/PageContainer';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Plus, Trash2, Edit, FileText, Printer, X, ArrowUp, ArrowDown, Grid, List, Search, ShoppingCart, Factory, FilterX, Paperclip, ChevronRight, ChevronLeft, Download, RefreshCw } from 'lucide-react';
@@ -34,6 +35,7 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
     const { setPrintData } = usePrint();
     const toast = useToast();
     const confirm = useConfirm();
+    const { activeTab } = useNavigation();
     const [viewMode, setViewMode] = useLocalStorage<'card' | 'table'>('shams_estimates_view_mode', 'card');
     const [viewingAttachmentsFor, setViewingAttachmentsFor] = useState<Estimate | null>(null);
     const [activeAttachmentIndex, setActiveAttachmentIndex] = useState<number>(0);
@@ -69,14 +71,13 @@ export const EstimatesView = ({ setViewState, setActiveTab, setTabStates, setEdi
         }
 
         if (e.key === 'Escape') {
-          const currentTab = window.localStorage.getItem('shams_activeTab')?.replace(/"/g, '');
-          if (currentTab !== 'estimates') return;
+          if (activeTab !== 'estimates') return;
           if (cart.length > 0) setCart([]);
         }
       };
       document.addEventListener('keydown', handler);
       return () => document.removeEventListener('keydown', handler);
-    }, [cart, viewingAttachmentsFor]);
+    }, [cart, viewingAttachmentsFor, activeTab]);
 
     const handleOpenAttachments = async (est: Estimate) => {
       setActiveAttachmentIndex(0);

@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react';
-import { useLocalStorage } from './hooks/useLocalStorage';
+import { useState, useCallback } from 'react';
 import { useAuth } from './context/AuthContext';
 import { useSettings } from './context/SettingsContext';
 import { useMaterials } from './context/MaterialsContext';
 import { useAuditLog } from './context/AuditLogContext';
+import { useNavigation, isTabPermittedForNavigation } from './context/NavigationContext';
 import { LoginView } from './views/Auth/LoginView';
 import { AppHeader } from './components/layout/AppHeader';
 import { AppSidebar } from './components/layout/AppSidebar';
@@ -22,7 +22,7 @@ export default function App() {
   const { worksOf } = useMaterials();
   const { logs } = useAuditLog();
 
-  const [activeTab, setActiveTab] = useLocalStorage('shams_activeTab', 'dashboard');
+  const { activeTab, navigate } = useNavigation();
   const [hrRefreshKey, setHrRefreshKey] = useState(0);
   const [tabStates, setTabStates] = useState<Record<string, string>>({});
   const viewState = tabStates[activeTab] || 'list';
@@ -32,42 +32,8 @@ export default function App() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [selectedWorkId, setSelectedWorkId] = useState<string | null>(null);
   const [editingInvoice, setEditingInvoice] = useState<import('./types').Invoice | null>(null);
-  const [purchasesSupplierFilter, setPurchasesSupplierFilter] = useState('');
 
-  // Sub-tabs
-  const [purchasesSubTab, setPurchasesSubTab] = useLocalStorage<'invoices' | 'suppliers'>(
-    'shams_purchases_subtab',
-    'invoices'
-  );
-  const [customersSubTab, setCustomersSubTab] = useLocalStorage<'customers' | 'drivers'>(
-    'shams_customers_subtab',
-    'customers'
-  );
-  const [estimatesSubTab, setEstimatesSubTab] = useLocalStorage<'estimates' | 'categories'>(
-    'shams_estimates_subtab',
-    'estimates'
-  );
-  const [materialsSubTab, setMaterialsSubTab] = useLocalStorage<'materials' | 'worksOf'>(
-    'shams_materials_subtab',
-    'materials'
-  );
-
-  // Backward-compatibility redirect for legacy stored tabs
-  useEffect(() => {
-    if (activeTab === 'suppliers') {
-      setActiveTab('purchases');
-      setPurchasesSubTab('suppliers');
-    } else if (activeTab === 'drivers') {
-      setActiveTab('customers');
-      setCustomersSubTab('drivers');
-    } else if (activeTab === 'estimateCategories') {
-      setActiveTab('estimates');
-      setEstimatesSubTab('categories');
-    } else if (activeTab === 'worksOf') {
-      setActiveTab('materials');
-      setMaterialsSubTab('worksOf');
-    }
-  }, [activeTab]);
+  const handleSetActiveTab = useCallback((tab: string) => navigate(tab), [navigate]);
 
   const { getNewCount } = useBadgeCounters(activeTab);
   const realtime = useRealtimeSync();
@@ -79,15 +45,7 @@ export default function App() {
     },
   });
 
-  const isTabPermitted = (tab: string) => {
-    if (tab === 'purchases') return hasPermission('purchases', 'view') || hasPermission('suppliers', 'view');
-    if (tab === 'customers') return hasPermission('customers', 'view') || hasPermission('drivers', 'view');
-    if (tab === 'estimates') return hasPermission('estimates', 'view') || hasPermission('estimateCategories', 'view');
-    if (tab === 'materials') return hasPermission('materials', 'view') || hasPermission('worksOf', 'view');
-    return hasPermission(tab, 'view');
-  };
-
-  const isPermitted = isTabPermitted(activeTab);
+  const isPermitted = isTabPermittedForNavigation(activeTab, hasPermission, true);
 
   if (printMgr.printData) {
     return (
@@ -132,8 +90,6 @@ export default function App() {
       <AppSidebar
         isSidebarOpen={isSidebarOpen}
         setIsSidebarOpen={setIsSidebarOpen}
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
         currentUser={currentUser}
         logout={logout}
         hasPermission={hasPermission}
@@ -145,12 +101,10 @@ export default function App() {
         <div className="w-full xl:max-w-[1400px] 2xl:max-w-[1800px] mx-auto">
           <TrialStatusBanner
             tenantProfile={tenantProfile}
-            onOpenSettings={() => setActiveTab('settings')}
-            onOpenBilling={currentUser.role === 'admin' ? () => setActiveTab('billing') : undefined}
+            onOpenSettings={() => handleSetActiveTab('settings')}
+            onOpenBilling={currentUser.role === 'admin' ? () => handleSetActiveTab('billing') : undefined}
           />
           <AppRouter
-            activeTab={activeTab}
-            setActiveTab={setActiveTab}
             isPermitted={isPermitted}
             hasPermission={hasPermission}
             viewState={viewState}
@@ -160,16 +114,6 @@ export default function App() {
             setEditingInvoice={setEditingInvoice}
             selectedWorkId={selectedWorkId}
             setSelectedWorkId={setSelectedWorkId}
-            purchasesSubTab={purchasesSubTab}
-            setPurchasesSubTab={setPurchasesSubTab}
-            customersSubTab={customersSubTab}
-            setCustomersSubTab={setCustomersSubTab}
-            estimatesSubTab={estimatesSubTab}
-            setEstimatesSubTab={setEstimatesSubTab}
-            materialsSubTab={materialsSubTab}
-            setMaterialsSubTab={setMaterialsSubTab}
-            purchasesSupplierFilter={purchasesSupplierFilter}
-            setPurchasesSupplierFilter={setPurchasesSupplierFilter}
             hrRefreshKey={hrRefreshKey}
             printStats={printMgr.printStats}
           />
