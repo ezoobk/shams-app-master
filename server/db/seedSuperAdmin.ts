@@ -25,9 +25,13 @@ export interface SeedSuperAdminResult {
 export async function seedSuperAdmin(options: SeedSuperAdminOptions = {}): Promise<SeedSuperAdminResult> {
   loadLocalEnvIfPresent(process.cwd());
 
-  const migrationUrl = (options.migrationUrl ?? process.env.MIGRATION_DATABASE_URL)?.trim();
+  const migrationUrl = (
+    options.migrationUrl ??
+    process.env.MIGRATION_DATABASE_URL ??
+    process.env.DATABASE_MIGRATION_URL
+  )?.trim();
   if (!migrationUrl) {
-    throw new Error('[SeedSuperAdmin] متغير البيئة MIGRATION_DATABASE_URL مطلوب للتهيئة.');
+    throw new Error('[SeedSuperAdmin] متغير البيئة MIGRATION_DATABASE_URL أو DATABASE_MIGRATION_URL مطلوب للتهيئة.');
   }
 
   const rawUsername = (options.username ?? process.env.SUPER_ADMIN_USERNAME ?? '').trim();

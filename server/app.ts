@@ -42,7 +42,19 @@ export function createServerApp(options: CreateServerAppOptions = {}): Express {
   loadLocalEnvIfPresent(process.cwd());
 
   const app = express();
-  const serveStatic = options.serveStatic ?? true;
+  const trustProxyRaw = process.env.TRUST_PROXY?.trim();
+  if (trustProxyRaw) {
+    const parsedHops = Number(trustProxyRaw);
+    app.set(
+      'trust proxy',
+      Number.isInteger(parsedHops) && parsedHops >= 0
+        ? parsedHops
+        : trustProxyRaw.toLowerCase() === 'true'
+          ? 1
+          : trustProxyRaw
+    );
+  }
+  const serveStatic = options.serveStatic ?? process.env.SERVE_STATIC !== 'false';
   const distPath = options.distDir ?? path.resolve(process.cwd(), 'dist');
 
   app.use(buildHelmetMiddleware());

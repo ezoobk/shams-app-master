@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useDatabaseCollection } from '../hooks/useDatabaseCollection';
 import { useAuth } from './AuthContext';
+import { useSubscription } from './SubscriptionContext';
 import { getCollection, bulkUpsert, bulkDelete, getAuditLog } from '../api/client';
 import { formatCurrency } from '../utils/formatters';
 import type {
@@ -80,6 +81,8 @@ const normalizeLogEntry = (entry: RawAuditLog): AuditLogEntry => {
 
 export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { currentUser } = useAuth();
+  const { isLoading: subLoading, hasFeature } = useSubscription();
+  const shippingAllowed = !subLoading && hasFeature('shipping');
   const [rawLogs, setRawLogs, isLoading] = useDatabaseCollection<RawAuditLog>('audit_logs', []);
   const isBootstrapped = useRef(false);
 
@@ -294,7 +297,9 @@ export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
           const invRes = await getCollection<Invoice>('invoices');
           const allInvs = invRes.data || [];
-          const shpRes = await getCollection<ShippingOrder>('shipping_orders');
+          const shpRes = shippingAllowed
+            ? await getCollection<ShippingOrder>('shipping_orders')
+            : { success: true, data: [] as ShippingOrder[] };
           const allShps = shpRes.data || [];
 
           const sns = (targetWo.items || []).map((i: WorkOrderItem) => i.serialNumber).filter((sn): sn is string => Boolean(sn));
@@ -437,6 +442,9 @@ export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
       // ── 3. Shipping Orders Reversal ────────────────────────────────────────
       else if (table === 'shipping_orders') {
+        if (!shippingAllowed) {
+          return { success: false, message: 'ميزة أوامر النقل والشحن غير مفعلة في الباقة الحالية.' };
+        }
         if (log.actionType === 'create') {
           const shpRes = await getCollection<ShippingOrder>('shipping_orders');
           const targetShp = (shpRes.data || []).find(s => String(s.id) === String(log.entityId));

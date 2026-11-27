@@ -25,6 +25,7 @@ ShamsApp.html
 .env
 .env.*
 !.env.example
+!.env.production.example
 *.local
 
 # SQLite & Local Databases

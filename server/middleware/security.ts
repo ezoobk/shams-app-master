@@ -29,7 +29,7 @@ export function buildCorsMiddleware() {
         return;
       }
 
-      const envOrigins = (process.env.ALLOWED_ORIGINS || '')
+      const envOrigins = `${process.env.ALLOWED_ORIGINS || ''},${process.env.CORS_ORIGIN || ''}`
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean);

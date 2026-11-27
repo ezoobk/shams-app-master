@@ -13,7 +13,8 @@ async function startStandaloneServer(): Promise<void> {
   const pool = getPool();
   await pool.query('SELECT 1');
 
-  const app = createServerApp({ serveStatic: true });
+  const serveStatic = process.env.SERVE_STATIC !== 'false';
+  const app = createServerApp({ serveStatic });
   const server = app.listen(port, '0.0.0.0', () => {
     console.log(`[PG Server] Listening on http://0.0.0.0:${port}`);
     console.log(`[PG Server] Backend Engine: PostgreSQL 17 + Strict Fail-Closed RLS (shams_app)`);

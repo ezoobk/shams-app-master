@@ -115,7 +115,11 @@ export async function runMigrations(migrationsDir?: string): Promise<MigrationRu
   const rootDir = process.cwd();
   loadLocalEnvIfPresent(rootDir);
 
-  const migrationUrl = (process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL)?.trim();
+  const migrationUrl = (
+    process.env.MIGRATION_DATABASE_URL ??
+    process.env.DATABASE_MIGRATION_URL ??
+    process.env.DATABASE_URL
+  )?.trim();
   if (!migrationUrl) {
     throw new Error(
       '[DB Migrate] متغيرا البيئة MIGRATION_DATABASE_URL و DATABASE_URL مفقودان. يرجى ضبطهما في .env.'

@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useRef } from 'react';
 import { useDatabaseObject } from '../hooks/useDatabaseObject';
+import { useSubscription } from './SubscriptionContext';
 import type { AppSettings, PurchaseInvoice, Invoice, Letter, ShippingOrder, WorkOrder } from '../types';
 
 import { getCollection, requestNextId } from '../api/client';
@@ -41,6 +42,8 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   });
 
   const [idCounters, setIdCounters, isCountersLoading] = useDatabaseObject<Record<string, number>>('shams_idCounters', DEFAULT_COUNTERS);
+  const { isLoading: subLoading, hasFeature } = useSubscription();
+  const shippingAllowed = !subLoading && hasFeature('shipping');
   
   // We sync the state to a ref for synchronous access in generateId
   const idCountersRef = useRef(idCounters);
@@ -48,7 +51,10 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   
   // Targeted audit and heal: each entity only updates its OWN counter
   const auditAndHealCounters = React.useCallback(async (triggerTable?: string) => {
-    if (isCountersLoading || !hasLoadedInitialCounters.current) {
+    if (isCountersLoading || !hasLoadedInitialCounters.current || subLoading) {
+      return;
+    }
+    if (triggerTable === 'shipping_orders' && !shippingAllowed) {
       return;
     }
     try {
@@ -79,11 +85,13 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
 
       // 2. Outbound Invoices, Letters & Shipping Orders: ONLY audits 'ref'
-      if (!triggerTable || triggerTable === 'invoices' || triggerTable === 'letters' || triggerTable === 'shipping_orders') {
+      if (!triggerTable || triggerTable === 'invoices' || triggerTable === 'letters' || (triggerTable === 'shipping_orders' && shippingAllowed)) {
         const [invRes, letRes, shpRes] = await Promise.all([
           getCollection<Invoice>('invoices'),
           getCollection<Letter>('letters'),
-          getCollection<ShippingOrder>('shipping_orders'),
+          shippingAllowed
+            ? getCollection<ShippingOrder>('shipping_orders')
+            : Promise.resolve({ success: true, data: [] as ShippingOrder[] }),
         ]);
         let maxRef = 0;
         if (invRes.success && Array.isArray(invRes.data)) {
@@ -186,7 +194,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     } catch (err) {
       console.error('[SettingsContext] Failed to audit counters:', err);
     }
-  }, [setIdCounters, isCountersLoading]);
+  }, [setIdCounters, isCountersLoading, subLoading, shippingAllowed]);
 
   // Keep ref updated when DB changes (from SSE or initial load)
   React.useEffect(() => {
@@ -199,7 +207,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   // Run initial full audit on mount and listen to table-specific db changes
   React.useEffect(() => {
-    if (!isCountersLoading && hasLoadedInitialCounters.current) {
+    if (!isCountersLoading && hasLoadedInitialCounters.current && !subLoading) {
       auditAndHealCounters();
     }
 
@@ -208,11 +216,13 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const table = customEvent.detail;
       if (['invoices', 'letters', 'work_orders', 'purchase_invoices'].includes(table)) {
         auditAndHealCounters(table);
+      } else if (table === 'shipping_orders' && shippingAllowed) {
+        auditAndHealCounters(table);
       }
     };
     window.addEventListener('shams-db-change', handleDbChange);
     return () => window.removeEventListener('shams-db-change', handleDbChange);
-  }, [auditAndHealCounters, isCountersLoading]);
+  }, [auditAndHealCounters, isCountersLoading, subLoading, shippingAllowed]);
 
   const currentYear = new Date().getFullYear();
 

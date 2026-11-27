@@ -59,7 +59,8 @@
     "agent:typecheck": "tsc -p agent/tsconfig.json --noEmit",
     "agent-local:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./agent/src/verifyAgentE2E.ts').verifyAgentE2ECLI())\"",
     "admin:seed-super": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/db/seedSuperAdmin.ts').seedSuperAdminCLI())\"",
-    "superadmin:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifySuperAdmin.ts').verifySuperAdminCLI())\""
+    "superadmin:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifySuperAdmin.ts').verifySuperAdminCLI())\"",
+    "docker:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyDockerConfig.ts').verifyDockerConfigCLI())\""
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1178.0",
