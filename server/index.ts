@@ -3,6 +3,7 @@ import { loadLocalEnvIfPresent } from './db/migrate';
 import { closePool, getPool } from './db/pool';
 import { getDefaultAppLogger } from './middleware/requestLogger';
 import { closeSseHub } from './routes/eventsRoutes';
+import { closeReportQueue } from './services/queue/reportQueue';
 
 async function startStandaloneServer(): Promise<void> {
   loadLocalEnvIfPresent(process.cwd());
@@ -32,6 +33,7 @@ async function startStandaloneServer(): Promise<void> {
     closeSseHub();
     server.close(async () => {
       try {
+        await closeReportQueue().catch(() => undefined);
         await closePool();
       } finally {
         process.exit(0);

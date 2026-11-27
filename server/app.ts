@@ -26,6 +26,7 @@ import { createPayrollRouter } from './routes/payrollRoutes';
 import { createPgHrDataReader } from './routes/pgRouteDeps';
 import { withTenantTxRoute } from './middleware/routeHelpers';
 import { createStorageRouter } from './routes/storageRoutes';
+import { createJobsRouter } from './routes/jobsRoutes';
 import { createSubscriptionRouter } from './routes/subscriptionRoutes';
 import { createAdminBillingRouter } from './routes/adminBillingRoutes';
 import { createSuperAdminRouter } from './routes/superAdminRoutes';
@@ -86,6 +87,9 @@ export function createServerApp(options: CreateServerAppOptions = {}): Express {
 
   // Isolated tenant SSE hub (deliberately holds zero DB connections)
   app.use('/api/events', createEventsRouter());
+
+  // Phase 4.1: Asynchronous Tenant-Isolated Report Export Jobs (BullMQ / Dev InProcess)
+  app.use('/api', createJobsRouter());
 
   // Tenant-scoped object storage upload, presigning, and HMAC signed delivery
   app.use('/api', createStorageRouter());

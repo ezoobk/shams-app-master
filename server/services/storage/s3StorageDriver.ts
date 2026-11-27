@@ -6,8 +6,10 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import {
-  type AllowedMimeType,
+  resolveServerExportMime,
+  type PresignUrlOptions,
   type StorageDriver,
+  type StoredMimeType,
   validateAndDetectUploadBuffer,
 } from './storageTypes';
 
@@ -52,7 +54,7 @@ export class S3StorageDriver implements StorageDriver {
     }
   }
 
-  public async putObject(key: string, body: Buffer, mimeType: AllowedMimeType): Promise<void> {
+  public async putObject(key: string, body: Buffer, mimeType: StoredMimeType): Promise<void> {
     await this.client.send(
       new PutObjectCommand({
         Bucket: this.bucket,
@@ -65,7 +67,7 @@ export class S3StorageDriver implements StorageDriver {
 
   public async getObjectBuffer(
     key: string
-  ): Promise<{ body: Buffer; mimeType: AllowedMimeType } | null> {
+  ): Promise<{ body: Buffer; mimeType: StoredMimeType } | null> {
     try {
       const out = await this.client.send(
         new GetObjectCommand({
@@ -76,6 +78,10 @@ export class S3StorageDriver implements StorageDriver {
       if (!out.Body) return null;
       const bytes = await out.Body.transformToByteArray();
       const buffer = Buffer.from(bytes);
+      const exportMime = resolveServerExportMime(key);
+      if (exportMime && exportMime !== 'application/pdf') {
+        return { body: buffer, mimeType: exportMime };
+      }
       const { mimeType } = validateAndDetectUploadBuffer(buffer);
       return { body: buffer, mimeType };
     } catch {
@@ -92,10 +98,16 @@ export class S3StorageDriver implements StorageDriver {
     );
   }
 
-  public async getPresignedUrl(key: string, ttlSeconds: number): Promise<string> {
+  public async getPresignedUrl(
+    key: string,
+    ttlSeconds: number,
+    options?: PresignUrlOptions
+  ): Promise<string> {
+    const safeName = options?.downloadFilename?.replace(/[^A-Za-z0-9._-]/g, '_');
     const command = new GetObjectCommand({
       Bucket: this.bucket,
       Key: key,
+      ...(safeName ? { ResponseContentDisposition: `attachment; filename="${safeName}"` } : {}),
     });
     return getSignedUrl(this.client, command, { expiresIn: ttlSeconds });
   }

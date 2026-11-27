@@ -1,3 +1,4 @@
+import path from 'node:path';
 import express, { Router, type Request, type Response } from 'express';
 import { tenantContextMiddleware } from '../middleware/tenantTransaction';
 import { wrapAsyncHandler } from '../middleware/routeHelpers';
@@ -41,12 +42,16 @@ export function createStorageRouter(): Router {
         return;
       }
 
+      const isServerExport = /^tenants\/[0-9a-f-]{36}\/exports\//i.test(verifiedKey);
+      const requestedDl = typeof req.query.dl === 'string' ? req.query.dl : path.posix.basename(verifiedKey);
+      const safeName = requestedDl.replace(/[^A-Za-z0-9._-]/g, '_') || 'export.bin';
+
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Content-Security-Policy', "default-src 'none'");
       res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
       res.setHeader('Content-Type', file.mimeType);
       res.setHeader('Cache-Control', 'private, max-age=300');
-      res.setHeader('Content-Disposition', 'inline');
+      res.setHeader('Content-Disposition', isServerExport ? `attachment; filename="${safeName}"` : 'inline');
       res.send(file.body);
     })
   );

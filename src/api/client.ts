@@ -412,6 +412,8 @@ export function setupRealtimeSync(): () => void {
         const data = JSON.parse(event.data);
         if (data.type === 'DB_CHANGE' && data.table) {
           window.dispatchEvent(new CustomEvent('shams-db-change', { detail: data.table }));
+        } else if (data.type === 'job:updated' && data.job) {
+          window.dispatchEvent(new CustomEvent('shams-job-updated', { detail: data.job }));
         }
       } catch (e) {
         console.error('[API] SSE parse error:', e);

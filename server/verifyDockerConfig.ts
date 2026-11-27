@@ -82,9 +82,24 @@ export async function verifyDockerConfig(): Promise<void> {
   assert.match(migrateBlock, /db:migrate/);
   assert.match(migrateBlock, /admin:seed-super/);
 
-  // Optional minio profile, zero Redis container in Phase 3.2
+  // Optional minio profile + hardened internal Redis 7 queue service (Phase 4.1)
   assert.match(minioBlock, /profiles:\s*\[\s*"minio"\s*\]/);
-  assert.doesNotMatch(compose, /^\s*redis:|image:\s*redis/m, 'Redis stays deferred to Phase 4');
+  const redisStart = compose.indexOf('shams-redis:');
+  assert.ok(redisStart !== -1, 'shams-redis service missing from docker-compose.prod.yml');
+  const redisEnd = compose.indexOf('shams-migrate:', redisStart);
+  const redisBlock = compose.slice(redisStart, redisEnd !== -1 ? redisEnd : compose.length);
+  assert.match(redisBlock, /image:\s*redis:7-alpine/);
+  assert.doesNotMatch(redisBlock, /\bports:/, 'Redis 6379 must NOT be exposed on host ports');
+  assert.doesNotMatch(redisBlock, /shams_app_net/, 'Redis must stay isolated on shams_db_net only');
+  assert.match(redisBlock, /shams_db_net/);
+  assert.match(redisBlock, /--requirepass/);
+  assert.match(redisBlock, /--appendonly/);
+  assert.match(redisBlock, /noeviction/);
+  assert.match(redisBlock, /shams_redisdata:\/data/);
+  assert.match(redisBlock, /healthcheck:/);
+  assert.match(apiBlock, /shams-redis:/);
+  assert.match(apiBlock, /REDIS_URL:\s*\$\{REDIS_URL:\?/);
+  assert.match(compose, /^  shams_redisdata:/m);
 
   // Restart & healthchecks on all running services
   for (const [name, block] of [
@@ -155,6 +170,8 @@ export async function verifyDockerConfig(): Promise<void> {
     'BILLING_BANK_ACCOUNTS_JSON=',
     'SUPER_ADMIN_USERNAME=',
     'SUPER_ADMIN_PASSWORD=',
+    'REDIS_PASSWORD=',
+    'REDIS_URL=',
   ]) {
     assert.ok(prodEnv.includes(key), `.env.production.example missing key: ${key}`);
   }

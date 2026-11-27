@@ -33,6 +33,7 @@ const EXPECTED_RLS_TABLES = [
   'hr_overtime_records',
   'agent_devices',
   'super_admin_audit_logs',
+  'background_jobs',
 ];
 
 async function expectPgErrorCode(fn: () => Promise<unknown>, expectedCode: string, label: string): Promise<void> {
@@ -84,7 +85,7 @@ export async function verifyRlsIsolation(): Promise<void> {
        WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname = ANY($1::text[])`,
       [EXPECTED_RLS_TABLES]
     );
-    assert.equal(rlsMeta.rowCount, 29, `Expected 29 RLS tables, found ${rlsMeta.rowCount}`);
+    assert.equal(rlsMeta.rowCount, 30, `Expected 30 RLS tables, found ${rlsMeta.rowCount}`);
     for (const row of rlsMeta.rows) {
       assert.equal(row.relrowsecurity, true, `RLS not enabled on ${row.relname}`);
       assert.equal(row.relforcerowsecurity, true, `FORCE RLS not enabled on ${row.relname}`);
@@ -225,6 +226,19 @@ export async function verifyRlsIsolation(): Promise<void> {
         'Tenant DELETE on super_admin_audit_logs'
       );
       await appClient.query('ROLLBACK TO SAVEPOINT sp_audit_delete');
+
+      // Case (c3): Cross-tenant background_jobs insert rejected (42501 RLS violation)
+      await appClient.query('SAVEPOINT sp_job_cross_insert');
+      await expectPgErrorCode(
+        () =>
+          appClient.query(
+            'INSERT INTO background_jobs (tenant_id, requested_by_user_id, job_type) VALUES ($1, $2, $3)',
+            [tenantB, 'u-hack', 'monthly_financial']
+          ),
+        '42501',
+        'Cross-tenant INSERT into background_jobs'
+      );
+      await appClient.query('ROLLBACK TO SAVEPOINT sp_job_cross_insert');
       await appClient.query('COMMIT');
 
       // Case (d): _migrations & DROP TABLE denied for shams_app
@@ -263,7 +277,7 @@ export async function verifyRlsIsolation(): Promise<void> {
     }
 
     console.log(
-      '[RLS Verify] PASSED: 29/29 tables enforce FORCE RLS, fail-closed without tenant, tenantA isolated from tenantB, cross-tenant/audit mutations & DDL/_migrations denied.'
+      '[RLS Verify] PASSED: 30/30 tables enforce FORCE RLS, fail-closed without tenant, tenantA isolated from tenantB, cross-tenant/audit mutations & DDL/_migrations denied.'
     );
   } finally {
     // Cleanup seeded test tenants cleanly (cascades to child tables)

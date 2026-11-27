@@ -198,6 +198,21 @@ export function buildAgentRateLimiter() {
   });
 }
 
+export function buildJobEnqueueRateLimiter() {
+  const parsedMax = Number.parseInt(process.env.JOB_ENQUEUE_RATE_LIMIT_MAX || '20', 10);
+  return rateLimit({
+    windowMs: 60 * 1000,
+    max: Number.isFinite(parsedMax) && parsedMax > 0 ? parsedMax : 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      success: false,
+      code: 'JOB_RATE_LIMITED',
+      error: 'تم تجاوز الحد الأقصى لطلبات إنشاء التقارير (20 طلباً في الدقيقة). يرجى الانتظار قليلاً.',
+    },
+  });
+}
+
 /**
  * HTTP response compression skipping SSE event-stream endpoints so chunks flush immediately.
  */

@@ -81,15 +81,18 @@ export function consumeEventTicket(ticket: string): AuthenticatedUserPayload | n
 }
 
 /**
- * Broadcasts a collection change notification strictly to SSE subscribers of the matching tenantId.
+ * Broadcasts an arbitrary tenant-isolated JSON SSE payload (`DB_CHANGE`, `job:updated`, etc.).
  */
-export function notifyTenantClients(tenantId: string | null | undefined, table: string): void {
+export function notifyTenantEvent(
+  tenantId: string | null | undefined,
+  payload: Record<string, unknown>
+): void {
   if (!isValidUuid(tenantId)) return;
   const key = tenantId.trim().toLowerCase();
   const tenantClients = clientsByTenant.get(key);
   if (!tenantClients || tenantClients.size === 0) return;
 
-  const frame = `data: ${JSON.stringify({ type: 'DB_CHANGE', table })}\n\n`;
+  const frame = `data: ${JSON.stringify(payload)}\n\n`;
   for (const client of tenantClients) {
     try {
       client.write(frame);
@@ -100,6 +103,13 @@ export function notifyTenantClients(tenantId: string | null | undefined, table: 
   if (tenantClients.size === 0) {
     clientsByTenant.delete(key);
   }
+}
+
+/**
+ * Broadcasts a collection change notification strictly to SSE subscribers of the matching tenantId.
+ */
+export function notifyTenantClients(tenantId: string | null | undefined, table: string): void {
+  notifyTenantEvent(tenantId, { type: 'DB_CHANGE', table });
 }
 
 /**

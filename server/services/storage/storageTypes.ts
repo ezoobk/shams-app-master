@@ -2,8 +2,30 @@ import crypto from 'node:crypto';
 import { isValidUuid } from '../../db/tenantContext';
 
 export const MAX_STORAGE_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+export const MAX_SERVER_EXPORT_BYTES = 25 * 1024 * 1024; // 25 MB server-generated exports
 
 export type AllowedMimeType = 'image/png' | 'image/jpeg' | 'image/webp' | 'application/pdf';
+export type ExportMimeType = 'text/csv; charset=utf-8' | 'application/json' | 'application/pdf';
+export type StoredMimeType = AllowedMimeType | ExportMimeType;
+
+export interface PresignUrlOptions {
+  downloadFilename?: string;
+}
+
+const SERVER_EXPORT_KEY_REGEX =
+  /^tenants\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/exports\/[A-Za-z0-9._-]+\.(csv|json|pdf)$/i;
+
+/**
+ * Resolves strict MIME type exclusively for server-generated report keys under `tenants/{id}/exports/`.
+ */
+export function resolveServerExportMime(key: string): ExportMimeType | null {
+  const m = key.trim().match(SERVER_EXPORT_KEY_REGEX);
+  if (!m) return null;
+  const ext = m[1].toLowerCase();
+  if (ext === 'csv') return 'text/csv; charset=utf-8';
+  if (ext === 'json') return 'application/json';
+  return 'application/pdf';
+}
 
 export const ALLOWED_MIME_TYPES = new Set<AllowedMimeType>([
   'image/png',
@@ -38,15 +60,15 @@ export interface StoragePutResult {
   storageKey: string;
   storageUri: string;
   size: number;
-  mimeType: AllowedMimeType;
+  mimeType: StoredMimeType;
 }
 
 export interface StorageDriver {
   readonly driverName: 's3' | 'local';
-  putObject: (key: string, body: Buffer, mimeType: AllowedMimeType) => Promise<void>;
-  getObjectBuffer: (key: string) => Promise<{ body: Buffer; mimeType: AllowedMimeType } | null>;
+  putObject: (key: string, body: Buffer, mimeType: StoredMimeType) => Promise<void>;
+  getObjectBuffer: (key: string) => Promise<{ body: Buffer; mimeType: StoredMimeType } | null>;
   deleteObject: (key: string) => Promise<void>;
-  getPresignedUrl: (key: string, ttlSeconds: number) => Promise<string>;
+  getPresignedUrl: (key: string, ttlSeconds: number, options?: PresignUrlOptions) => Promise<string>;
 }
 
 /**

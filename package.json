@@ -62,12 +62,14 @@
     "superadmin:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifySuperAdmin.ts').verifySuperAdminCLI())\"",
     "docker:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyDockerConfig.ts').verifyDockerConfigCLI())\"",
     "vps:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyVpsTlsConfig.ts').verifyVpsTlsConfigCLI())\"",
-    "ops:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyOpsAndLogging.ts').verifyOpsAndLoggingCLI())\""
+    "ops:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyOpsAndLogging.ts').verifyOpsAndLoggingCLI())\"",
+    "jobs:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyQueueJobs.ts').verifyQueueJobsCLI())\""
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1178.0",
     "@aws-sdk/s3-request-presigner": "^3.1178.0",
     "bcrypt": "^6.0.0",
+    "bullmq": "^6.7.10",
     "compression": "^1.8.2",
     "cors": "^2.8.6",
     "express": "^5.2.1",
@@ -75,6 +77,7 @@
     "helmet": "^8.3.0",
     "html-to-image": "^1.11.13",
     "html2canvas-pro": "^2.5.0",
+    "ioredis": "^6.1.0",
     "jiti": "^2.7.0",
     "jsonwebtoken": "^9.0.3",
     "jspdf": "^4.2.1",

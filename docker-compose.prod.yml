@@ -19,6 +19,31 @@ services:
       retries: 10
       start_period: 15s
 
+  shams-redis:
+    image: redis:7-alpine
+    container_name: shams-redis
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD required}
+    command:
+      - redis-server
+      - --requirepass
+      - ${REDIS_PASSWORD:?REDIS_PASSWORD required}
+      - --appendonly
+      - "yes"
+      - --maxmemory-policy
+      - noeviction
+    volumes:
+      - shams_redisdata:/data
+    networks:
+      - shams_db_net
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$${REDIS_PASSWORD}\" redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
   shams-migrate:
     build:
       context: .
@@ -29,6 +54,8 @@ services:
     restart: "no"
     depends_on:
       shams-db:
+        condition: service_healthy
+      shams-redis:
         condition: service_healthy
     environment:
       NODE_ENV: production
@@ -57,6 +84,8 @@ services:
     depends_on:
       shams-db:
         condition: service_healthy
+      shams-redis:
+        condition: service_healthy
     environment:
       NODE_ENV: production
       SERVER_PORT: ${SERVER_PORT:-3112}
@@ -69,6 +98,7 @@ services:
       PG_IDLE_TIMEOUT_MS: ${PG_IDLE_TIMEOUT_MS:-30000}
       PG_CONN_TIMEOUT_MS: ${PG_CONN_TIMEOUT_MS:-5000}
       PG_SSL: ${PG_SSL:-false}
+      REDIS_URL: ${REDIS_URL:?REDIS_URL required}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET required}
       VOUCHER_PEPPER: ${VOUCHER_PEPPER:?VOUCHER_PEPPER required}
       AGENT_KEY_PEPPER: ${AGENT_KEY_PEPPER:?AGENT_KEY_PEPPER required}
@@ -173,4 +203,5 @@ networks:
 
 volumes:
   shams_pgdata:
+  shams_redisdata:
   shams_minio_data:

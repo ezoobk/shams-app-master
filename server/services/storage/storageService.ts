@@ -3,6 +3,9 @@ import { S3StorageDriver } from './s3StorageDriver';
 import {
   assertTenantKeyOwnership,
   buildTenantObjectKey,
+  type ExportMimeType,
+  MAX_SERVER_EXPORT_BYTES,
+  type PresignUrlOptions,
   type StorageDriver,
   type StoragePutResult,
   TenantStorageError,
@@ -115,16 +118,59 @@ export async function uploadBase64DataUrl(
 export async function getTenantPresignedUrl(
   tenantId: string,
   keyOrUri: string,
-  ttlSeconds?: number
+  ttlSeconds?: number,
+  options?: PresignUrlOptions
 ): Promise<{ key: string; storageUri: string; url: string; expiresInSeconds: number }> {
   const cleanKey = assertTenantKeyOwnership(tenantId, keyOrUri);
   const effectiveTtl = ttlSeconds ?? resolveSignedTtl();
-  const url = await getStorageDriver().getPresignedUrl(cleanKey, effectiveTtl);
+  const url = await getStorageDriver().getPresignedUrl(cleanKey, effectiveTtl, options);
   return {
     key: cleanKey,
     storageUri: `storage://${cleanKey}`,
     url,
     expiresInSeconds: effectiveTtl,
+  };
+}
+
+/**
+ * Server-internal helper for background report exports (T4.1).
+ * Never reachable from user upload routes (`/api/storage/upload` remains images/PDF only).
+ * Writes UTF-8 BOM CSV, JSON, or PDF exclusively into `tenants/{tenantId}/exports/{jobId}.{ext}`.
+ */
+export async function uploadServerExportBuffer(
+  tenantId: string,
+  jobId: string,
+  ext: 'csv' | 'json' | 'pdf',
+  mimeType: ExportMimeType,
+  buffer: Buffer,
+  preferredFilename?: string
+): Promise<StoragePutResult & { filename: string; mimeType: ExportMimeType }> {
+  const safeJobId = jobId.trim().replace(/[^a-zA-Z0-9_-]/g, '');
+  if (!safeJobId) {
+    throw new TenantStorageError('معرف مهمة التصدير غير صالح.', 400);
+  }
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
+    throw new TenantStorageError('محتوى ملف التصدير فارغ.', 400);
+  }
+  if (buffer.length > MAX_SERVER_EXPORT_BYTES) {
+    throw new TenantStorageError(
+      'يتجاوز حجم ملف التصدير الحد الأقصى المسموح به (25 ميجابايت).',
+      413
+    );
+  }
+  const cleanKey = assertTenantKeyOwnership(
+    tenantId,
+    `tenants/${tenantId}/exports/${safeJobId}.${ext}`
+  );
+  await getStorageDriver().putObject(cleanKey, buffer, mimeType);
+  const rawName = (preferredFilename || `shams-report-${safeJobId}.${ext}`).replace(/[^\w.-]/g, '_');
+  const filename = rawName.toLowerCase().endsWith(`.${ext}`) ? rawName : `${rawName}.${ext}`;
+  return {
+    storageKey: cleanKey,
+    storageUri: `storage://${cleanKey}`,
+    size: buffer.length,
+    mimeType,
+    filename,
   };
 }
 

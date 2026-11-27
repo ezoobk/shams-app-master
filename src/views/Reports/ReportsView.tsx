@@ -28,6 +28,7 @@ import { SalesCustomersTab } from './SalesCustomersTab';
 import { ProductionTechniciansTab } from './ProductionTechniciansTab';
 import { PurchasesLogisticsTab } from './PurchasesLogisticsTab';
 import { HRAuditTab } from './HRAuditTab';
+import { AsyncExportPanel } from './AsyncExportPanel';
 import { calculateDurationDays } from '../../utils/formatters';
 
 interface ReportsViewProps {
@@ -366,6 +367,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ setActiveTab, printSta
           </div>
         </div>
       </div>
+
+      {/* Phase 4.1: Asynchronous Background Report Exports (Queue / SSE / Signed Download) */}
+      <AsyncExportPanel
+        startDate={startDate}
+        endDate={endDate}
+        canExport={canExport}
+        canViewFinancials={canViewFinancials}
+      />
 
       {/* Sub-Navigation */}
       <SubTabNav

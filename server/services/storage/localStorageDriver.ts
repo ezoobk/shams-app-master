@@ -3,8 +3,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { getJwtSecret } from '../../middleware/auth';
 import {
-  type AllowedMimeType,
+  resolveServerExportMime,
+  type PresignUrlOptions,
   type StorageDriver,
+  type StoredMimeType,
   TenantStorageError,
   validateAndDetectUploadBuffer,
 } from './storageTypes';
@@ -53,7 +55,7 @@ export class LocalStorageDriver implements StorageDriver {
     return target;
   }
 
-  public async putObject(key: string, body: Buffer, _mimeType: AllowedMimeType): Promise<void> {
+  public async putObject(key: string, body: Buffer, _mimeType: StoredMimeType): Promise<void> {
     const filePath = this.resolveSafePath(key);
     await fs.mkdir(path.dirname(filePath), { recursive: true });
     await fs.writeFile(filePath, body);
@@ -61,10 +63,14 @@ export class LocalStorageDriver implements StorageDriver {
 
   public async getObjectBuffer(
     key: string
-  ): Promise<{ body: Buffer; mimeType: AllowedMimeType } | null> {
+  ): Promise<{ body: Buffer; mimeType: StoredMimeType } | null> {
     const filePath = this.resolveSafePath(key);
     try {
       const body = await fs.readFile(filePath);
+      const exportMime = resolveServerExportMime(key);
+      if (exportMime && exportMime !== 'application/pdf') {
+        return { body, mimeType: exportMime };
+      }
       const { mimeType } = validateAndDetectUploadBuffer(body);
       return { body, mimeType };
     } catch (err: unknown) {
@@ -80,11 +86,18 @@ export class LocalStorageDriver implements StorageDriver {
     await fs.rm(filePath, { force: true });
   }
 
-  public async getPresignedUrl(key: string, ttlSeconds: number): Promise<string> {
+  public async getPresignedUrl(
+    key: string,
+    ttlSeconds: number,
+    options?: PresignUrlOptions
+  ): Promise<string> {
     this.resolveSafePath(key);
     const exp = Date.now() + Math.max(30, ttlSeconds) * 1000;
     const sig = computeLocalHmac(key, exp);
-    return `/api/storage/signed?key=${encodeURIComponent(key)}&exp=${exp}&sig=${sig}`;
+    const dlParam = options?.downloadFilename
+      ? `&dl=${encodeURIComponent(options.downloadFilename.replace(/[^A-Za-z0-9._-]/g, '_'))}`
+      : '';
+    return `/api/storage/signed?key=${encodeURIComponent(key)}&exp=${exp}&sig=${sig}${dlParam}`;
   }
 
   /**
