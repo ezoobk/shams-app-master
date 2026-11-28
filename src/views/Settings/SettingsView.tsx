@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { Settings, Clock, Database, Printer, Loader2, Bell } from 'lucide-react';
+import { Settings, Clock, Database, Printer, Loader2, Bell, FileText } from 'lucide-react';
 import shamsLogo from '../../assets/shamsLogo.png';
 import { useSettings } from '../../context/SettingsContext';
 import { SubTabNav } from '../../components/ui/SubTabNav';
@@ -9,6 +9,7 @@ import { NotificationSettingsPanel } from './NotificationSettingsPanel';
 import { LocalPrintBridgeCard } from './LocalPrintBridgeCard';
 import { TwoFactorAuthCard } from './TwoFactorAuthCard';
 import { AppearanceSettingsCard } from './AppearanceSettingsCard';
+import { PrintLayoutSettingsSection } from './PrintLayout/PrintLayoutSettingsSection';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { uploadStorageFile, resolveStorageAssetUrl } from '../../api/storageApi';
 import { useI18n } from '../../context/I18nContext';
@@ -19,7 +20,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 export const SettingsView = () => {
   const { t } = useI18n();
   const toast = useToast();
-  const [activeSubTab, setActiveSubTab] = useState<'general' | 'backups' | 'notifications'>('general');
+  const [activeSubTab, setActiveSubTab] = useState<'general' | 'printLayout' | 'backups' | 'notifications'>('general');
   const { appSettings, setAppSettings, idCounters: localCounters, setIdCounters: setLocalCounters } = useSettings();
   const { hasPermission, sessionTimeoutHours, setSessionTimeoutHours } = useAuth();
   const { isReadOnly } = useSubscription();
@@ -66,11 +67,12 @@ export const SettingsView = () => {
       <SubTabNav
         tabs={[
           { id: 'general', label: t('settings.tabGeneral'), icon: Settings },
+          { id: 'printLayout', label: t('settings.tabPrintLayout'), icon: FileText },
           { id: 'notifications', label: t('settings.tabNotifications'), icon: Bell },
           { id: 'backups', label: t('settings.tabSecurityBackups'), icon: Database },
         ]}
         activeTab={activeSubTab}
-        onChange={(tTab) => setActiveSubTab(tTab as 'general' | 'backups' | 'notifications')}
+        onChange={(tTab) => setActiveSubTab(tTab as 'general' | 'printLayout' | 'backups' | 'notifications')}
         className="mb-6"
       />
 
@@ -81,6 +83,8 @@ export const SettingsView = () => {
         </>
       ) : activeSubTab === 'notifications' ? (
         <NotificationSettingsPanel />
+      ) : activeSubTab === 'printLayout' ? (
+        <PrintLayoutSettingsSection />
       ) : (
         <>
           <PageHeader title={t('settings.generalHeading')} icon={Settings} />

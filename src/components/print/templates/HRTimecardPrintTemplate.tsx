@@ -1,6 +1,6 @@
 import React from 'react';
 import { PrintPageWrapper } from '../common/PrintPageWrapper';
-import { PrintCompanyHeader } from '../common/PrintCompanyHeader';
+import { CompanyPrintHeader } from '../CompanyPrintHeader';
 import type { AppSettings } from '../../../types/index';
 
 export interface HRTimecardEmployee {
@@ -53,7 +53,7 @@ export const HRTimecardPrintTemplate: React.FC<HRTimecardPrintTemplateProps> = (
       title={`بطاقة حضور ${data.employee.name}`}
       isExcluded={excludedPages.includes('hr-timecard-sheet')}
     >
-      <PrintCompanyHeader className="pb-4 mb-4" appSettings={appSettings} />
+      <CompanyPrintHeader className="pb-4 mb-4" appSettings={appSettings} mode="hr" />
       <div className="flex justify-between items-end border-b-2 border-slate-800 pb-3 mb-6">
         <div>
           <h1 className="text-2xl font-black text-slate-900">بطاقة الحضور والانصراف الشهرية</h1>

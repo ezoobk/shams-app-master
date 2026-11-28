@@ -1,6 +1,6 @@
 import React from 'react';
 import { PrintPageWrapper } from '../common/PrintPageWrapper';
-import { PrintCompanyHeader } from '../common/PrintCompanyHeader';
+import { CompanyPrintHeader } from '../CompanyPrintHeader';
 import { formatCurrency } from '../../../utils/formatters';
 import { isImageAttachment, resolveAttachmentSource } from '../../../api/storageApi';
 import type { AppSettings, AttachmentItem } from '../../../types/index';
@@ -44,7 +44,7 @@ export const PurchaseInvoicePrintTemplate: React.FC<PurchaseInvoicePrintTemplate
         title="فاتورة مشتريات"
         isExcluded={excludedPages.includes('main-purchase-invoice')}
       >
-        <PrintCompanyHeader className="pb-4 mb-4" appSettings={appSettings} />
+        <CompanyPrintHeader className="pb-4 mb-4" appSettings={appSettings} mode="compact" />
 
         <div className="text-center mb-6">
           <h1 className="text-2xl font-black text-slate-900 mb-1 underline">فاتورة مشتريات</h1>

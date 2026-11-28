@@ -1,6 +1,6 @@
 import React from 'react';
 import { PrintPageWrapper } from '../common/PrintPageWrapper';
-import { PrintCompanyHeader } from '../common/PrintCompanyHeader';
+import { CompanyPrintHeader } from '../CompanyPrintHeader';
 import { formatCurrency, numberToArabicWords } from '../../../utils/formatters';
 import type { AppSettings, HRDayAttendanceAnalysis } from '../../../types/index';
 
@@ -91,7 +91,7 @@ export const HRPayslipsPrintTemplate: React.FC<HRPayslipsPrintTemplateProps> = (
             isExcluded={excludedPages.includes(slipId)}
             className={slipIdx > 0 ? 'print:break-before-page' : ''}
           >
-            <PrintCompanyHeader className="pb-3 mb-3" appSettings={appSettings} />
+            <CompanyPrintHeader className="pb-3 mb-3" appSettings={appSettings} mode="hr" />
 
             {/* Header Title & Month Info */}
             <div className="flex justify-between items-end border-b-2 border-slate-800 pb-2 mb-4">

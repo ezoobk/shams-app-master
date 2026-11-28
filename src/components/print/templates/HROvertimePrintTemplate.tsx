@@ -1,6 +1,6 @@
 import React from 'react';
 import { PrintPageWrapper } from '../common/PrintPageWrapper';
-import { PrintCompanyHeader } from '../common/PrintCompanyHeader';
+import { CompanyPrintHeader } from '../CompanyPrintHeader';
 import { formatCurrency } from '../../../utils/formatters';
 import { resolveStorageAssetUrl } from '../../../api/storageApi';
 import type { AppSettings, User } from '../../../types/index';
@@ -65,7 +65,7 @@ export const HROvertimePrintTemplate: React.FC<HROvertimePrintTemplateProps> = (
       title={`كشف بيان واعتماد العمل الإضافي: ${date}`}
       isExcluded={excludedPages.includes('hr-overtime-sheet')}
     >
-      <PrintCompanyHeader className="pb-3 mb-4" appSettings={appSettings} />
+      <CompanyPrintHeader className="pb-3 mb-4" appSettings={appSettings} mode="hr" />
 
       {/* Header Title & Date Banner */}
       <div className="flex justify-between items-end border-b-2 border-slate-800 pb-3 mb-6">

@@ -1,6 +1,6 @@
 import React from 'react';
 import { PrintPageWrapper } from '../common/PrintPageWrapper';
-import { PrintCompanyHeader } from '../common/PrintCompanyHeader';
+import { CompanyPrintHeader } from '../CompanyPrintHeader';
 import { ShippingOrderApprovalBox } from './ShippingOrderApprovalBox';
 import { isImageAttachment, resolveStorageAssetUrl } from '../../../api/storageApi';
 import type {
@@ -104,7 +104,7 @@ export const ShippingOrderPrintTemplate: React.FC<ShippingOrderPrintTemplateProp
         className="print:break-after-page"
         isExcluded={excludedPages.includes('shipping-order-driver')}
       >
-        <PrintCompanyHeader appSettings={appSettings} />
+        <CompanyPrintHeader appSettings={appSettings} mode="standard" />
 
         <div className="text-center mb-6">
           <h1 className="text-2xl font-black text-slate-900 mb-2 underline">أمر نقل منتجات (نسخة السائق / المصنع)</h1>
@@ -189,7 +189,7 @@ export const ShippingOrderPrintTemplate: React.FC<ShippingOrderPrintTemplateProp
         title="إيصال استلام - الزبون"
         isExcluded={excludedPages.includes('shipping-order-customer')}
       >
-        <PrintCompanyHeader appSettings={appSettings} />
+        <CompanyPrintHeader appSettings={appSettings} mode="standard" />
 
         <div className="text-center mb-6">
           <h1 className="text-2xl font-black text-slate-900 mb-2 underline">إيصال استلام منتجات (نسخة الزبون)</h1>
@@ -273,7 +273,7 @@ export const ShippingOrderPrintTemplate: React.FC<ShippingOrderPrintTemplateProp
           isExcluded={excludedPages.includes(`shp-att-${attIdx}`)}
           className="print:break-before-page w-full h-[95vh] print:h-[95vh] flex flex-col items-center justify-center p-8"
         >
-          <PrintCompanyHeader appSettings={appSettings} />
+          <CompanyPrintHeader appSettings={appSettings} mode="standard" />
           <h2 className="text-xl font-bold mb-4 text-center text-slate-800 w-full border-b pb-2">مرفق أمر النقل: {data.id} - صورة ({attIdx + 1})</h2>
           <img src={resolveStorageAssetUrl(att.data)} crossOrigin="anonymous" alt={att.name || `مرفق ${attIdx + 1}`} className="max-w-full max-h-full object-contain" style={{ maxHeight: '75vh' }} />
         </PrintPageWrapper>

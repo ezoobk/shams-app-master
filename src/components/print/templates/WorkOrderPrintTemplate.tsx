@@ -1,6 +1,6 @@
 import React from 'react';
 import { PrintPageWrapper } from '../common/PrintPageWrapper';
-import { PrintWOHeader } from '../common/PrintWOHeader';
+import { CompanyPrintHeader } from '../CompanyPrintHeader';
 import { isImageAttachment, resolveStorageAssetUrl } from '../../../api/storageApi';
 import type { AppSettings, WorkOrderItem } from '../../../types/index';
 
@@ -33,7 +33,7 @@ export const WorkOrderPrintTemplate: React.FC<WorkOrderPrintTemplateProps> = ({
           isExcluded={excludedPages.includes(`wo-${item.serialNumber}`)}
           className={idx > 0 ? 'print:break-before-page mt-16' : ''}
         >
-          <PrintWOHeader appSettings={appSettings} />
+          <CompanyPrintHeader appSettings={appSettings} mode="compact" />
           <div className="flex justify-between items-end mb-6">
             <h1 className="text-2xl font-black text-slate-900">أمر تصنيع (Work Order)</h1>
             <div className="text-lg text-slate-700">تاريخ الأمر: <span className="font-semibold text-slate-900">{new Date(data.date).toLocaleDateString('ar-LY')}</span></div>

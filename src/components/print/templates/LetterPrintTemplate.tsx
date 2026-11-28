@@ -1,6 +1,6 @@
 import React from 'react';
 import { PrintPageWrapper } from '../common/PrintPageWrapper';
-import { PrintCompanyHeader } from '../common/PrintCompanyHeader';
+import { CompanyPrintHeader } from '../CompanyPrintHeader';
 import { resolveStorageAssetUrl } from '../../../api/storageApi';
 import type { AppSettings, LetterBlockContent } from '../../../types/index';
 
@@ -61,7 +61,7 @@ export const LetterPrintTemplate: React.FC<LetterPrintTemplateProps> = ({
       title={`رسالة: ${data.subject}`}
       isExcluded={excludedPages.includes('letter-main')}
     >
-      <PrintCompanyHeader className="mb-8" appSettings={appSettings} />
+      <CompanyPrintHeader className="mb-8" appSettings={appSettings} mode="standard" />
 
       <div className="flex justify-between items-center mb-6 pb-3 border-b border-slate-200">
         <div className="flex items-center gap-2">

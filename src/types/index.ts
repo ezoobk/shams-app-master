@@ -330,6 +330,36 @@ export interface Letter {
 
 export type BrandAccent = 'blue' | 'indigo' | 'emerald' | 'slate' | 'teal';
 
+export type PrintHeaderMode = 'standard' | 'compact' | 'hr';
+export type PrintHeaderItemType = 'text' | 'phone' | 'email' | 'link' | 'image';
+export type CustomerSalutationStyle = 'formal_sada' | 'direct_label';
+
+export interface PrintHeaderItem {
+  id: string;
+  type: PrintHeaderItemType;
+  label?: string;
+  value: string;
+  storageKey?: string;
+  url?: string;
+  align: 'start' | 'center' | 'end';
+  color: string;
+  fontSizePx: number;
+  bold: boolean;
+  dir: 'rtl' | 'ltr';
+  visible: boolean;
+  order: number;
+}
+
+export interface PrintHeaderConfig {
+  hideHeaderForPreprinted: boolean;
+  preprintedTopMarginMm: number;
+  defaultMode: PrintHeaderMode;
+  customerSalutationStyle: CustomerSalutationStyle;
+  showDivider: boolean;
+  logoPosition: 'start' | 'center' | 'end';
+  items: PrintHeaderItem[];
+}
+
 export interface AppSettings {
   companyNameAr: string;
   companyNameEn: string;
@@ -344,6 +374,7 @@ export interface AppSettings {
   currency?: string;
   invoicePrefix?: string;
   brandAccent?: BrandAccent;
+  printHeaderConfig?: PrintHeaderConfig;
 }
 
 export type PrintDocumentType =

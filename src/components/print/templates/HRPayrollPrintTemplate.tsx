@@ -1,6 +1,6 @@
 import React from 'react';
 import { PrintPageWrapper } from '../common/PrintPageWrapper';
-import { PrintCompanyHeader } from '../common/PrintCompanyHeader';
+import { CompanyPrintHeader } from '../CompanyPrintHeader';
 import { formatCurrency, numberToArabicWords } from '../../../utils/formatters';
 import { resolveStorageAssetUrl } from '../../../api/storageApi';
 import type { AppSettings, User } from '../../../types/index';
@@ -62,7 +62,7 @@ export const HRPayrollPrintTemplate: React.FC<HRPayrollPrintTemplateProps> = ({
       title={`كشف مسير رواتب شهر ${data.month}`}
       isExcluded={excludedPages.includes('hr-payroll-sheet')}
     >
-      <PrintCompanyHeader className="pb-4 mb-4" appSettings={appSettings} />
+      <CompanyPrintHeader className="pb-4 mb-4" appSettings={appSettings} mode="hr" />
       <div className="flex justify-between items-end border-b-2 border-slate-800 pb-3 mb-6">
         <div>
           <h1 className="text-2xl font-black text-slate-900">كشف مسير رواتب واستحقاقات العاملين</h1>
