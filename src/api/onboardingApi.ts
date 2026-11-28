@@ -19,7 +19,7 @@ export const RESERVED_TENANT_SLUGS = new Set<string>([
   'www',
 ]);
 
-const TENANT_SLUG_STORAGE_KEY = 'shams_tenant_slug';
+export const TENANT_SLUG_STORAGE_KEY = 'shams_tenant_slug';
 
 export interface TenantProfile {
   id: string;
@@ -94,9 +94,9 @@ export function resolveUrlTenantSlug(): string | undefined {
 export function resolveInitialTenantSlug(): string {
   const fromUrl = resolveUrlTenantSlug();
   if (fromUrl) return fromUrl;
-  if (typeof window !== 'undefined') {
+  if (typeof window !== 'undefined' && window.localStorage) {
     try {
-      const saved = normalizeTenantSlug(localStorage.getItem(TENANT_SLUG_STORAGE_KEY));
+      const saved = normalizeTenantSlug(window.localStorage.getItem(TENANT_SLUG_STORAGE_KEY));
       if (saved) return saved;
     } catch {
       // Ignore storage access restrictions
@@ -106,10 +106,19 @@ export function resolveInitialTenantSlug(): string {
 }
 
 export function saveTenantSlug(slug: string): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || !window.localStorage) return;
   const clean = normalizeTenantSlug(slug) || 'shams';
   try {
-    localStorage.setItem(TENANT_SLUG_STORAGE_KEY, clean);
+    window.localStorage.setItem(TENANT_SLUG_STORAGE_KEY, clean);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function clearTenantSlug(): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.removeItem(TENANT_SLUG_STORAGE_KEY);
   } catch {
     // Ignore storage errors
   }

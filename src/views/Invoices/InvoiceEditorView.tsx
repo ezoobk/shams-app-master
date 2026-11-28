@@ -230,9 +230,7 @@ export const InvoiceEditorView: React.FC<InvoiceEditorViewProps> = ({
         serverTafqeet={editor.serverTafqeet}
         isCalculatingTotals={editor.isCalculatingTotals}
         isSaving={editor.isSaving}
-        canPrint={editor.hasPermission('invoices', 'print')}
         onChangeDiscount={(discount) => editor.setInv({ ...inv, discount })}
-        onPrintThermal={() => editor.setPrintData({ type: 'INVOICE', data: inv, printMode: 'thermal_80mm' })}
         onSave={editor.saveChanges}
       />
 

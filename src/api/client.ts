@@ -191,11 +191,20 @@ export async function getPublicBranding(
 }
 
 /** التحقق من صحة جلسة المستخدم الحالية من الخادم */
-export async function getAuthMe(): Promise<ApiResult<{ user: User }>> {
-  const res = await safeFetch<{ user?: User }>(`${API_BASE_URL}/api/auth/me`);
-  const user = res.data?.user || res.user;
-  if (res.success && user) {
-    return { success: true, data: { user } };
+export async function getAuthMe(): Promise<
+  ApiResult<{ user: User; tenantSlug?: string | null }>
+> {
+  const res = await safeFetch<{ user?: User; tenantSlug?: string | null }>(
+    `${API_BASE_URL}/api/auth/me`
+  );
+  const rawUser = res.data?.user || res.user;
+  if (res.success && rawUser) {
+    const resolvedSlug =
+      res.data?.tenantSlug ??
+      (rawUser as User & { tenantSlug?: string | null }).tenantSlug ??
+      null;
+    const user: User = resolvedSlug ? { ...rawUser, tenantSlug: resolvedSlug } : rawUser;
+    return { success: true, data: { user, tenantSlug: resolvedSlug } };
   }
   return { success: false, error: res.error || 'جلسة غير صالحة' };
 }
@@ -205,11 +214,20 @@ export async function apiLogin(
   username: string,
   password: string,
   tenantSlug?: string
-): Promise<ApiResult<{ token?: string; user?: User; requiresTwoFactor?: boolean; challengeToken?: string }>> {
+): Promise<
+  ApiResult<{
+    token?: string;
+    user?: User;
+    tenantSlug?: string | null;
+    requiresTwoFactor?: boolean;
+    challengeToken?: string;
+  }>
+> {
   const cleanSlug = tenantSlug?.trim().toLowerCase();
   const res = await safeFetch<{
     token?: string;
     user?: User;
+    tenantSlug?: string | null;
     requiresTwoFactor?: boolean;
     challengeToken?: string;
   }>(`${API_BASE_URL}/api/auth/login`, {
@@ -237,10 +255,15 @@ export async function apiLogin(
     };
   }
   const token = res.data?.token || res.token;
-  const user = res.data?.user || res.user;
-  if (res.success && token && user) {
+  const rawUser = res.data?.user || res.user;
+  if (res.success && token && rawUser) {
+    const resolvedSlug =
+      res.data?.tenantSlug ??
+      (rawUser as User & { tenantSlug?: string | null }).tenantSlug ??
+      null;
+    const user: User = resolvedSlug ? { ...rawUser, tenantSlug: resolvedSlug } : rawUser;
     setAuthToken(token);
-    return { success: true, data: { token, user } };
+    return { success: true, data: { token, user, tenantSlug: resolvedSlug } };
   }
   return { success: false, error: res.error || 'اسم المستخدم أو كلمة المرور غير صحيحة' };
 }

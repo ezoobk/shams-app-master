@@ -19,10 +19,11 @@ import {
   Crown,
   Globe,
 } from 'lucide-react';
-import { useI18n } from '../../context/I18nContext';
+import { LANGUAGE_SWITCHER_ENABLED, useI18n } from '../../context/I18nContext';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { useSettings } from '../../context/SettingsContext';
 import { useAuth } from '../../context/AuthContext';
+import { resolveHeaderBrandName } from '../../context/authSessionHelpers';
 import { useToast } from '../../context/ToastContext';
 import { useNavigation } from '../../context/NavigationContext';
 import { TenantBrandBadge } from '../ui/TenantBrandBadge';
@@ -50,11 +51,16 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   const { language, isRtl, toggleLanguage, t } = useI18n();
   const { hasFeature, isLoading: subLoading } = useSubscription();
   const { appSettings } = useSettings();
-  const { tenantProfile } = useAuth();
+  const { currentUser: authUser, tenantProfile } = useAuth();
   const toast = useToast();
   const hrLocked = !subLoading && !hasFeature('hr');
   const brandLogo = appSettings?.logoBase64 || null;
-  const brandName = tenantProfile?.name || appSettings?.companyNameAr || t('app.title');
+  const brandName = resolveHeaderBrandName({
+    currentUser: authUser,
+    tenantProfile,
+    companyNameAr: appSettings?.companyNameAr,
+    fallbackTitle: t('app.title'),
+  });
 
   const operationalItems = [
     { id: 'dashboard', icon: LayoutDashboard, label: t('nav.dashboard'), permitted: hasPermission('dashboard', 'view') },
@@ -96,9 +102,9 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
     { id: 'settings', icon: Settings, label: t('nav.settings'), permitted: hasPermission('settings', 'view') },
   ].filter((item) => item.permitted);
 
-  const sidePositionClass = isRtl
-    ? `right-0 ${isSidebarOpen ? 'translate-x-0' : 'translate-x-full'}`
-    : `left-0 ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`;
+  const sidePositionClass = `start-0 ${
+    isSidebarOpen ? 'translate-x-0' : isRtl ? 'translate-x-full' : '-translate-x-full'
+  }`;
 
   return (
     <>
@@ -231,22 +237,24 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-2 mb-2">
-            <button
-              type="button"
-              onClick={toggleLanguage}
-              className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs font-bold transition-colors"
-              aria-label={t('app.switchLangAria')}
-            >
-              <span className="inline-flex items-center gap-1.5">
-                <Globe className="w-3.5 h-3.5 text-blue-400" />
-                {t('app.languageLabel')}
-              </span>
-              <span className="rounded bg-slate-900 px-2 py-0.5 font-mono text-[11px] text-blue-300">
-                {language === 'ar' ? 'AR / EN' : 'EN / AR'}
-              </span>
-            </button>
-          </div>
+          {LANGUAGE_SWITCHER_ENABLED && (
+            <div className="flex items-center gap-2 mb-2">
+              <button
+                type="button"
+                onClick={toggleLanguage}
+                className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs font-bold transition-colors"
+                aria-label={t('app.switchLangAria')}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Globe className="w-3.5 h-3.5 text-blue-400" />
+                  {t('app.languageLabel')}
+                </span>
+                <span className="rounded bg-slate-900 px-2 py-0.5 font-mono text-[11px] text-blue-300">
+                  {language === 'ar' ? 'AR / EN' : 'EN / AR'}
+                </span>
+              </button>
+            </div>
+          )}
           <button
             onClick={logout}
             className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-slate-400 hover:bg-red-900/30 hover:text-red-400 transition-colors text-sm font-medium"

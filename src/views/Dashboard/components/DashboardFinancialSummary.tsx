@@ -104,7 +104,7 @@ export const DashboardFinancialSummary: React.FC<DashboardFinancialSummaryProps>
               <div className="truncate" title={numberToArabicWords(finalInvoicesTotalAmount)}>
                 <span className="text-slate-400">المبلغ بالحروف ({currentYear}):</span>{' '}
                 <span className="font-bold text-slate-700">
-                  {numberToArabicWords(finalInvoicesTotalAmount)} دينار ليبي
+                  {numberToArabicWords(finalInvoicesTotalAmount)}
                 </span>
               </div>
             </div>
@@ -183,7 +183,7 @@ export const DashboardFinancialSummary: React.FC<DashboardFinancialSummaryProps>
               <div className="truncate" title={numberToArabicWords(totalPurchasesSum)}>
                 <span className="text-slate-400">المبلغ بالحروف ({currentYear}):</span>{' '}
                 <span className="font-bold text-slate-700">
-                  {numberToArabicWords(totalPurchasesSum)} دينار ليبي
+                  {numberToArabicWords(totalPurchasesSum)}
                 </span>
               </div>
             </div>

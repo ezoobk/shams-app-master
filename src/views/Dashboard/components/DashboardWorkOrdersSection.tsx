@@ -121,7 +121,7 @@ export const DashboardWorkOrdersSection: React.FC<DashboardWorkOrdersSectionProp
           <div className="truncate" title={numberToArabicWords(thisYearWOTotalCost)}>
             <span className="text-slate-400">إجمالي التكلفة بالحروف ({currentYear}):</span>{' '}
             <span className="font-bold text-slate-700">
-              {numberToArabicWords(thisYearWOTotalCost)} دينار ليبي
+              {numberToArabicWords(thisYearWOTotalCost)}
             </span>
           </div>
         </div>

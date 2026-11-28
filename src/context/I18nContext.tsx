@@ -13,9 +13,13 @@ interface I18nContextValue {
   t: (key: TranslationKey) => string;
 }
 
+// oxlint-disable-next-line react/only-export-components
+export const LANGUAGE_SWITCHER_ENABLED = false;
+
 const I18nContext = createContext<I18nContextValue | undefined>(undefined);
 
 function resolveInitialLanguage(): AppLanguage {
+  if (!LANGUAGE_SWITCHER_ENABLED) return 'ar';
   if (typeof window === 'undefined' || !window.localStorage) return 'ar';
   try {
     const stored = window.localStorage.getItem(APP_LANGUAGE_STORAGE_KEY);
@@ -29,13 +33,14 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [language, setLanguageState] = useState<AppLanguage>(resolveInitialLanguage);
 
   useEffect(() => {
+    const activeLanguage: AppLanguage = LANGUAGE_SWITCHER_ENABLED ? language : 'ar';
     if (typeof document !== 'undefined') {
-      document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
-      document.documentElement.lang = language;
+      document.documentElement.dir = activeLanguage === 'ar' ? 'rtl' : 'ltr';
+      document.documentElement.lang = activeLanguage;
     }
-    if (typeof window !== 'undefined' && window.localStorage) {
+    if (LANGUAGE_SWITCHER_ENABLED && typeof window !== 'undefined' && window.localStorage) {
       try {
-        window.localStorage.setItem(APP_LANGUAGE_STORAGE_KEY, language);
+        window.localStorage.setItem(APP_LANGUAGE_STORAGE_KEY, activeLanguage);
       } catch {
         // Ignore storage quota errors in restricted browsing modes.
       }
@@ -43,10 +48,12 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [language]);
 
   const setLanguage = useCallback((lang: AppLanguage) => {
+    if (!LANGUAGE_SWITCHER_ENABLED) return;
     setLanguageState(lang);
   }, []);
 
   const toggleLanguage = useCallback(() => {
+    if (!LANGUAGE_SWITCHER_ENABLED) return;
     setLanguageState((prev) => (prev === 'ar' ? 'en' : 'ar'));
   }, []);
 
@@ -73,6 +80,7 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 };
 
+// oxlint-disable-next-line react/only-export-components
 export const useI18n = (): I18nContextValue => {
   const ctx = useContext(I18nContext);
   if (!ctx) {

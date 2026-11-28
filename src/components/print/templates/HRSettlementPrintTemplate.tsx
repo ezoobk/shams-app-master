@@ -197,7 +197,7 @@ export const HRSettlementPrintTemplate: React.FC<HRSettlementPrintTemplateProps>
         <div>
           <div className="text-xs text-slate-300 font-bold">صافي مبلغ التصفية والمخالصة النهائية المعتمد للصرف:</div>
           <div className="text-sm text-amber-300 font-bold mt-1">
-            فقط: {numberToArabicWords(s.netSettlement)} دينار ليبي لا غير.
+            {numberToArabicWords(s.netSettlement)}
           </div>
         </div>
         <div className="text-3xl font-black font-mono text-emerald-400 dir-ltr">

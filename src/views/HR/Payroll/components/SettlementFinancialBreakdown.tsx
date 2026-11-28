@@ -147,7 +147,7 @@ export const SettlementFinancialBreakdown: React.FC<SettlementFinancialBreakdown
             صافي المستحق النهائي للصرف بموجب المخالصة:
           </div>
           <div className="text-[11px] text-amber-800 font-bold mt-0.5">
-            فقط {numberToArabicWords(settlementPreview.netPayable)} دينار ليبي لا غير.
+            {numberToArabicWords(settlementPreview.netPayable)}
           </div>
         </div>
         <div className="text-2xl font-black font-mono text-amber-950 dir-ltr bg-white px-4 py-1.5 rounded-xl border border-amber-300 shadow-2xs">

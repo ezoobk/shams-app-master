@@ -209,7 +209,7 @@ export const HRPayslipsPrintTemplate: React.FC<HRPayslipsPrintTemplateProps> = (
               <div>
                 <div className="text-xs text-slate-300 font-bold">صافي الراتب المستحق للصرف:</div>
                 <div className="text-xs text-amber-300 mt-0.5">
-                  فقط: {numberToArabicWords(item.netSalary || 0)} دينار ليبي لا غير.
+                  {numberToArabicWords(item.netSalary || 0)}
                 </div>
               </div>
               <div className="text-2xl font-black font-mono text-emerald-400 dir-ltr">

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { useI18n } from '../../context/I18nContext';
+import { LANGUAGE_SWITCHER_ENABLED, useI18n } from '../../context/I18nContext';
 import { getPublicBranding } from '../../api/client';
 import { resolveUrlTenantSlug } from '../../api/onboardingApi';
 import { resolveStorageAssetUrl } from '../../api/storageApi';
@@ -123,15 +123,17 @@ export const LoginView = () => {
       className="min-h-screen bg-slate-900 flex items-center justify-center p-4 relative"
       dir={isRtl ? 'rtl' : 'ltr'}
     >
-      <button
-        type="button"
-        onClick={toggleLanguage}
-        aria-label={t('app.switchLangAria')}
-        className="absolute top-4 end-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-100 text-xs font-bold border border-white/15 transition"
-      >
-        <Globe className="w-3.5 h-3.5 text-sky-300" />
-        <span>{language === 'ar' ? 'EN' : 'AR'}</span>
-      </button>
+      {LANGUAGE_SWITCHER_ENABLED && (
+        <button
+          type="button"
+          onClick={toggleLanguage}
+          aria-label={t('app.switchLangAria')}
+          className="absolute top-4 end-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-100 text-xs font-bold border border-white/15 transition"
+        >
+          <Globe className="w-3.5 h-3.5 text-sky-300" />
+          <span>{language === 'ar' ? 'EN' : 'AR'}</span>
+        </button>
+      )}
 
       <div className="w-full max-w-sm">
         <div className="text-center mb-7">

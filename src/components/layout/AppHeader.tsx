@@ -1,9 +1,10 @@
 import React from 'react';
 import { Database, RefreshCw, X, List, Globe } from 'lucide-react';
 import { API_BASE_URL } from '../../api/client';
-import { useI18n } from '../../context/I18nContext';
+import { LANGUAGE_SWITCHER_ENABLED, useI18n } from '../../context/I18nContext';
 import { useSettings } from '../../context/SettingsContext';
 import { useAuth } from '../../context/AuthContext';
+import { resolveHeaderBrandName } from '../../context/authSessionHelpers';
 import { TenantBrandBadge } from '../ui/TenantBrandBadge';
 
 export interface AppHeaderProps {
@@ -27,9 +28,14 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 }) => {
   const { language, toggleLanguage, t } = useI18n();
   const { appSettings } = useSettings();
-  const { tenantProfile } = useAuth();
+  const { currentUser, tenantProfile } = useAuth();
   const brandLogo = appSettings?.logoBase64 || null;
-  const brandName = tenantProfile?.name || appSettings?.companyNameAr || t('app.title');
+  const brandName = resolveHeaderBrandName({
+    currentUser,
+    tenantProfile,
+    companyNameAr: appSettings?.companyNameAr,
+    fallbackTitle: t('app.title'),
+  });
   return (
     <>
       {/* Migration Success Toast */}
@@ -85,15 +91,17 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           <span className="truncate">{brandName}</span>
         </h1>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={toggleLanguage}
-            className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs font-bold flex items-center gap-1"
-            aria-label={t('app.switchLangAria')}
-          >
-            <Globe className="w-3.5 h-3.5 text-blue-400" />
-            <span>{language === 'ar' ? 'EN' : 'AR'}</span>
-          </button>
+          {LANGUAGE_SWITCHER_ENABLED && (
+            <button
+              type="button"
+              onClick={toggleLanguage}
+              className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs font-bold flex items-center gap-1"
+              aria-label={t('app.switchLangAria')}
+            >
+              <Globe className="w-3.5 h-3.5 text-blue-400" />
+              <span>{language === 'ar' ? 'EN' : 'AR'}</span>
+            </button>
+          )}
           <button
             onClick={onOpenSidebar}
             className="p-2 bg-slate-800 rounded-lg text-white"

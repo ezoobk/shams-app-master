@@ -186,12 +186,20 @@ export function createOnboardingRouter(): Router {
 
   router.get(
     '/tenant/profile',
-    ...withTenantTxRoute(async (_req: Request, res: Response) => {
+    ...withTenantTxRoute(async (req: Request, res: Response) => {
+      const tenantId = req.tenantContext?.tenantId ?? null;
+      if (!tenantId) {
+        res.status(404).json({ success: false, error: 'سجل المنشأة غير موجود' });
+        return;
+      }
+
       const result = await txQuery<TenantRow>(
         `SELECT id, name, slug, plan, status, trial_ends_at, max_users,
                 onboarding_completed, onboarding_completed_at, settings
          FROM public.tenants
-         LIMIT 1`
+         WHERE id = $1
+         LIMIT 1`,
+        [tenantId]
       );
       const row = result.rows[0];
       if (!row) {

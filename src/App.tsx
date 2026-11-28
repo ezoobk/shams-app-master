@@ -76,7 +76,7 @@ export default function App() {
   if (!currentUser) return <LoginView />;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans flex print:hidden" dir="rtl">
+    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans flex print:hidden">
       <AppHeader
         migrationToast={realtime.migrationToast}
         setMigrationToast={realtime.setMigrationToast}
@@ -97,7 +97,7 @@ export default function App() {
         onRefreshHr={() => setHrRefreshKey((prev) => prev + 1)}
       />
 
-      <main className="flex-1 p-4 md:p-8 md:mr-64 min-h-screen pt-20 md:pt-8 w-full">
+      <main className="flex-1 min-w-0 p-4 md:p-8 md:ms-64 min-h-screen pt-20 md:pt-8">
         <div className="w-full xl:max-w-[1400px] 2xl:max-w-[1800px] mx-auto">
           <TrialStatusBanner
             tenantProfile={tenantProfile}

@@ -257,13 +257,29 @@ export function createAuthRouter(): Router {
       }
 
       const profile = await getById('users', req.user.id);
+      const tenantId = req.user.tenantId ?? null;
+      let tenantSlug: string | null = null;
+      let tenantInfo: TenantLookupRow | null = null;
+
+      if (tenantId && isValidUuid(tenantId)) {
+        const tenantRes = await txQuery<TenantLookupRow>(
+          `SELECT id, name, slug, status, plan
+           FROM public.tenants
+           WHERE id = $1
+           LIMIT 1`,
+          [tenantId]
+        );
+        tenantInfo = tenantRes.rows[0] ?? null;
+        tenantSlug = tenantInfo?.slug ?? null;
+      }
+
       const safeUser = profile
-        ? { ...stripUserSecrets(profile), tenantId: req.user.tenantId ?? null }
-        : stripUserSecrets({ ...req.user });
+        ? { ...stripUserSecrets(profile), tenantId, ...(tenantSlug ? { tenantSlug } : {}) }
+        : stripUserSecrets({ ...req.user, ...(tenantSlug ? { tenantSlug } : {}) });
 
       res.json({
         success: true,
-        data: { user: safeUser },
+        data: { user: safeUser, tenantSlug, tenant: tenantInfo },
         user: safeUser,
       });
     })

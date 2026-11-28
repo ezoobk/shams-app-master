@@ -133,7 +133,7 @@ export const HRPayrollPrintTemplate: React.FC<HRPayrollPrintTemplateProps> = ({
 
       <div className="bg-slate-50 p-3 border border-slate-300 rounded mb-8 text-sm">
         <span className="font-bold text-slate-700">فقط وقدره: </span>
-        <span className="font-bold text-blue-900">{numberToArabicWords(data.totals.totalNet)} دينار ليبي لا غير.</span>
+        <span className="font-bold text-blue-900">{numberToArabicWords(data.totals.totalNet)}</span>
       </div>
 
       {/* Official Signatures Row */}

@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, Copy, Loader2, Receipt, Save } from 'lucide-react';
+import { AlertCircle, Copy, Loader2, Save } from 'lucide-react';
 import type { Invoice } from '../../../../types';
 import { formatCurrency } from '../../../../utils/formatters';
 
@@ -9,9 +9,7 @@ export interface InvoiceSummaryFooterProps {
   serverTafqeet: string;
   isCalculatingTotals: boolean;
   isSaving: boolean;
-  canPrint: boolean;
   onChangeDiscount: (discount: number) => void;
-  onPrintThermal: () => void;
   onSave: (asNewBranch: boolean) => void;
 }
 
@@ -21,9 +19,7 @@ export const InvoiceSummaryFooter: React.FC<InvoiceSummaryFooterProps> = ({
   serverTafqeet,
   isCalculatingTotals,
   isSaving,
-  canPrint,
   onChangeDiscount,
-  onPrintThermal,
   onSave,
 }) => {
   return (
@@ -84,19 +80,6 @@ export const InvoiceSummaryFooter: React.FC<InvoiceSummaryFooterProps> = ({
         </div>
 
         <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3">
-          {canPrint && inv.items.length > 0 && (
-            <button
-              type="button"
-              disabled={isSaving}
-              onClick={onPrintThermal}
-              className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white px-4 sm:px-5 py-3 sm:py-2.5 rounded-lg font-bold shadow-lg flex items-center justify-center gap-2 text-sm sm:text-base transition-colors"
-              title="معاينة وطباعة إيصال حراري (80mm POS)"
-            >
-              <Receipt className="w-5 h-5" />
-              إيصال حراري (80mm)
-            </button>
-          )}
-
           {inv.isDraft ? (
             <button
               disabled={isSaving}
