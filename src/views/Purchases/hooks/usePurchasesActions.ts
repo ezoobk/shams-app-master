@@ -3,12 +3,13 @@ import * as XLSX from 'xlsx';
 import { parseDateSafely } from '../../../utils/formatters';
 import type { PurchaseInvoice } from '../../../types';
 import type { ExportFilters } from '../../../components/ui/ExportFilterModal';
+import type { CollectionSetter } from '../../../hooks/useDatabaseCollection';
 import { useToast } from '../../../context/ToastContext';
 import { useConfirm } from '../../../context/ConfirmContext';
 
 export interface UsePurchasesActionsProps {
   purchaseInvoices: PurchaseInvoice[];
-  setPurchaseInvoices: React.Dispatch<React.SetStateAction<PurchaseInvoice[]>>;
+  setPurchaseInvoices: CollectionSetter<PurchaseInvoice>;
   filteredInvoices: PurchaseInvoice[];
   hasDeletePermission: boolean;
   hasPrintPermission: boolean;

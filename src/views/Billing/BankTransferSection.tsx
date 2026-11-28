@@ -6,6 +6,8 @@ import {
   type BankAccountInfo,
   type BillingCycle,
 } from '../../api/subscriptionApi';
+import { useToast } from '../../context/ToastContext';
+import { processAttachmentFile, validateAttachmentFile } from '../../utils/imageCompression';
 
 interface BankTransferSectionProps {
   selectedPlanCode: string;
@@ -26,6 +28,7 @@ export const BankTransferSection: React.FC<BankTransferSectionProps> = ({
   onSuccess,
   onError,
 }) => {
+  const toast = useToast();
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [bankName, setBankName] = useState<string>(bankAccounts[0]?.bankName || 'مصرف الجمهورية');
   const [bankReference, setBankReference] = useState('');
@@ -72,9 +75,21 @@ export const BankTransferSection: React.FC<BankTransferSectionProps> = ({
 
     setIsSubmitting(true);
     try {
-      const uploadRes = await uploadReceiptFile(receiptFile);
+      let processedReceipt: File;
+      try {
+        processedReceipt = await processAttachmentFile(receiptFile);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'ملف الإيصال غير صالح أو يتجاوز الحد المسموح.';
+        onError(msg);
+        toast.error(msg);
+        return;
+      }
+
+      const uploadRes = await uploadReceiptFile(processedReceipt);
       if (!uploadRes.success || !uploadRes.data) {
-        onError(uploadRes.error || 'فشل رفع صورة إشعار التحويل.');
+        const msg = uploadRes.error || 'فشل رفع صورة إشعار التحويل.';
+        onError(msg);
+        toast.error(msg);
         return;
       }
 
@@ -189,7 +204,7 @@ export const BankTransferSection: React.FC<BankTransferSectionProps> = ({
           <label className="block text-xs font-bold text-slate-700 mb-1">
             صورة إشعار التحويل (PNG/JPG/WEBP/PDF حتى 10MB) *
           </label>
-          <label className="flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 hover:border-blue-400 bg-slate-50 px-4 py-4 cursor-pointer text-xs font-bold text-slate-700 transition-colors">
+          <label className={`flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 hover:border-blue-400 bg-slate-50 px-4 py-4 text-xs font-bold text-slate-700 transition-colors ${isSubmitting ? 'opacity-60 cursor-wait pointer-events-none' : 'cursor-pointer'}`}>
             <Upload className="w-4 h-4 text-blue-600" />
             <span>
               {receiptFile ? `${receiptFile.name} (${Math.ceil(receiptFile.size / 1024)} KB)` : 'اضغط لاختيار ملف الإشعار'}
@@ -197,8 +212,25 @@ export const BankTransferSection: React.FC<BankTransferSectionProps> = ({
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp,application/pdf"
+              disabled={isSubmitting}
               className="hidden"
-              onChange={(e) => setReceiptFile(e.target.files?.[0] ?? null)}
+              onChange={(e) => {
+                const picked = e.target.files?.[0] ?? null;
+                if (!picked) {
+                  setReceiptFile(null);
+                  return;
+                }
+                const check = validateAttachmentFile(picked, { allowLargeImageForCompression: true });
+                if (!check.valid) {
+                  const errMsg = check.error || 'صيغة أو حجم ملف الإيصال غير مدعوم.';
+                  onError(errMsg);
+                  toast.error(errMsg);
+                  setReceiptFile(null);
+                  e.target.value = '';
+                  return;
+                }
+                setReceiptFile(picked);
+              }}
             />
           </label>
         </div>

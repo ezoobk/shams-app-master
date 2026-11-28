@@ -9,6 +9,7 @@ export interface CalculatorPricingFooterProps {
   sellPrice: number | string;
   isCalculatingEstimate: boolean;
   isSavingEstimate: boolean;
+  isProcessingAttachments?: boolean;
   isEditing: boolean;
   isWorkOrderContext: boolean;
   onPercentageChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -23,12 +24,14 @@ export const CalculatorPricingFooter: React.FC<CalculatorPricingFooterProps> = (
   sellPrice,
   isCalculatingEstimate,
   isSavingEstimate,
+  isProcessingAttachments = false,
   isEditing,
   isWorkOrderContext,
   onPercentageChange,
   onSellPriceChange,
   onSaveClick,
 }) => {
+  const isBusy = isSavingEstimate || isProcessingAttachments;
   return (
     <div className="bg-slate-800 p-6 rounded-xl text-white shadow-md flex flex-col md:flex-row items-center justify-between gap-6">
       <div className="flex gap-8 border-b md:border-b-0 md:border-e border-slate-600 pb-4 md:pb-0 md:pe-8 w-full md:w-auto items-center">
@@ -78,25 +81,25 @@ export const CalculatorPricingFooter: React.FC<CalculatorPricingFooterProps> = (
           <div className="flex flex-col gap-2 w-full md:w-auto">
             {isWorkOrderContext ? (
               <button
-                disabled={isSavingEstimate}
+                disabled={isBusy}
                 onClick={() => onSaveClick(false)}
                 className="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white px-8 py-3 rounded-lg font-bold shadow-lg flex items-center justify-center gap-2"
               >
-                {isSavingEstimate ? (
+                {isBusy ? (
                   <Loader2 className="w-5 h-5 animate-spin" />
                 ) : (
                   <Save className="w-5 h-5" />
                 )}{' '}
-                {isSavingEstimate ? 'جاري التحقق والحفظ...' : 'حفظ التعديلات'}
+                {isSavingEstimate ? 'جاري التحقق والحفظ...' : isProcessingAttachments ? 'جاري رفع المرفقات...' : 'حفظ التعديلات'}
               </button>
             ) : (
               <div className="flex gap-2">
                 <button
-                  disabled={isSavingEstimate}
+                  disabled={isBusy}
                   onClick={() => onSaveClick(false)}
                   className="flex-1 bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white px-6 py-3 rounded-lg font-bold shadow-lg flex items-center justify-center gap-2"
                 >
-                  {isSavingEstimate ? (
+                  {isBusy ? (
                     <Loader2 className="w-5 h-5 animate-spin" />
                   ) : (
                     <Save className="w-5 h-5" />
@@ -104,7 +107,7 @@ export const CalculatorPricingFooter: React.FC<CalculatorPricingFooterProps> = (
                   حفظ
                 </button>
                 <button
-                  disabled={isSavingEstimate}
+                  disabled={isBusy}
                   onClick={() => onSaveClick(true)}
                   className="flex-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white px-6 py-3 rounded-lg font-bold shadow-lg flex items-center justify-center gap-2"
                   title="لتجنب التكرار يرجى تغيير أحد الأبعاد أو الوصف أو الملاحظات"
@@ -116,16 +119,16 @@ export const CalculatorPricingFooter: React.FC<CalculatorPricingFooterProps> = (
           </div>
         ) : (
           <button
-            disabled={isSavingEstimate}
+            disabled={isBusy}
             onClick={() => onSaveClick(false)}
             className="w-full md:w-auto bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white px-8 py-3 rounded-lg font-bold shadow-lg flex items-center justify-center gap-2"
           >
-            {isSavingEstimate ? (
+            {isBusy ? (
               <Loader2 className="w-5 h-5 animate-spin" />
             ) : (
               <Save className="w-5 h-5" />
             )}{' '}
-            {isSavingEstimate ? 'جاري التحقق والحفظ...' : 'حفظ التقدير'}
+            {isSavingEstimate ? 'جاري التحقق والحفظ...' : isProcessingAttachments ? 'جاري رفع المرفقات...' : 'حفظ التقدير'}
           </button>
         )}
       </div>

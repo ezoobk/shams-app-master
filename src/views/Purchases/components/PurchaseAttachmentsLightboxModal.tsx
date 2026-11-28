@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { X, ChevronRight, ChevronLeft, FileText, Download } from 'lucide-react';
-import { isImageAttachment, resolveStorageAssetUrl, downloadStorageAsset } from '../../../api/storageApi';
+import { isImageAttachment, resolveAttachmentSource, downloadStorageAsset } from '../../../api/storageApi';
 import type { PurchaseInvoice } from '../../../types';
 
 export interface PurchaseAttachmentsLightboxModalProps {
@@ -72,7 +72,7 @@ export const PurchaseAttachmentsLightboxModal: React.FC<PurchaseAttachmentsLight
       >
         {isImageAttachment(currentAttachment) ? (
           <img
-            src={resolveStorageAssetUrl(currentAttachment?.data)}
+            src={resolveAttachmentSource(currentAttachment)}
             crossOrigin="anonymous"
             alt="Attachment"
             className="max-h-full max-w-full object-contain rounded-lg shadow-2xl"
@@ -83,7 +83,7 @@ export const PurchaseAttachmentsLightboxModal: React.FC<PurchaseAttachmentsLight
             <div className="font-bold text-slate-800 mb-4">{currentAttachment?.name}</div>
             <button
               type="button"
-              onClick={() => void downloadStorageAsset(currentAttachment?.data || '', currentAttachment?.name || 'attachment')}
+              onClick={() => void downloadStorageAsset(resolveAttachmentSource(currentAttachment), currentAttachment?.name || 'attachment')}
               className="bg-indigo-600 text-white px-5 py-2 rounded-xl font-bold flex items-center gap-2 hover:bg-indigo-700"
             >
               <Download className="w-4 h-4" />

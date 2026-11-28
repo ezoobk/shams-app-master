@@ -9,6 +9,13 @@
  */
 
 import type { User, AuditLogEntry, AttachmentItem, WorkOrder, HRSyncStats } from '../types';
+import {
+  extractApiErrorInfo,
+  formatNetworkError,
+  getPayloadTimeoutMs,
+  inFlightHealthCheck,
+  isSseEventsUrl,
+} from './networkResilience';
 
 function resolveApiBaseUrl(): string {
   // 1. الأولوية القصوى لمتغير البيئة في بيئة السحابة والإنتاج (SaaS Deployment)
@@ -44,9 +51,9 @@ export function setAuthToken(token: string | null) {
   authToken = token;
   if (typeof window !== 'undefined') {
     if (token) {
-      try { localStorage.setItem('shams_auth_token', token); } catch (e) {}
+      try { localStorage.setItem('shams_auth_token', token); } catch {}
     } else {
-      try { localStorage.removeItem('shams_auth_token'); } catch (e) {}
+      try { localStorage.removeItem('shams_auth_token'); } catch {}
     }
     window.dispatchEvent(new CustomEvent('shams-auth-changed', { detail: { token } }));
   }
@@ -54,7 +61,7 @@ export function setAuthToken(token: string | null) {
 
 export function getAuthToken(): string | null {
   if (!authToken && typeof window !== 'undefined') {
-    try { authToken = localStorage.getItem('shams_auth_token'); } catch (e) {}
+    try { authToken = localStorage.getItem('shams_auth_token'); } catch {}
   }
   return authToken;
 }
@@ -107,7 +114,8 @@ async function safeFetch<T>(url: string, options?: RequestInit, retryCount = 0):
     if (externalSignal) {
       externalSignal.addEventListener('abort', onExternalAbort, { once: true });
     }
-    const timeout = setTimeout(() => controller.abort(), 30000); // 30s timeout
+    const timeoutMs = isSseEventsUrl(url) ? 0 : getPayloadTimeoutMs(options?.body, method);
+    const timeout = timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : undefined;
 
     try {
       // Inject Authorization header if token exists
@@ -118,7 +126,7 @@ async function safeFetch<T>(url: string, options?: RequestInit, retryCount = 0):
       }
 
       const response = await fetch(url, { ...options, headers, signal: controller.signal });
-      clearTimeout(timeout);
+      if (timeout !== undefined) clearTimeout(timeout);
       if (externalSignal) {
         externalSignal.removeEventListener('abort', onExternalAbort);
       }
@@ -136,13 +144,7 @@ async function safeFetch<T>(url: string, options?: RequestInit, retryCount = 0):
           window.dispatchEvent(new CustomEvent('shams-unauthorized'));
         }
         const text = await response.text();
-        let errorMsg = `HTTP ${response.status}: ${text}`;
-        let errorCode: string | undefined;
-        try {
-          const parsed = JSON.parse(text);
-          if (parsed.error) errorMsg = parsed.error;
-          if (typeof parsed.code === 'string') errorCode = parsed.code;
-        } catch (e) {}
+        const { message: errorMsg, code: errorCode } = extractApiErrorInfo(response.status, text);
         const isExpectedFeatureOrAgent =
           (response.status === 501 && errorCode === 'AGENT_REQUIRED') ||
           (response.status === 403 && errorCode === 'FEATURE_NOT_IN_PLAN');
@@ -153,21 +155,17 @@ async function safeFetch<T>(url: string, options?: RequestInit, retryCount = 0):
       }
       return await response.json();
     } catch (err: unknown) {
-      clearTimeout(timeout);
+      if (timeout !== undefined) clearTimeout(timeout);
       if (externalSignal) {
         externalSignal.removeEventListener('abort', onExternalAbort);
       }
       const errName = err instanceof Error ? err.name : '';
-      const errMessage = err instanceof Error ? err.message : String(err);
-      if (errName === 'AbortError') {
-        if (callerAborted || externalSignal?.aborted) {
-          return { success: false, aborted: true, error: '' };
-        }
-        console.error(`[API] Request timed out: ${url}`);
-        return { success: false, error: 'انتهت مهلة الاتصال بالخادم (timeout). تحقق من الشبكة.' };
+      if (errName === 'AbortError' && (callerAborted || externalSignal?.aborted)) {
+        return { success: false, aborted: true, error: '' };
       }
-      console.error(`[API] Network error on ${url}:`, errMessage);
-      return { success: false, error: `خطأ في الاتصال بالخادم: ${errMessage}` };
+      const formattedError = formatNetworkError(err);
+      console.error(`[API] Network error on ${url}:`, formattedError);
+      return { success: false, error: formattedError };
     }
   })();
 
@@ -322,20 +320,22 @@ export function getCachedServerCapabilities(): ServerCapabilities | null {
 
 /** فحص الاتصال بالخادم وتحديث قدرات الخادم المتاحة */
 export async function checkServerHealth(): Promise<boolean> {
-  const res = await safeFetch<Record<string, unknown>>(`${API_BASE_URL}/api/health`);
-  if (res.success) {
-    const rawCaps = (res as { capabilities?: Partial<ServerCapabilities> }).capabilities;
-    if (rawCaps && typeof rawCaps === 'object') {
-      cachedServerCapabilities = {
-        nativePdf: Boolean(rawCaps.nativePdf),
-        directZkSync: Boolean(rawCaps.directZkSync),
-      };
-    } else {
-      // Legacy Electron server omits `capabilities` and handles `/api/render-pdf` natively
-      cachedServerCapabilities = { nativePdf: true, directZkSync: true };
+  return inFlightHealthCheck(async () => {
+    const res = await safeFetch<Record<string, unknown>>(`${API_BASE_URL}/api/health`);
+    if (res.success) {
+      const rawCaps = (res as { capabilities?: Partial<ServerCapabilities> }).capabilities;
+      if (rawCaps && typeof rawCaps === 'object') {
+        cachedServerCapabilities = {
+          nativePdf: Boolean(rawCaps.nativePdf),
+          directZkSync: Boolean(rawCaps.directZkSync),
+        };
+      } else {
+        // Legacy Electron server omits `capabilities` and handles `/api/render-pdf` natively
+        cachedServerCapabilities = { nativePdf: true, directZkSync: true };
+      }
     }
-  }
-  return res.success;
+    return res.success;
+  });
 }
 
 /** إرجاع قدرات الخادم المخزنة أو جلبها مرة واحدة من /api/health */

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getEstimateAttachments } from '../../../../api/client';
 import { uploadStorageFiles } from '../../../../api/storageApi';
 import { useToast } from '../../../../context/ToastContext';
+import { processAttachmentFile } from '../../../../utils/imageCompression';
 import type { AttachmentItem, EditableEstimateItem, EstimateCalculatorDraft } from '../../../../types';
 
 export function useCostCalculatorAttachments(
@@ -45,9 +46,25 @@ export function useCostCalculatorAttachments(
     if (files.length === 0) return;
     setIsUploadingAttachments(true);
     try {
-      const { uploaded, errors } = await uploadStorageFiles(files, 'estimates', { imagesOnly: true });
+      const processedFiles: File[] = [];
+      const prepErrors: string[] = [];
+      for (const file of files) {
+        try {
+          processedFiles.push(await processAttachmentFile(file, { imagesOnly: true }));
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'فشل تجهيز الصورة';
+          prepErrors.push(`${file.name}: ${msg}`);
+        }
+      }
+
+      const { uploaded, errors } =
+        processedFiles.length > 0
+          ? await uploadStorageFiles(processedFiles, 'estimates', { imagesOnly: true })
+          : { uploaded: [], errors: [] };
+
       if (uploaded.length > 0) setAttachments((prev) => [...prev, ...uploaded]);
-      if (errors.length > 0) toast.error(`تعذر رفع بعض المرفقات:\n${errors.join('\n')}`);
+      const allErrors = [...prepErrors, ...errors];
+      if (allErrors.length > 0) toast.error(`تعذر رفع بعض المرفقات:\n${allErrors.join('\n')}`);
     } finally {
       setIsUploadingAttachments(false);
       e.target.value = '';
@@ -55,6 +72,7 @@ export function useCostCalculatorAttachments(
   };
 
   const removeAttachment = (index: number) => {
+    if (isUploadingAttachments) return;
     setAttachments((prev) => prev.filter((_, i) => i !== index));
   };
 

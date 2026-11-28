@@ -26,6 +26,7 @@ export interface UseCostCalculatorSaveParams {
   attachments: AttachmentItem[];
   initialStateStr: string;
   isSavingEstimate: boolean;
+  isUploadingAttachments?: boolean;
   setIsSavingEstimate: React.Dispatch<React.SetStateAction<boolean>>;
   pricingDriverRef: React.MutableRefObject<'profitPercentage' | 'sellPrice'>;
   pendingStructureData: PendingStructureState | null;
@@ -43,6 +44,7 @@ export function useCostCalculatorSave({
   attachments,
   initialStateStr,
   isSavingEstimate,
+  isUploadingAttachments = false,
   setIsSavingEstimate,
   pricingDriverRef,
   pendingStructureData,
@@ -75,6 +77,10 @@ export function useCostCalculatorSave({
   };
 
   const handleCloseDirectly = () => {
+    if (isSavingEstimate || isUploadingAttachments) {
+      toast.warning('يرجى الانتظار حتى اكتمال معالجة ورفع المرفقات قبل الإغلاق.');
+      return;
+    }
     const currentStateStr = JSON.stringify({ specs, materials, sellPrice, profitPercentage, attachments });
     if (currentStateStr === initialStateStr) discardAndExit();
     else setShowClosePrompt(true);
@@ -243,6 +249,10 @@ export function useCostCalculatorSave({
   };
 
   const handleSaveClick = (asNew = false) => {
+    if (isSavingEstimate || isUploadingAttachments) {
+      toast.warning('يرجى الانتظار حتى اكتمال معالجة ورفع المرفقات.');
+      return;
+    }
     const permResource = editingContext?.type === 'workOrder' ? 'workOrders' : 'estimates';
     if (editingEstimate && !asNew) {
       if (!hasPermission(permResource, 'edit')) {

@@ -3,6 +3,8 @@ export interface AttachmentItem {
   type: string;
   size?: number;
   data?: string;
+  url?: string;
+  storageKey?: string;
   hasData?: boolean;
 }
 
@@ -503,7 +505,9 @@ export interface PurchaseAttachment {
   name: string;
   type: string;
   size?: number;
-  data: string;
+  data?: string;
+  url?: string;
+  storageKey?: string;
   hasData?: boolean;
 }
 

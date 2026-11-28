@@ -1,4 +1,5 @@
 import { API_BASE_URL, getAuthToken, type ApiResult } from './client';
+import { formatNetworkError, getPayloadTimeoutMs, parseApiErrorMessage } from './networkResilience';
 import { uploadStorageFile, type UploadedStorageFile } from './storageApi';
 
 export type BillingCycle = 'monthly' | 'quarterly' | 'yearly';
@@ -145,26 +146,40 @@ async function subscriptionRequest<T>(
     headers.set('Content-Type', 'application/json');
   }
 
+  const payloadBody = body !== undefined ? JSON.stringify(body) : undefined;
+  const controller = new AbortController();
+  const timeoutMs = getPayloadTimeoutMs(payloadBody, method);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+
   try {
     const res = await fetch(`${API_BASE_URL}${path}`, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: payloadBody,
+      signal: controller.signal,
     });
-    const parsed = (await res.json().catch(() => ({}))) as ApiResult<T>;
+    clearTimeout(timeout);
+    const rawText = await res.text();
+    let parsed: ApiResult<T> = { success: false };
+    try {
+      parsed = JSON.parse(rawText) as ApiResult<T>;
+    } catch {
+      // Handled via parseApiErrorMessage
+    }
     if (!res.ok || !parsed.success) {
       return {
         ...parsed,
         success: false,
         status: res.status,
-        error: parsed.error || `فشل الطلب (${res.status})`,
+        error: parseApiErrorMessage(res.status, rawText || parsed),
       };
     }
     return parsed;
   } catch (err: unknown) {
+    clearTimeout(timeout);
     return {
       success: false,
-      error: err instanceof Error ? err.message : 'تعذر الاتصال بالخادم.',
+      error: formatNetworkError(err),
     };
   }
 }

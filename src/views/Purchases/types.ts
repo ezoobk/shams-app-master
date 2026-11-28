@@ -17,7 +17,10 @@ export interface PurchasesFilterState {
 export interface AttachmentFile {
   name: string;
   type: string;
-  data: string;
+  data?: string;
+  url?: string;
+  storageKey?: string;
+  hasData?: boolean;
   size?: number;
 }
 

@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { ShoppingBag, Printer, X, User, Clock, CheckCircle2, Paperclip, FileText } from 'lucide-react';
+import { isImageAttachment, resolveAttachmentSource } from '../../../api/storageApi';
 import { formatCurrency, parseDateSafely } from '../../../utils/formatters';
 import type { PurchaseInvoice } from '../../../types';
 
@@ -180,22 +181,30 @@ export const PurchaseInvoiceDetailsModal: React.FC<PurchaseInvoiceDetailsModalPr
                 المرفقات ({invoice.attachments.length})
               </h4>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                {invoice.attachments.map((att, attIdx) => (
-                  <div
-                    key={attIdx}
-                    onClick={() => onOpenAttachment(invoice, attIdx)}
-                    className="cursor-pointer border border-slate-200 rounded-xl overflow-hidden shadow-sm hover:ring-2 hover:ring-indigo-400 aspect-square flex flex-col items-center justify-center p-1 bg-white transition-all"
-                  >
-                    {att.type.startsWith('image/') ? (
-                      <img src={att.data} alt={att.name} className="w-full h-full object-cover rounded-lg" />
-                    ) : (
-                      <div className="flex flex-col items-center justify-center text-slate-500">
-                        <FileText className="w-8 h-8 text-indigo-500 mb-1" />
-                        <span className="text-[10px] truncate max-w-[90px]">{att.name}</span>
-                      </div>
-                    )}
-                  </div>
-                ))}
+                {invoice.attachments.map((att, attIdx) => {
+                  const resolvedSrc = resolveAttachmentSource(att);
+                  return (
+                    <div
+                      key={attIdx}
+                      onClick={() => onOpenAttachment(invoice, attIdx)}
+                      className="cursor-pointer border border-slate-200 rounded-xl overflow-hidden shadow-sm hover:ring-2 hover:ring-indigo-400 aspect-square flex flex-col items-center justify-center p-1 bg-white transition-all"
+                    >
+                      {isImageAttachment(att) && resolvedSrc ? (
+                        <img
+                          src={resolvedSrc}
+                          crossOrigin="anonymous"
+                          alt={att.name}
+                          className="w-full h-full object-cover rounded-lg"
+                        />
+                      ) : (
+                        <div className="flex flex-col items-center justify-center text-slate-500">
+                          <FileText className="w-8 h-8 text-indigo-500 mb-1" />
+                          <span className="text-[10px] truncate max-w-[90px]">{att.name}</span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

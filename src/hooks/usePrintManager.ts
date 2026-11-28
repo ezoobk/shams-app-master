@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { usePrint } from '../context/PrintContext';
 import { useAuth } from '../context/AuthContext';
 import { useAuditLog, logAudit } from '../context/AuditLogContext';
@@ -33,6 +33,8 @@ export function usePrintManager(props?: UsePrintManagerProps) {
   const [isExportingPDF, setIsExportingPDF] = useState(false);
   const [showPrintScaleSettings, setShowPrintScaleSettings] = useState(false);
   const [mobileFitWidth, setMobileFitWidth] = useState(true);
+  const printDepsRef = useRef({ logs, currentUser, setPrintStats, setPrintData, onSilentExportComplete });
+  printDepsRef.current = { logs, currentUser, setPrintStats, setPrintData, onSilentExportComplete };
 
   const isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 
@@ -97,15 +99,16 @@ export function usePrintManager(props?: UsePrintManagerProps) {
 
       const docId = String(entityId || data.id || '');
       if (docId) {
-        setPrintStats((prev) => {
-          const pastCount = (logs || []).filter((l) => l.actionType === 'print' && l.entityId === String(docId)).length;
+        const { logs: curLogs, currentUser: curUser, setPrintStats: updateStats } = printDepsRef.current;
+        updateStats((prev) => {
+          const pastCount = (curLogs || []).filter((l) => l.actionType === 'print' && l.entityId === String(docId)).length;
           const currentCount = (prev?.[docId]?.count || pastCount || 0) + 1;
           return {
             ...prev,
             [docId]: {
               count: currentCount,
               lastPrintedAt: new Date().toISOString(),
-              lastPrintedBy: currentUser?.displayName || currentUser?.username || 'المستخدم',
+              lastPrintedBy: curUser?.displayName || curUser?.username || 'المستخدم',
             },
           };
         });
@@ -140,9 +143,10 @@ export function usePrintManager(props?: UsePrintManagerProps) {
       setExcludedPages(exclude);
 
       setTimeout(async () => {
-        setPrintData(null);
-        if (onSilentExportComplete) {
-          onSilentExportComplete();
+        const { setPrintData: clearPrintData, onSilentExportComplete: onDone } = printDepsRef.current;
+        clearPrintData(null);
+        if (onDone) {
+          onDone();
         }
       }, 800);
     } else {
@@ -162,7 +166,7 @@ export function usePrintManager(props?: UsePrintManagerProps) {
           dataObj.attachments.forEach((_, attIdx: number) => {
             exclude.push(`shp-att-${attIdx}`);
             exclude.push(`est-att-${attIdx}`);
-            exclude.push(`purch-att-${attIdx}`);
+            exclude.push(`pur-att-${attIdx}`);
             exclude.push(`wo-att-${attIdx}`);
           });
         }
@@ -192,7 +196,7 @@ export function usePrintManager(props?: UsePrintManagerProps) {
       }
     }
 
-    let clean = String(raw).replace(/[\/\\:*?"<>|\r\n\t]/g, '-').trim();
+    let clean = String(raw).replace(/[/\\:*?"<>|\r\n\t]/g, '-').trim();
     clean = clean.replace(/\s+/g, '_').replace(/-+/g, '-').replace(/_+/g, '_');
 
     if (forShare) {

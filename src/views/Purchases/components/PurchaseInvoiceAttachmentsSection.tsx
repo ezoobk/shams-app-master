@@ -1,16 +1,10 @@
 import React from 'react';
 import { Paperclip, Plus, Minimize2, Maximize2, FileText, X, Loader2 } from 'lucide-react';
-import { isImageAttachment, resolveStorageAssetUrl } from '../../../api/storageApi';
-
-export interface AttachmentItem {
-  name: string;
-  type: string;
-  data: string;
-  size?: number;
-}
+import { isImageAttachment, resolveAttachmentSource } from '../../../api/storageApi';
+import type { AttachmentFile } from '../types';
 
 export interface PurchaseInvoiceAttachmentsSectionProps {
-  attachments: AttachmentItem[];
+  attachments: AttachmentFile[];
   isSideViewerOpen: boolean;
   setIsSideViewerOpen: (val: boolean) => void;
   activeSideAttachmentIdx: number;
@@ -111,7 +105,7 @@ export const PurchaseInvoiceAttachmentsSection: React.FC<PurchaseInvoiceAttachme
               title="انقر لتكبير وعرض المرفق في الجانب"
             >
               {isImageAttachment(att) ? (
-                <img src={resolveStorageAssetUrl(att.data)} crossOrigin="anonymous" alt={att.name} className="w-full h-full object-cover rounded-lg" />
+                <img src={resolveAttachmentSource(att)} crossOrigin="anonymous" alt={att.name} className="w-full h-full object-cover rounded-lg" />
               ) : (
                 <div className="flex flex-col items-center justify-center text-slate-500">
                   <FileText className="w-8 h-8 text-indigo-500 mb-1" />
@@ -120,11 +114,12 @@ export const PurchaseInvoiceAttachmentsSection: React.FC<PurchaseInvoiceAttachme
               )}
               <button
                 type="button"
+                disabled={isUploadingAttachments}
                 onClick={(e) => {
                   e.stopPropagation();
                   onRemoveAttachment(attIdx);
                 }}
-                className="absolute top-1 left-1 bg-red-600 text-white p-1 rounded-full shadow hover:bg-red-700 transition-colors z-10"
+                className="absolute top-1 left-1 bg-red-600 text-white p-1 rounded-full shadow hover:bg-red-700 disabled:opacity-40 transition-colors z-10"
                 title="حذف المرفق"
               >
                 <X className="w-3.5 h-3.5" />

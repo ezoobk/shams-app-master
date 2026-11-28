@@ -1,6 +1,6 @@
 import React from 'react';
 import { Loader2, Plus, X } from 'lucide-react';
-import { resolveStorageAssetUrl } from '../../../../api/storageApi';
+import { resolveAttachmentSource } from '../../../../api/storageApi';
 import type { AttachmentItem } from '../../../../types';
 
 export interface CalculatorAttachmentsCardProps {
@@ -28,7 +28,7 @@ export const CalculatorAttachmentsCard: React.FC<CalculatorAttachmentsCardProps>
           }`}
         >
           {isUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-          {isUploading ? 'جاري الرفع...' : 'إضافة صورة'}
+          {isUploading ? 'جاري الضغط والرفع...' : 'إضافة صورة'}
           <input
             type="file"
             className="hidden"
@@ -50,17 +50,19 @@ export const CalculatorAttachmentsCard: React.FC<CalculatorAttachmentsCardProps>
               onClick={() => onOpenGallery(i)}
             >
               <button
+                type="button"
+                disabled={isUploading}
                 onClick={(e) => {
                   e.stopPropagation();
                   onRemoveAttachment(i);
                 }}
-                className="absolute top-1 end-1 bg-red-500 hover:bg-red-600 text-white rounded p-1 opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                className="absolute top-1 end-1 bg-red-500 hover:bg-red-600 disabled:opacity-40 text-white rounded p-1 opacity-0 group-hover:opacity-100 transition-opacity z-10"
                 title="حذف الصورة"
               >
                 <X className="w-4 h-4" />
               </button>
               <img
-                src={resolveStorageAssetUrl(att.data)}
+                src={resolveAttachmentSource(att)}
                 crossOrigin="anonymous"
                 alt={att.name}
                 className="w-full h-32 object-cover rounded"

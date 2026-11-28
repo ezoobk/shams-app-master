@@ -33,6 +33,7 @@ export const CostCalculatorView: React.FC<CostCalculatorViewProps> = ({ setViewS
     attachments: state.attachments,
     initialStateStr: state.initialStateStr,
     isSavingEstimate: state.isSavingEstimate,
+    isUploadingAttachments: state.isUploadingAttachments,
     setIsSavingEstimate: state.setIsSavingEstimate,
     pricingDriverRef: state.pricingDriverRef,
     pendingStructureData: state.pendingStructureData,
@@ -64,6 +65,10 @@ export const CostCalculatorView: React.FC<CostCalculatorViewProps> = ({ setViewS
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      if (state.isUploadingAttachments || state.isSavingEstimate) {
+        e.preventDefault();
+        return;
+      }
       if (pendingStructureData) setPendingStructureData(null);
       else if (pendingSaveData) setPendingSaveData(null);
       else if (pendingPriceUpdate) setPendingPriceUpdate(null);
@@ -76,6 +81,8 @@ export const CostCalculatorView: React.FC<CostCalculatorViewProps> = ({ setViewS
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
   }, [
+    state.isUploadingAttachments,
+    state.isSavingEstimate,
     pendingStructureData,
     setPendingStructureData,
     pendingSaveData,
@@ -115,7 +122,12 @@ export const CostCalculatorView: React.FC<CostCalculatorViewProps> = ({ setViewS
           icon={Factory}
           className="mb-6"
           actions={
-            <button onClick={saveOps.handleCloseDirectly} className="text-slate-400 hover:text-slate-600">
+            <button
+              type="button"
+              disabled={state.isUploadingAttachments || state.isSavingEstimate}
+              onClick={saveOps.handleCloseDirectly}
+              className="text-slate-400 hover:text-slate-600 disabled:opacity-40"
+            >
               <X className="w-6 h-6" />
             </button>
           }
@@ -171,6 +183,7 @@ export const CostCalculatorView: React.FC<CostCalculatorViewProps> = ({ setViewS
           sellPrice={state.sellPrice}
           isCalculatingEstimate={state.isCalculatingEstimate}
           isSavingEstimate={state.isSavingEstimate}
+          isProcessingAttachments={state.isUploadingAttachments}
           isEditing={Boolean(state.editingEstimate)}
           isWorkOrderContext={isWorkOrderContext}
           onPercentageChange={state.handlePercentageChange}

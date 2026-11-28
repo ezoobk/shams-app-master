@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Paperclip,
   ChevronRight,
@@ -16,7 +16,7 @@ import {
   fetchPdfBlobUrl,
   isImageAttachment,
   isPdfAttachment,
-  resolveStorageAssetUrl,
+  resolveAttachmentSource,
 } from '../../../api/storageApi';
 import type { AttachmentFile } from '../types';
 
@@ -41,17 +41,17 @@ export const PurchaseAttachmentViewer: React.FC<PurchaseAttachmentViewerProps> =
   setSideViewerRotation,
   onClose,
 }) => {
-  const handlePrev = () => {
+  const handlePrev = useCallback(() => {
     setActiveSideAttachmentIdx((prev) => (prev > 0 ? prev - 1 : attachments.length - 1));
     setSideViewerZoom(1);
     setSideViewerRotation(0);
-  };
+  }, [attachments.length, setActiveSideAttachmentIdx, setSideViewerZoom, setSideViewerRotation]);
 
-  const handleNext = () => {
+  const handleNext = useCallback(() => {
     setActiveSideAttachmentIdx((prev) => (prev < attachments.length - 1 ? prev + 1 : 0));
     setSideViewerZoom(1);
     setSideViewerRotation(0);
-  };
+  }, [attachments.length, setActiveSideAttachmentIdx, setSideViewerZoom, setSideViewerRotation]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -69,7 +69,7 @@ export const PurchaseAttachmentViewer: React.FC<PurchaseAttachmentViewerProps> =
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [attachments.length]);
+  }, [attachments.length, handlePrev, handleNext]);
 
   const currentAtt = attachments[activeSideAttachmentIdx] || attachments[0];
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
@@ -89,7 +89,7 @@ export const PurchaseAttachmentViewer: React.FC<PurchaseAttachmentViewerProps> =
     setIsLoadingPdf(true);
     setPdfError('');
 
-    void fetchPdfBlobUrl(currentAtt.data, controller.signal)
+    void fetchPdfBlobUrl(resolveAttachmentSource(currentAtt), controller.signal)
       .then((url) => {
         if (url.startsWith('blob:')) createdBlobUrl = url;
         setPdfBlobUrl(url);
@@ -107,7 +107,7 @@ export const PurchaseAttachmentViewer: React.FC<PurchaseAttachmentViewerProps> =
       controller.abort();
       if (createdBlobUrl) URL.revokeObjectURL(createdBlobUrl);
     };
-  }, [currentAtt?.data, currentAtt?.type, currentAtt?.name]);
+  }, [currentAtt]);
 
   if (attachments.length === 0) return null;
 
@@ -234,7 +234,7 @@ export const PurchaseAttachmentViewer: React.FC<PurchaseAttachmentViewerProps> =
                 }}
               >
                 <img
-                  src={resolveStorageAssetUrl(currentAtt.data)}
+                  src={resolveAttachmentSource(currentAtt)}
                   crossOrigin="anonymous"
                   alt={currentAtt.name}
                   className="max-w-full max-h-[72vh] object-contain rounded shadow-2xl border border-slate-700/50"
@@ -250,7 +250,7 @@ export const PurchaseAttachmentViewer: React.FC<PurchaseAttachmentViewerProps> =
                   <span className="truncate font-medium">{currentAtt.name}</span>
                   <button
                     type="button"
-                    onClick={() => void downloadStorageAsset(currentAtt.data, currentAtt.name || 'document.pdf')}
+                    onClick={() => void downloadStorageAsset(resolveAttachmentSource(currentAtt), currentAtt.name || 'document.pdf')}
                     className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition-colors shrink-0"
                   >
                     <Download className="w-3.5 h-3.5" />
@@ -274,7 +274,7 @@ export const PurchaseAttachmentViewer: React.FC<PurchaseAttachmentViewerProps> =
                     <div className="text-xs text-red-300">{pdfError || 'تعذر فتح المعاينة المباشرة لملف PDF.'}</div>
                     <button
                       type="button"
-                      onClick={() => void downloadStorageAsset(currentAtt.data, currentAtt.name || 'document.pdf')}
+                      onClick={() => void downloadStorageAsset(resolveAttachmentSource(currentAtt), currentAtt.name || 'document.pdf')}
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
                     >
                       <Download className="w-4 h-4" />
@@ -318,7 +318,7 @@ export const PurchaseAttachmentViewer: React.FC<PurchaseAttachmentViewerProps> =
                 title={`صورة ${idx + 1}: ${att.name}`}
               >
                 {isImageAttachment(att) ? (
-                  <img src={resolveStorageAssetUrl(att.data)} crossOrigin="anonymous" alt="" className="w-full h-full object-cover" />
+                  <img src={resolveAttachmentSource(att)} crossOrigin="anonymous" alt="" className="w-full h-full object-cover" />
                 ) : (
                   <div className="w-full h-full bg-slate-700 flex items-center justify-center text-slate-300">
                     <FileText className="w-5 h-5" />

@@ -1,5 +1,6 @@
 import React from 'react';
 import { ErrorBoundary } from '../common/ErrorBoundary';
+import { isImageAttachment } from '../../api/storageApi';
 import { usePrint } from '../../context/PrintContext';
 import { PrintToolbar } from './PrintToolbar';
 import {
@@ -97,6 +98,15 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
         .filter((att) => att.type?.startsWith('image/'))
         .forEach((_, attIdx) => {
           availablePages.push({ id: `est-att-${attIdx}`, title: 'مرفق تقدير' });
+        });
+    }
+  } else if (printData.type === 'PURCHASE_INVOICE') {
+    availablePages.push({ id: 'main-purchase-invoice', title: 'فاتورة المشتريات الرئيسية' });
+    if (doc.attachments) {
+      doc.attachments
+        .filter((att) => isImageAttachment(att))
+        .forEach((_, attIdx) => {
+          availablePages.push({ id: `pur-att-${attIdx}`, title: `مرفق فاتورة (${attIdx + 1})` });
         });
     }
   } else if (printData.type === 'WORK_ORDER') {

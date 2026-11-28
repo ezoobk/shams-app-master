@@ -1,4 +1,5 @@
 import { API_BASE_URL, getAuthToken, type ApiResult } from './client';
+import { formatNetworkError, getPayloadTimeoutMs, parseApiErrorMessage } from './networkResilience';
 
 export const MAX_CLIENT_STORAGE_BYTES = 10 * 1024 * 1024; // 10 MB
 
@@ -43,6 +44,7 @@ export interface BatchUploadedAttachment {
   name: string;
   type: string;
   data: string;
+  storageKey?: string;
   size: number;
 }
 
@@ -71,19 +73,31 @@ export function resolveStorageAssetUrl(rawSrc?: string | null): string {
   return trimmed;
 }
 
-export function isImageAttachment(att?: { type?: string; data?: string; name?: string } | null): boolean {
+export function resolveAttachmentSource(
+  att?: { data?: string | null; url?: string | null; storageKey?: string | null } | null
+): string {
+  if (!att) return '';
+  const candidate = att.url || att.data || att.storageKey || '';
+  return resolveStorageAssetUrl(candidate);
+}
+
+export function isImageAttachment(
+  att?: { type?: string; data?: string; url?: string; storageKey?: string; name?: string } | null
+): boolean {
   if (!att) return false;
   if (att.type?.toLowerCase().startsWith('image/')) return true;
   if (att.data?.startsWith('data:image/')) return true;
-  const candidate = `${att.data || ''} ${att.name || ''}`.toLowerCase();
+  const candidate = `${att.url || ''} ${att.data || ''} ${att.storageKey || ''} ${att.name || ''}`.toLowerCase();
   return /\.(png|jpe?g|webp)(\?|$|\s)/i.test(candidate);
 }
 
-export function isPdfAttachment(att?: { type?: string; data?: string; name?: string } | null): boolean {
+export function isPdfAttachment(
+  att?: { type?: string; data?: string; url?: string; storageKey?: string; name?: string } | null
+): boolean {
   if (!att) return false;
   if (att.type?.toLowerCase() === 'application/pdf') return true;
   if (att.data?.startsWith('data:application/pdf')) return true;
-  const candidate = `${att.data || ''} ${att.name || ''}`.toLowerCase();
+  const candidate = `${att.url || ''} ${att.data || ''} ${att.storageKey || ''} ${att.name || ''}`.toLowerCase();
   return /\.pdf(\?|$|\s)/i.test(candidate);
 }
 
@@ -135,6 +149,10 @@ export async function uploadStorageFile(
   headers.set('X-File-Category', category);
   headers.set('X-File-Name', encodeURIComponent(file.name));
 
+  const controller = new AbortController();
+  const timeoutMs = getPayloadTimeoutMs(file, 'POST');
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+
   try {
     const targetUrl = options.endpointUrl
       ? `${API_BASE_URL}${options.endpointUrl}`
@@ -145,15 +163,23 @@ export async function uploadStorageFile(
         method: 'POST',
         headers,
         body: file,
+        signal: controller.signal,
       }
     );
+    clearTimeout(timeout);
 
-    const json = (await res.json().catch(() => ({}))) as ApiResult<UploadedStorageFile>;
+    const rawText = await res.text();
+    let json: ApiResult<UploadedStorageFile> = { success: false };
+    try {
+      json = JSON.parse(rawText) as ApiResult<UploadedStorageFile>;
+    } catch {
+      // Handled below via parseApiErrorMessage
+    }
     if (!res.ok || !json.success || !json.data) {
       return {
         success: false,
         status: res.status,
-        error: json.error || `فشل رفع الملف (${res.status})`,
+        error: parseApiErrorMessage(res.status, rawText || json),
       };
     }
 
@@ -165,9 +191,10 @@ export async function uploadStorageFile(
       },
     };
   } catch (err: unknown) {
+    clearTimeout(timeout);
     return {
       success: false,
-      error: err instanceof Error ? err.message : 'تعذر الاتصال بالخادم أثناء رفع الملف.',
+      error: formatNetworkError(err),
     };
   }
 }
@@ -262,6 +289,7 @@ export async function uploadStorageFiles(
       name: file.name,
       type: res.data.mimeType || file.type || 'application/octet-stream',
       data: res.data.url,
+      storageKey: res.data.storageKey,
       size: res.data.size,
     });
   }

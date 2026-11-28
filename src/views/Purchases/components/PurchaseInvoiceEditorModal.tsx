@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { ShoppingBag, Minimize2, Maximize2, X, AlertCircle, Loader2, Save } from 'lucide-react';
 import { formatCurrency } from '../../../utils/formatters';
 import { PurchaseAttachmentViewer } from './PurchaseAttachmentViewer';
@@ -22,55 +22,32 @@ export const PurchaseInvoiceEditorModal: React.FC<PurchaseInvoiceEditorModalProp
   currentUser,
 }) => {
   const {
-    isEditorOpen,
-    setIsEditorOpen,
-    editingInvoiceId,
-    invoiceDate,
-    setInvoiceDate,
-    selectedSupplierId,
-    supplierName,
-    setSupplierName,
-    supplierInvoiceNumber,
-    setSupplierInvoiceNumber,
-    items,
-    discount,
-    setDiscount,
-    notes,
-    setNotes,
-    attachments,
-    manualDraft,
-    setManualDraft,
-    isSideViewerOpen,
-    setIsSideViewerOpen,
-    activeSideAttachmentIdx,
-    setActiveSideAttachmentIdx,
-    sideViewerZoom,
-    setSideViewerZoom,
-    sideViewerRotation,
-    setSideViewerRotation,
-    showQuickAddSupplier,
-    setShowQuickAddSupplier,
-    quickSupplierName,
-    setQuickSupplierName,
-    quickSupplierPhone,
-    setQuickSupplierPhone,
-    validItems,
-    subtotal,
-    netTotal,
-    isDraftForm,
-    isSaving,
-    isUploadingAttachments,
-    saveError,
-    handleAddItem,
-    handleRemoveItem,
-    handleItemChange,
-    handleSupplierSelect,
-    handleQuickAddSupplier,
-    handleFileUpload,
-    handleRemoveAttachment,
-    handleSaveInvoice,
-    idCountersRef,
+    isEditorOpen, handleCloseEditor, editingInvoiceId, invoiceDate, setInvoiceDate,
+    selectedSupplierId, supplierName, setSupplierName, supplierInvoiceNumber, setSupplierInvoiceNumber,
+    items, discount, setDiscount, notes, setNotes, attachments, manualDraft, setManualDraft,
+    isSideViewerOpen, setIsSideViewerOpen, activeSideAttachmentIdx, setActiveSideAttachmentIdx,
+    sideViewerZoom, setSideViewerZoom, sideViewerRotation, setSideViewerRotation,
+    showQuickAddSupplier, setShowQuickAddSupplier, quickSupplierName, setQuickSupplierName,
+    quickSupplierPhone, setQuickSupplierPhone, validItems, subtotal, netTotal, isDraftForm,
+    isSaving, isProcessingAttachments, saveError, handleAddItem, handleRemoveItem,
+    handleItemChange, handleSupplierSelect, handleQuickAddSupplier, handleFileUpload,
+    handleRemoveAttachment, handleSaveInvoice, idCountersRef,
   } = editor;
+
+  const isBusy = isSaving || isProcessingAttachments;
+
+  useEffect(() => {
+    if (!isEditorOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      if (!isBusy) {
+        handleCloseEditor();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isEditorOpen, isBusy, handleCloseEditor]);
 
   if (!isEditorOpen) return null;
 
@@ -141,8 +118,10 @@ export const PurchaseInvoiceEditorModal: React.FC<PurchaseInvoiceEditorModalProp
             )}
 
             <button
-              onClick={() => setIsEditorOpen(false)}
-              className="p-1.5 hover:bg-slate-200 rounded-lg text-slate-500 hover:text-slate-800 transition-colors"
+              type="button"
+              disabled={isBusy}
+              onClick={handleCloseEditor}
+              className="p-1.5 hover:bg-slate-200 disabled:opacity-40 rounded-lg text-slate-500 hover:text-slate-800 transition-colors"
             >
               <X className="w-6 h-6" />
             </button>
@@ -208,7 +187,7 @@ export const PurchaseInvoiceEditorModal: React.FC<PurchaseInvoiceEditorModalProp
               setSideViewerRotation={setSideViewerRotation}
               onFileUpload={handleFileUpload}
               onRemoveAttachment={handleRemoveAttachment}
-              isUploadingAttachments={isUploadingAttachments}
+              isUploadingAttachments={isProcessingAttachments}
             />
 
             {/* Items Section */}
@@ -307,20 +286,26 @@ export const PurchaseInvoiceEditorModal: React.FC<PurchaseInvoiceEditorModalProp
         <div className="p-3 sm:p-4 border-t border-slate-200 bg-slate-50 flex gap-2 justify-end flex-shrink-0">
           <button
             type="button"
-            disabled={isSaving}
-            onClick={() => setIsEditorOpen(false)}
+            disabled={isBusy}
+            onClick={handleCloseEditor}
             className="px-5 py-2.5 rounded-xl font-bold text-slate-600 bg-white border border-slate-300 hover:bg-slate-100 disabled:opacity-50 transition-colors text-sm"
           >
             إلغاء
           </button>
           <button
             type="button"
-            disabled={isSaving}
+            disabled={isBusy}
             onClick={handleSaveInvoice}
             className="px-7 py-2.5 rounded-xl font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-800 disabled:opacity-75 shadow-sm flex items-center gap-2 text-sm transition-colors"
           >
-            {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            {isSaving ? 'جاري التحقق والحفظ بالخادم...' : isDraftForm ? 'حفظ كمسودة' : 'حفظ الفاتورة'}
+            {isBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            {isSaving
+              ? 'جاري التحقق والحفظ بالخادم...'
+              : isProcessingAttachments
+                ? 'جاري معالجة ورفع المرفقات...'
+                : isDraftForm
+                  ? 'حفظ كمسودة'
+                  : 'حفظ الفاتورة'}
           </button>
         </div>
       </div>

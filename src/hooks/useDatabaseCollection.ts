@@ -2,6 +2,103 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { getCollection, bulkUpsert, bulkDelete, isAuthenticated, type ApiResult } from '../api/client';
 import { useSubscription } from '../context/SubscriptionContext';
 
+export interface CollectionUpdateOptions {
+  optimistic?: boolean;
+}
+
+export type CollectionSetter<T> = (
+  value: T[] | ((val: T[]) => T[]),
+  options?: CollectionUpdateOptions
+) => Promise<ApiResult>;
+
+export interface ExecuteCollectionMutationParams<T extends { id?: string | number }> {
+  tableName: string;
+  currentData: T[];
+  nextState: T[];
+  optimistic?: boolean;
+  commitLocalState: (data: T[]) => void;
+  upsertFn?: (table: string, items: T[]) => Promise<ApiResult>;
+  deleteFn?: (table: string, ids: (string | number)[]) => Promise<ApiResult>;
+  onSyncFailed?: (error: string) => void;
+  onSyncCommitted?: () => void;
+}
+
+/**
+ * Diffs and persists a collection mutation with optional optimistic UI update (default `true`).
+ * When `optimistic: false`, local state is committed ONLY after server confirmation.
+ */
+export async function executeCollectionMutation<T extends { id?: string | number }>({
+  tableName,
+  currentData,
+  nextState,
+  optimistic = true,
+  commitLocalState,
+  upsertFn = bulkUpsert,
+  deleteFn = bulkDelete,
+  onSyncFailed,
+  onSyncCommitted,
+}: ExecuteCollectionMutationParams<T>): Promise<ApiResult> {
+  if (nextState === currentData) {
+    return { success: true };
+  }
+
+  const oldMap = new Map(currentData.map((i) => [i.id, i]));
+  const nextMap = new Map(nextState.map((i) => [i.id, i]));
+  const toUpsert: T[] = [];
+  const toDelete: (string | number)[] = [];
+
+  for (const item of nextState) {
+    if (!item.id) continue;
+    const old = oldMap.get(item.id);
+    if (old === item) continue;
+    if (!old || JSON.stringify(old) !== JSON.stringify(item)) toUpsert.push(item);
+  }
+  for (const item of currentData) {
+    if (item.id && !nextMap.has(item.id)) toDelete.push(item.id);
+  }
+
+  if (toUpsert.length === 0 && toDelete.length === 0) {
+    commitLocalState(nextState);
+    return { success: true };
+  }
+
+  if (optimistic) {
+    commitLocalState(nextState);
+  }
+
+  try {
+    const upsertRes: ApiResult = toUpsert.length > 0 ? await upsertFn(tableName, toUpsert) : { success: true };
+    const deleteRes: ApiResult = toDelete.length > 0 ? await deleteFn(tableName, toDelete) : { success: true };
+
+    if (!upsertRes.success || !deleteRes.success) {
+      const errorMsg = upsertRes.error || deleteRes.error || 'فشل الاتصال بقاعدة البيانات';
+      console.error(`[useDatabaseCollection] Sync failed on "${tableName}":`, errorMsg);
+      if (optimistic) {
+        commitLocalState(currentData);
+      }
+      onSyncFailed?.(errorMsg);
+      return {
+        success: false,
+        error: errorMsg,
+        status: upsertRes.status || deleteRes.status,
+        code: upsertRes.code || deleteRes.code,
+      };
+    }
+
+    if (!optimistic) {
+      commitLocalState(nextState);
+    }
+    onSyncCommitted?.();
+    return { success: true };
+  } catch (err: unknown) {
+    if (optimistic) {
+      commitLocalState(currentData);
+    }
+    const msg = err instanceof Error ? err.message : 'خطأ في الاتصال';
+    return { success: false, error: msg };
+  }
+}
+
 function resolveCollectionFeature(tableName: string): string | null {
   if (tableName.startsWith('hr_')) return 'hr';
   if (tableName === 'shipping_orders') return 'shipping';
@@ -11,7 +108,7 @@ function resolveCollectionFeature(tableName: string): string | null {
 export function useDatabaseCollection<T extends { id?: string | number }>(
   tableName: string,
   initialValue: T[]
-): [T[], (value: T[] | ((val: T[]) => T[])) => Promise<ApiResult>, boolean] {
+): [T[], CollectionSetter<T>, boolean] {
   const { isLoading: subLoading, hasFeature } = useSubscription();
   const requiredFeature = resolveCollectionFeature(tableName);
   const featureAllowed = !requiredFeature || (!subLoading && hasFeature(requiredFeature));
@@ -23,8 +120,11 @@ export function useDatabaseCollection<T extends { id?: string | number }>(
   initialValueRef.current = initialValue;
   const dataRef = useRef<T[]>(initialValue);
   const lastLocalMutationRef = useRef<number>(0);
+  const inFlightMutationsRef = useRef<number>(0);
 
-  useEffect(() => { dataRef.current = data; }, [data]);
+  useEffect(() => {
+    dataRef.current = data;
+  }, [data]);
 
   // ── Initial Load & Real-time Listeners ─────────────────────────────────────
   useEffect(() => {
@@ -49,7 +149,6 @@ export function useDatabaseCollection<T extends { id?: string | number }>(
         const res = await getCollection<T>(tableName);
         if (mounted && res.success && res.data) {
           if (res.data.length === 0 && initialValueRef.current && initialValueRef.current.length > 0) {
-            // Persist defaults to database immediately so they are never lost on subsequent adds
             bulkUpsert(tableName, initialValueRef.current).catch((err) => {
               console.error(`[useDatabaseCollection] Failed to seed initialValue for "${tableName}":`, err);
             });
@@ -105,30 +204,26 @@ export function useDatabaseCollection<T extends { id?: string | number }>(
         }
       }
     };
-    
+
     loadData();
 
-    // Listen to authentication changes
     const handleAuthChange = (e: Event) => {
       const detail = (e as CustomEvent)?.detail;
       if (detail?.token) {
         loadData();
-      } else {
-        if (mounted) {
-          setData(initialValueRef.current);
-          dataRef.current = initialValueRef.current;
-          setIsLoading(false);
-        }
+      } else if (mounted) {
+        setData(initialValueRef.current);
+        dataRef.current = initialValueRef.current;
+        setIsLoading(false);
       }
     };
     window.addEventListener('shams-auth-changed', handleAuthChange);
 
-    // Listen to real-time changes
     const handleDbChange = (e: Event) => {
       const customEvent = e as CustomEvent<string>;
       if (customEvent.detail === tableName) {
-        // If this update was triggered by our own local mutation recently, ignore echo to prevent duplicate heavy loadData
-        if (Date.now() - lastLocalMutationRef.current < 2500) {
+        // Ignore SSE echo while a mutation is in flight or immediately after our own mutation
+        if (inFlightMutationsRef.current > 0 || Date.now() - lastLocalMutationRef.current < 2500) {
           return;
         }
         loadData();
@@ -136,95 +231,60 @@ export function useDatabaseCollection<T extends { id?: string | number }>(
     };
     window.addEventListener('shams-db-change', handleDbChange);
 
-    return () => { 
-      mounted = false; 
+    return () => {
+      mounted = false;
       window.removeEventListener('shams-auth-changed', handleAuthChange);
       window.removeEventListener('shams-db-change', handleDbChange);
     };
   }, [tableName, featureAllowed]);
 
-  // ── Smart Diffing Update with Automatic Rollback on Failure ────────────────
-  const updateData = useCallback(async (newData: T[] | ((val: T[]) => T[])): Promise<ApiResult> => {
-    const currentData = dataRef.current;
-    const nextState = typeof newData === 'function' ? newData(currentData) : newData;
+  const commitLocalState = useCallback((next: T[]) => {
+    setData(next);
+    dataRef.current = next;
+  }, []);
 
-    if (!isInitialized.current) {
-      setData(nextState);
-      dataRef.current = nextState;
-      return { success: true };
-    }
+  // ── Smart Diffing Update with Optional Optimistic Mode & Rollback ───────────
+  const updateData = useCallback<CollectionSetter<T>>(
+    async (newData, options) => {
+      const currentData = dataRef.current;
+      const nextState = typeof newData === 'function' ? newData(currentData) : newData;
 
-    // Fast-path reference check: identical array reference
-    if (nextState === currentData) {
-      return { success: true };
-    }
-
-    lastLocalMutationRef.current = Date.now();
-
-    // Compute diff
-    const oldMap = new Map(currentData.map(i => [i.id, i]));
-    const nextMap = new Map(nextState.map(i => [i.id, i]));
-    const toUpsert: T[] = [];
-    const toDelete: (string | number)[] = [];
-
-    for (const item of nextState) {
-      if (!item.id) continue;
-      const old = oldMap.get(item.id);
-      // Fast reference check: if identical reference, object was untouched!
-      if (old === item) continue;
-      if (!old || JSON.stringify(old) !== JSON.stringify(item)) toUpsert.push(item);
-    }
-    for (const item of currentData) {
-      if (item.id && !nextMap.has(item.id)) toDelete.push(item.id);
-    }
-
-    if (toUpsert.length === 0 && toDelete.length === 0) {
-      setData(nextState);
-      dataRef.current = nextState;
-      return { success: true };
-    }
-
-    // Update UI optimistically
-    setData(nextState);
-    dataRef.current = nextState;
-
-    try {
-      let upsertRes: ApiResult = { success: true };
-      let deleteRes: ApiResult = { success: true };
-
-      if (toUpsert.length > 0) {
-        upsertRes = await bulkUpsert(tableName, toUpsert);
-      }
-      if (toDelete.length > 0) {
-        deleteRes = await bulkDelete(tableName, toDelete);
+      if (!isInitialized.current) {
+        commitLocalState(nextState);
+        return { success: true };
       }
 
-      if (!upsertRes.success || !deleteRes.success) {
-        const errorMsg = upsertRes.error || deleteRes.error || 'فشل الاتصال بقاعدة البيانات';
-        console.error(`[useDatabaseCollection] Sync failed on "${tableName}":`, errorMsg);
-
-        // التراجع الفوري عن التحديث التفاؤلي لحماية المستخدم من البيانات الوهمية
-        setData(currentData);
-        dataRef.current = currentData;
-
-        window.dispatchEvent(new CustomEvent('shams-sync-failed', {
-          detail: { table: tableName, error: errorMsg }
-        }));
-
-        return { success: false, error: errorMsg };
+      inFlightMutationsRef.current += 1;
+      lastLocalMutationRef.current = Date.now();
+      try {
+        return await executeCollectionMutation({
+          tableName,
+          currentData,
+          nextState,
+          optimistic: options?.optimistic,
+          commitLocalState,
+          onSyncFailed: (errorMsg) => {
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(
+                new CustomEvent('shams-sync-failed', {
+                  detail: { table: tableName, error: errorMsg },
+                })
+              );
+            }
+          },
+          onSyncCommitted: () => {
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(new CustomEvent('shams-db-committed', { detail: tableName }));
+            }
+          },
+        });
+      } finally {
+        inFlightMutationsRef.current = Math.max(0, inFlightMutationsRef.current - 1);
+        lastLocalMutationRef.current = Date.now();
       }
-
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('shams-db-committed', { detail: tableName }));
-      }
-      return { success: true };
-    } catch (err: unknown) {
-      setData(currentData);
-      dataRef.current = currentData;
-      const msg = err instanceof Error ? err.message : 'خطأ في الاتصال';
-      return { success: false, error: msg };
-    }
-  }, [tableName]);
+    },
+    [tableName, commitLocalState]
+  );
 
   return [data, updateData, isLoading];
 }
