@@ -22,7 +22,14 @@ export interface UsePrintManagerProps {
 
 export function usePrintManager(props?: UsePrintManagerProps) {
   const { onSilentExportComplete } = props || {};
-  const { printData, setPrintData, printMode, setThermalNotice } = usePrint();
+  const {
+    printData,
+    setPrintData,
+    printMode,
+    setThermalNotice,
+    includeStampAndSignature,
+    setIncludeStampAndSignature,
+  } = usePrint();
   const { currentUser } = useAuth();
   const { logs } = useAuditLog();
   const { appSettings } = useSettings();
@@ -300,6 +307,8 @@ export function usePrintManager(props?: UsePrintManagerProps) {
     mobileFitWidth,
     setMobileFitWidth,
     isMobileDevice,
+    includeStampAndSignature,
+    setIncludeStampAndSignature,
     handleSavePDF,
     handleExportPDFBrowser,
     handlePrintDirect,

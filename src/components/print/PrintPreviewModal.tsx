@@ -2,6 +2,7 @@ import React from 'react';
 import { ErrorBoundary } from '../common/ErrorBoundary';
 import { isImageAttachment } from '../../api/storageApi';
 import { usePrint } from '../../context/PrintContext';
+import { useCompactViewport } from '../../hooks/useCompactViewport';
 import { PrintToolbar } from './PrintToolbar';
 import {
   WorkOrderPrintTemplate,
@@ -81,10 +82,12 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
   handleExportPDFBrowser,
   handlePrintDirect,
 }) => {
-  const { printMode } = usePrint();
+  const { printMode, includeStampAndSignature } = usePrint();
+  const isCompactViewport = useCompactViewport(isMobileDevice);
   if (!printData) return null;
 
-  const isThermalInvoice = printData.type.includes('INVOICE') && printMode === 'thermal_80mm';
+  const isSalesInvoice = printData.type !== 'PURCHASE_INVOICE' && printData.type.includes('INVOICE');
+  const isThermalInvoice = isSalesInvoice && printMode === 'thermal_80mm';
 
   const doc = (typeof printData.data === 'object' && printData.data !== null ? printData.data : {}) as PrintPayload;
 
@@ -123,7 +126,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
           });
       }
     });
-  } else if (printData.type.includes('INVOICE')) {
+  } else if (isSalesInvoice) {
     availablePages.push({ id: 'main-invoice', title: 'الفاتورة الرئيسية' });
     (doc.items || []).forEach((item, idx) => {
       if (!item.isCustom) {
@@ -172,7 +175,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
 
   const printContainerStyle: React.CSSProperties & { '--print-zoom': number } = {
     '--print-zoom': (appSettings.printScale || 90) / 100,
-    ...(isMobileDevice && mobileFitWidth
+    ...(isCompactViewport && mobileFitWidth
       ? {
           zoom: Math.min(
             1,
@@ -196,6 +199,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
           setAppSettings={setAppSettings}
           isExportingPDF={isExportingPDF}
           handleExportPDFBrowser={handleExportPDFBrowser}
+          isCompactViewport={isCompactViewport}
           isMobileDevice={isMobileDevice}
           mobileFitWidth={mobileFitWidth}
           setMobileFitWidth={setMobileFitWidth}
@@ -221,7 +225,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
               excludedPages={excludedPages}
             />
           )}
-          {printData.type.includes('INVOICE') && (
+          {isSalesInvoice && (
             isThermalInvoice ? (
               <ThermalReceiptPrintTemplate
                 data={printData.data as InvoicePrintTemplateProps['data']}
@@ -237,6 +241,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                 logs={logs}
                 currentUser={currentUser}
                 printStats={printStats}
+                includeStampAndSignature={includeStampAndSignature}
               />
             )
           )}
@@ -248,6 +253,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
               currentUser={currentUser}
               logs={logs}
               printStats={printStats}
+              includeStampAndSignature={includeStampAndSignature}
             />
           )}
           {printData.type === 'LETTER' && (
@@ -255,6 +261,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
               data={printData.data as LetterPrintData}
               appSettings={appSettings}
               excludedPages={excludedPages}
+              includeStampAndSignature={includeStampAndSignature}
             />
           )}
           {printData.type === 'ESTIMATE' && (
@@ -278,6 +285,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
               appSettings={appSettings}
               excludedPages={excludedPages}
               currentUser={currentUser}
+              includeStampAndSignature={includeStampAndSignature}
             />
           )}
           {printData.type === 'HR_TIMECARD' && (
@@ -300,6 +308,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
               appSettings={appSettings}
               excludedPages={excludedPages}
               currentUser={currentUser}
+              includeStampAndSignature={includeStampAndSignature}
             />
           )}
           {printData.type === 'HR_OVERTIME_DAILY' && (
@@ -308,6 +317,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
               appSettings={appSettings}
               excludedPages={excludedPages}
               currentUser={currentUser}
+              includeStampAndSignature={includeStampAndSignature}
             />
           )}
         </div>

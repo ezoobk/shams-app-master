@@ -90,6 +90,13 @@ export type TranslationKey =
   | 'appearance.accentIndigo'
   | 'appearance.accentEmerald'
   | 'appearance.accentSlate'
-  | 'appearance.accentTeal';
+  | 'appearance.accentTeal'
+  | 'print.stampAndSignature'
+  | 'print.includeStampAndSignature'
+  | 'print.withoutStampAndSignature'
+  | 'print.fitScreen'
+  | 'print.zoomFull'
+  | 'print.printBtn'
+  | 'print.stampPlaceholder';
 
 export type TranslationDictionary = Record<TranslationKey, string>;

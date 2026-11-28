@@ -91,4 +91,11 @@ export const EN_TRANSLATIONS: TranslationDictionary = {
   'appearance.accentEmerald': 'Emerald',
   'appearance.accentSlate': 'Slate',
   'appearance.accentTeal': 'Teal',
+  'print.stampAndSignature': 'Stamp & Signature',
+  'print.includeStampAndSignature': 'Include Stamp & Signature',
+  'print.withoutStampAndSignature': 'Without Stamp & Signature',
+  'print.fitScreen': 'Fit to Screen',
+  'print.zoomFull': 'Zoom 100%',
+  'print.printBtn': 'Print',
+  'print.stampPlaceholder': 'Stamp Area',
 };

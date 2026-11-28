@@ -36,6 +36,7 @@ export interface LetterPrintTemplateProps {
   data: LetterPrintData;
   appSettings: AppSettings;
   excludedPages: string[];
+  includeStampAndSignature?: boolean;
 }
 
 const formatDateYMD = (dVal: string | number | Date | null | undefined): string => {
@@ -52,6 +53,7 @@ export const LetterPrintTemplate: React.FC<LetterPrintTemplateProps> = ({
   data,
   appSettings,
   excludedPages,
+  includeStampAndSignature = true,
 }) => {
   return (
     <PrintPageWrapper
@@ -158,7 +160,7 @@ export const LetterPrintTemplate: React.FC<LetterPrintTemplateProps> = ({
 
           {/* Signature & Stamp container - Real Life Proportions */}
           <div className="relative flex items-center justify-center min-h-[140px] my-1">
-            {data.senderStamp && (
+            {includeStampAndSignature && data.senderStamp && (
               <img
                 src={resolveStorageAssetUrl(data.senderStamp)}
                 crossOrigin="anonymous"
@@ -170,7 +172,7 @@ export const LetterPrintTemplate: React.FC<LetterPrintTemplateProps> = ({
                 }}
               />
             )}
-            {data.senderSignature ? (
+            {includeStampAndSignature && data.senderSignature ? (
               <img
                 src={resolveStorageAssetUrl(data.senderSignature)}
                 crossOrigin="anonymous"

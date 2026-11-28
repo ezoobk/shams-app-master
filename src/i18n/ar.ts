@@ -91,4 +91,11 @@ export const AR_TRANSLATIONS: TranslationDictionary = {
   'appearance.accentEmerald': 'زمردي',
   'appearance.accentSlate': 'رمادي داكن',
   'appearance.accentTeal': 'تركواز',
+  'print.stampAndSignature': 'الختم والتوقيع',
+  'print.includeStampAndSignature': 'تضمين الختم والتوقيع',
+  'print.withoutStampAndSignature': 'بدون ختم وتوقيع',
+  'print.fitScreen': 'ملاءمة الشاشة',
+  'print.zoomFull': 'تكبير 100%',
+  'print.printBtn': 'طباعة',
+  'print.stampPlaceholder': 'مكان الختم',
 };

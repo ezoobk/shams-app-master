@@ -8,8 +8,11 @@ import {
   ZoomIn,
   ZoomOut,
   Loader2,
+  Stamp,
 } from 'lucide-react';
 import { usePrint } from '../../context/PrintContext';
+import { useI18n } from '../../context/I18nContext';
+import { supportsStampAndSignature } from './printControlsHelpers';
 import type { AppSettings } from '../../types';
 
 export interface PrintToolbarProps {
@@ -18,7 +21,8 @@ export interface PrintToolbarProps {
   setAppSettings: React.Dispatch<React.SetStateAction<AppSettings>>;
   isExportingPDF: boolean;
   handleExportPDFBrowser: (asShare?: boolean) => Promise<void>;
-  isMobileDevice: boolean;
+  isCompactViewport: boolean;
+  isMobileDevice?: boolean;
   mobileFitWidth: boolean;
   setMobileFitWidth: React.Dispatch<React.SetStateAction<boolean>>;
   handlePrintDirect: () => void;
@@ -35,7 +39,8 @@ export const PrintToolbar: React.FC<PrintToolbarProps> = ({
   setAppSettings,
   isExportingPDF,
   handleExportPDFBrowser,
-  isMobileDevice,
+  isCompactViewport,
+  isMobileDevice = false,
   mobileFitWidth,
   setMobileFitWidth,
   handlePrintDirect,
@@ -45,9 +50,19 @@ export const PrintToolbar: React.FC<PrintToolbarProps> = ({
   excludedPages,
   setExcludedPages,
 }) => {
-  const { printData, printMode, setPrintMode, thermalNotice } = usePrint();
-  const isInvoiceDoc = Boolean(printData?.type?.includes('INVOICE'));
+  const {
+    printData,
+    printMode,
+    setPrintMode,
+    thermalNotice,
+    includeStampAndSignature,
+    setIncludeStampAndSignature,
+  } = usePrint();
+  const { t } = useI18n();
+  const isInvoiceDoc = Boolean(printData?.type && printData.type !== 'PURCHASE_INVOICE' && printData.type.includes('INVOICE'));
   const isThermal = isInvoiceDoc && printMode === 'thermal_80mm';
+  const showFitButton = isCompactViewport || isMobileDevice;
+  const canToggleStamp = supportsStampAndSignature(printData, printMode);
 
   return (
     <div className="print:hidden sticky top-0 left-0 w-full bg-slate-900 text-white p-3 sm:p-4 shadow-xl flex flex-col gap-3 z-50 shrink-0 border-b border-slate-700">
@@ -131,7 +146,28 @@ export const PrintToolbar: React.FC<PrintToolbarProps> = ({
             </>
           )}
 
-          {isMobileDevice && !isThermal && (
+          {canToggleStamp && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={includeStampAndSignature}
+              onClick={() => setIncludeStampAndSignature((prev) => !prev)}
+              className={`px-3 md:px-4 py-2 rounded-lg font-bold flex items-center gap-2 transition-all text-xs sm:text-sm ${
+                includeStampAndSignature
+                  ? 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm ring-1 ring-indigo-300/60'
+                  : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600'
+              }`}
+              title={includeStampAndSignature ? t('print.includeStampAndSignature') : t('print.withoutStampAndSignature')}
+            >
+              <Stamp className="w-4 h-4 shrink-0" />
+              <span>{t('print.stampAndSignature')}:</span>
+              <span className="text-[11px] px-1.5 py-0.5 rounded bg-black/20">
+                {includeStampAndSignature ? t('print.includeStampAndSignature') : t('print.withoutStampAndSignature')}
+              </span>
+            </button>
+          )}
+
+          {showFitButton && !isThermal && (
             <button
               type="button"
               onClick={() => setMobileFitWidth(!mobileFitWidth)}
@@ -140,22 +176,21 @@ export const PrintToolbar: React.FC<PrintToolbarProps> = ({
                   ? 'bg-cyan-600 text-white ring-2 ring-cyan-300'
                   : 'bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/40'
               }`}
-              title={mobileFitWidth ? 'عرض بالحجم الكامل 100%' : 'ملاءمة الصفحة لعرض شاشة الهاتف'}
+              title={mobileFitWidth ? t('print.zoomFull') : t('print.fitScreen')}
             >
               {mobileFitWidth ? <ZoomIn className="w-4 h-4" /> : <ZoomOut className="w-4 h-4" />}
-              <span>{mobileFitWidth ? 'تكبير 100%' : 'ملاءمة الشاشة'}</span>
+              <span>{mobileFitWidth ? t('print.zoomFull') : t('print.fitScreen')}</span>
             </button>
           )}
 
-          {(!isMobileDevice || isThermal) && (
-            <button
-              onClick={handlePrintDirect}
-              className={`${isThermal ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-blue-600 hover:bg-blue-500'} px-4 md:px-5 py-2 rounded-lg font-bold flex items-center gap-2 transition-colors text-sm md:text-base shadow-sm`}
-            >
-              {isThermal ? <Receipt className="w-4 h-4 md:w-5 md:h-5" /> : <Printer className="w-4 h-4 md:w-5 md:h-5" />}
-              {isThermal ? 'طباعة إيصال (80mm)' : 'طباعة'}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={handlePrintDirect}
+            className={`${isThermal ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-blue-600 hover:bg-blue-500'} px-4 md:px-5 py-2 rounded-lg font-bold flex items-center gap-2 transition-colors text-sm md:text-base shadow-sm`}
+          >
+            {isThermal ? <Receipt className="w-4 h-4 md:w-5 md:h-5" /> : <Printer className="w-4 h-4 md:w-5 md:h-5" />}
+            {isThermal ? 'طباعة إيصال (80mm)' : t('print.printBtn')}
+          </button>
         </div>
       </div>
 

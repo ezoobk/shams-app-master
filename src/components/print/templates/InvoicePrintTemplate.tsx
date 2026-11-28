@@ -1,6 +1,7 @@
 import React from 'react';
 import { PrintPageWrapper } from '../common/PrintPageWrapper';
 import { PrintInvoiceHeader } from '../common/PrintInvoiceHeader';
+import { InvoiceApprovalBox } from './InvoiceApprovalBox';
 import { formatCurrency, numberToArabicWords } from '../../../utils/formatters';
 import { isImageAttachment, resolveStorageAssetUrl } from '../../../api/storageApi';
 import type {
@@ -28,6 +29,7 @@ export interface InvoicePrintTemplateProps {
   logs: AuditLogEntry[];
   currentUser: User | null;
   printStats?: Record<string, PrintStatsRecord>;
+  includeStampAndSignature?: boolean;
 }
 
 export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
@@ -39,6 +41,7 @@ export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
   logs,
   currentUser,
   printStats,
+  includeStampAndSignature = true,
 }) => {
   const groupedPrintItems: GroupedInvoiceItem[] = data.items ? Object.values(data.items.reduce<Record<string, GroupedInvoiceItem>>((acc, item) => {
     const key = data.type === 'إنتاجية'
@@ -172,77 +175,15 @@ export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
             ? rawIssuer.stamp
             : (resolvedUser?.stamp || '');
 
-          const issuer = {
-            name: issuerName,
-            jobTitle: issuerJobTitle,
-            signature: issuerSignature,
-            stamp: issuerStamp
-          };
-
           return (
-            <div className="mt-8 pt-4 border-t-2 border-slate-300 break-inside-avoid flex justify-end">
-              {/* Official Company Approval, Signature & Stamp - No collision layout */}
-              <div className="w-full max-w-2xl border-2 border-slate-800 rounded-xl p-4 bg-white relative overflow-hidden flex flex-col justify-between shadow-xs">
-                <div className="font-bold text-slate-900 text-sm mb-3 border-b border-slate-200 pb-1.5 flex justify-between items-center">
-                  <span>اعتماد وإصدار الفاتورة</span>
-                  <span className="text-xs font-semibold text-slate-500">{appSettings.companyNameAr || 'إدارة الشركة'}</span>
-                </div>
-
-                <div className="grid grid-cols-3 gap-4 items-center pt-1">
-                  {/* Creator / Issuer Info */}
-                  <div className="space-y-1.5 text-right">
-                    <div className="text-xs text-slate-500 font-medium">المسؤول المعتمد:</div>
-                    <div className="font-black text-slate-900 text-base leading-snug">{issuer.name || 'المدير العام'}</div>
-                    <div className="text-xs font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-md inline-block">
-                      {issuer.jobTitle || 'المدير العام'}
-                    </div>
-                  </div>
-
-                  {/* Official Signature - Separate dedicated area */}
-                  <div className="flex flex-col items-center justify-center border-r border-l border-slate-100 px-2">
-                    <span className="text-[11px] text-slate-400 font-bold mb-1">التوقيع المعتمد</span>
-                    <div className="h-24 w-full flex items-center justify-center">
-                      {issuer.signature ? (
-                        <img
-                          src={resolveStorageAssetUrl(issuer.signature)}
-                          crossOrigin="anonymous"
-                          alt="التوقيع المعتمد"
-                          className="max-h-24 max-w-[190px] object-contain select-none"
-                        />
-                      ) : (
-                        <div className="text-center z-10 w-36">
-                          <div className="border-b-2 border-slate-700 w-full mb-1"></div>
-                          <span className="text-[10px] text-slate-400 font-semibold">التوقيع المعتمد</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Official Stamp - Separate dedicated area */}
-                  <div className="flex flex-col items-center justify-center">
-                    <span className="text-[11px] text-slate-400 font-bold mb-1">الختم الرسمي</span>
-                    <div className="h-28 w-28 sm:h-32 sm:w-32 flex items-center justify-center">
-                      {issuer.stamp ? (
-                        <img
-                          src={resolveStorageAssetUrl(issuer.stamp)}
-                          crossOrigin="anonymous"
-                          alt="الختم الرسمي"
-                          className="w-full h-full object-contain pointer-events-none select-none opacity-95"
-                          style={{
-                            mixBlendMode: 'multiply',
-                            transform: 'rotate(-4deg)'
-                          }}
-                        />
-                      ) : (
-                        <div className="w-24 h-24 rounded-full border-2 border-dashed border-slate-300 flex items-center justify-center text-[10px] text-slate-400 font-semibold">
-                          مكان الختم
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <InvoiceApprovalBox
+              companyNameAr={appSettings.companyNameAr}
+              issuerName={issuerName}
+              issuerJobTitle={issuerJobTitle}
+              issuerSignature={issuerSignature}
+              issuerStamp={issuerStamp}
+              includeStampAndSignature={includeStampAndSignature}
+            />
           );
         })()}
 

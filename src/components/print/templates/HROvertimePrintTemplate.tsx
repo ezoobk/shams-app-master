@@ -46,6 +46,7 @@ export interface HROvertimePrintTemplateProps {
   appSettings: AppSettings;
   excludedPages: string[];
   currentUser?: User | null;
+  includeStampAndSignature?: boolean;
 }
 
 export const HROvertimePrintTemplate: React.FC<HROvertimePrintTemplateProps> = ({
@@ -53,6 +54,7 @@ export const HROvertimePrintTemplate: React.FC<HROvertimePrintTemplateProps> = (
   appSettings,
   excludedPages,
   currentUser,
+  includeStampAndSignature = true,
 }) => {
   const { date, dayInfo, periods = [], stats, printedBy, generatedAt } = data;
   const dayNameAr = dayInfo?.dayName || new Date(date + 'T00:00:00').toLocaleDateString('ar-LY', { weekday: 'long' });
@@ -200,7 +202,7 @@ export const HROvertimePrintTemplate: React.FC<HROvertimePrintTemplateProps> = (
         <div>
           <div className="text-xs font-bold text-slate-500 mb-1">اعتماد الصرف (المدير العام)</div>
           <div className="h-16 border-b border-dashed border-slate-400 flex items-center justify-center">
-            {currentUser?.signature && (
+            {includeStampAndSignature && currentUser?.signature && (
               <img src={resolveStorageAssetUrl(currentUser.signature)} crossOrigin="anonymous" alt="توقيع" className="max-h-14 object-contain" />
             )}
           </div>
