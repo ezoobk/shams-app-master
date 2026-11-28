@@ -42,36 +42,41 @@ export const ShippingOrderApprovalBox: React.FC<ShippingOrderApprovalBoxProps> =
           </div>
         </div>
         <div className="flex items-center gap-3 shrink-0">
-          <div className="flex flex-col items-center justify-center min-w-[120px] min-h-[80px]">
-            {showSignatureImg ? (
-              <img
-                src={resolveStorageAssetUrl(issuerSignature)}
-                crossOrigin="anonymous"
-                alt="توقيع المصنع"
-                className="max-h-20 max-w-[140px] object-contain relative z-20"
-              />
-            ) : (
-              <div className="border-b-2 border-slate-800 w-32 mb-1 text-center pt-6">
-                <span className="text-[10px] text-slate-400">التوقيع</span>
+          {includeStampAndSignature ? (
+            <>
+              <div className="flex flex-col items-center justify-center min-w-[120px] min-h-[80px]">
+                {showSignatureImg ? (
+                  <img
+                    src={resolveStorageAssetUrl(issuerSignature)}
+                    crossOrigin="anonymous"
+                    alt="توقيع المصنع"
+                    className="max-h-20 max-w-[140px] object-contain relative z-20"
+                  />
+                ) : (
+                  <div className="border-b-2 border-slate-800 w-32 mb-1 text-center pt-6">
+                    <span className="text-[10px] text-slate-400">التوقيع</span>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-          {(issuerStamp || !includeStampAndSignature) && (
-            <div className="w-24 h-24 flex items-center justify-center shrink-0">
-              {showStampImg ? (
-                <img
-                  src={resolveStorageAssetUrl(issuerStamp)}
-                  crossOrigin="anonymous"
-                  alt="ختم المصنع"
-                  className="w-full h-full object-contain pointer-events-none select-none z-10 opacity-90"
-                  style={{ mixBlendMode: 'multiply', transform: 'rotate(-5deg)' }}
-                />
-              ) : (
-                <div className="w-20 h-20 rounded-full border-2 border-dashed border-slate-300 flex items-center justify-center text-[10px] text-slate-400 font-semibold">
-                  مكان الختم
+              {issuerStamp && (
+                <div className="w-24 h-24 flex items-center justify-center shrink-0">
+                  {showStampImg ? (
+                    <img
+                      src={resolveStorageAssetUrl(issuerStamp)}
+                      crossOrigin="anonymous"
+                      alt="ختم المصنع"
+                      className="w-full h-full object-contain pointer-events-none select-none z-10 opacity-90"
+                      style={{ mixBlendMode: 'multiply', transform: 'rotate(-5deg)' }}
+                    />
+                  ) : null}
                 </div>
               )}
-            </div>
+            </>
+          ) : (
+            <>
+              <div className="min-w-[120px] min-h-[80px]" aria-hidden="true" />
+              <div className="w-24 h-24 shrink-0" aria-hidden="true" />
+            </>
           )}
         </div>
       </div>

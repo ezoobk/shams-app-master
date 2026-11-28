@@ -43,40 +43,48 @@ export const InvoiceApprovalBox: React.FC<InvoiceApprovalBoxProps> = ({
 
           <div className="flex flex-col items-center justify-center border-r border-l border-slate-100 px-2">
             <span className="text-[11px] text-slate-400 font-bold mb-1">التوقيع المعتمد</span>
-            <div className="h-24 w-full flex items-center justify-center">
-              {showSignatureImg ? (
-                <img
-                  src={resolveStorageAssetUrl(issuerSignature)}
-                  crossOrigin="anonymous"
-                  alt="التوقيع المعتمد"
-                  className="max-h-24 max-w-[190px] object-contain select-none"
-                />
-              ) : (
-                <div className="text-center z-10 w-36">
-                  <div className="border-b-2 border-slate-700 w-full mb-1"></div>
-                  <span className="text-[10px] text-slate-400 font-semibold">التوقيع المعتمد</span>
-                </div>
-              )}
-            </div>
+            {includeStampAndSignature ? (
+              <div className="h-24 w-full flex items-center justify-center">
+                {showSignatureImg ? (
+                  <img
+                    src={resolveStorageAssetUrl(issuerSignature)}
+                    crossOrigin="anonymous"
+                    alt="التوقيع المعتمد"
+                    className="max-h-24 max-w-[190px] object-contain select-none"
+                  />
+                ) : (
+                  <div className="text-center z-10 w-36">
+                    <div className="border-b-2 border-slate-700 w-full mb-1"></div>
+                    <span className="text-[10px] text-slate-400 font-semibold">التوقيع المعتمد</span>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="h-24 w-full" aria-hidden="true" />
+            )}
           </div>
 
           <div className="flex flex-col items-center justify-center">
             <span className="text-[11px] text-slate-400 font-bold mb-1">الختم الرسمي</span>
-            <div className="h-28 w-28 sm:h-32 sm:w-32 flex items-center justify-center">
-              {showStampImg ? (
-                <img
-                  src={resolveStorageAssetUrl(issuerStamp)}
-                  crossOrigin="anonymous"
-                  alt="الختم الرسمي"
-                  className="w-full h-full object-contain pointer-events-none select-none opacity-95"
-                  style={{ mixBlendMode: 'multiply', transform: 'rotate(-4deg)' }}
-                />
-              ) : (
-                <div className="w-24 h-24 rounded-full border-2 border-dashed border-slate-300 flex items-center justify-center text-[10px] text-slate-400 font-semibold">
-                  مكان الختم
-                </div>
-              )}
-            </div>
+            {includeStampAndSignature ? (
+              <div className="h-28 w-28 sm:h-32 sm:w-32 flex items-center justify-center">
+                {showStampImg ? (
+                  <img
+                    src={resolveStorageAssetUrl(issuerStamp)}
+                    crossOrigin="anonymous"
+                    alt="الختم الرسمي"
+                    className="w-full h-full object-contain pointer-events-none select-none opacity-95"
+                    style={{ mixBlendMode: 'multiply', transform: 'rotate(-4deg)' }}
+                  />
+                ) : (
+                  <div className="w-24 h-24 rounded-full border-2 border-dashed border-slate-300 flex items-center justify-center text-[10px] text-slate-400 font-semibold">
+                    مكان الختم
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="h-28 w-28 sm:h-32 sm:w-32" aria-hidden="true" />
+            )}
           </div>
         </div>
       </div>

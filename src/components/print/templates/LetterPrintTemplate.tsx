@@ -159,30 +159,34 @@ export const LetterPrintTemplate: React.FC<LetterPrintTemplateProps> = ({
           <div className="text-slate-600 text-sm mb-2 font-medium">{data.senderTitle}</div>
 
           {/* Signature & Stamp container - Real Life Proportions */}
-          <div className="relative flex items-center justify-center min-h-[140px] my-1">
-            {includeStampAndSignature && data.senderStamp && (
-              <img
-                src={resolveStorageAssetUrl(data.senderStamp)}
-                crossOrigin="anonymous"
-                alt="الختم الرسمي"
-                className="absolute w-36 h-36 object-contain pointer-events-none select-none z-10 opacity-90"
-                style={{
-                  mixBlendMode: 'multiply',
-                  transform: 'rotate(-6deg)'
-                }}
-              />
-            )}
-            {includeStampAndSignature && data.senderSignature ? (
-              <img
-                src={resolveStorageAssetUrl(data.senderSignature)}
-                crossOrigin="anonymous"
-                alt="التوقيع المعتمد"
-                className="max-h-24 max-w-[240px] object-contain relative z-20"
-              />
-            ) : (
-              <div className="h-16"></div>
-            )}
-          </div>
+          {includeStampAndSignature ? (
+            <div className="relative flex items-center justify-center min-h-[140px] my-1">
+              {data.senderStamp && (
+                <img
+                  src={resolveStorageAssetUrl(data.senderStamp)}
+                  crossOrigin="anonymous"
+                  alt="الختم الرسمي"
+                  className="absolute w-36 h-36 object-contain pointer-events-none select-none z-10 opacity-90"
+                  style={{
+                    mixBlendMode: 'multiply',
+                    transform: 'rotate(-6deg)'
+                  }}
+                />
+              )}
+              {data.senderSignature ? (
+                <img
+                  src={resolveStorageAssetUrl(data.senderSignature)}
+                  crossOrigin="anonymous"
+                  alt="التوقيع المعتمد"
+                  className="max-h-24 max-w-[240px] object-contain relative z-20"
+                />
+              ) : (
+                <div className="h-16"></div>
+              )}
+            </div>
+          ) : (
+            <div className="min-h-[140px] my-1" aria-hidden="true" />
+          )}
 
           <div className="border-t-2 border-slate-400 pt-2 font-bold text-slate-700">الختم والتوقيع</div>
         </div>

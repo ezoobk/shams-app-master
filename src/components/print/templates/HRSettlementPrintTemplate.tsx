@@ -236,11 +236,15 @@ export const HRSettlementPrintTemplate: React.FC<HRSettlementPrintTemplateProps>
         </div>
         <div>
           <div className="text-xs font-bold text-slate-500 mb-1">اعتماد المدير العام</div>
-          <div className="h-16 border-b border-dashed border-slate-400 flex items-center justify-center">
-            {includeStampAndSignature && currentUser?.signature && (
-              <img src={resolveStorageAssetUrl(currentUser.signature)} crossOrigin="anonymous" alt="توقيع" className="max-h-12 object-contain" />
-            )}
-          </div>
+          {includeStampAndSignature ? (
+            <div className="h-16 border-b border-dashed border-slate-400 flex items-center justify-center">
+              {currentUser?.signature && (
+                <img src={resolveStorageAssetUrl(currentUser.signature)} crossOrigin="anonymous" alt="توقيع" className="max-h-12 object-contain" />
+              )}
+            </div>
+          ) : (
+            <div className="h-16" aria-hidden="true" />
+          )}
           <div className="text-xs font-bold text-slate-700 mt-1">الختم والاعتماد الرسمي</div>
         </div>
       </div>
