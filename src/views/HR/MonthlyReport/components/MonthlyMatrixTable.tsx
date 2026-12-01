@@ -1,47 +1,17 @@
 import React from 'react';
-import { Search, Download } from 'lucide-react';
 import type { EmployeeMonthlySummary } from '../types';
 
 export interface MonthlyMatrixTableProps {
-  searchQuery: string;
-  setSearchQuery: (query: string) => void;
   filteredMatrix: EmployeeMonthlySummary[];
-  onExportExcel: () => void;
   onSelectEmployee: (empId: string) => void;
 }
 
 export const MonthlyMatrixTable: React.FC<MonthlyMatrixTableProps> = ({
-  searchQuery,
-  setSearchQuery,
   filteredMatrix,
-  onExportExcel,
   onSelectEmployee,
 }) => {
   return (
-    <div className="space-y-4">
-      {/* Search and Export Bar */}
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex justify-between items-center gap-3">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute right-3 top-3" />
-          <input
-            type="text"
-            placeholder="بحث باسم الموظف أو القسم..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full ps-9 pe-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 outline-none focus:bg-white focus:border-blue-500 transition-colors"
-          />
-        </div>
-        <button
-          onClick={onExportExcel}
-          className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl transition-colors"
-        >
-          <Download className="w-4 h-4 text-emerald-600" />
-          <span>تصدير Excel</span>
-        </button>
-      </div>
-
-      {/* Main Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="overflow-x-auto w-full">
           <table className="w-full text-start text-sm">
             <thead className="bg-slate-50/80 text-slate-600 border-b border-slate-200 text-xs font-bold uppercase tracking-wider">
@@ -138,6 +108,5 @@ export const MonthlyMatrixTable: React.FC<MonthlyMatrixTableProps> = ({
           </table>
         </div>
       </div>
-    </div>
   );
 };

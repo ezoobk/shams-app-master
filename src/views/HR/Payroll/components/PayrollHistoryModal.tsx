@@ -22,38 +22,39 @@ export const PayrollHistoryModal: React.FC<PayrollHistoryModalProps> = ({
 }) => {
   const confirm = useConfirm();
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-xs">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl overflow-hidden animate-in zoom-in-95">
-        <div className="p-4 bg-slate-900 text-white flex justify-between items-center">
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-2.5 sm:p-4 backdrop-blur-xs">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl max-h-[90dvh] flex flex-col overflow-hidden animate-in zoom-in-95">
+        <div className="p-4 bg-slate-900 text-white flex justify-between items-center shrink-0">
           <h3 className="font-bold text-base flex items-center gap-2">
             <History className="w-5 h-5 text-blue-400" />
             سجل مسيرات الرواتب المعتمدة
           </h3>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1 text-slate-400 hover:text-white rounded-lg"
+            className="p-1.5 text-slate-400 hover:text-white rounded-lg cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-5 max-h-[70vh] overflow-y-auto space-y-3">
+        <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3">
           {payrollRecords.map((rec) => (
             <div
               key={rec.id}
-              className="p-4 bg-slate-50 hover:bg-blue-50/50 border border-slate-200 rounded-xl flex items-center justify-between transition-colors"
+              className="p-3.5 sm:p-4 bg-slate-50 hover:bg-blue-50/50 border border-slate-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors"
             >
               <div>
-                <div className="font-bold text-slate-900 text-base font-mono flex items-center gap-2">
+                <div className="font-bold text-slate-900 text-base font-mono flex items-center gap-2 flex-wrap">
                   <span>{formatMonthArabic(rec.month)}</span>
-                  <span className="text-xs text-slate-400">({rec.month})</span>
+                  <span className="text-xs text-slate-400 tabular-nums">({rec.month})</span>
                 </div>
                 <div className="text-xs text-slate-500 mt-1">
                   <span>
                     معتمد بتاريخ:{' '}
                     {new Date(rec.approvedAt || rec.generatedAt).toLocaleDateString('ar-LY')}
                   </span>
-                  <span> • {rec.data?.length || 0} موظف</span>
+                  <span className="tabular-nums"> • {rec.data?.length || 0} موظف</span>
                   {rec.approvedBy && <span> • بواسطة: {rec.approvedBy}</span>}
                 </div>
                 {rec.notes && (
@@ -63,37 +64,41 @@ export const PayrollHistoryModal: React.FC<PayrollHistoryModalProps> = ({
                 )}
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
-                <div className="text-left font-mono font-black text-blue-700 text-sm dir-ltr">
+              <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200/70">
+                <div className="text-start font-mono tabular-nums font-black text-blue-700 text-sm dir-ltr">
                   {formatCurrency(rec.totalNet)} د.ل
                 </div>
-                <button
-                  onClick={() => {
-                    onSelectMonth(rec.month);
-                    onClose();
-                  }}
-                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg transition-colors"
-                >
-                  فتح الشهر
-                </button>
-                {hasDeletePermission && (
+                <div className="flex items-center gap-1.5">
                   <button
-                    onClick={async () => {
-                      const ok = await confirm({
-                        title: 'حذف سجل اعتماد المسير',
-                        message: `هل أنت متأكد من حذف سجل اعتماد شهر (${rec.month})؟`,
-                        confirmLabel: 'حذف',
-                        variant: 'danger',
-                      });
-                      if (!ok) return;
-                      await onDeleteRecord(rec.month);
+                    type="button"
+                    onClick={() => {
+                      onSelectMonth(rec.month);
+                      onClose();
                     }}
-                    className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                    title="حذف هذا السجل"
+                    className="min-h-[36px] px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg transition-colors cursor-pointer"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    فتح الشهر
                   </button>
-                )}
+                  {hasDeletePermission && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const ok = await confirm({
+                          title: 'حذف سجل اعتماد المسير',
+                          message: `هل أنت متأكد من حذف سجل اعتماد شهر (${rec.month})؟`,
+                          confirmLabel: 'حذف',
+                          variant: 'danger',
+                        });
+                        if (!ok) return;
+                        await onDeleteRecord(rec.month);
+                      }}
+                      className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                      title="حذف هذا السجل"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           ))}

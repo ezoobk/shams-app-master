@@ -26,9 +26,9 @@ export const PayrollEmployeeDetailsModal: React.FC<PayrollEmployeeDetailsModalPr
     (inspectingItem.lateDeduction || 0) + (inspectingItem.earlyDeduction || 0);
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-xs">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden animate-in zoom-in-95">
-        <div className="p-4 bg-slate-900 text-white flex justify-between items-center">
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-2.5 sm:p-4 backdrop-blur-xs">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden animate-in zoom-in-95">
+        <div className="p-4 bg-slate-900 text-white flex justify-between items-center shrink-0">
           <div>
             <h3 className="font-bold text-base flex items-center gap-2">
               <span>كشف استحقاق: {inspectingItem.employeeName}</span>
@@ -39,14 +39,15 @@ export const PayrollEmployeeDetailsModal: React.FC<PayrollEmployeeDetailsModalPr
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1 text-slate-400 hover:text-white rounded-lg"
+            className="p-1.5 text-slate-400 hover:text-white rounded-lg cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto text-xs">
+        <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 text-xs">
           {/* Attendance & Salary Basis */}
           <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl grid grid-cols-2 gap-2">
             <div>

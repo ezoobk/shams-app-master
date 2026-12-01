@@ -104,8 +104,8 @@ export const DayAttendanceEditorModal: React.FC<DayAttendanceEditorModalProps> =
   if (!editingDayDate || !selectedEmployee || !editingDayAnalysis) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-4 backdrop-blur-xs">
-      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden animate-in zoom-in-95 border border-slate-200">
+    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-2.5 sm:p-4 backdrop-blur-xs">
+      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden animate-in zoom-in-95 border border-slate-200">
         {/* Modal Header with Day Switcher */}
         <DayAttendanceModalHeader
           editingDayDate={editingDayDate}

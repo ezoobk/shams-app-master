@@ -38,22 +38,23 @@ export const PayrollApproveModal: React.FC<PayrollApproveModalProps> = ({
   onConfirm,
 }) => {
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-xs">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden animate-in zoom-in-95">
-        <div className="p-4 bg-slate-900 text-white flex justify-between items-center">
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-2.5 sm:p-4 backdrop-blur-xs">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden animate-in zoom-in-95">
+        <div className="p-4 bg-slate-900 text-white flex justify-between items-center shrink-0">
           <h3 className="font-bold text-base flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-emerald-400" />
             اعتماد مسير الرواتب - {formatMonthArabic(selectedMonth)}
           </h3>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1 text-slate-400 hover:text-white rounded-lg"
+            className="p-1.5 text-slate-400 hover:text-white rounded-lg cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-5 space-y-4 max-h-[80vh] overflow-y-auto">
+        <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
           {/* Period Confirmation */}
           <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl space-y-1">
             <div className="text-xs font-bold text-blue-900 flex items-center justify-between">

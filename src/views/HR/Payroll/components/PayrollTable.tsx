@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, UserX, Eye, FileCheck, Printer } from 'lucide-react';
+import { UserX, Eye, FileCheck, Printer } from 'lucide-react';
 import type { HRPayrollItem, HREndOfServiceSettlement } from '../../../../types';
 import { formatCurrency } from '../../../../utils/formatters';
 import type { PayrollTotals } from '../types';
@@ -8,10 +8,8 @@ import { useToast } from '../../../../context/ToastContext';
 export interface PayrollTableProps {
   filteredItems: HRPayrollItem[];
   totals: PayrollTotals;
-  searchQuery: string;
   settlements: HREndOfServiceSettlement[];
   hasPrintPermission: boolean;
-  onSearchChange: (query: string) => void;
   onInspectItem: (item: HRPayrollItem) => void;
   onPrintSettlement: (settlement: HREndOfServiceSettlement) => void;
   onPrintPayslips: (items?: HRPayrollItem[]) => void;
@@ -20,33 +18,15 @@ export interface PayrollTableProps {
 export const PayrollTable: React.FC<PayrollTableProps> = ({
   filteredItems,
   totals,
-  searchQuery,
   settlements,
   hasPrintPermission,
-  onSearchChange,
   onInspectItem,
   onPrintSettlement,
   onPrintPayslips,
 }) => {
   const toast = useToast();
   return (
-    <div className="space-y-4">
-      {/* Search Bar */}
-      <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs flex items-center">
-        <div className="relative flex-1 w-full">
-          <Search className="w-4 h-4 text-slate-400 absolute right-3 top-2.5" />
-          <input
-            type="text"
-            placeholder="بحث في كشف المسير باسم الموظف، القسم، أو كود البصمة..."
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            className="w-full ps-9 pe-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 outline-none focus:bg-white focus:border-blue-500 transition-colors"
-          />
-        </div>
-      </div>
-
-      {/* Detailed Payroll Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="overflow-x-auto w-full">
           <table className="w-full text-start text-xs">
             <thead className="bg-slate-50/90 text-slate-600 border-b border-slate-200 font-bold uppercase tracking-wider">
@@ -308,6 +288,5 @@ export const PayrollTable: React.FC<PayrollTableProps> = ({
           </table>
         </div>
       </div>
-    </div>
   );
 };
