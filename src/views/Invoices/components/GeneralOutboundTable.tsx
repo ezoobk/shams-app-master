@@ -1,11 +1,12 @@
 import React from 'react';
 import { Download, Printer, FileEdit, Trash2 } from 'lucide-react';
+import type { ResponsiveViewMode } from '../../../hooks/useResponsiveViewMode';
 import type { OutboundGeneralRecord, Invoice, ShippingOrder, Letter } from '../types';
 import { useConfirm } from '../../../context/ConfirmContext';
 import { useToast } from '../../../context/ToastContext';
 
 export interface GeneralOutboundTableProps {
-  viewMode: 'table' | 'grid';
+  viewMode: ResponsiveViewMode;
   paginatedGeneral: OutboundGeneralRecord[];
   filteredGeneral: OutboundGeneralRecord[];
   currentPage: number;
@@ -192,7 +193,7 @@ export const GeneralOutboundTable: React.FC<GeneralOutboundTableProps> = ({
           </table>
         </div>
       ) : (
-        <div className="p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 bg-slate-50/50">
+        <div className="p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 bg-slate-50/50">
           {paginatedGeneral.length === 0 ? (
             <div className="col-span-full p-10 text-center text-slate-400">لا توجد سجلات.</div>
           ) : (
@@ -201,17 +202,17 @@ export const GeneralOutboundTable: React.FC<GeneralOutboundTableProps> = ({
                 key={`general-card-${record.id}-${idx}`}
                 className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 transition-shadow hover:shadow-md flex flex-col"
               >
-                <div className="flex justify-between items-start mb-3 border-b border-slate-100 pb-3">
-                  <div>
-                    <span className="font-mono text-xs font-bold text-slate-700 bg-slate-100 px-2 py-1 rounded inline-block mb-2 break-words whitespace-normal max-w-full leading-relaxed">
+                <div className="flex flex-wrap justify-between items-start gap-2 mb-3 border-b border-slate-100 pb-3">
+                  <div className="min-w-0 flex-1">
+                    <span className="font-mono tabular-nums text-xs font-bold text-slate-700 bg-slate-100 px-2 py-1 rounded inline-block mb-2 break-words whitespace-normal max-w-full leading-relaxed">
                       {record.id}
                     </span>
-                    <div className="text-xs text-slate-500 flex items-center gap-1 font-bold">
+                    <div className="text-xs text-slate-500 flex items-center gap-1 font-bold tabular-nums">
                       {new Date(record.date).toLocaleDateString('ar-LY')}
                     </div>
                   </div>
                   <span
-                    className={`px-3 py-1 rounded-full text-xs font-bold ${
+                    className={`px-3 py-1 rounded-full text-xs font-bold shrink-0 ${
                       record.sourceType === 'tech_invoice'
                         ? 'bg-amber-100 text-amber-800 border border-amber-300'
                         : record.sourceType === 'invoice'
@@ -228,17 +229,17 @@ export const GeneralOutboundTable: React.FC<GeneralOutboundTableProps> = ({
                   <div className="text-xs uppercase font-bold text-slate-400 mb-1">العميل / الجهة</div>
                   <div className="font-black text-slate-800">{record.customerName}</div>
                 </div>
-                <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+                <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3">
                   <button
                     onClick={() => handlePrintRecord(record)}
-                    className="text-slate-600 hover:text-blue-600 bg-slate-100 hover:bg-blue-50 p-2 rounded flex items-center gap-1 font-bold text-xs"
+                    className="text-slate-600 hover:text-blue-600 bg-slate-100 hover:bg-blue-50 px-3 py-2 min-h-[38px] rounded-lg flex items-center gap-1 font-bold text-xs"
                   >
                     <Printer className="w-4 h-4" /> طباعة
                   </button>
                   {hasPermission('invoices', 'edit') && record.sourceType === 'shipping' && (
                     <button
                       onClick={() => openEditShippingOrder(record.original)}
-                      className="text-slate-600 hover:text-orange-600 bg-slate-100 hover:bg-orange-50 p-2 rounded flex items-center gap-1 font-bold text-xs"
+                      className="text-slate-600 hover:text-orange-600 bg-slate-100 hover:bg-orange-50 px-3 py-2 min-h-[38px] rounded-lg flex items-center gap-1 font-bold text-xs"
                     >
                       <FileEdit className="w-4 h-4" /> تعديل
                     </button>
@@ -251,7 +252,7 @@ export const GeneralOutboundTable: React.FC<GeneralOutboundTableProps> = ({
                           setViewState('edit_invoice');
                           window.scrollTo(0, 0);
                         }}
-                        className="text-slate-600 hover:text-orange-600 bg-slate-100 hover:bg-orange-50 p-2 rounded flex items-center gap-1 font-bold text-xs"
+                        className="text-slate-600 hover:text-orange-600 bg-slate-100 hover:bg-orange-50 px-3 py-2 min-h-[38px] rounded-lg flex items-center gap-1 font-bold text-xs"
                       >
                         <FileEdit className="w-4 h-4" /> تعديل
                       </button>
@@ -259,7 +260,7 @@ export const GeneralOutboundTable: React.FC<GeneralOutboundTableProps> = ({
                   {hasPermission('invoices', 'delete') && (
                     <button
                       onClick={() => handleDeleteRecord(record)}
-                      className="text-red-500 hover:text-red-600 bg-red-50 hover:bg-red-100 p-2 rounded font-bold text-xs"
+                      className="text-red-500 hover:text-red-600 bg-red-50 hover:bg-red-100 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg font-bold text-xs"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>

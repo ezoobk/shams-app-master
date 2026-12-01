@@ -92,9 +92,9 @@ export const PurchasesFiltersBar: React.FC<PurchasesFiltersBarProps> = ({
           {/* Card / Table Toggle */}
           <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
             <button
-              onClick={() => setViewMode('card')}
-              className={`p-2 rounded-lg font-bold text-xs flex items-center gap-1.5 transition-all ${
-                viewMode === 'card' ? 'bg-white shadow-sm text-indigo-700' : 'text-slate-500 hover:text-slate-800'
+              onClick={() => setViewMode('cards')}
+              className={`p-2 min-h-[38px] min-w-[38px] rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 transition-all ${
+                viewMode === 'cards' ? 'bg-white shadow-sm text-indigo-700' : 'text-slate-500 hover:text-slate-800'
               }`}
               title="عرض كبطاقات"
             >
@@ -103,7 +103,7 @@ export const PurchasesFiltersBar: React.FC<PurchasesFiltersBarProps> = ({
             </button>
             <button
               onClick={() => setViewMode('table')}
-              className={`p-2 rounded-lg font-bold text-xs flex items-center gap-1.5 transition-all ${
+              className={`p-2 min-h-[38px] min-w-[38px] rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 transition-all ${
                 viewMode === 'table' ? 'bg-white shadow-sm text-indigo-700' : 'text-slate-500 hover:text-slate-800'
               }`}
               title="عرض كجدول"

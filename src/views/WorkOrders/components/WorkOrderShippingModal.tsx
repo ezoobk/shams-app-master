@@ -57,8 +57,8 @@ export const WorkOrderShippingModal: React.FC<WorkOrderShippingModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col">
+    <div className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-3 sm:p-4">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[90dvh] flex flex-col overflow-hidden">
         <div className="p-6 border-b border-slate-200 flex justify-between items-center bg-slate-50 rounded-t-xl">
           <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
             <Truck className="w-6 h-6 text-emerald-600" /> إنشاء أمر نقل وإيصال استلام

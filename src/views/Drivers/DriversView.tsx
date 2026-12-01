@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { Truck, Trash2, List, Grid, Edit, Save, X } from 'lucide-react';
 import { useDrivers } from '../../context/DriversContext';
-import { useLocalStorage } from '../../hooks/useLocalStorage';
+import { useResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import { PageContainer } from '../../components/ui/PageContainer';
@@ -14,7 +14,7 @@ export const DriversView = () => {
   const { hasPermission } = useAuth();
   const toast = useToast();
   const confirm = useConfirm();
-  const [viewMode, setViewMode] = useLocalStorage('drivers_viewMode', 'table');
+  const [viewMode, setViewMode] = useResponsiveViewMode('drivers_viewMode', 'table');
   
   const [editingId, setEditingId] = useState<string | null>(null);
   const [dName, setDName] = useState('');
@@ -85,10 +85,10 @@ export const DriversView = () => {
         icon={Truck}
         actions={
           <div className="flex bg-slate-200 p-1 rounded-lg">
-            <button onClick={() => setViewMode('table')} className={`p-1.5 rounded-md transition-colors ${viewMode === 'table' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`} title="عرض كجدول">
+            <button onClick={() => setViewMode('table')} className={`p-1.5 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-md transition-colors ${viewMode === 'table' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`} title="عرض كجدول">
               <List className="w-4 h-4" />
             </button>
-            <button onClick={() => setViewMode('grid')} className={`p-1.5 rounded-md transition-colors ${viewMode === 'grid' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`} title="عرض كبطاقات">
+            <button onClick={() => setViewMode('cards')} className={`p-1.5 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-md transition-colors ${viewMode === 'cards' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`} title="عرض كبطاقات">
               <Grid className="w-4 h-4" />
             </button>
           </div>
@@ -185,9 +185,9 @@ export const DriversView = () => {
                     </div>
                   </div>
 
-                  <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 mt-auto">
-                    {hasPermission('drivers', 'edit') && <button onClick={() => startEdit(d)} className="flex-1 text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 py-2 rounded-lg font-bold text-sm flex items-center justify-center gap-1 transition-colors"><Edit className="w-4 h-4" /> تعديل</button>}
-                    {hasPermission('drivers', 'delete') && <button onClick={() => void handleDeleteDriver(d)} className="text-red-500 hover:text-red-600 bg-red-50 hover:bg-red-100 p-2 rounded-lg transition-colors" title="حذف"><Trash2 className="w-4 h-4" /></button>}
+                  <div className="flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-100 mt-auto">
+                    {hasPermission('drivers', 'edit') && <button onClick={() => startEdit(d)} className="flex-1 min-h-[38px] text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 py-2 px-3 rounded-lg font-bold text-sm flex items-center justify-center gap-1 transition-colors"><Edit className="w-4 h-4" /> تعديل</button>}
+                    {hasPermission('drivers', 'delete') && <button onClick={() => void handleDeleteDriver(d)} className="text-red-500 hover:text-red-600 bg-red-50 hover:bg-red-100 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg transition-colors" title="حذف"><Trash2 className="w-4 h-4" /></button>}
                   </div>
                 </div>
               ))

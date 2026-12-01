@@ -1,9 +1,10 @@
 import React from 'react';
 import { Download, Printer, FileEdit, Trash2, Plus, Image as ImageIcon } from 'lucide-react';
+import type { ResponsiveViewMode } from '../../../hooks/useResponsiveViewMode';
 import type { ShippingOrder } from '../types';
 
 export interface ShippingOrdersTableProps {
-  viewMode: 'table' | 'grid';
+  viewMode: ResponsiveViewMode;
   paginatedShipping: ShippingOrder[];
   filteredShipping: ShippingOrder[];
   currentPage: number;
@@ -173,19 +174,19 @@ export const ShippingOrdersTable: React.FC<ShippingOrdersTableProps> = ({
                     )}
                   </div>
                 </div>
-                <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+                <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3">
                   {hasPermission('invoices', 'print') && (
-                    <button onClick={() => handlePrintShippingOrder(so)} className="text-slate-600 hover:text-blue-600 bg-slate-100 hover:bg-blue-50 p-2 rounded flex items-center gap-1 font-bold text-xs">
+                    <button onClick={() => handlePrintShippingOrder(so)} className="text-slate-600 hover:text-blue-600 bg-slate-100 hover:bg-blue-50 px-3 py-2 min-h-[38px] rounded-lg flex items-center gap-1 font-bold text-xs">
                       <Printer className="w-4 h-4" /> طباعة
                     </button>
                   )}
                   {hasPermission('invoices', 'edit') && (
-                    <button onClick={() => openEditShippingOrder(so)} className="text-slate-600 hover:text-orange-600 bg-slate-100 hover:bg-orange-50 p-2 rounded flex items-center gap-1 font-bold text-xs">
+                    <button onClick={() => openEditShippingOrder(so)} className="text-slate-600 hover:text-orange-600 bg-slate-100 hover:bg-orange-50 px-3 py-2 min-h-[38px] rounded-lg flex items-center gap-1 font-bold text-xs">
                       <FileEdit className="w-4 h-4" /> تعديل
                     </button>
                   )}
                   {hasPermission('invoices', 'delete') && (
-                    <button onClick={() => deleteShippingOrder(so)} className="text-red-500 hover:text-red-600 bg-red-50 hover:bg-red-100 p-2 rounded font-bold text-xs" title="حذف أمر النقل">
+                    <button onClick={() => deleteShippingOrder(so)} className="text-red-500 hover:text-red-600 bg-red-50 hover:bg-red-100 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg font-bold text-xs" title="حذف أمر النقل">
                       <Trash2 className="w-4 h-4" />
                     </button>
                   )}

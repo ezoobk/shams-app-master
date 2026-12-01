@@ -11,6 +11,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useAuditLog } from '../../../context/AuditLogContext';
 import { useSubscription } from '../../../context/SubscriptionContext';
 import { useNavigation } from '../../../context/NavigationContext';
+import { useResponsiveViewMode } from '../../../hooks/useResponsiveViewMode';
 import type { HRDayAttendanceAnalysis, Invoice } from '../../../types';
 import type { DashboardViewProps, RecentActivityItem, WorkOrderMovement } from '../types';
 import {
@@ -69,22 +70,8 @@ export function useDashboardData({
     canViewHRCard ||
     canViewRecentActivity;
 
-  // Persistent view mode (Table vs Cards)
-  const [viewMode, setViewMode] = useState<'table' | 'cards'>(() => {
-    try {
-      const saved = localStorage.getItem('shams_dashboard_view_mode');
-      return saved === 'cards' ? 'cards' : 'table';
-    } catch {
-      return 'table';
-    }
-  });
-
-  const handleSetViewMode = useCallback((mode: 'table' | 'cards') => {
-    setViewMode(mode);
-    try {
-      localStorage.setItem('shams_dashboard_view_mode', mode);
-    } catch {}
-  }, []);
+  // Persistent view mode (Table vs Cards, mobile defaults to 'cards')
+  const [viewMode, handleSetViewMode] = useResponsiveViewMode('shams_dashboard_view_mode', 'table');
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');

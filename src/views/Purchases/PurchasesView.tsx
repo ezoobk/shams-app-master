@@ -99,7 +99,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
       />
 
       {/* Main Content: Cards View or Table View */}
-      {filters.viewMode === 'card' ? (
+      {filters.viewMode === 'cards' ? (
         <PurchasesCardsView
           invoices={filters.paginatedInvoices}
           onViewDetails={actions.setViewingInvoiceDetails}

@@ -1,6 +1,7 @@
+import type { ResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import type { PurchaseItem } from '../../types';
 
-export type PurchasesViewMode = 'card' | 'table';
+export type PurchasesViewMode = ResponsiveViewMode;
 
 export type PurchasesSortBy = 'date' | 'date_asc' | 'total' | 'total_asc' | 'user';
 

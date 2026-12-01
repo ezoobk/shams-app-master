@@ -115,7 +115,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
 
       {/* Sidebar Aside */}
       <aside
-        className={`w-64 bg-slate-900 text-slate-300 flex flex-col shadow-2xl z-50 fixed h-full top-0 transform transition-transform duration-300 md:translate-x-0 ${sidePositionClass}`}
+        className={`w-64 max-w-[85vw] bg-slate-900 text-slate-300 flex flex-col shadow-2xl z-50 fixed h-full top-0 transform transition-transform duration-300 md:translate-x-0 ${sidePositionClass}`}
       >
         <div className="p-6 bg-slate-950/50 flex justify-between items-center gap-2">
           <h1 className="text-base font-black text-white flex items-center gap-2.5 min-w-0">

@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { Building2, Trash2, Edit, Save, X, Search, Phone, MapPin, Plus, ShoppingBag, Grid, List } from 'lucide-react';
+import { Building2, Trash2, Edit, X, Search, Phone, MapPin, Plus, ShoppingBag, Grid, List } from 'lucide-react';
 import { useSuppliers } from '../../context/SuppliersContext';
 import { usePurchases } from '../../context/PurchasesContext';
-import { useLocalStorage } from '../../hooks/useLocalStorage';
+import { useResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import { PageContainer } from '../../components/ui/PageContainer';
+import { SupplierCardsGrid } from './components/SupplierCardsGrid';
+import { EditSupplierModal } from './components/EditSupplierModal';
 import type { Supplier } from '../../types';
 
 interface SuppliersViewProps {
@@ -24,7 +26,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
   const [sAddress, setSAddress] = useState('');
   const [sNotes, setSNotes] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
-  const [viewMode, setViewMode] = useLocalStorage<'card' | 'table'>('shams_suppliers_view_mode', 'card');
+  const [viewMode, setViewMode] = useResponsiveViewMode('shams_suppliers_view_mode', 'cards');
   
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
 
@@ -106,9 +108,9 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
           {/* View Toggle */}
           <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
             <button
-              onClick={() => setViewMode('card')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                viewMode === 'card'
+              onClick={() => setViewMode('cards')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-lg text-xs font-bold transition-all ${
+                viewMode === 'cards'
                   ? 'bg-white text-blue-600 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
@@ -118,7 +120,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
             </button>
             <button
               onClick={() => setViewMode('table')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-lg text-xs font-bold transition-all ${
                 viewMode === 'table'
                   ? 'bg-white text-blue-600 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
@@ -214,92 +216,17 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
       </div>
 
       {/* Suppliers Table or Cards */}
-      {viewMode === 'card' ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredSuppliers.map((s, idx) => {
-            const invCount = getSupplierInvoicesCount(s);
-            return (
-              <div key={s.id} className="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow p-5 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-start justify-between gap-2 mb-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold flex-shrink-0">
-                        <Building2 className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <h3 className="font-bold text-slate-800 text-base">{s.name}</h3>
-                        <span className="text-[11px] text-slate-400 font-mono">#{idx + 1}</span>
-                      </div>
-                    </div>
-                    
-                    <div className="flex items-center gap-1">
-                      {hasPermission('suppliers', 'edit') && (
-                        <button
-                          onClick={() => setEditingSupplier(s)}
-                          className="text-slate-400 hover:text-blue-600 hover:bg-blue-50 p-1.5 rounded-lg transition-colors"
-                          title="تعديل المورد"
-                        >
-                          <Edit className="w-4 h-4" />
-                        </button>
-                      )}
-                      {hasPermission('suppliers', 'delete') && (
-                        <button
-                          onClick={() => void handleDeleteSupplier(s)}
-                          className="text-slate-400 hover:text-red-600 hover:bg-red-50 p-1.5 rounded-lg transition-colors"
-                          title="حذف المورد"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="space-y-2 mb-4 text-xs text-slate-600">
-                    {s.phone ? (
-                      <div className="flex items-center gap-2">
-                        <Phone className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-                        <span className="font-mono font-semibold dir-ltr">{s.phone}</span>
-                      </div>
-                    ) : null}
-                    {s.address ? (
-                      <div className="flex items-center gap-2">
-                        <MapPin className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-                        <span className="truncate">{s.address}</span>
-                      </div>
-                    ) : null}
-                    {s.notes ? (
-                      <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-100 text-[11px] text-slate-500 line-clamp-2">
-                        {s.notes}
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-slate-100 mt-2">
-                  <button
-                    onClick={() => handleViewInvoices(s)}
-                    className="w-full flex items-center justify-between px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold transition-all shadow-sm group"
-                  >
-                    <span className="flex items-center gap-2">
-                      <ShoppingBag className="w-4 h-4 text-indigo-600 group-hover:scale-110 transition-transform" />
-                      <span>عرض فواتير المورد</span>
-                    </span>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                      invCount > 0 ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-600'
-                    }`}>
-                      {invCount} {invCount === 1 ? 'فاتورة' : 'فواتير'}
-                    </span>
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-          {filteredSuppliers.length === 0 && (
-            <div className="col-span-full bg-white p-10 rounded-2xl border border-slate-200 text-center text-slate-400 font-medium">
-              {searchTerm ? 'لا توجد نتائج تطابق بحثك' : 'لا يوجد موردون مضافون حالياً.'}
-            </div>
-          )}
-        </div>
+      {viewMode === 'cards' ? (
+        <SupplierCardsGrid
+          suppliers={filteredSuppliers}
+          searchTerm={searchTerm}
+          getInvoicesCount={getSupplierInvoicesCount}
+          canEdit={hasPermission('suppliers', 'edit')}
+          canDelete={hasPermission('suppliers', 'delete')}
+          onEdit={setEditingSupplier}
+          onDelete={(s) => void handleDeleteSupplier(s)}
+          onViewInvoices={handleViewInvoices}
+        />
       ) : (
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="overflow-x-auto w-full">
@@ -403,80 +330,11 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
         </div>
       )}
       
-      {/* Edit Supplier Modal */}
-      {editingSupplier && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200">
-            <div className="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
-              <h3 className="font-bold text-slate-800 text-lg flex items-center gap-2">
-                <Building2 className="w-5 h-5 text-blue-600" />
-                تعديل بيانات المورد
-              </h3>
-              <button
-                onClick={() => setEditingSupplier(null)}
-                className="p-1.5 hover:bg-slate-200 rounded-lg transition-colors text-slate-500 hover:text-slate-800"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            
-            <div className="p-6 space-y-4 text-start">
-              <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">اسم المورد / الشركة *</label>
-                <input
-                  type="text"
-                  value={editingSupplier.name || ''}
-                  onChange={e => setEditingSupplier({ ...editingSupplier, name: e.target.value })}
-                  className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:border-blue-500 text-sm font-bold"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">رقم الهاتف</label>
-                <input
-                  type="text"
-                  value={editingSupplier.phone || ''}
-                  onChange={e => setEditingSupplier({ ...editingSupplier, phone: e.target.value })}
-                  className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:border-blue-500 text-sm font-mono text-start"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">العنوان / المدينة</label>
-                <input
-                  type="text"
-                  value={editingSupplier.address || ''}
-                  onChange={e => setEditingSupplier({ ...editingSupplier, address: e.target.value })}
-                  className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:border-blue-500 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">ملاحظات</label>
-                <textarea
-                  rows={3}
-                  value={editingSupplier.notes || ''}
-                  onChange={e => setEditingSupplier({ ...editingSupplier, notes: e.target.value })}
-                  className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:border-blue-500 text-sm resize-none"
-                />
-              </div>
-            </div>
-            
-            <div className="p-4 border-t border-slate-200 bg-slate-50 flex gap-2 justify-end">
-              <button
-                onClick={() => setEditingSupplier(null)}
-                className="px-4 py-2 rounded-lg font-bold text-slate-600 bg-white border border-slate-300 hover:bg-slate-100 transition-colors text-sm"
-              >
-                إلغاء
-              </button>
-              <button
-                onClick={saveEditedSupplier}
-                className="px-6 py-2 rounded-lg font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-sm flex items-center gap-2 text-sm transition-colors"
-              >
-                <Save className="w-4 h-4" />
-                حفظ التعديلات
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <EditSupplierModal
+        editingSupplier={editingSupplier}
+        setEditingSupplier={setEditingSupplier}
+        onSave={saveEditedSupplier}
+      />
     </PageContainer>
   );
 };

@@ -85,29 +85,30 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
       )}
 
       {/* Mobile Top Bar */}
-      <div className="md:hidden fixed top-0 left-0 right-0 h-16 bg-slate-900 text-white z-30 flex items-center justify-between px-4 shadow-lg">
-        <h1 className="text-base font-black flex items-center gap-2 min-w-0">
+      <div className="md:hidden fixed top-0 left-0 right-0 h-16 bg-slate-900 text-white z-30 flex items-center justify-between gap-2 px-3 shadow-lg">
+        <h1 className="flex-1 min-w-0 text-sm sm:text-base font-black flex items-center gap-2">
           <TenantBrandBadge logoPath={brandLogo} companyName={brandName} size="sm" />
           <span className="truncate">{brandName}</span>
         </h1>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 shrink-0">
           {LANGUAGE_SWITCHER_ENABLED && (
             <button
               type="button"
               onClick={toggleLanguage}
-              className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs font-bold flex items-center gap-1"
+              className="px-2.5 min-h-[38px] bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs font-bold flex items-center gap-1 shrink-0 whitespace-nowrap"
               aria-label={t('app.switchLangAria')}
             >
-              <Globe className="w-3.5 h-3.5 text-blue-400" />
+              <Globe className="w-3.5 h-3.5 text-blue-400 shrink-0" />
               <span>{language === 'ar' ? 'EN' : 'AR'}</span>
             </button>
           )}
           <button
             onClick={onOpenSidebar}
-            className="p-2 bg-slate-800 rounded-lg text-white"
+            className="p-2 min-h-[38px] min-w-[38px] flex items-center justify-center bg-slate-800 hover:bg-slate-700 rounded-lg text-white shrink-0"
             title={t('header.openMenu')}
+            aria-label={t('header.openMenu')}
           >
-            <List className="w-6 h-6" />
+            <List className="w-5 h-5" />
           </button>
         </div>
       </div>

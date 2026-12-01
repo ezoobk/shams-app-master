@@ -92,7 +92,7 @@ export const DashboardRecentActivitySection: React.FC<DashboardRecentActivitySec
               type="button"
               onClick={() => onSetViewMode('table')}
               title="عرض الجدول"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-md text-xs font-bold transition-all ${
                 viewMode === 'table'
                   ? 'bg-white text-indigo-600 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
@@ -106,7 +106,7 @@ export const DashboardRecentActivitySection: React.FC<DashboardRecentActivitySec
               type="button"
               onClick={() => onSetViewMode('cards')}
               title="عرض البطاقات"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-md text-xs font-bold transition-all ${
                 viewMode === 'cards'
                   ? 'bg-white text-indigo-600 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'

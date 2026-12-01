@@ -5,8 +5,9 @@ import { useConfirm } from '../../../context/ConfirmContext';
 import { useLetters } from '../../../context/LettersContext';
 import { useToast } from '../../../context/ToastContext';
 import { useLocalStorage } from '../../../hooks/useLocalStorage';
+import { useResponsiveViewMode } from '../../../hooks/useResponsiveViewMode';
 import type { ExportFilters } from '../../../components/ui/ExportFilterModal';
-import type { LetterSortConfig, LetterSortKey, LetterViewMode } from '../types';
+import type { LetterSortConfig, LetterSortKey } from '../types';
 import {
   buildLetterExportRows,
   filterAndSortLetters,
@@ -27,7 +28,7 @@ export function useLettersList(searchTerm: string) {
     key: 'date',
     direction: 'desc',
   });
-  const [viewMode, setViewMode] = useLocalStorage<LetterViewMode>('letters_viewMode', 'table');
+  const [viewMode, setViewMode] = useResponsiveViewMode('letters_viewMode', 'table');
   const [showExportModal, setShowExportModal] = useState(false);
 
   const handleSort = useCallback(

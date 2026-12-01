@@ -52,12 +52,12 @@ export const PurchaseInvoiceEditorModal: React.FC<PurchaseInvoiceEditorModalProp
   if (!isEditorOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-1 sm:p-3 md:p-4 overflow-y-auto">
+    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
       <div
         className={`bg-white rounded-2xl shadow-2xl w-full flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200 my-auto transition-all ${
           isSideViewerOpen && attachments.length > 0
-            ? 'max-w-[98vw] 2xl:max-w-[1750px] h-[95vh]'
-            : 'max-w-4xl max-h-[95vh]'
+            ? 'max-w-[98vw] 2xl:max-w-[1750px] h-[90dvh]'
+            : 'max-w-4xl max-h-[90dvh]'
         }`}
       >
         {/* Modal Header */}

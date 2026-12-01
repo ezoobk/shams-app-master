@@ -31,19 +31,19 @@ export const LettersGrid: React.FC<LettersGridProps> = ({
             key={letter.id}
             className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 transition-shadow hover:shadow-md flex flex-col"
           >
-            <div className="flex justify-between items-start mb-3 border-b border-slate-100 pb-3">
-              <div>
+            <div className="flex justify-between items-start gap-2 mb-3 border-b border-slate-100 pb-3">
+              <div className="min-w-0 flex-1">
                 <span className="font-mono tabular-nums text-xs font-bold text-slate-700 bg-slate-100 px-2 py-1 rounded inline-block mb-2 break-words whitespace-normal max-w-full leading-relaxed">
                   {letter.id}
                 </span>
                 <div className="text-xs text-slate-500 flex items-center gap-1 font-bold tabular-nums">
-                  <Calendar className="w-3 h-3" /> {formatLetterDateDisplay(letter.date)}
+                  <Calendar className="w-3 h-3 shrink-0" /> {formatLetterDateDisplay(letter.date)}
                 </div>
               </div>
-              <div className="flex gap-1">
+              <div className="flex flex-wrap gap-1.5 shrink-0">
                 <button
                   onClick={() => onPrint(letter)}
-                  className="text-blue-600 hover:bg-blue-50 p-1.5 rounded transition-colors"
+                  className="text-blue-600 hover:bg-blue-50 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg transition-colors"
                   title="طباعة / تصدير PDF"
                 >
                   <Printer className="w-4 h-4" />
@@ -51,7 +51,7 @@ export const LettersGrid: React.FC<LettersGridProps> = ({
                 {canEdit && (
                   <button
                     onClick={() => onEdit(letter)}
-                    className="text-orange-500 hover:bg-orange-50 p-1.5 rounded transition-colors"
+                    className="text-orange-500 hover:bg-orange-50 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg transition-colors"
                     title="تعديل"
                   >
                     <Edit className="w-4 h-4" />
@@ -60,7 +60,7 @@ export const LettersGrid: React.FC<LettersGridProps> = ({
                 {canDelete && (
                   <button
                     onClick={() => onDelete(letter.id)}
-                    className="text-red-500 hover:bg-red-50 p-1.5 rounded transition-colors"
+                    className="text-red-500 hover:bg-red-50 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg transition-colors"
                     title="حذف"
                   >
                     <Trash2 className="w-4 h-4" />

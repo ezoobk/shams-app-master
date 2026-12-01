@@ -11,6 +11,7 @@ import {
   Search,
   FilterX,
 } from 'lucide-react';
+import type { ResponsiveViewMode } from '../../../hooks/useResponsiveViewMode';
 import type { SortConfig } from '../types';
 
 export interface OutboundFiltersBarProps {
@@ -19,8 +20,8 @@ export interface OutboundFiltersBarProps {
   hasPermission: (resource: string, action: string) => boolean;
   handleCreateInvoice: (type: 'مبدئية' | 'نهائية') => void;
   handleCreateShippingOrder: () => void;
-  viewMode: 'table' | 'grid';
-  setViewMode: (mode: 'table' | 'grid') => void;
+  viewMode: ResponsiveViewMode;
+  setViewMode: (mode: ResponsiveViewMode) => void;
   searchTerm: string;
   setSearchTerm: (term: string) => void;
   generalCategoryFilter: string;
@@ -169,7 +170,7 @@ export const OutboundFiltersBar: React.FC<OutboundFiltersBarProps> = ({
           <div className="flex bg-slate-100 p-1 rounded-lg">
             <button
               onClick={() => setViewMode('table')}
-              className={`p-1.5 rounded-md transition-colors ${
+              className={`p-1.5 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-md transition-colors ${
                 viewMode === 'table' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'
               }`}
               title="عرض كجدول"
@@ -177,9 +178,9 @@ export const OutboundFiltersBar: React.FC<OutboundFiltersBarProps> = ({
               <List className="w-4 h-4" />
             </button>
             <button
-              onClick={() => setViewMode('grid')}
-              className={`p-1.5 rounded-md transition-colors ${
-                viewMode === 'grid' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'
+              onClick={() => setViewMode('cards')}
+              className={`p-1.5 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-md transition-colors ${
+                viewMode === 'cards' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'
               }`}
               title="عرض كبطاقات"
             >
@@ -188,7 +189,7 @@ export const OutboundFiltersBar: React.FC<OutboundFiltersBarProps> = ({
           </div>
         )}
 
-        <div className="relative flex-1 min-w-[250px]">
+        <div className="relative flex-1 min-w-0 sm:min-w-[250px] w-full">
           <Search className="absolute right-3 top-2.5 text-slate-400 w-5 h-5" />
           <input
             type="text"

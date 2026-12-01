@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react';
 import { useLocalStorage } from '../../../hooks/useLocalStorage';
+import { useResponsiveViewMode } from '../../../hooks/useResponsiveViewMode';
 import { useNavigation } from '../../../context/NavigationContext';
 import type { Invoice, ShippingOrder, OutboundGeneralRecord, SortConfig, Letter } from '../types';
 
@@ -73,7 +74,7 @@ export function useOutboundFilters({ invoices, shippingOrders, letters, deletedI
   const [filterSpecialty, setFilterSpecialty] = useLocalStorage<string>('shams_outbound_filterSpecialty', 'الكل');
   const [filterTechnician, setFilterTechnician] = useLocalStorage<string>('shams_outbound_filterTechnician', 'الكل');
   const [generalCategoryFilter, setGeneralCategoryFilter] = useLocalStorage<string>('shams_outbound_generalCategory', 'الكل');
-  const [viewMode, setViewMode] = useLocalStorage<'table' | 'grid'>('outbound_viewMode', 'table');
+  const [viewMode, setViewMode] = useResponsiveViewMode('outbound_viewMode', 'table');
 
   const [currentPage, setCurrentPage] = useState<number>(1);
   const rowsPerPage = 10;

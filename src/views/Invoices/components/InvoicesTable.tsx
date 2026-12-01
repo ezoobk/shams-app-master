@@ -1,11 +1,12 @@
 import React from 'react';
 import { Download, Printer, Receipt, FileEdit, Trash2 } from 'lucide-react';
 import { formatCurrency } from '../../../utils/formatters';
+import type { ResponsiveViewMode } from '../../../hooks/useResponsiveViewMode';
 import type { PrintData } from '../../../types';
 import type { Invoice } from '../types';
 
 export interface InvoicesTableProps {
-  viewMode: 'table' | 'grid';
+  viewMode: ResponsiveViewMode;
   paginatedInvoices: Invoice[];
   filteredInvoices: Invoice[];
   currentPage: number;
@@ -137,7 +138,7 @@ export const InvoicesTable: React.FC<InvoicesTableProps> = ({
           </table>
         </div>
       ) : (
-        <div className="p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 bg-slate-50/50">
+        <div className="p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 bg-slate-50/50">
           {paginatedInvoices.length === 0 ? (
             <div className="col-span-full p-10 text-center text-slate-400">لا توجد فواتير مطابقة.</div>
           ) : (
@@ -145,18 +146,18 @@ export const InvoicesTable: React.FC<InvoicesTableProps> = ({
               const isDeleted = filterType === 'محذوفة';
               return (
                 <div key={`inv-card-${inv.id}`} className={`bg-white p-4 rounded-xl shadow-sm border transition-shadow hover:shadow-md flex flex-col ${isDeleted ? 'border-red-200 bg-red-50/10' : 'border-slate-200'}`}>
-                  <div className="flex justify-between items-start mb-3 border-b border-slate-100 pb-3">
-                    <div>
-                      <span className="font-mono text-xs font-bold text-slate-700 bg-slate-100 px-2 py-1 rounded inline-block mb-2 break-words whitespace-normal max-w-full leading-relaxed">{inv.id}</span>
-                      <div className="text-xs text-slate-500 flex items-center gap-1 font-bold">{new Date(inv.date).toLocaleDateString('ar-LY')}</div>
+                  <div className="flex flex-wrap justify-between items-start gap-2 mb-3 border-b border-slate-100 pb-3">
+                    <div className="min-w-0 flex-1">
+                      <span className="font-mono tabular-nums text-xs font-bold text-slate-700 bg-slate-100 px-2 py-1 rounded inline-block mb-2 break-words whitespace-normal max-w-full leading-relaxed">{inv.id}</span>
+                      <div className="text-xs text-slate-500 flex items-center gap-1 font-bold tabular-nums">{new Date(inv.date).toLocaleDateString('ar-LY')}</div>
                     </div>
-                    <span className={`px-3 py-1 rounded-full text-xs font-bold ${getBadgeClass(inv.type)}`}>
+                    <span className={`px-3 py-1 rounded-full text-xs font-bold shrink-0 ${getBadgeClass(inv.type)}`}>
                       {inv.type === 'إنتاجية' ? 'إنتاجية فنيين' : inv.type}
                     </span>
                   </div>
                   <div className="flex-1 mb-4">
                     <div className="text-xs uppercase font-bold text-slate-400 mb-1">{inv.type === 'إنتاجية' ? 'الفني' : 'العميل'}</div>
-                    <div className="font-black text-slate-800 text-base">{inv.customerName}</div>
+                    <div className="font-black text-slate-800 text-base break-words">{inv.customerName}</div>
                     {inv.type === 'إنتاجية' && (
                       <div className="flex flex-wrap gap-1 mt-1.5">
                         {Array.from(new Set((inv.items || []).map((it) => it.specialty).filter((s): s is string => Boolean(s)))).map((spec, sIdx) => (
@@ -171,34 +172,34 @@ export const InvoicesTable: React.FC<InvoicesTableProps> = ({
                   <div className="grid grid-cols-2 gap-2 bg-slate-50 p-2 rounded-lg mb-4 text-center">
                     <div>
                       <div className="text-[10px] uppercase font-bold text-slate-400">الإجمالي</div>
-                      <div className="font-bold text-emerald-600 text-sm" dir="ltr">{formatCurrency(inv.netTotal)}</div>
+                      <div className="font-bold text-emerald-600 text-sm tabular-nums" dir="ltr">{formatCurrency(inv.netTotal)}</div>
                     </div>
                     <div>
                       <div className="text-[10px] uppercase font-bold text-slate-400">المتبقي</div>
-                      <div className="font-bold text-red-600 text-sm" dir="ltr">{formatCurrency(inv.remainingAmount)}</div>
+                      <div className="font-bold text-red-600 text-sm tabular-nums" dir="ltr">{formatCurrency(inv.remainingAmount)}</div>
                     </div>
                   </div>
-                  <div className="flex justify-between gap-2 border-t border-slate-100 pt-3">
-                    <div className="flex gap-1">
+                  <div className="flex flex-wrap justify-between items-center gap-2 border-t border-slate-100 pt-3">
+                    <div className="flex flex-wrap gap-1.5">
                       {hasPermission('invoices', 'print') && (
                         <>
-                          <button onClick={() => setPrintData({ type: 'INVOICE', data: inv, printMode: 'a4' })} className="text-slate-600 hover:text-blue-600 bg-slate-100 hover:bg-blue-50 p-2 rounded" title="طباعة A4">
+                          <button onClick={() => setPrintData({ type: 'INVOICE', data: inv, printMode: 'a4' })} className="text-slate-600 hover:text-blue-600 bg-slate-100 hover:bg-blue-50 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg" title="طباعة A4">
                             <Printer className="w-4 h-4" />
                           </button>
-                          <button onClick={() => setPrintData({ type: 'INVOICE', data: inv, printMode: 'thermal_80mm' })} className="text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2 py-1.5 rounded inline-flex items-center gap-1 text-xs font-bold" title="إيصال حراري (80mm)">
+                          <button onClick={() => setPrintData({ type: 'INVOICE', data: inv, printMode: 'thermal_80mm' })} className="text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2.5 min-h-[38px] rounded-lg inline-flex items-center gap-1 text-xs font-bold" title="إيصال حراري (80mm)">
                             <Receipt className="w-3.5 h-3.5" />
                             <span>80mm</span>
                           </button>
                         </>
                       )}
                       {!isDeleted && hasPermission('invoices', 'delete') && (
-                        <button onClick={() => deleteInvoice(inv)} className="text-red-500 hover:text-red-600 bg-red-50 hover:bg-red-100 p-2 rounded" title="إلغاء الفاتورة">
+                        <button onClick={() => deleteInvoice(inv)} className="text-red-500 hover:text-red-600 bg-red-50 hover:bg-red-100 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg" title="إلغاء الفاتورة">
                           <Trash2 className="w-4 h-4" />
                         </button>
                       )}
                     </div>
                     {!isDeleted && (
-                      <button onClick={() => { setEditingInvoice(inv); setViewState('edit_invoice'); window.scrollTo(0, 0); }} className="text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded font-bold text-xs flex items-center gap-1">
+                      <button onClick={() => { setEditingInvoice(inv); setViewState('edit_invoice'); window.scrollTo(0, 0); }} className="text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-3 min-h-[38px] rounded-lg font-bold text-xs flex items-center gap-1">
                         تعديل / عرض التفاصيل
                       </button>
                     )}

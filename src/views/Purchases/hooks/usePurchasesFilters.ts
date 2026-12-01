@@ -1,9 +1,8 @@
 import { useState, useMemo, useEffect } from 'react';
-import { useLocalStorage } from '../../../hooks/useLocalStorage';
+import { useResponsiveViewMode } from '../../../hooks/useResponsiveViewMode';
 import { parseDateSafely } from '../../../utils/formatters';
 import type { PurchaseInvoice, Supplier } from '../../../types';
 import type {
-  PurchasesViewMode,
   PurchasesSortBy,
   PurchasesFilterStatus,
 } from '../types';
@@ -21,10 +20,7 @@ export function usePurchasesFilters({
   users,
   initialSupplierFilter,
 }: UsePurchasesFiltersProps) {
-  const [viewMode, setViewMode] = useLocalStorage<PurchasesViewMode>(
-    'shams_purchases_view_mode',
-    'card'
-  );
+  const [viewMode, setViewMode] = useResponsiveViewMode('shams_purchases_view_mode', 'cards');
 
   const [searchTerm, setSearchTerm] = useState('');
   const [filterSupplier, setFilterSupplier] = useState(initialSupplierFilter || '');

@@ -49,13 +49,13 @@ export const PurchasesCardsView: React.FC<PurchasesCardsViewProps> = ({
           >
             {/* Card Top */}
             <div className="p-4 sm:p-5">
-              <div className="flex justify-between items-start gap-2 mb-3">
-                <div>
-                  <h3 className="font-black text-slate-800 text-base sm:text-lg flex items-center gap-1.5 leading-snug">
+              <div className="flex flex-wrap justify-between items-start gap-2 mb-3">
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-black text-slate-800 text-base sm:text-lg flex items-center gap-1.5 leading-snug break-words">
                     <Building2 className="w-4 h-4 text-indigo-600 flex-shrink-0" />
-                    {inv.supplierName}
+                    <span className="min-w-0 break-words">{inv.supplierName}</span>
                   </h3>
-                  <div className="text-xs text-slate-400 font-mono mt-0.5">{inv.id}</div>
+                  <div className="text-xs text-slate-400 font-mono tabular-nums mt-0.5 break-all">{inv.id}</div>
                 </div>
 
                 {isDraft ? (
@@ -143,10 +143,10 @@ export const PurchasesCardsView: React.FC<PurchasesCardsViewProps> = ({
             </div>
 
             {/* Card Actions Footer */}
-            <div className="bg-slate-50 p-2.5 sm:px-4 border-t border-slate-100 flex items-center justify-between gap-1">
+            <div className="bg-slate-50 p-2.5 sm:px-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5">
               <button
                 onClick={() => onViewDetails(inv)}
-                className="flex-1 py-1.5 px-2 bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 rounded-lg text-xs font-bold border border-slate-200 transition-colors flex items-center justify-center gap-1"
+                className="flex-1 min-w-[100px] min-h-[38px] py-1.5 px-2.5 bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 rounded-lg text-xs font-bold border border-slate-200 transition-colors flex items-center justify-center gap-1"
                 title="عرض التفاصيل"
               >
                 <Eye className="w-3.5 h-3.5" />
@@ -156,7 +156,7 @@ export const PurchasesCardsView: React.FC<PurchasesCardsViewProps> = ({
               {hasPrintPermission && (
                 <button
                   onClick={() => onPrint(inv)}
-                  className="p-1.5 bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 rounded-lg border border-slate-200 transition-colors"
+                  className="min-h-[38px] min-w-[38px] flex items-center justify-center bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 rounded-lg border border-slate-200 transition-colors"
                   title="طباعة"
                 >
                   <Printer className="w-4 h-4" />
@@ -166,7 +166,7 @@ export const PurchasesCardsView: React.FC<PurchasesCardsViewProps> = ({
               {hasEditPermission && (
                 <button
                   onClick={() => onEdit(inv)}
-                  className="p-1.5 bg-white hover:bg-blue-50 text-blue-600 rounded-lg border border-slate-200 transition-colors"
+                  className="min-h-[38px] min-w-[38px] flex items-center justify-center bg-white hover:bg-blue-50 text-blue-600 rounded-lg border border-slate-200 transition-colors"
                   title="تعديل الفاتورة"
                 >
                   <Edit className="w-4 h-4" />
@@ -176,7 +176,7 @@ export const PurchasesCardsView: React.FC<PurchasesCardsViewProps> = ({
               {hasDeletePermission && (
                 <button
                   onClick={() => onDelete(inv.id)}
-                  className="p-1.5 bg-white hover:bg-red-50 text-red-500 rounded-lg border border-slate-200 transition-colors"
+                  className="min-h-[38px] min-w-[38px] flex items-center justify-center bg-white hover:bg-red-50 text-red-500 rounded-lg border border-slate-200 transition-colors"
                   title="حذف الفاتورة"
                 >
                   <Trash2 className="w-4 h-4" />

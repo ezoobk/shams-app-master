@@ -58,7 +58,7 @@ export const WorkOrdersGrid: React.FC<WorkOrdersGridProps> = ({
   }
 
   return (
-    <div className="p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 bg-slate-50/50">
+    <div className="p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 bg-slate-50/50">
       {paginatedItems.map((item) => (
         <div
           key={item.serialNumber}
@@ -69,8 +69,8 @@ export const WorkOrdersGrid: React.FC<WorkOrdersGridProps> = ({
           }`}
         >
           <div className="mb-3 border-b border-slate-100 pb-3">
-            <div className="flex items-center justify-between gap-2 mb-2">
-              <div className="flex items-center gap-2 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div className="flex items-center gap-2 min-w-0 flex-wrap">
                 <span className="font-mono text-xs font-bold text-slate-700 bg-slate-100 px-2 py-1 rounded shrink-0">
                   {item._woId}
                 </span>
@@ -259,12 +259,12 @@ export const WorkOrdersGrid: React.FC<WorkOrdersGridProps> = ({
             )}
           </div>
 
-          <div className="flex justify-between items-center pt-3 border-t border-slate-100">
-            <div className="flex gap-1">
+          <div className="flex flex-wrap justify-between items-center gap-2 pt-3 border-t border-slate-100">
+            <div className="flex flex-wrap gap-1.5">
               {hasPrintPermission && (
                 <button
                   onClick={() => onPrintWorkOrder(item._wo)}
-                  className="bg-slate-100 text-slate-600 p-2 rounded hover:bg-slate-200 transition-colors cursor-pointer"
+                  className="bg-slate-100 text-slate-600 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg hover:bg-slate-200 transition-colors cursor-pointer"
                   title="طباعة للتصنيع"
                 >
                   <Printer className="w-4 h-4" />
@@ -273,18 +273,18 @@ export const WorkOrdersGrid: React.FC<WorkOrdersGridProps> = ({
               {hasDeletePermission && (
                 <button
                   onClick={() => onDeleteWorkOrder(item._woId)}
-                  className="bg-red-50 text-red-500 p-2 rounded hover:bg-red-100 transition-colors cursor-pointer"
+                  className="bg-red-50 text-red-500 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg hover:bg-red-100 transition-colors cursor-pointer"
                   title="إلغاء الأمر"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
               )}
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {hasChangeStatusPermission && (
                 <button
                   onClick={() => onToggleStatus(item._woId, item.serialNumber)}
-                  className="text-xs px-3 py-1.5 rounded bg-white border border-slate-300 hover:bg-slate-100 transition-colors font-bold flex items-center gap-1 shadow-2xs cursor-pointer"
+                  className="text-xs px-3 py-1.5 min-h-[38px] rounded-lg bg-white border border-slate-300 hover:bg-slate-100 transition-colors font-bold flex items-center gap-1 shadow-2xs cursor-pointer"
                 >
                   <CheckCheck className="w-3.5 h-3.5 text-blue-600" />
                   <span>الحالة</span>
@@ -292,7 +292,7 @@ export const WorkOrdersGrid: React.FC<WorkOrdersGridProps> = ({
               )}
               <button
                 onClick={() => onOpenMaterials(item)}
-                className="text-xs px-3 py-1.5 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold transition-colors shadow-sm cursor-pointer"
+                className="text-xs px-3 py-1.5 min-h-[38px] rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold transition-colors shadow-sm cursor-pointer"
               >
                 المواد
               </button>

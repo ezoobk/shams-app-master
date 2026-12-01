@@ -154,3 +154,23 @@
   /* Fix attachment max heights */
   .print-page .h-\[95vh\] { height: 80vh !important; }
 }
+
+/* Mobile Safari Auto-Zoom Prevention & Overflow Protection (Screen Only - Print Isolated) */
+@media screen and (max-width: 767px) {
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  .print-page input,
+  .print-page select,
+  .print-page textarea {
+    font-size: inherit;
+  }
+}
