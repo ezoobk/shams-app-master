@@ -52,18 +52,18 @@ export const PaymentMethodsPanel: React.FC<PaymentMethodsPanelProps> = ({
           </p>
         </div>
 
-        <div className="flex rounded-xl bg-slate-100 p-1 gap-1">
+        <div className="flex flex-wrap rounded-xl bg-slate-100 p-1 gap-1 w-full sm:w-auto">
           <button
             type="button"
             onClick={() => {
               setActiveMethod('bank_transfer');
               setFeedback(null);
             }}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-all ${
+            className={`min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-all flex-1 sm:flex-initial cursor-pointer ${
               activeMethod === 'bank_transfer' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Landmark className="w-4 h-4" />
+            <Landmark className="w-4 h-4 shrink-0" />
             التحويل المصرفي
           </button>
           <button
@@ -72,11 +72,11 @@ export const PaymentMethodsPanel: React.FC<PaymentMethodsPanelProps> = ({
               setActiveMethod('voucher');
               setFeedback(null);
             }}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-all ${
+            className={`min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-all flex-1 sm:flex-initial cursor-pointer ${
               activeMethod === 'voucher' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Ticket className="w-4 h-4" />
+            <Ticket className="w-4 h-4 shrink-0" />
             كود قسيمة (تفعيل فوري)
           </button>
         </div>

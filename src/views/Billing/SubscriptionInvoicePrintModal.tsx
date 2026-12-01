@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Printer, X, CheckCircle2 } from 'lucide-react';
 import type { SubscriptionInvoiceView } from '../../api/subscriptionApi';
 
@@ -127,6 +127,15 @@ export const SubscriptionInvoicePrintModal: React.FC<SubscriptionInvoicePrintMod
   invoice,
   onClose,
 }) => {
+  useEffect(() => {
+    if (!invoice) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [invoice, onClose]);
+
   if (!invoice) return null;
 
   const handlePrint = () => {
@@ -162,18 +171,18 @@ export const SubscriptionInvoicePrintModal: React.FC<SubscriptionInvoicePrintMod
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" dir="rtl">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full overflow-hidden animate-in zoom-in-95 duration-200">
-        <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4" dir="rtl">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full max-h-[90dvh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
+        <div className="px-4 sm:px-5 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div>
             <div className="text-xs text-slate-300">فاتورة اشتراك رسمية</div>
-            <div className="text-base font-black font-mono">{invoice.invoiceNumber}</div>
+            <div className="text-base font-black font-mono tabular-nums">{invoice.invoiceNumber}</div>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 text-xs font-bold transition-colors"
+              className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 text-xs font-bold transition-colors cursor-pointer"
             >
               <Printer className="w-4 h-4" />
               طباعة / حفظ PDF
@@ -181,7 +190,7 @@ export const SubscriptionInvoicePrintModal: React.FC<SubscriptionInvoicePrintMod
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
+              className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center p-2 rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition-colors cursor-pointer"
               aria-label="إغلاق"
             >
               <X className="w-4 h-4" />
@@ -189,7 +198,7 @@ export const SubscriptionInvoicePrintModal: React.FC<SubscriptionInvoicePrintMod
           </div>
         </div>
 
-        <div className="p-6 space-y-5 text-sm">
+        <div className="p-4 sm:p-6 space-y-5 text-sm overflow-y-auto flex-1">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
             <div>
               <div className="text-lg font-black text-slate-900">منصة شمس السحابية لإدارة الورش والمصانع</div>

@@ -129,24 +129,24 @@ export const BankTransferSection: React.FC<BankTransferSectionProps> = ({
               <span className="text-[11px] font-bold text-slate-500">{acc.branch}</span>
             </div>
             <div className="text-xs text-slate-600">باسم: {acc.accountName}</div>
-            <div className="flex items-center justify-between bg-white rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs">
-              <span className="font-mono font-bold text-slate-800">{acc.accountNumber}</span>
+            <div className="flex items-center justify-between gap-2 bg-white rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs">
+              <span className="font-mono font-bold text-slate-800 break-all">{acc.accountNumber}</span>
               <button
                 type="button"
                 onClick={() => void handleCopy(acc.id, acc.accountNumber)}
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-800"
+                className="min-h-[32px] inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-800 shrink-0 cursor-pointer"
               >
                 {copiedId === acc.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                 {copiedId === acc.id ? 'تم النسخ' : 'نسخ'}
               </button>
             </div>
             {acc.iban && (
-              <div className="flex items-center justify-between text-[11px] text-slate-500">
-                <span className="font-mono">IBAN: {acc.iban}</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                <span className="font-mono break-all">IBAN: {acc.iban}</span>
                 <button
                   type="button"
                   onClick={() => void handleCopy(`${acc.id}_iban`, acc.iban)}
-                  className="text-blue-600 font-bold hover:underline"
+                  className="text-blue-600 font-bold hover:underline shrink-0 cursor-pointer"
                 >
                   {copiedId === `${acc.id}_iban` ? 'تم' : 'نسخ الآيبان'}
                 </button>
@@ -174,7 +174,7 @@ export const BankTransferSection: React.FC<BankTransferSectionProps> = ({
           </select>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">رقم المرجع / العملية *</label>
             <input
@@ -182,7 +182,7 @@ export const BankTransferSection: React.FC<BankTransferSectionProps> = ({
               value={bankReference}
               onChange={(e) => setBankReference(e.target.value)}
               placeholder="مثال: TRX-892410"
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+              className="w-full min-h-[38px] rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
               required
             />
           </div>
@@ -194,7 +194,7 @@ export const BankTransferSection: React.FC<BankTransferSectionProps> = ({
               step="0.001"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+              className="w-full min-h-[38px] rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums focus:ring-2 focus:ring-blue-500 outline-none"
               required
             />
           </div>

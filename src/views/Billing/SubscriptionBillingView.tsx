@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Crown, Users, CalendarClock, Check, ShieldCheck } from 'lucide-react';
 import { useSubscription } from '../../context/SubscriptionContext';
+import { useResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import {
   fetchPaymentMethodsCatalog,
   fetchSubscriptionInvoices,
@@ -33,6 +34,7 @@ const CYCLE_OPTIONS: Array<{ id: BillingCycle; label: string }> = [
 
 export const SubscriptionBillingView: React.FC = () => {
   const { subscription, plans, isReadOnly, refreshSubscription } = useSubscription();
+  const [viewMode, setViewMode] = useResponsiveViewMode('billing_viewMode', 'table');
 
   const [selectedPlanCode, setSelectedPlanCode] = useState<string>('pro');
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
@@ -141,13 +143,13 @@ export const SubscriptionBillingView: React.FC = () => {
             <ShieldCheck className="w-5 h-5 text-blue-600" />
             اختر الباقة المناسبة لنشاطك
           </h3>
-          <div className="flex rounded-xl bg-slate-200/70 p-1 gap-1">
+          <div className="flex flex-wrap rounded-xl bg-slate-200/70 p-1 gap-1 w-full sm:w-auto">
             {CYCLE_OPTIONS.map((c) => (
               <button
                 key={c.id}
                 type="button"
                 onClick={() => setBillingCycle(c.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex-1 sm:flex-initial cursor-pointer ${
                   billingCycle === c.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -224,10 +226,20 @@ export const SubscriptionBillingView: React.FC = () => {
       )}
 
       {/* Official Subscription Invoices */}
-      <SubscriptionInvoicesCard invoices={invoices} loading={loadingBilling} />
+      <SubscriptionInvoicesCard
+        invoices={invoices}
+        loading={loadingBilling}
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+      />
 
       {/* History */}
-      <ReceiptsHistoryCard receipts={receipts} loading={loadingBilling} />
+      <ReceiptsHistoryCard
+        receipts={receipts}
+        loading={loadingBilling}
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+      />
     </div>
   );
 };

@@ -2,10 +2,15 @@ import React from 'react';
 import { Clock, CheckCircle2, XCircle, ExternalLink, Receipt } from 'lucide-react';
 import type { PaymentReceiptView } from '../../api/subscriptionApi';
 import { resolveStorageAssetUrl } from '../../api/storageApi';
+import type { ResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
+import { BillingViewModeToggle } from './BillingViewModeToggle';
+import { ReceiptsHistoryCardsGrid } from './ReceiptsHistoryCardsGrid';
 
 interface ReceiptsHistoryCardProps {
   receipts: PaymentReceiptView[];
   loading: boolean;
+  viewMode: ResponsiveViewMode;
+  onViewModeChange: (mode: ResponsiveViewMode) => void;
 }
 
 const METHOD_LABELS: Record<string, string> = {
@@ -22,12 +27,17 @@ const CYCLE_LABELS: Record<string, string> = {
   yearly: 'سنوي',
 };
 
-export const ReceiptsHistoryCard: React.FC<ReceiptsHistoryCardProps> = ({ receipts, loading }) => {
+export const ReceiptsHistoryCard: React.FC<ReceiptsHistoryCardProps> = ({
+  receipts,
+  loading,
+  viewMode,
+  onViewModeChange,
+}) => {
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
             <Receipt className="w-5 h-5" />
           </div>
           <div>
@@ -35,9 +45,12 @@ export const ReceiptsHistoryCard: React.FC<ReceiptsHistoryCardProps> = ({ receip
             <p className="text-xs text-slate-500">متابعة حالة إشعارات التحويل المصرفي والقسائم المفعّلة</p>
           </div>
         </div>
-        <span className="text-xs font-bold bg-slate-100 text-slate-700 px-3 py-1 rounded-full">
-          {receipts.length} عمليات
-        </span>
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <span className="text-xs font-bold bg-slate-100 text-slate-700 px-3 py-1 rounded-full tabular-nums">
+            {receipts.length} عمليات
+          </span>
+          <BillingViewModeToggle viewMode={viewMode} onChange={onViewModeChange} />
+        </div>
       </div>
 
       {loading ? (
@@ -46,7 +59,7 @@ export const ReceiptsHistoryCard: React.FC<ReceiptsHistoryCardProps> = ({ receip
         <div className="text-center py-8 text-sm text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-200">
           لا توجد إشعارات دفع أو قسائم مسجلة حتى الآن.
         </div>
-      ) : (
+      ) : viewMode === 'table' ? (
         <div className="overflow-x-auto">
           <table className="w-full text-start text-sm">
             <thead>
@@ -65,7 +78,7 @@ export const ReceiptsHistoryCard: React.FC<ReceiptsHistoryCardProps> = ({ receip
                 const assetUrl = resolveStorageAssetUrl(item.receiptUrl);
                 return (
                   <tr key={item.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-3 text-xs text-slate-600 whitespace-nowrap">
+                    <td className="py-3 px-3 text-xs text-slate-600 whitespace-nowrap font-mono tabular-nums">
                       {new Date(item.createdAt).toLocaleDateString('ar-LY')}
                     </td>
                     <td className="py-3 px-3 font-bold text-slate-800">
@@ -84,7 +97,7 @@ export const ReceiptsHistoryCard: React.FC<ReceiptsHistoryCardProps> = ({ receip
                       )}
                       {item.notes && <div className="text-[11px] text-slate-500 mt-0.5">{item.notes}</div>}
                     </td>
-                    <td className="py-3 px-3 font-bold text-slate-800 whitespace-nowrap">
+                    <td className="py-3 px-3 font-bold font-mono tabular-nums text-slate-800 whitespace-nowrap">
                       {item.amount.toFixed(0)} {item.currency}
                     </td>
                     <td className="py-3 px-3">
@@ -133,6 +146,12 @@ export const ReceiptsHistoryCard: React.FC<ReceiptsHistoryCardProps> = ({ receip
             </tbody>
           </table>
         </div>
+      ) : (
+        <ReceiptsHistoryCardsGrid
+          receipts={receipts}
+          methodLabels={METHOD_LABELS}
+          cycleLabels={CYCLE_LABELS}
+        />
       )}
     </div>
   );
