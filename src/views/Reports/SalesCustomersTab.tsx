@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { FileCheck2, FileText, Percent, Trash2, Users, Search, Calculator } from 'lucide-react';
+import { FileCheck2, FileText, Percent, Trash2, Calculator } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatters';
+import type { ResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import { KpiCard, HorizontalBarList, DonutBreakdownChart, EmptyReportState } from './ReportCharts';
 import { getSafeAmount, isWithinDateRange } from './reportUtils';
+import { CustomersPerformanceSection } from './components/CustomersPerformanceSection';
 import type { Estimate, EstimateCategory, Invoice } from '../../types';
 
 interface SalesCustomersTabProps {
@@ -13,6 +15,8 @@ interface SalesCustomersTabProps {
   startDate: string;
   endDate: string;
   canViewFinancials: boolean;
+  viewMode: ResponsiveViewMode;
+  onViewModeChange: (mode: ResponsiveViewMode) => void;
 }
 
 export const SalesCustomersTab: React.FC<SalesCustomersTabProps> = ({
@@ -23,6 +27,8 @@ export const SalesCustomersTab: React.FC<SalesCustomersTabProps> = ({
   startDate,
   endDate,
   canViewFinancials,
+  viewMode,
+  onViewModeChange,
 }) => {
   const [customerSearch, setCustomerSearch] = useState('');
 
@@ -224,75 +230,14 @@ export const SalesCustomersTab: React.FC<SalesCustomersTabProps> = ({
         </div>
       </div>
 
-      {/* Customers Ranking Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-              <Users className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="font-black text-slate-900 text-base">تقرير أداء العملاء ({filteredCustomers.length})</h3>
-              <p className="text-xs text-slate-500">ترتيب العملاء حسب إجمالي المشتريات وعدد الفواتير وتاريخ آخر تعامل</p>
-            </div>
-          </div>
-          <div className="relative w-full sm:w-64">
-            <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={customerSearch}
-              onChange={e => setCustomerSearch(e.target.value)}
-              placeholder="بحث باسم العميل..."
-              className="w-full ps-9 pe-3 py-2 text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
-            />
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-start text-xs sm:text-sm">
-            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
-              <tr>
-                <th className="p-3.5 font-bold">#</th>
-                <th className="p-3.5 font-bold">اسم العميل</th>
-                <th className="p-3.5 font-bold text-center">فواتير نهائية</th>
-                <th className="p-3.5 font-bold text-center">فواتير مبدئية</th>
-                {canViewFinancials && <th className="p-3.5 font-bold">إجمالي المبيعات</th>}
-                {canViewFinancials && <th className="p-3.5 font-bold">الخصومات</th>}
-                <th className="p-3.5 font-bold">آخر تعامل</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredCustomers.length === 0 ? (
-                <tr>
-                  <td colSpan={canViewFinancials ? 7 : 5} className="p-8 text-center text-slate-400 font-medium">
-                    لا توجد معاملات عملاء مطابقة للبحث أو الفترة المحددة
-                  </td>
-                </tr>
-              ) : (
-                filteredCustomers.slice(0, 30).map((c, idx) => (
-                  <tr key={c.name} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="p-3.5 font-mono text-slate-400 font-bold">{idx + 1}</td>
-                    <td className="p-3.5 font-bold text-slate-900">{c.name}</td>
-                    <td className="p-3.5 text-center">
-                      <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 font-bold text-xs">{c.invoiceCount}</span>
-                    </td>
-                    <td className="p-3.5 text-center">
-                      <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 font-bold text-xs">{c.prelimCount}</span>
-                    </td>
-                    {canViewFinancials && (
-                      <td className="p-3.5 font-mono font-black text-slate-900">{formatCurrency(c.totalNet)} د.ل</td>
-                    )}
-                    {canViewFinancials && (
-                      <td className="p-3.5 font-mono text-rose-600">{formatCurrency(c.totalDiscount)} د.ل</td>
-                    )}
-                    <td className="p-3.5 font-mono text-slate-500 text-xs">{c.lastDate || '--'}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <CustomersPerformanceSection
+        customers={filteredCustomers}
+        customerSearch={customerSearch}
+        onSearchChange={setCustomerSearch}
+        canViewFinancials={canViewFinancials}
+        viewMode={viewMode}
+        onViewModeChange={onViewModeChange}
+      />
     </div>
   );
 };

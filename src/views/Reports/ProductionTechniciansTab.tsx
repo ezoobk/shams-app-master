@@ -1,8 +1,11 @@
 import React, { useMemo } from 'react';
 import { Factory, Clock, PackageCheck, Wrench, Layers } from 'lucide-react';
 import { calculateDurationDays, formatCurrency } from '../../utils/formatters';
+import type { ResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import { KpiCard, HorizontalBarList, DonutBreakdownChart } from './ReportCharts';
 import { getItemLeadTimeDays, getWorkOrderItemCompletionDate, isWithinDateRange } from './reportUtils';
+import { TechniciansPerformanceSection } from './components/TechniciansPerformanceSection';
+import { ReadyUnsoldInventorySection } from './components/ReadyUnsoldInventorySection';
 import type { Invoice, WorkOrder, WorksOf } from '../../types';
 
 interface ProductionTechniciansTabProps {
@@ -12,6 +15,8 @@ interface ProductionTechniciansTabProps {
   startDate: string;
   endDate: string;
   canViewFinancials: boolean;
+  viewMode: ResponsiveViewMode;
+  onViewModeChange: (mode: ResponsiveViewMode) => void;
 }
 
 export const ProductionTechniciansTab: React.FC<ProductionTechniciansTabProps> = ({
@@ -21,6 +26,8 @@ export const ProductionTechniciansTab: React.FC<ProductionTechniciansTabProps> =
   startDate,
   endDate,
   canViewFinancials,
+  viewMode,
+  onViewModeChange,
 }) => {
   const prod = useMemo(() => {
     const soldSNs = new Set<string>();
@@ -288,93 +295,18 @@ export const ProductionTechniciansTab: React.FC<ProductionTechniciansTabProps> =
 
       {/* Technicians Table & Ready Unsold Inventory */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="p-5 border-b border-slate-100">
-            <h3 className="font-black text-slate-900 text-base">أداء ومستحقات الفنيين</h3>
-            <p className="text-xs text-slate-500">عدد الوحدات المنجزة والتخصصات من واقع فواتير الإنتاجية</p>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-start text-xs sm:text-sm">
-              <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                <tr>
-                  <th className="p-3.5 font-bold">اسم الفني</th>
-                  <th className="p-3.5 font-bold">التخصصات</th>
-                  <th className="p-3.5 font-bold text-center">الوحدات</th>
-                  {canViewFinancials && <th className="p-3.5 font-bold">الإجمالي</th>}
-                  {canViewFinancials && <th className="p-3.5 font-bold">متوسط/وحدة</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {prod.technicians.length === 0 ? (
-                  <tr>
-                    <td colSpan={canViewFinancials ? 5 : 3} className="p-8 text-center text-slate-400">
-                      لا توجد فواتير إنتاجية في هذه الفترة
-                    </td>
-                  </tr>
-                ) : (
-                  prod.technicians.map(t => (
-                    <tr key={t.name} className="hover:bg-slate-50">
-                      <td className="p-3.5 font-bold text-slate-900">{t.name}</td>
-                      <td className="p-3.5 text-xs text-slate-600">{Array.from(t.specialties).join('، ') || '--'}</td>
-                      <td className="p-3.5 text-center font-bold text-teal-700">{t.unitCount}</td>
-                      {canViewFinancials && <td className="p-3.5 font-mono font-black">{formatCurrency(t.totalCost)} د.ل</td>}
-                      {canViewFinancials && (
-                        <td className="p-3.5 font-mono text-slate-600">
-                          {t.unitCount > 0 ? formatCurrency(t.totalCost / t.unitCount) : '0.00'} د.ل
-                        </td>
-                      )}
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <TechniciansPerformanceSection
+          technicians={prod.technicians}
+          canViewFinancials={canViewFinancials}
+          viewMode={viewMode}
+          onViewModeChange={onViewModeChange}
+        />
 
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="p-5 border-b border-slate-100">
-            <h3 className="font-black text-slate-900 text-base">المخزون الجاهز غير المباع (عمر التخزين)</h3>
-            <p className="text-xs text-slate-500">الوحدات الجاهزة التي لم تصدر لها فاتورة بيع نهائية بعد</p>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-start text-xs sm:text-sm">
-              <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                <tr>
-                  <th className="p-3.5 font-bold">الرقم التسلسلي</th>
-                  <th className="p-3.5 font-bold">الوصف</th>
-                  <th className="p-3.5 font-bold">تاريخ الجاهزية</th>
-                  <th className="p-3.5 font-bold text-center">عمر البقاء</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {prod.readyUnsoldItems.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="p-8 text-center text-slate-400">
-                      لا يوجد مخزون جاهز غير مباع في هذه الفترة
-                    </td>
-                  </tr>
-                ) : (
-                  prod.readyUnsoldItems.slice(0, 20).map((it, i) => (
-                    <tr key={`${it.woId}-${it.serialNumber}-${i}`} className="hover:bg-slate-50">
-                      <td className="p-3.5 font-mono font-bold text-blue-700">{it.serialNumber}</td>
-                      <td className="p-3.5 font-bold text-slate-800">{it.desc}</td>
-                      <td className="p-3.5 font-mono text-xs text-slate-500">{it.readyDate}</td>
-                      <td className="p-3.5 text-center">
-                        <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${
-                          (it.daysInStock || 0) >= 30
-                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                            : 'bg-amber-50 text-amber-700 border border-amber-200'
-                        }`}>
-                          {it.daysInStock !== null ? `${it.daysInStock} يوم` : '--'}
-                        </span>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <ReadyUnsoldInventorySection
+          items={prod.readyUnsoldItems}
+          viewMode={viewMode}
+          onViewModeChange={onViewModeChange}
+        />
       </div>
     </div>
   );

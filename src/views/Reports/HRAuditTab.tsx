@@ -1,8 +1,10 @@
 import React, { useMemo } from 'react';
 import { Users, DollarSign, Calendar, ShieldCheck, Printer, Clock } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatters';
+import type { ResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import { KpiCard, HorizontalBarList, DonutBreakdownChart } from './ReportCharts';
-import { formatMonthLabel, isWithinDateRange } from './reportUtils';
+import { isWithinDateRange } from './reportUtils';
+import { HRPayrollHistorySection } from './components/HRPayrollHistorySection';
 import type {
   AuditLogEntry,
   HREmployee,
@@ -23,6 +25,8 @@ interface HRAuditTabProps {
   startDate: string;
   endDate: string;
   canViewFinancials: boolean;
+  viewMode: ResponsiveViewMode;
+  onViewModeChange: (mode: ResponsiveViewMode) => void;
 }
 
 const LEAVE_LABELS: Record<string, string> = {
@@ -53,6 +57,8 @@ export const HRAuditTab: React.FC<HRAuditTabProps> = ({
   startDate,
   endDate,
   canViewFinancials,
+  viewMode,
+  onViewModeChange,
 }) => {
   const hr = useMemo(() => {
     const activeEmployees = (employees || []).filter(e => e.isActive !== false).length;
@@ -217,57 +223,15 @@ export const HRAuditTab: React.FC<HRAuditTabProps> = ({
         </div>
       </div>
 
-      {/* Payroll History Table */}
+      {/* Payroll History Table / Cards */}
       {canViewFinancials && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h3 className="font-black text-slate-900 text-base">تطور مسيرات الرواتب الشهرية</h3>
-              <p className="text-xs text-slate-500">تفاصيل الأساسي والإضافي والمكافآت والسلفيات وخصومات التأخير</p>
-            </div>
-            <div className="text-xs font-bold text-slate-600 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
-              حركات الفترة — سلفيات: <span className="font-mono text-rose-600">{formatCurrency(hr.transSums.advance)}</span> | مكافآت/بدلات: <span className="font-mono text-emerald-700">{formatCurrency(hr.transSums.bonus + hr.transSums.allowance)}</span>
-            </div>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-start text-xs sm:text-sm">
-              <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                <tr>
-                  <th className="p-3.5 font-bold">الشهر</th>
-                  <th className="p-3.5 font-bold text-center">الموظفين</th>
-                  <th className="p-3.5 font-bold">الأساسي</th>
-                  <th className="p-3.5 font-bold">الإضافي</th>
-                  <th className="p-3.5 font-bold">المكافآت</th>
-                  <th className="p-3.5 font-bold">السلفيات</th>
-                  <th className="p-3.5 font-bold">خصم التأخير</th>
-                  <th className="p-3.5 font-bold">الصافي</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {hr.filteredPayrolls.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="p-8 text-center text-slate-400">
-                      لا توجد مسيرات رواتب محفوظة في هذه الفترة
-                    </td>
-                  </tr>
-                ) : (
-                  hr.filteredPayrolls.map(pr => (
-                    <tr key={pr.id || pr.month} className="hover:bg-slate-50">
-                      <td className="p-3.5 font-bold text-slate-900">{formatMonthLabel(pr.month)}</td>
-                      <td className="p-3.5 text-center font-mono">{Array.isArray(pr.data) ? pr.data.length : '--'}</td>
-                      <td className="p-3.5 font-mono">{formatCurrency(pr.totalBase || 0)}</td>
-                      <td className="p-3.5 font-mono text-emerald-700">{formatCurrency(pr.totalOvertime || 0)}</td>
-                      <td className="p-3.5 font-mono text-blue-700">{formatCurrency(pr.totalBonuses || 0)}</td>
-                      <td className="p-3.5 font-mono text-amber-700">{formatCurrency(pr.totalAdvances || 0)}</td>
-                      <td className="p-3.5 font-mono text-rose-600">{formatCurrency(pr.totalDelayDeductions || 0)}</td>
-                      <td className="p-3.5 font-mono font-black text-slate-900">{formatCurrency(pr.totalNet || 0)} د.ل</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <HRPayrollHistorySection
+          payrolls={hr.filteredPayrolls}
+          advanceSum={hr.transSums.advance}
+          bonusAndAllowanceSum={hr.transSums.bonus + hr.transSums.allowance}
+          viewMode={viewMode}
+          onViewModeChange={onViewModeChange}
+        />
       )}
 
       {/* User Activity & Print Stats */}

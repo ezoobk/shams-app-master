@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { ShoppingBag, Truck, TrendingUp, AlertCircle, Search, MapPin } from 'lucide-react';
+import { ShoppingBag, Truck, AlertCircle, MapPin } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatters';
+import type { ResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import { KpiCard, HorizontalBarList } from './ReportCharts';
 import { getSafeAmount, isWithinDateRange } from './reportUtils';
+import { MaterialPriceVarianceSection } from './components/MaterialPriceVarianceSection';
 import type { Driver, PurchaseInvoice, ShippingOrder } from '../../types';
 
 interface PurchasesLogisticsTabProps {
@@ -12,6 +14,8 @@ interface PurchasesLogisticsTabProps {
   startDate: string;
   endDate: string;
   canViewFinancials: boolean;
+  viewMode: ResponsiveViewMode;
+  onViewModeChange: (mode: ResponsiveViewMode) => void;
 }
 
 export const PurchasesLogisticsTab: React.FC<PurchasesLogisticsTabProps> = ({
@@ -21,6 +25,8 @@ export const PurchasesLogisticsTab: React.FC<PurchasesLogisticsTabProps> = ({
   startDate,
   endDate,
   canViewFinancials,
+  viewMode,
+  onViewModeChange,
 }) => {
   const [materialSearch, setMaterialSearch] = useState('');
 
@@ -247,82 +253,14 @@ export const PurchasesLogisticsTab: React.FC<PurchasesLogisticsTabProps> = ({
         </div>
       </div>
 
-      {/* Material Price Variance Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-              <TrendingUp className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="font-black text-slate-900 text-base">تتبع أسعار المواد المشتراة ({filteredMaterials.length})</h3>
-              <p className="text-xs text-slate-500">مقارنة أدنى وأعلى وآخر سعر شراء للمواد عبر فواتير الموردين</p>
-            </div>
-          </div>
-          <div className="relative w-full sm:w-64">
-            <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={materialSearch}
-              onChange={e => setMaterialSearch(e.target.value)}
-              placeholder="بحث باسم المادة..."
-              className="w-full ps-9 pe-3 py-2 text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-amber-500"
-            />
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-start text-xs sm:text-sm">
-            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
-              <tr>
-                <th className="p-3.5 font-bold">اسم الصنف / المادة</th>
-                <th className="p-3.5 font-bold text-center">إجمالي الكمية</th>
-                {canViewFinancials && <th className="p-3.5 font-bold">أدنى سعر</th>}
-                {canViewFinancials && <th className="p-3.5 font-bold">أعلى سعر</th>}
-                {canViewFinancials && <th className="p-3.5 font-bold">آخر سعر</th>}
-                {canViewFinancials && <th className="p-3.5 font-bold text-center">التغيّر</th>}
-                {canViewFinancials && <th className="p-3.5 font-bold">إجمالي الإنفاق</th>}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredMaterials.length === 0 ? (
-                <tr>
-                  <td colSpan={canViewFinancials ? 7 : 2} className="p-8 text-center text-slate-400">
-                    لا توجد أصناف مشتراة مطابقة في هذه الفترة
-                  </td>
-                </tr>
-              ) : (
-                filteredMaterials.slice(0, 30).map(m => (
-                  <tr key={m.name} className="hover:bg-slate-50">
-                    <td className="p-3.5 font-bold text-slate-900">
-                      {m.name}
-                      <span className="text-[11px] font-normal text-slate-400 ms-1.5">({m.unit})</span>
-                    </td>
-                    <td className="p-3.5 text-center font-mono font-bold text-slate-700">{m.totalQty}</td>
-                    {canViewFinancials && <td className="p-3.5 font-mono text-emerald-700">{formatCurrency(m.minPrice)}</td>}
-                    {canViewFinancials && <td className="p-3.5 font-mono text-rose-700">{formatCurrency(m.maxPrice)}</td>}
-                    {canViewFinancials && <td className="p-3.5 font-mono font-bold text-slate-900">{formatCurrency(m.latestPrice)}</td>}
-                    {canViewFinancials && (
-                      <td className="p-3.5 text-center">
-                        {m.occurrences > 1 && Math.abs(m.changePct) > 0.1 ? (
-                          <span className={`px-2 py-0.5 rounded-full text-xs font-bold font-mono ${
-                            m.changePct > 0 ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'
-                          }`}>
-                            {m.changePct > 0 ? `+${m.changePct.toFixed(1)}%` : `${m.changePct.toFixed(1)}%`}
-                          </span>
-                        ) : (
-                          <span className="text-xs text-slate-400">ثابت</span>
-                        )}
-                      </td>
-                    )}
-                    {canViewFinancials && <td className="p-3.5 font-mono font-black text-slate-900">{formatCurrency(m.totalSpend)} د.ل</td>}
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <MaterialPriceVarianceSection
+        materials={filteredMaterials}
+        materialSearch={materialSearch}
+        onSearchChange={setMaterialSearch}
+        canViewFinancials={canViewFinancials}
+        viewMode={viewMode}
+        onViewModeChange={onViewModeChange}
+      />
     </div>
   );
 };
