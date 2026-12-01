@@ -1,5 +1,6 @@
 import React from 'react';
-import { Calendar, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
+import { Calendar, Grid, List, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
+import type { ResponsiveViewMode } from '../../../../hooks/useResponsiveViewMode';
 import type { AuditDatePreset } from '../types';
 
 const ACTION_FILTER_PILLS = [
@@ -24,6 +25,8 @@ export interface AuditFiltersBarProps {
   userOptions: Array<{ id: string; name: string }>;
   entityOptions: string[];
   hasActiveFilters: boolean;
+  viewMode: ResponsiveViewMode;
+  onViewModeChange: (mode: ResponsiveViewMode) => void;
   onSearchChange: (val: string) => void;
   onActionChange: (val: string) => void;
   onUserChange: (val: string) => void;
@@ -45,6 +48,8 @@ export const AuditFiltersBar: React.FC<AuditFiltersBarProps> = ({
   userOptions,
   entityOptions,
   hasActiveFilters,
+  viewMode,
+  onViewModeChange,
   onSearchChange,
   onActionChange,
   onUserChange,
@@ -61,15 +66,39 @@ export const AuditFiltersBar: React.FC<AuditFiltersBarProps> = ({
           <SlidersHorizontal className="w-4 h-4 text-blue-600" />
           <span>خيارات التصفية والبحث</span>
         </div>
-        {hasActiveFilters && (
-          <button
-            onClick={onResetFilters}
-            className="text-xs text-blue-600 hover:text-blue-800 font-bold flex items-center gap-1 hover:underline"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>إعادة ضبط الفلاتر</span>
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200/80">
+            <button
+              type="button"
+              onClick={() => onViewModeChange('table')}
+              className={`p-1.5 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-md transition-colors ${
+                viewMode === 'table' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'
+              }`}
+              title="عرض كجدول"
+            >
+              <List className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onViewModeChange('cards')}
+              className={`p-1.5 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-md transition-colors ${
+                viewMode === 'cards' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'
+              }`}
+              title="عرض كبطاقات"
+            >
+              <Grid className="w-4 h-4" />
+            </button>
+          </div>
+          {hasActiveFilters && (
+            <button
+              onClick={onResetFilters}
+              className="text-xs text-blue-600 hover:text-blue-800 font-bold flex items-center gap-1 hover:underline px-2 py-1.5 min-h-[38px]"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>إعادة ضبط الفلاتر</span>
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">

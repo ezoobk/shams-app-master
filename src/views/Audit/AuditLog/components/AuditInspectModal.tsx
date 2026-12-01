@@ -28,8 +28,8 @@ export const AuditInspectModal: React.FC<AuditInspectModalProps> = ({
       : [];
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90dvh] overflow-y-auto border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
         <div className="p-5 bg-slate-800 text-white flex justify-between items-center">
           <div className="flex items-center gap-2.5">
             <ShieldCheck className="w-5 h-5 text-blue-400" />

@@ -5,6 +5,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { AuditClearModal } from './AuditLog/components/AuditClearModal';
 import { AuditFiltersBar } from './AuditLog/components/AuditFiltersBar';
 import { AuditInspectModal } from './AuditLog/components/AuditInspectModal';
+import { AuditLogCards } from './AuditLog/components/AuditLogCards';
 import { AuditLogTable } from './AuditLog/components/AuditLogTable';
 import { AuditRevertModal } from './AuditLog/components/AuditRevertModal';
 import { AuditStatsCards } from './AuditLog/components/AuditStatsCards';
@@ -97,6 +98,8 @@ export const AuditLogView: React.FC = () => {
           userOptions={vm.userOptions}
           entityOptions={vm.entityOptions}
           hasActiveFilters={vm.hasActiveFilters}
+          viewMode={vm.viewMode}
+          onViewModeChange={vm.setViewMode}
           onSearchChange={(val) => {
             vm.setSearchQuery(val);
             vm.setCurrentPage(1);
@@ -128,22 +131,41 @@ export const AuditLogView: React.FC = () => {
           onResetFilters={vm.resetFilters}
         />
 
-        <AuditLogTable
-          isLoading={vm.isLoading}
-          isAdmin={vm.isAdmin}
-          paginatedLogs={vm.paginatedLogs}
-          totalFilteredCount={vm.filteredLogs.length}
-          currentPage={vm.currentPage}
-          rowsPerPage={vm.rowsPerPage}
-          totalPages={vm.totalPages}
-          onInspect={vm.setInspectLog}
-          onRevertClick={vm.openRevertPrompt}
-          onPageChange={vm.setCurrentPage}
-          onRowsPerPageChange={(rows) => {
-            vm.setRowsPerPage(rows);
-            vm.setCurrentPage(1);
-          }}
-        />
+        {vm.viewMode === 'table' ? (
+          <AuditLogTable
+            isLoading={vm.isLoading}
+            isAdmin={vm.isAdmin}
+            paginatedLogs={vm.paginatedLogs}
+            totalFilteredCount={vm.filteredLogs.length}
+            currentPage={vm.currentPage}
+            rowsPerPage={vm.rowsPerPage}
+            totalPages={vm.totalPages}
+            onInspect={vm.setInspectLog}
+            onRevertClick={vm.openRevertPrompt}
+            onPageChange={vm.setCurrentPage}
+            onRowsPerPageChange={(rows) => {
+              vm.setRowsPerPage(rows);
+              vm.setCurrentPage(1);
+            }}
+          />
+        ) : (
+          <AuditLogCards
+            isLoading={vm.isLoading}
+            isAdmin={vm.isAdmin}
+            paginatedLogs={vm.paginatedLogs}
+            totalFilteredCount={vm.filteredLogs.length}
+            currentPage={vm.currentPage}
+            rowsPerPage={vm.rowsPerPage}
+            totalPages={vm.totalPages}
+            onInspect={vm.setInspectLog}
+            onRevertClick={vm.openRevertPrompt}
+            onPageChange={vm.setCurrentPage}
+            onRowsPerPageChange={(rows) => {
+              vm.setRowsPerPage(rows);
+              vm.setCurrentPage(1);
+            }}
+          />
+        )}
 
         {vm.inspectLog && (
           <AuditInspectModal

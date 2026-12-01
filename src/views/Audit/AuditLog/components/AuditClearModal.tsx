@@ -19,8 +19,8 @@ export const AuditClearModal: React.FC<AuditClearModalProps> = ({
   onClose,
 }) => {
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
         <div className="p-5 bg-red-600 text-white flex justify-between items-center">
           <div className="flex items-center gap-2">
             <Trash2 className="w-5 h-5 text-white" />
