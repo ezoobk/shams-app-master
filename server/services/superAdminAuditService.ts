@@ -8,7 +8,8 @@ export interface SuperAdminAuditEntryInput {
     | 'RECEIPT_REJECTED'
     | 'VOUCHERS_GENERATED'
     | 'TENANT_STATUS_CHANGED'
-    | 'TENANT_PLAN_CHANGED';
+    | 'TENANT_PLAN_CHANGED'
+    | 'TENANT_FEATURES_CHANGED';
   targetTenantId?: string | null;
   targetEntityId?: string | null;
   reason?: string | null;

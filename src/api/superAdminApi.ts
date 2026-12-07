@@ -1,5 +1,6 @@
 import { API_BASE_URL, getAuthToken, type ApiResult } from './client';
 import type { BillingCycle, PaymentReceiptView, SubscriptionInvoiceView } from './subscriptionApi';
+import type { FeatureKey } from '../config/featureMap';
 
 export type TenantStatusType = 'trial' | 'active' | 'past_due' | 'suspended' | 'cancelled';
 
@@ -19,6 +20,11 @@ export interface AdminTenantSummary {
   trialEndsAt: string | null;
   currentPeriodStart: string | null;
   currentPeriodEnd: string | null;
+  /** Plan features before per-tenant overrides. */
+  planFeatures: string[];
+  featureOverrides: { add: FeatureKey[]; remove: FeatureKey[] };
+  /** Effective entitlements (plan + overrides). */
+  features: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -159,6 +165,13 @@ export function updateAdminTenantPlan(
   payload: { planCode: 'starter' | 'pro' | 'enterprise'; billingCycle: BillingCycle; durationDays?: number | null; reason?: string }
 ) {
   return adminRequest<AdminTenantSummary>(`/api/admin/tenants/${encodeURIComponent(tenantId)}/plan`, 'POST', payload);
+}
+
+export function updateAdminTenantFeatures(
+  tenantId: string,
+  payload: { add: FeatureKey[]; remove: FeatureKey[]; reason?: string }
+) {
+  return adminRequest<AdminTenantSummary>(`/api/admin/tenants/${encodeURIComponent(tenantId)}/features`, 'POST', payload);
 }
 
 export function fetchAdminReceipts(status = 'all') {

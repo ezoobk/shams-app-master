@@ -110,6 +110,7 @@ export async function verifySuperAdmin(): Promise<void> {
     const guardedPosts: Array<[string, Record<string, unknown>]> = [
       [`/api/admin/tenants/${tenantB.tenant.id}/status`, { status: 'suspended', reason: 'hack' }],
       [`/api/admin/tenants/${tenantB.tenant.id}/plan`, { planCode: 'pro' }],
+      [`/api/admin/tenants/${tenantB.tenant.id}/features`, { add: ['hr'] }],
       ['/api/admin/vouchers', { planCode: 'pro', count: 1 }],
     ];
     for (const [ep, payload] of guardedPosts) {
@@ -149,6 +150,20 @@ export async function verifySuperAdmin(): Promise<void> {
     assert.equal(openEnterprise.status, 200);
     assert.equal((openEnterprise.body.data as { currentPeriodEnd: string | null }).currentPeriodEnd, null);
 
+    // Phase 2: per-tenant module overrides (unknown keys rejected, effective features returned, survive plan change)
+    const badFeatures = await httpJson(baseUrl, `/api/admin/tenants/${tenantB.tenant.id}/features`, { method: 'POST', body: JSON.stringify({ add: ['bogus'] }) }, superToken);
+    assert.equal(badFeatures.status, 400);
+    const featuresRes = await httpJson(baseUrl, `/api/admin/tenants/${tenantB.tenant.id}/features`, { method: 'POST', body: JSON.stringify({ add: [], remove: ['shipping', 'invoices'], reason: 'وحدات مخصّصة' }) }, superToken);
+    assert.equal(featuresRes.status, 200);
+    const featuresData = featuresRes.body.data as { features: string[]; featureOverrides: { remove: string[] } };
+    assert.deepEqual(featuresData.featureOverrides.remove, ['shipping', 'invoices']);
+    assert.ok(!featuresData.features.includes('shipping') && !featuresData.features.includes('invoices'));
+    assert.equal((await httpJson(baseUrl, '/api/collection/invoices', {}, tenantB.token)).status, 403);
+    const tenantBStatus = (await httpJson(baseUrl, '/api/subscription/status', {}, tenantB.token)).body.data as { features: string[] };
+    assert.ok(tenantBStatus.features.includes('executive_reports') && !tenantBStatus.features.includes('shipping'));
+    assert.equal((await httpJson(baseUrl, `/api/admin/tenants/${tenantB.tenant.id}/features`, { method: 'POST', body: JSON.stringify({}) }, superToken)).status, 200);
+    assert.equal((await httpJson(baseUrl, '/api/collection/invoices', {}, tenantB.token)).status, 200);
+
     // 6) Cross-tenant PNG & PDF receipt inspection + approve/reject + isolation preserved
     const upPng = await uploadTenantFileBuffer(tenantB.tenant.id, 'receipts', PNG_1X1_BYTES, 'image/png');
     const upPdf = await uploadTenantFileBuffer(tenantB.tenant.id, 'receipts', SAMPLE_PDF_BYTES, 'application/pdf');
@@ -187,7 +202,7 @@ export async function verifySuperAdmin(): Promise<void> {
     assert.equal(auditLogsRes.status, 200);
     const auditLogs = auditLogsRes.body.data as Array<{ actionType: string }>;
     const types = new Set(auditLogs.map((l) => l.actionType));
-    for (const expectedAction of ['TENANT_STATUS_CHANGED', 'TENANT_PLAN_CHANGED', 'RECEIPT_APPROVED', 'RECEIPT_REJECTED', 'VOUCHERS_GENERATED']) {
+    for (const expectedAction of ['TENANT_STATUS_CHANGED', 'TENANT_PLAN_CHANGED', 'TENANT_FEATURES_CHANGED', 'RECEIPT_APPROVED', 'RECEIPT_REJECTED', 'VOUCHERS_GENERATED']) {
       assert.ok(types.has(expectedAction), `Missing audit action: ${expectedAction}`);
     }
     assert.ok(!JSON.stringify(auditLogs).includes(issuedVoucher.code), 'Raw voucher code leaked in audit logs!');

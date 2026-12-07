@@ -5,6 +5,7 @@ import {
   runInTenantTransaction,
   txQuery,
 } from '../db/tenantContext';
+import { applyFeatureOverrides } from '../../src/config/featureMap';
 
 export interface PlanCatalogItem {
   code: string;
@@ -65,6 +66,7 @@ interface SubJoinRow {
   name_en: string;
   max_users: number | null;
   features: unknown;
+  feature_overrides: unknown;
 }
 
 function toIsoStringOrNull(val: string | Date | null | undefined): string | null {
@@ -217,7 +219,7 @@ export async function fetchTenantSubscriptionStatusInTx(
   const subRes = await txQuery<SubJoinRow>(
     `SELECT s.tenant_id, s.plan_code, s.status, s.billing_cycle,
             s.trial_ends_at, s.current_period_start, s.current_period_end,
-            p.name_ar, p.name_en, p.max_users, p.features
+            p.name_ar, p.name_en, p.max_users, p.features, s.feature_overrides
      FROM public.subscriptions s
      JOIN public.plans p ON p.code = s.plan_code
      WHERE s.tenant_id = $1
@@ -231,7 +233,7 @@ export async function fetchTenantSubscriptionStatusInTx(
       `SELECT t.id AS tenant_id, p.code AS plan_code, t.status,
               'monthly'::text AS billing_cycle, t.trial_ends_at,
               t.created_at AS current_period_start, t.trial_ends_at AS current_period_end,
-              p.name_ar, p.name_en, p.max_users, p.features
+              p.name_ar, p.name_en, p.max_users, p.features, '{}'::jsonb AS feature_overrides
        FROM public.tenants t
        JOIN public.plans p ON p.code = COALESCE(NULLIF(t.plan, ''), 'starter')
        WHERE t.id = $1
@@ -268,7 +270,8 @@ export async function fetchTenantSubscriptionStatusInTx(
     maxUsers,
     activeUsersCount,
     remainingSeats,
-    features: parseFeaturesList(row.features),
+    // Effective entitlements: plan features adjusted by super-admin per-tenant add/remove overrides.
+    features: applyFeatureOverrides(parseFeaturesList(row.features), row.feature_overrides),
     isReadOnly: health.isReadOnly,
     readOnlyReason: health.readOnlyReason,
     daysRemaining: health.daysRemaining,

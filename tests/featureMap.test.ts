@@ -1,0 +1,68 @@
+import { describe, it, expect } from 'vitest';
+import {
+  applyFeatureOverrides,
+  featureLockedMessageAr,
+  FEATURE_KEYS,
+  FEATURE_LABELS_AR,
+  normalizeFeatureOverrides,
+  resolveTableFeature,
+  resolveViewFeature,
+  SELLABLE_FEATURES,
+} from '../src/config/featureMap';
+
+const STARTER = ['core', 'estimates', 'work_orders', 'invoices', 'purchases', 'customers', 'suppliers', 'reports'];
+
+describe('Phase 2: shared feature map', () => {
+  it('maps module tables to their feature and leaves shared reference data ungated', () => {
+    expect(resolveTableFeature('hr_employees')).toBe('hr');
+    expect(resolveTableFeature('hr_payroll_runs')).toBe('hr');
+    expect(resolveTableFeature('shipping_orders')).toBe('shipping');
+    expect(resolveTableFeature('drivers')).toBe('shipping');
+    expect(resolveTableFeature('estimates')).toBe('estimates');
+    expect(resolveTableFeature('estimate_categories')).toBe('estimates');
+    expect(resolveTableFeature('work_orders')).toBe('work_orders');
+    expect(resolveTableFeature('invoices')).toBe('invoices');
+    expect(resolveTableFeature('deleted_invoices')).toBe('invoices');
+    expect(resolveTableFeature('purchase_invoices')).toBe('purchases');
+    for (const core of ['customers', 'suppliers', 'materials', 'works', 'letters', 'users', 'settings']) {
+      expect(resolveTableFeature(core)).toBeNull();
+    }
+  });
+
+  it('every starter table/view stays reachable on the starter plan', () => {
+    for (const t of ['estimates', 'work_orders', 'invoices', 'purchase_invoices', 'customers']) {
+      const f = resolveTableFeature(t);
+      expect(f === null || STARTER.includes(f)).toBe(true);
+    }
+    for (const v of ['dashboard', 'estimates', 'workOrders', 'invoices', 'purchases', 'customers', 'materials', 'reports', 'settings']) {
+      const f = resolveViewFeature(v);
+      expect(f === null || STARTER.includes(f)).toBe(true);
+    }
+    expect(resolveViewFeature('hr')).toBe('hr');
+  });
+
+  it('applies add/remove overrides on top of plan features and never removes core', () => {
+    const effective = applyFeatureOverrides(STARTER, { add: ['hr', 'shipping'], remove: ['invoices', 'core'] });
+    expect(effective).toContain('hr');
+    expect(effective).toContain('shipping');
+    expect(effective).not.toContain('invoices');
+    expect(effective).toContain('core');
+    expect(applyFeatureOverrides(STARTER, null)).toEqual(STARTER);
+    expect(applyFeatureOverrides(STARTER, '{bad')).toEqual(STARTER);
+  });
+
+  it('normalizes stored overrides: drops unknown keys, dedupes, and add wins over remove', () => {
+    expect(normalizeFeatureOverrides({ add: ['hr', 'hr', 'bogus', 3], remove: ['hr', 'shipping'] })).toEqual({
+      add: ['hr'],
+      remove: ['shipping'],
+    });
+    expect(normalizeFeatureOverrides(undefined)).toEqual({ add: [], remove: [] });
+  });
+
+  it('labels every feature and builds upgrade hints', () => {
+    for (const k of FEATURE_KEYS) expect(FEATURE_LABELS_AR[k]).toBeTruthy();
+    expect(SELLABLE_FEATURES).not.toContain('core');
+    expect(featureLockedMessageAr('hr')).toContain('Pro');
+    expect(featureLockedMessageAr('invoices')).toContain('غير مفعّلة');
+  });
+});

@@ -1,6 +1,7 @@
 import { isValidUuid, txQuery } from '../db/tenantContext';
 import { BillingServiceError, getBillingCycleDays, toIsoOrNull, type BillingCycleType } from './billingService';
 import { recordSuperAdminAuditInTx } from './superAdminAuditService';
+import { applyFeatureOverrides, normalizeFeatureOverrides, type FeatureOverrides } from '../../src/config/featureMap';
 
 export type TenantStatusValue = 'trial' | 'active' | 'past_due' | 'suspended' | 'cancelled';
 
@@ -20,6 +21,12 @@ export interface AdminTenantSummary {
   trialEndsAt: string | null;
   currentPeriodStart: string | null;
   currentPeriodEnd: string | null;
+  /** Plan features before overrides. */
+  planFeatures: string[];
+  /** Super-admin per-tenant add/remove adjustments on top of the plan. */
+  featureOverrides: FeatureOverrides;
+  /** Effective entitlements (plan + overrides). */
+  features: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -41,12 +48,15 @@ interface TenantSummaryDbRow {
   trial_ends_at: string | Date | null;
   current_period_start: string | Date | null;
   current_period_end: string | Date | null;
+  plan_features: unknown;
+  feature_overrides: unknown;
   created_at: string | Date;
   updated_at: string | Date;
 }
 
 function mapTenantRow(r: TenantSummaryDbRow): AdminTenantSummary {
   const effectiveMax = r.plan_code === 'enterprise' ? null : (r.plan_max_users ?? r.tenant_max_users);
+  const planFeatures = Array.isArray(r.plan_features) ? r.plan_features.map(String) : [];
   return {
     id: r.id,
     name: r.name,
@@ -63,6 +73,9 @@ function mapTenantRow(r: TenantSummaryDbRow): AdminTenantSummary {
     trialEndsAt: toIsoOrNull(r.trial_ends_at),
     currentPeriodStart: toIsoOrNull(r.current_period_start),
     currentPeriodEnd: toIsoOrNull(r.current_period_end),
+    planFeatures,
+    featureOverrides: normalizeFeatureOverrides(r.feature_overrides),
+    features: applyFeatureOverrides(planFeatures, r.feature_overrides),
     createdAt: toIsoOrNull(r.created_at) ?? new Date().toISOString(),
     updatedAt: toIsoOrNull(r.updated_at) ?? new Date().toISOString(),
   };
@@ -83,6 +96,8 @@ const TENANT_SELECT_SQL = `
          COALESCE(s.trial_ends_at, t.trial_ends_at) AS trial_ends_at,
          s.current_period_start,
          s.current_period_end,
+         p.features AS plan_features,
+         COALESCE(s.feature_overrides, '{}'::jsonb) AS feature_overrides,
          t.created_at,
          t.updated_at
   FROM public.tenants t
@@ -290,6 +305,63 @@ export async function updateTenantPlanInTx(opts: {
       durationDays: effectiveDays,
       openEnded,
     },
+  });
+
+  return getTenantSummaryByIdInTx(targetId);
+}
+
+/**
+ * Sets a tenant's per-module overrides (sell or withhold single modules regardless of plan).
+ * Overrides survive plan changes. Creates the subscription row from the tenant record when missing.
+ */
+export async function updateTenantFeatureOverridesInTx(opts: {
+  tenantId: string;
+  actorUserId: string;
+  actorUsername: string;
+  overrides: unknown;
+  reason?: string;
+}): Promise<AdminTenantSummary> {
+  if (!isValidUuid(opts.tenantId)) {
+    throw new BillingServiceError(400, 'INVALID_TENANT_ID', 'معرّف الشركة غير صالح.');
+  }
+  const targetId = opts.tenantId.trim().toLowerCase();
+  const lockedRes = await txQuery<{ id: string; slug: string }>(
+    'SELECT id, slug FROM public.tenants WHERE id = $1 FOR UPDATE',
+    [targetId]
+  );
+  const tenant = lockedRes.rows[0];
+  if (!tenant) {
+    throw new BillingServiceError(404, 'TENANT_NOT_FOUND', 'لم يتم العثور على الشركة المطلوبة.');
+  }
+
+  const previousRes = await txQuery<{ feature_overrides: unknown }>(
+    'SELECT feature_overrides FROM public.subscriptions WHERE tenant_id = $1 LIMIT 1',
+    [targetId]
+  );
+  const previous = normalizeFeatureOverrides(previousRes.rows[0]?.feature_overrides);
+  const next = normalizeFeatureOverrides(opts.overrides);
+
+  await txQuery(
+    `INSERT INTO public.subscriptions (
+       tenant_id, plan_code, status, billing_cycle, trial_ends_at, current_period_start, current_period_end, feature_overrides
+     )
+     SELECT t.id, COALESCE(NULLIF(t.plan, ''), 'starter'), t.status, 'monthly', t.trial_ends_at, t.created_at, t.trial_ends_at, $2::jsonb
+     FROM public.tenants t
+     WHERE t.id = $1
+     ON CONFLICT (tenant_id) DO UPDATE SET
+       feature_overrides = EXCLUDED.feature_overrides,
+       updated_at = NOW()`,
+    [targetId, JSON.stringify(next)]
+  );
+
+  await recordSuperAdminAuditInTx({
+    actorUserId: opts.actorUserId,
+    actorUsername: opts.actorUsername,
+    actionType: 'TENANT_FEATURES_CHANGED',
+    targetTenantId: targetId,
+    targetEntityId: targetId,
+    reason: opts.reason?.trim() || 'تعديل الوحدات المفعّلة للشركة',
+    details: { tenantSlug: tenant.slug, previous, next },
   });
 
   return getTenantSummaryByIdInTx(targetId);

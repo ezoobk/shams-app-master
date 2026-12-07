@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { ResponsiveViewMode } from '../../../hooks/useResponsiveViewMode';
 import type { SortConfig } from '../types';
+import { useSubscription } from '../../../context/SubscriptionContext';
 
 export interface OutboundFiltersBarProps {
   activeSubTab: string;
@@ -59,6 +60,8 @@ export const OutboundFiltersBar: React.FC<OutboundFiltersBarProps> = ({
   availableTechnicians,
   setSortConfig,
 }) => {
+  const { isLoading: subLoading, hasFeature } = useSubscription();
+  const shippingAllowed = subLoading || hasFeature('shipping');
   const isFiltered =
     Boolean(searchTerm) ||
     filterType !== 'الكل' ||
@@ -103,16 +106,18 @@ export const OutboundFiltersBar: React.FC<OutboundFiltersBarProps> = ({
           >
             <FileText className="w-5 h-5" /> أرشيف الفواتير
           </button>
-          <button
-            onClick={() => setActiveSubTab('shipping')}
-            className={`px-6 py-3 rounded-lg font-bold shadow-sm flex items-center gap-2 transition-colors ${
-              activeSubTab === 'shipping'
-                ? 'bg-emerald-600 text-white'
-                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-            }`}
-          >
-            <Truck className="w-5 h-5" /> سجلات أوامر النقل
-          </button>
+          {shippingAllowed && (
+            <button
+              onClick={() => setActiveSubTab('shipping')}
+              className={`px-6 py-3 rounded-lg font-bold shadow-sm flex items-center gap-2 transition-colors ${
+                activeSubTab === 'shipping'
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              <Truck className="w-5 h-5" /> سجلات أوامر النقل
+            </button>
+          )}
           <button
             onClick={() => setActiveSubTab('letters')}
             className={`px-6 py-3 rounded-lg font-bold shadow-sm flex items-center gap-2 transition-colors ${
@@ -149,7 +154,7 @@ export const OutboundFiltersBar: React.FC<OutboundFiltersBarProps> = ({
           </div>
         )}
 
-        {activeSubTab === 'shipping' && hasPermission('invoices', 'create') && (
+        {activeSubTab === 'shipping' && shippingAllowed && hasPermission('invoices', 'create') && (
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"

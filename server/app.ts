@@ -116,8 +116,9 @@ export function createServerApp(options: CreateServerAppOptions = {}): Express {
     requireFeature('hr'),
     createPayrollRouter({ reader: pgHrReader, wrapRoute: withTenantTxRoute })
   );
-  app.use('/api/invoices', createInvoiceRouter());
-  app.use('/api/estimates', createEstimateRouter());
+  app.use('/api/invoices', requireFeature('invoices'), createInvoiceRouter());
+  // The cost calculator is shared by the estimates and work-order screens.
+  app.use('/api/estimates', requireFeature(['estimates', 'work_orders']), createEstimateRouter());
 
   // RLS-protected generic collections, store, and document lookups
   app.use('/api', createCollectionRouter());

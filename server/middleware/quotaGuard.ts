@@ -5,6 +5,7 @@ import {
   resolveTenantSubscriptionForContext,
   type TenantSubscriptionStatus,
 } from '../services/subscriptionService';
+import { resolveTableFeature } from '../../src/config/featureMap';
 
 export class QuotaGuardError extends Error {
   readonly statusCode: number;
@@ -106,7 +107,9 @@ export function requireWritableSubscription(req: Request, res: Response, next: N
 /**
  * Guards route handlers behind a plan entitlement feature key (HTTP 403 `FEATURE_NOT_IN_PLAN`).
  */
-export function requireFeature(featureKey: string): RequestHandler {
+export function requireFeature(featureKey: string | readonly string[]): RequestHandler {
+  // An array means "any of": e.g. the cost calculator serves both estimates and work orders.
+  const anyOf = typeof featureKey === 'string' ? [featureKey] : featureKey;
   return (req: Request, res: Response, next: NextFunction): void => {
     if (req.user?.role === 'super_admin') {
       next();
@@ -115,11 +118,11 @@ export function requireFeature(featureKey: string): RequestHandler {
 
     void getOrResolveRequestSubscription(req)
       .then((sub) => {
-        if (!sub || !sub.features.includes(featureKey)) {
+        if (!sub || !anyOf.some((key) => sub.features.includes(key))) {
           res.status(403).json({
             success: false,
             code: 'FEATURE_NOT_IN_PLAN',
-            feature: featureKey,
+            feature: anyOf[0],
             error: 'هذه الميزة غير متاحة في باقتك الحالية. يرجى ترقية الباقة للوصول إليها.',
           });
           return;
@@ -134,9 +137,7 @@ export function requireFeature(featureKey: string): RequestHandler {
  * Maps generic collection tables to their gated subscription feature key (returns `null` for core tables).
  */
 export function resolveTableFeatureRequirement(table: string): string | null {
-  if (table.startsWith('hr_')) return 'hr';
-  if (table === 'shipping_orders') return 'shipping';
-  return null;
+  return resolveTableFeature(table);
 }
 
 /**

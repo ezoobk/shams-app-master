@@ -239,11 +239,49 @@ export async function verifyQuotas(): Promise<void> {
       { path: '/api/attendance/analyze-day', method: 'POST', body: JSON.stringify({ date: '2026-11-26' }) },
       { path: '/api/payroll/calculate-period', method: 'POST', body: JSON.stringify({ yearMonth: '2026-11' }) },
       { path: '/api/zkteco/stats', method: 'GET' },
+      { path: '/api/collection/drivers', method: 'GET' },
     ]) {
       const r = await httpJson(baseUrl, gated.path, { method: gated.method, body: gated.body }, token);
       assert.equal(r.status, 403, `${gated.method} ${gated.path} must return 403 on starter`);
       assert.equal(r.body.code, 'FEATURE_NOT_IN_PLAN');
     }
+
+    // Starter keeps its core modules (estimates, work orders, invoices, purchases + service routes)
+    for (const path of ['/api/collection/estimates', '/api/collection/work_orders', '/api/collection/invoices', '/api/collection/purchase_invoices', '/api/collection/customers']) {
+      assert.equal((await httpJson(baseUrl, path, {}, token)).status, 200, `${path} must stay open on starter`);
+    }
+    assert.notEqual((await httpJson(baseUrl, '/api/invoices/calculate', { method: 'POST', body: '{}' }, token)).status, 403);
+    assert.notEqual((await httpJson(baseUrl, '/api/estimates/calculate', { method: 'POST', body: '{}' }, token)).status, 403);
+
+    // Phase 2: per-tenant overrides. `add` grants a module outside the plan; `remove` withholds one.
+    await ownerPool.query(
+      `UPDATE public.subscriptions SET feature_overrides = '{"add":["hr"],"remove":["invoices","estimates","work_orders"]}'::jsonb WHERE tenant_id = $1`,
+      [tenantId]
+    );
+    assert.equal((await httpJson(baseUrl, '/api/collection/hr_employees', {}, token)).status, 200, 'override add:hr unlocks HR');
+    for (const gated of [
+      { path: '/api/collection/invoices', method: 'GET' },
+      { path: '/api/collection/deleted_invoices', method: 'GET' },
+      { path: '/api/collection/estimates', method: 'GET' },
+      { path: '/api/collection/work_orders/upsert', method: 'POST', body: JSON.stringify([{ id: 'W1' }]) },
+      { path: '/api/invoices/calculate', method: 'POST', body: '{}' },
+      { path: '/api/estimates/calculate', method: 'POST', body: '{}' },
+    ]) {
+      const r = await httpJson(baseUrl, gated.path, { method: gated.method, body: gated.body }, token);
+      assert.equal(r.status, 403, `${gated.method} ${gated.path} must return 403 when removed by override`);
+      assert.equal(r.body.code, 'FEATURE_NOT_IN_PLAN');
+    }
+    const overriddenStatus = (await httpJson(baseUrl, '/api/subscription/status', {}, token)).body.data as { features: string[] };
+    assert.ok(overriddenStatus.features.includes('hr'));
+    assert.ok(!overriddenStatus.features.includes('invoices'));
+    // Removing only `estimates` keeps the shared cost calculator reachable through `work_orders`.
+    await ownerPool.query(
+      `UPDATE public.subscriptions SET feature_overrides = '{"remove":["estimates"]}'::jsonb WHERE tenant_id = $1`,
+      [tenantId]
+    );
+    assert.notEqual((await httpJson(baseUrl, '/api/estimates/calculate', { method: 'POST', body: '{}' }, token)).status, 403);
+    await ownerPool.query("UPDATE public.subscriptions SET feature_overrides = '{}'::jsonb WHERE tenant_id = $1", [tenantId]);
+    assert.equal((await httpJson(baseUrl, '/api/collection/hr_employees', {}, token)).status, 403, 'clearing overrides re-locks HR');
 
     // Upgrade to `pro` -> gated features unlock cleanly
     await ownerPool.query(
@@ -253,6 +291,7 @@ export async function verifyQuotas(): Promise<void> {
     assert.equal((await httpJson(baseUrl, '/api/collection/hr_employees', {}, token)).status, 200);
     assert.equal((await httpJson(baseUrl, '/api/collection/shipping_orders', {}, token)).status, 200);
     assert.equal((await httpJson(baseUrl, '/api/zkteco/stats', {}, token)).status, 200);
+    assert.equal((await httpJson(baseUrl, '/api/collection/drivers', {}, token)).status, 200);
 
     // 6. Read-Only Mode (`402 SUBSCRIPTION_EXPIRED_READ_ONLY`) when trial/subscription expires
     await ownerPool.query(
@@ -274,7 +313,7 @@ export async function verifyQuotas(): Promise<void> {
     assert.equal((await httpJson(baseUrl, '/api/subscription/status', {}, token)).status, 200);
     assert.equal((await httpJson(baseUrl, '/api/events/ticket', { method: 'POST' }, token)).status, 200);
 
-    console.log('[Quotas Verify] PASSED: plans read-only & vouchers 42501, is_owner 403 + SQL trigger + ON DELETE CASCADE, 3/3 seat quotas + batch atomicity, starter->pro feature gates, and 402 read-only mode verified.');
+    console.log('[Quotas Verify] PASSED: plans read-only & vouchers 42501, is_owner 403 + SQL trigger + ON DELETE CASCADE, 3/3 seat quotas + batch atomicity, starter->pro feature gates, per-tenant feature overrides, and 402 read-only mode verified.');
   } finally {
     closeSseHub();
     await new Promise<void>((r) => server.close(() => r()));

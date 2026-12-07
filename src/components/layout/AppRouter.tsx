@@ -9,7 +9,6 @@ import {
   Package,
   Layers,
   ShieldOff,
-  Lock,
 } from 'lucide-react';
 import { ErrorBoundary } from '../common/ErrorBoundary';
 import { SubTabNav } from '../ui/SubTabNav';
@@ -49,6 +48,8 @@ import { useMaterials } from '../../context/MaterialsContext';
 import { useEstimates } from '../../context/EstimatesContext';
 import type { PrintStatsRecord } from '../../hooks/usePrintManager';
 import type { Invoice } from '../../types';
+import { resolveViewFeature } from '../../config/featureMap';
+import { PlanLockedScreen } from './PlanLockedScreen';
 
 export interface AppRouterProps {
   isPermitted: boolean;
@@ -106,6 +107,19 @@ export const AppRouter: React.FC<AppRouterProps> = ({
       </div>
     );
   }
+
+  const tabFeature = resolveViewFeature(activeTab);
+  if (tabFeature && !subLoading && !hasFeature(tabFeature)) {
+    return (
+      <PlanLockedScreen
+        feature={tabFeature}
+        planNameAr={subscription?.planNameAr}
+        onUpgrade={() => setActiveTab('billing')}
+      />
+    );
+  }
+  const shippingAllowed = subLoading || hasFeature('shipping');
+  const canViewDrivers = shippingAllowed && hasPermission('drivers', 'view');
 
   return (
     <ErrorBoundary>
@@ -216,7 +230,7 @@ export const AppRouter: React.FC<AppRouterProps> = ({
                 ...(hasPermission('customers', 'view')
                   ? [{ id: 'customers', label: 'دليل العملاء', icon: Users, count: customers?.length }]
                   : []),
-                ...(hasPermission('drivers', 'view')
+                ...(canViewDrivers
                   ? [{ id: 'drivers', label: 'إدارة السائقين والمركبات', icon: Truck, count: drivers?.length }]
                   : []),
               ]}
@@ -225,8 +239,7 @@ export const AppRouter: React.FC<AppRouterProps> = ({
               title="العملاء والنقل"
               description="دليل العملاء وبيانات السائقين ووسائل النقل"
             />
-            {(!hasPermission('customers', 'view') || customersSubTab === 'drivers') &&
-            hasPermission('drivers', 'view') ? (
+            {(!hasPermission('customers', 'view') || customersSubTab === 'drivers') && canViewDrivers ? (
               <DriversView />
             ) : (
               <CustomersView />
@@ -273,32 +286,11 @@ export const AppRouter: React.FC<AppRouterProps> = ({
         )}
 
         {/* 8. Human Resources (HR) */}
-        {activeTab === 'hr' &&
-          (subLoading || hasFeature('hr') ? (
-            <Suspense fallback={<LoadingSkeleton />}>
-              <HRView refreshKey={hrRefreshKey} />
-            </Suspense>
-          ) : (
-            <div className="flex flex-col items-center justify-center h-[60vh] text-center animate-in fade-in zoom-in-95 duration-300">
-              <div className="bg-amber-50 p-6 rounded-full mb-6 border border-amber-200">
-                <Lock className="w-16 h-16 text-amber-600" />
-              </div>
-              <h2 className="text-2xl font-black text-slate-800 mb-3">
-                وحدة الموارد البشرية والرواتب تتطلب الترقية
-              </h2>
-              <p className="text-slate-600 text-base max-w-md mb-5">
-                هذه الميزة متاحة بدءاً من الباقة الاحترافية (Pro). باقتك الحالية هي{' '}
-                <span className="font-bold">{subscription?.planNameAr ?? 'الأساسية'}</span>.
-              </p>
-              <button
-                type="button"
-                onClick={() => setActiveTab('billing')}
-                className="rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold px-5 py-2.5 text-sm transition-colors shadow-sm"
-              >
-                الترقية الآن في صفحة الاشتراك والفوترة
-              </button>
-            </div>
-          ))}
+        {activeTab === 'hr' && (
+          <Suspense fallback={<LoadingSkeleton />}>
+            <HRView refreshKey={hrRefreshKey} />
+          </Suspense>
+        )}
 
         {/* 9. Reports & Performance Analytics */}
         {activeTab === 'reports' && (

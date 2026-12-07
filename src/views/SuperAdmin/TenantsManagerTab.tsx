@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { ArrowUpCircle, Ban, Building2, Cpu, PlayCircle, Search, Users } from 'lucide-react';
+import { ArrowUpCircle, Ban, Blocks, Building2, Cpu, PlayCircle, Search, Users } from 'lucide-react';
 import {
+  updateAdminTenantFeatures,
   updateAdminTenantPlan,
   updateAdminTenantStatus,
   type AdminTenantSummary,
@@ -10,6 +11,8 @@ import type { ResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import { SuperAdminViewModeToggle } from './components/SuperAdminViewModeToggle';
 import { TenantsCardsGrid } from './components/TenantsCardsGrid';
 import { TenantsActionModals } from './components/TenantsActionModals';
+import { TenantFeaturesModal } from './components/TenantFeaturesModal';
+import type { FeatureKey } from '../../config/featureMap';
 import { TENANT_STATUS_BADGE } from './constants';
 
 interface TenantsManagerTabProps {
@@ -42,6 +45,7 @@ export const TenantsManagerTab: React.FC<TenantsManagerTabProps> = ({
   const [openEnded, setOpenEnded] = useState(false);
   const [customDays, setCustomDays] = useState('30');
   const [planReason, setPlanReason] = useState('');
+  const [featuresTarget, setFeaturesTarget] = useState<AdminTenantSummary | null>(null);
 
   const filtered = tenants.filter((t) => {
     if (statusFilter !== 'all' && t.status !== statusFilter) return false;
@@ -108,6 +112,20 @@ export const TenantsManagerTab: React.FC<TenantsManagerTabProps> = ({
     }
     onNotify(`تم تحديث باقة "${planTarget.name}" إلى ${nextPlan.toUpperCase()} بنجاح.`);
     setPlanTarget(null);
+    await onRefresh();
+  };
+
+  const handleSaveFeatures = async (payload: { add: FeatureKey[]; remove: FeatureKey[]; reason?: string }) => {
+    if (!featuresTarget) return;
+    setBusyId(featuresTarget.id);
+    const res = await updateAdminTenantFeatures(featuresTarget.id, payload);
+    setBusyId(null);
+    if (!res.success) {
+      onNotify(res.error || 'تعذر تحديث وحدات الشركة.', true);
+      return;
+    }
+    onNotify(`تم تحديث الوحدات المفعّلة لشركة "${featuresTarget.name}".`);
+    setFeaturesTarget(null);
     await onRefresh();
   };
 
@@ -179,6 +197,11 @@ export const TenantsManagerTab: React.FC<TenantsManagerTabProps> = ({
                     <td className="py-3 px-3">
                       <div className="font-bold uppercase text-slate-800">{t.planCode}</div>
                       <div className="text-[11px] text-slate-500">{t.planNameAr}</div>
+                      {((t.featureOverrides?.add.length ?? 0) > 0 || (t.featureOverrides?.remove.length ?? 0) > 0) && (
+                        <div className="text-[10px] text-violet-700 font-bold mt-0.5">
+                          +{t.featureOverrides.add.length} / −{t.featureOverrides.remove.length} وحدات مخصّصة
+                        </div>
+                      )}
                     </td>
                     <td className="py-3 px-3">
                       <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold border ${badge.cls}`}>
@@ -215,6 +238,15 @@ export const TenantsManagerTab: React.FC<TenantsManagerTabProps> = ({
                         >
                           <ArrowUpCircle className="w-3.5 h-3.5" />
                           الباقة
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === t.id}
+                          onClick={() => setFeaturesTarget(t)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 text-xs font-bold cursor-pointer"
+                        >
+                          <Blocks className="w-3.5 h-3.5" />
+                          الوحدات
                         </button>
                         {t.status === 'suspended' || t.status === 'cancelled' ? (
                           <button
@@ -259,6 +291,7 @@ export const TenantsManagerTab: React.FC<TenantsManagerTabProps> = ({
           currentTenantId={currentTenantId}
           busyId={busyId}
           onOpenPlanModal={openPlanModal}
+          onOpenFeaturesModal={setFeaturesTarget}
           onActivate={(t) => void handleActivate(t)}
           onOpenFreezeModal={(t) => {
             setFreezeTarget(t);
@@ -288,6 +321,16 @@ export const TenantsManagerTab: React.FC<TenantsManagerTabProps> = ({
         onSavePlan={(e) => void handleSavePlan(e)}
         busyId={busyId}
       />
+
+      {featuresTarget && (
+        <TenantFeaturesModal
+          key={featuresTarget.id}
+          tenant={featuresTarget}
+          busy={busyId === featuresTarget.id}
+          onClose={() => setFeaturesTarget(null)}
+          onSave={(payload) => void handleSaveFeatures(payload)}
+        />
+      )}
     </div>
   );
 };

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { getCollection, bulkUpsert, bulkDelete, isAuthenticated, type ApiResult } from '../api/client';
 import { useSubscription } from '../context/SubscriptionContext';
+import { resolveTableFeature } from '../config/featureMap';
 
 export interface CollectionUpdateOptions {
   optimistic?: boolean;
@@ -100,9 +101,7 @@ export async function executeCollectionMutation<T extends { id?: string | number
 }
 
 function resolveCollectionFeature(tableName: string): string | null {
-  if (tableName.startsWith('hr_')) return 'hr';
-  if (tableName === 'shipping_orders') return 'shipping';
-  return null;
+  return resolveTableFeature(tableName);
 }
 
 export function useDatabaseCollection<T extends { id?: string | number }>(

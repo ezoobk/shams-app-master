@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowUpCircle, Ban, Building2, Cpu, PlayCircle, Users } from 'lucide-react';
+import { ArrowUpCircle, Ban, Blocks, Building2, Cpu, PlayCircle, Users } from 'lucide-react';
 import type { AdminTenantSummary } from '../../../api/superAdminApi';
 import { TENANT_STATUS_BADGE } from '../constants';
 
@@ -8,6 +8,7 @@ interface TenantsCardsGridProps {
   currentTenantId: string | null;
   busyId: string | null;
   onOpenPlanModal: (tenant: AdminTenantSummary) => void;
+  onOpenFeaturesModal: (tenant: AdminTenantSummary) => void;
   onActivate: (tenant: AdminTenantSummary) => void;
   onOpenFreezeModal: (tenant: AdminTenantSummary) => void;
 }
@@ -18,6 +19,7 @@ export const TenantsCardsGrid: React.FC<TenantsCardsGridProps> = ({
   currentTenantId,
   busyId,
   onOpenPlanModal,
+  onOpenFeaturesModal,
   onActivate,
   onOpenFreezeModal,
 }) => {
@@ -106,6 +108,15 @@ export const TenantsCardsGrid: React.FC<TenantsCardsGridProps> = ({
               >
                 <ArrowUpCircle className="w-3.5 h-3.5" />
                 <span>الباقة</span>
+              </button>
+              <button
+                type="button"
+                disabled={busyId === t.id}
+                onClick={() => onOpenFeaturesModal(t)}
+                className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 text-xs font-bold cursor-pointer"
+              >
+                <Blocks className="w-3.5 h-3.5" />
+                <span>الوحدات</span>
               </button>
               {t.status === 'suspended' || t.status === 'cancelled' ? (
                 <button

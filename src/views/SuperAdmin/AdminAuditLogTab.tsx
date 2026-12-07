@@ -43,6 +43,7 @@ export const AdminAuditLogTab: React.FC<AdminAuditLogTabProps> = ({
             <option value="VOUCHERS_GENERATED">توليد القسائم</option>
             <option value="TENANT_STATUS_CHANGED">تغيير حالة الشركات</option>
             <option value="TENANT_PLAN_CHANGED">تغيير الباقات</option>
+            <option value="TENANT_FEATURES_CHANGED">تعديل الوحدات</option>
           </select>
           <SuperAdminViewModeToggle viewMode={viewMode} onChange={onViewModeChange} />
         </div>

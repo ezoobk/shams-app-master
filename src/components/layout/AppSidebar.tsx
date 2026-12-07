@@ -27,6 +27,7 @@ import { resolveHeaderBrandName } from '../../context/authSessionHelpers';
 import { useToast } from '../../context/ToastContext';
 import { useNavigation } from '../../context/NavigationContext';
 import { TenantBrandBadge } from '../ui/TenantBrandBadge';
+import { featureLockedMessageAr, FEATURE_MIN_PLAN, isFeatureKey, resolveViewFeature } from '../../config/featureMap';
 
 export interface AppSidebarProps {
   isSidebarOpen: boolean;
@@ -53,7 +54,10 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   const { appSettings } = useSettings();
   const { currentUser: authUser, tenantProfile } = useAuth();
   const toast = useToast();
-  const hrLocked = !subLoading && !hasFeature('hr');
+  const lockedFeatureFor = (viewId: string): string | null => {
+    const feature = resolveViewFeature(viewId);
+    return feature && !subLoading && !hasFeature(feature) ? feature : null;
+  };
   const brandLogo = appSettings?.logoBase64 || null;
   const brandName = resolveHeaderBrandName({
     currentUser: authUser,
@@ -136,14 +140,16 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
             {operationalItems.map((item) => {
               const badgeCount = getNewCount(item.id);
               const isActive = activeTab === item.id;
-              const isPlanLocked = item.id === 'hr' && hrLocked;
+              const lockedFeature = lockedFeatureFor(item.id);
+              const isPlanLocked = lockedFeature !== null;
+              const minPlan = lockedFeature && isFeatureKey(lockedFeature) ? FEATURE_MIN_PLAN[lockedFeature] : undefined;
               const Icon = item.icon;
               return (
                 <button
                   key={item.id}
                   onClick={() => {
-                    if (isPlanLocked) {
-                      toast.warning('ميزة الموارد البشرية والرواتب متاحة بدءاً من الباقة الاحترافية (Pro). يرجى ترقية الباقة لتفعيلها.');
+                    if (lockedFeature) {
+                      toast.warning(featureLockedMessageAr(lockedFeature));
                       return;
                     }
                     if (item.id === 'hr') {
@@ -160,7 +166,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                         ? 'bg-blue-600 text-white shadow-md font-bold'
                         : 'hover:bg-slate-800 hover:text-white text-slate-300'
                   }`}
-                  title={isPlanLocked ? 'متاحة في الباقة الاحترافية (Pro)' : undefined}
+                  title={lockedFeature ? featureLockedMessageAr(lockedFeature) : undefined}
                 >
                   <div className="flex items-center gap-3">
                     <Icon className={`w-5 h-5 flex-shrink-0 ${isActive && !isPlanLocked ? 'text-white' : 'text-slate-400'}`} />
@@ -169,7 +175,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                   {isPlanLocked ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2 py-0.5 text-[10px] font-bold">
                       <Lock className="w-2.5 h-2.5" />
-                      Pro
+                      {minPlan ?? 'مقفلة'}
                     </span>
                   ) : (
                     badgeCount > 0 && (

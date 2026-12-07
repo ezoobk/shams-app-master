@@ -44,10 +44,12 @@ export function useDashboardData({
   const hrFeatureAllowed = !subLoading && hasFeature('hr');
 
   // Granular dashboard permissions
-  const canQaEstimates = hasPermission('dashboard', 'qa_estimates');
-  const canQaFinalInvoices = hasPermission('dashboard', 'qa_final_invoices');
-  const canQaWorkOrders = hasPermission('dashboard', 'qa_work_orders');
-  const canQaShipping = hasPermission('dashboard', 'qa_shipping');
+  // Quick actions need both the permission and the module in the tenant's plan/overrides.
+  const moduleOn = (feature: string) => subLoading || hasFeature(feature);
+  const canQaEstimates = hasPermission('dashboard', 'qa_estimates') && moduleOn('estimates');
+  const canQaFinalInvoices = hasPermission('dashboard', 'qa_final_invoices') && moduleOn('invoices');
+  const canQaWorkOrders = hasPermission('dashboard', 'qa_work_orders') && moduleOn('work_orders');
+  const canQaShipping = hasPermission('dashboard', 'qa_shipping') && moduleOn('shipping');
   const canQaLetters = hasPermission('dashboard', 'qa_letters');
   const hasAnyQuickAction =
     canQaEstimates || canQaFinalInvoices || canQaWorkOrders || canQaShipping || canQaLetters;

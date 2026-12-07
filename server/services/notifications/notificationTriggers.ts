@@ -8,6 +8,7 @@ import { queueNotificationInTxAndSchedule } from './notificationDispatcher';
 import { getRawNotificationSettingsInTx } from './notificationService';
 import type { NotificationEventType } from './notificationTypes';
 import { FALLBACK_COMPANY_NAME_AR } from '../../../src/config/platformBrand';
+import { applyFeatureOverrides } from '../../../src/config/featureMap';
 
 export interface NotificationTriggerCandidate {
   eventType: NotificationEventType;
@@ -30,8 +31,8 @@ async function tenantHasNotificationsEnabledInTx(tenantId: string): Promise<{
   companyName: string;
   adminPhone: string | null;
 }> {
-  const subRes = await txQuery<{ features: unknown; tenant_name: string }>(
-    `SELECT p.features, t.name AS tenant_name
+  const subRes = await txQuery<{ features: unknown; feature_overrides: unknown; tenant_name: string }>(
+    `SELECT p.features, s.feature_overrides, t.name AS tenant_name
      FROM public.tenants t
      LEFT JOIN public.subscriptions s ON s.tenant_id = t.id
      LEFT JOIN public.plans p ON p.code = COALESCE(s.plan_code, NULLIF(t.plan, ''), 'starter')
@@ -43,7 +44,8 @@ async function tenantHasNotificationsEnabledInTx(tenantId: string): Promise<{
   if (!row) {
     return { allowed: false, companyName: FALLBACK_COMPANY_NAME_AR, adminPhone: null };
   }
-  const features = Array.isArray(row.features) ? row.features.map(String) : [];
+  const planFeatures = Array.isArray(row.features) ? row.features.map(String) : [];
+  const features = applyFeatureOverrides(planFeatures, row.feature_overrides);
   if (!features.includes('notifications')) {
     return { allowed: false, companyName: row.tenant_name || FALLBACK_COMPANY_NAME_AR, adminPhone: null };
   }

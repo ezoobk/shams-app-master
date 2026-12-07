@@ -23,6 +23,7 @@ import { ShippingOrderModal } from './components/ShippingOrderModal';
 import { NewShippingCustomerModal } from './components/NewShippingCustomerModal';
 import { ShippingPrintPromptModal } from './components/ShippingPrintPromptModal';
 import type { Invoice, AppUser, WorkOrder } from './types';
+import { useSubscription } from '../../context/SubscriptionContext';
 
 export interface OutboundLogViewProps {
   setEditingInvoice: (inv: Invoice | null) => void;
@@ -44,6 +45,8 @@ export const OutboundLogView: React.FC<OutboundLogViewProps> = ({
   const { generateIdAsync } = useSettings();
   const { customers, setCustomers } = useCustomers();
 
+  const { isLoading: subLoading, hasFeature } = useSubscription();
+  const shippingAllowed = subLoading || hasFeature('shipping');
   const filters = useOutboundFilters({
     invoices,
     deletedInvoices,
@@ -179,7 +182,7 @@ export const OutboundLogView: React.FC<OutboundLogViewProps> = ({
         />
       )}
 
-      {filters.activeSubTab === 'shipping' && (
+      {filters.activeSubTab === 'shipping' && shippingAllowed && (
         <ShippingOrdersTable
           viewMode={filters.viewMode}
           paginatedShipping={filters.paginatedShipping}

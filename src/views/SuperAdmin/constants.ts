@@ -14,4 +14,5 @@ export const ADMIN_ACTION_LABELS: Record<string, { label: string; cls: string }>
   VOUCHERS_GENERATED: { label: 'توليد قسائم', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
   TENANT_STATUS_CHANGED: { label: 'تعديل حالة شركة', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
   TENANT_PLAN_CHANGED: { label: 'تعديل باقة شركة', cls: 'bg-blue-50 text-blue-700 border-blue-200' },
+  TENANT_FEATURES_CHANGED: { label: 'تعديل وحدات شركة', cls: 'bg-violet-50 text-violet-700 border-violet-200' },
 };
