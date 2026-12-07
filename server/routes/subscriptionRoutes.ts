@@ -68,6 +68,8 @@ export function createSubscriptionRouter(): Router {
     '/plans',
     wrapAsyncHandler(async (_req: Request, res: Response) => {
       const plans = await getPublicPlans();
+      // Public catalog shown on the landing page: browsers and the proxy may reuse it for a few minutes.
+      res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
       res.json({ success: true, data: plans });
     })
   );

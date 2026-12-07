@@ -17,7 +17,14 @@ import {
   Factory,
 } from 'lucide-react';
 
-export const LoginView = () => {
+interface LoginViewProps {
+  /** Screen to open on (defaults to the `?mode=` query, then the login form). */
+  initialMode?: 'login' | 'register';
+  /** Shows a link back to the public landing page. */
+  onShowLanding?: () => void;
+}
+
+export const LoginView = ({ initialMode, onShowLanding }: LoginViewProps = {}) => {
   const {
     login,
     verifyTwoFactorLogin,
@@ -28,6 +35,7 @@ export const LoginView = () => {
 
   const [urlTenantSlug] = useState<string | undefined>(() => resolveUrlTenantSlug());
   const [mode, setMode] = useState<'login' | 'register'>(() => {
+    if (initialMode) return initialMode;
     if (typeof window !== 'undefined') {
       const m = new URLSearchParams(window.location.search).get('mode');
       if (m === 'register') return 'register';
@@ -283,6 +291,15 @@ export const LoginView = () => {
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>{t('auth.registerCompanyPrompt')}</span>
                 </button>
+                {onShowLanding && (
+                  <button
+                    type="button"
+                    onClick={onShowLanding}
+                    className="mt-3 text-xs font-bold text-slate-500 hover:text-slate-800 transition"
+                  >
+                    {t('auth.aboutPlatform')}
+                  </button>
+                )}
               </div>
             </>
           )}

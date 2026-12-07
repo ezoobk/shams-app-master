@@ -19,7 +19,7 @@ import { AuditLogProvider } from './AuditLogContext';
 import { HRProvider } from './HRContext';
 import { SubscriptionProvider } from './SubscriptionContext';
 import { NavigationProvider } from './NavigationContext';
-import { LoginView } from '../views/Auth/LoginView';
+import { PublicEntry } from '../views/Landing/PublicEntry';
 
 const AuthenticatedProviders: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return (
@@ -74,7 +74,7 @@ const AuthGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   }
 
   if (!isAuthenticated) {
-    return <LoginView />;
+    return <PublicEntry />;
   }
 
   return <AuthenticatedProviders>{children}</AuthenticatedProviders>;

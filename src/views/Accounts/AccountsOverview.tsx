@@ -342,7 +342,42 @@ export const AccountsOverview: React.FC<AccountsOverviewProps> = ({ canSeeCustom
         ) : visible.length === 0 ? (
           <div className="p-10 text-center text-slate-400 font-medium">لا توجد حسابات ضمن هذا التصنيف.</div>
         ) : (
-          <div className="overflow-x-auto w-full">
+          <>
+          <ul className="md:hidden divide-y divide-slate-100">
+            {visible.map((r) => {
+              const side = balanceSide(r);
+              const overdue = overdueOf(r);
+              return (
+                <li key={r.key} className="p-4 flex items-start justify-between gap-3">
+                  <button type="button" onClick={() => setStatementFor(r)} className="min-w-0 flex-1 text-start">
+                    <div className="font-bold text-slate-800 truncate">{r.name}</div>
+                    <span className={`mt-1 inline-block text-[11px] font-bold px-2 py-0.5 rounded-full border ${TYPE_BADGE[r.type]}`}>
+                      {TYPE_LABEL[r.type]}
+                      {r.subLabel ? ` · ${r.subLabel}` : ''}
+                    </span>
+                    {overdue > EPS && (
+                      <div className="mt-1 text-[11px] font-bold text-red-600">
+                        متأخر +90 يوماً: <span dir="ltr">{formatCurrency(overdue)}</span>
+                      </div>
+                    )}
+                  </button>
+                  <div className="text-end flex-shrink-0">
+                    <div className={`font-bold tabular-nums ${side.tone}`} dir="ltr">{formatCurrency(Math.abs(r.balance))}</div>
+                    <div className={`text-[11px] font-bold ${side.tone}`}>{side.text}</div>
+                    <button
+                      type="button"
+                      onClick={() => setStatementFor(r)}
+                      className="mt-2 inline-flex items-center gap-1 rounded-lg border border-indigo-200 px-2.5 py-1 text-xs font-bold text-indigo-700 hover:bg-indigo-50"
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      كشف حساب
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden md:block overflow-x-auto w-full">
             <table className="w-full text-start text-sm">
               <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
                 <tr>
@@ -379,7 +414,7 @@ export const AccountsOverview: React.FC<AccountsOverviewProps> = ({ canSeeCustom
                       </td>
                       <td className="p-3">
                         <div className="flex items-center justify-center gap-1">
-                          <button onClick={() => setStatementFor(r)} className="p-2 rounded-lg text-indigo-600 hover:bg-indigo-50" title="كشف حساب">
+                          <button onClick={() => setStatementFor(r)} className="p-2 rounded-lg text-indigo-600 hover:bg-indigo-50" title="كشف حساب" aria-label={`كشف حساب ${r.name}`}>
                             <FileText className="w-4 h-4" />
                           </button>
                           <button
@@ -397,6 +432,7 @@ export const AccountsOverview: React.FC<AccountsOverviewProps> = ({ canSeeCustom
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 

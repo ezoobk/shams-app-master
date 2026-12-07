@@ -71,6 +71,8 @@ export async function verifyQuotas(): Promise<void> {
     assert.equal(plansRes.status, 200);
     const planCodes = (plansRes.body.data as Array<{ code: string }>).map((p) => p.code);
     assert.deepEqual(planCodes, ['starter', 'pro', 'enterprise']);
+    // Phase 5: the public catalog feeds the landing page and is cacheable.
+    assert.match((await fetch(`${baseUrl}/api/plans`)).headers.get('cache-control') ?? '', /public, max-age=300/);
     // Phase 3: semi-annual price and resource quotas are part of the public catalog.
     const catalog = plansRes.body.data as Array<{ code: string; priceSemiannual: number; maxDevices: number | null; maxEmployees: number | null; maxStorageMb: number | null }>;
     assert.ok(catalog.every((p) => p.priceSemiannual > 0), 'every plan has a semi-annual price');

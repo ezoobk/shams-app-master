@@ -1,10 +1,11 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useAuth } from './context/AuthContext';
 import { useSettings } from './context/SettingsContext';
 import { useMaterials } from './context/MaterialsContext';
 import { useAuditLog } from './context/AuditLogContext';
 import { useNavigation, isTabPermittedForNavigation } from './context/NavigationContext';
-import { LoginView } from './views/Auth/LoginView';
+import { PublicEntry } from './views/Landing/PublicEntry';
+import { markReturningUser } from './views/Landing/landingVisibility';
 import { AppHeader } from './components/layout/AppHeader';
 import { AppSidebar } from './components/layout/AppSidebar';
 import { AppRouter } from './components/layout/AppRouter';
@@ -45,6 +46,11 @@ export default function App() {
     },
   });
 
+  useEffect(() => {
+    // Next time this browser is signed out it opens the login form instead of the landing page.
+    if (currentUser) markReturningUser();
+  }, [currentUser]);
+
   const isPermitted = isTabPermittedForNavigation(activeTab, hasPermission, true);
 
   if (printMgr.printData) {
@@ -73,7 +79,7 @@ export default function App() {
     );
   }
 
-  if (!currentUser) return <LoginView />;
+  if (!currentUser) return <PublicEntry />;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans flex print:hidden">

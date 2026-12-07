@@ -162,7 +162,37 @@ export const StatementModal: React.FC<StatementModalProps> = ({ partyType, party
                   <div className="font-black text-indigo-700 tabular-nums" dir="ltr">{formatCurrency(statement.closingBalance)}</div>
                 </div>
               </div>
-              <div className="overflow-x-auto">
+              <ul className="md:hidden divide-y divide-slate-100 border-y border-slate-200 text-sm">
+                <li className="py-3 flex items-center justify-between gap-3 bg-slate-50/60 px-1">
+                  <span className="font-bold text-slate-600">رصيد مرحّل · {fmtDate(statement.from)}</span>
+                  <span className="font-bold tabular-nums" dir="ltr">{formatCurrency(statement.broughtForward)}</span>
+                </li>
+                {statement.lines.map((line, i) => (
+                  <li key={`${line.ref}-${i}`} className="py-3 px-1">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-slate-800">{line.description}</div>
+                        <div className="mt-0.5 text-[11px] text-slate-400">
+                          {fmtDate(line.date)} · <span className="font-mono break-all">{line.ref}</span>
+                        </div>
+                      </div>
+                      <div className="text-end flex-shrink-0">
+                        {line.debit ? (
+                          <div className="tabular-nums text-slate-800" dir="ltr">+{formatCurrency(line.debit)}</div>
+                        ) : null}
+                        {line.credit ? (
+                          <div className="tabular-nums text-emerald-700" dir="ltr">−{formatCurrency(line.credit)}</div>
+                        ) : null}
+                        <div className="text-[11px] font-bold text-slate-500">
+                          الرصيد <span className="tabular-nums" dir="ltr">{formatCurrency(line.balance)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+                {statement.lines.length === 0 && <li className="py-8 text-center text-slate-400">لا توجد حركات في هذه الفترة.</li>}
+              </ul>
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-start text-sm min-w-[640px]">
                   <thead className="bg-slate-50 text-slate-600 border-y border-slate-200">
                     <tr>

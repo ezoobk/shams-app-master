@@ -15,6 +15,7 @@ export type TranslationKey =
   | 'auth.loginErrorDefault'
   | 'auth.loginUnexpectedError'
   | 'auth.registerCompanyPrompt'
+  | 'auth.aboutPlatform'
   | 'auth.twoFactorTitle'
   | 'auth.twoFactorSubtitle'
   | 'auth.twoFactorCodeLabel'

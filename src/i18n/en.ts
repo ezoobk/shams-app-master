@@ -15,6 +15,7 @@ export const EN_TRANSLATIONS: TranslationDictionary = {
   'auth.loginErrorDefault': 'Invalid username or password',
   'auth.loginUnexpectedError': 'Unexpected error occurred during sign in',
   'auth.registerCompanyPrompt': 'Register a new company on the platform? Start now',
+  'auth.aboutPlatform': 'About the platform and plans',
   'auth.twoFactorTitle': 'Two-Factor Authentication (2FA)',
   'auth.twoFactorSubtitle': 'Enter the 6-digit code from your authenticator app or a recovery backup code.',
   'auth.twoFactorCodeLabel': 'Authenticator Code or Backup Code',
