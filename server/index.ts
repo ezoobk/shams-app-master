@@ -24,6 +24,18 @@ async function startStandaloneServer(): Promise<void> {
       'shams_api_listening'
     );
   });
+  server.on('error', (err: NodeJS.ErrnoException) => {
+    if (err.code === 'EADDRINUSE') {
+      logger.fatal(
+        { port },
+        `shams_api_port_in_use: port ${port} is already used by another process (for example an older dev backend started by Vite). Stop it or set SERVER_PORT.`
+      );
+      console.error(`\n[API] المنفذ ${port} مستخدم من عملية أخرى. أوقفها ثم أعد التشغيل، أو استخدم SERVER_PORT مختلفاً.\n`);
+    } else {
+      logger.fatal({ err_msg: err.message }, 'shams_api_listen_failed');
+    }
+    void closePool().finally(() => process.exit(1));
+  });
 
   let shuttingDown = false;
   const shutdown = async (signal: string): Promise<void> => {
@@ -40,6 +52,18 @@ async function startStandaloneServer(): Promise<void> {
       }
     });
   };
+
+  // Started by `npm run dev`: exit with Vite even if Vite was killed without running its cleanup.
+  const parentPid = Number(process.env.SHAMS_PARENT_PID);
+  if (Number.isInteger(parentPid) && parentPid > 0) {
+    setInterval(() => {
+      try {
+        process.kill(parentPid, 0);
+      } catch {
+        void shutdown('PARENT_EXITED');
+      }
+    }, 3000).unref();
+  }
 
   process.on('SIGINT', () => {
     void shutdown('SIGINT');
