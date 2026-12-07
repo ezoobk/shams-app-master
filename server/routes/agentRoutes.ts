@@ -14,6 +14,7 @@ import {
   recordAgentHeartbeatInTx,
 } from '../services/agentIngestionService';
 import { scheduleTenantChangeBroadcast } from './eventsRoutes';
+import { assertDeviceQuotaInTx } from '../services/resourceQuotaService';
 
 const createDeviceSchema = z.object({
   name: z.string().trim().min(2, 'اسم الجهاز أو الموقع مطلوب').max(120),
@@ -144,6 +145,7 @@ export function createAgentRouter(): Router {
       }
       const tenantId = req.tenantContext?.tenantId ?? '';
       const createdBy = req.user?.username || req.user?.id || 'admin';
+      await assertDeviceQuotaInTx(tenantId);
       const result = await createAgentDeviceInTx({
         tenantId,
         name: parsed.data.name,

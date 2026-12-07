@@ -128,6 +128,7 @@ export const TenantsActionModals: React.FC<TenantsActionModalsProps> = ({
                 >
                   <option value="monthly">شهري</option>
                   <option value="quarterly">ربع سنوي</option>
+                  <option value="semiannual">نصف سنوي</option>
                   <option value="yearly">سنوي</option>
                 </select>
               </div>

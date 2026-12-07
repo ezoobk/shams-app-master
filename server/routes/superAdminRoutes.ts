@@ -13,6 +13,7 @@ import {
   listAllAgentDevicesInTx,
 } from '../services/superAdminTelemetryService';
 import { FEATURE_KEYS } from '../../src/config/featureMap';
+import { BILLING_CYCLES } from '../../src/config/billingCycles';
 
 const updateTenantStatusSchema = z.object({
   status: z.enum(['trial', 'active', 'past_due', 'suspended', 'cancelled']),
@@ -21,7 +22,7 @@ const updateTenantStatusSchema = z.object({
 
 const updateTenantPlanSchema = z.object({
   planCode: z.enum(['starter', 'pro', 'enterprise']),
-  billingCycle: z.enum(['monthly', 'quarterly', 'yearly']).default('monthly'),
+  billingCycle: z.enum(BILLING_CYCLES).default('monthly'),
   durationDays: z.union([z.coerce.number().int().min(1).max(3650), z.null()]).optional(),
   reason: z.string().trim().max(500).optional(),
 });

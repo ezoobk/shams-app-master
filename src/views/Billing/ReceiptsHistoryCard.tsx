@@ -24,6 +24,7 @@ const METHOD_LABELS: Record<string, string> = {
 const CYCLE_LABELS: Record<string, string> = {
   monthly: 'شهري',
   quarterly: 'ربع سنوي',
+  semiannual: 'نصف سنوي',
   yearly: 'سنوي',
 };
 

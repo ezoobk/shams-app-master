@@ -181,6 +181,24 @@ export async function verifyBilling(): Promise<void> {
     assert.equal(rejRes.status, 200);
     assert.equal((rejRes.body.data as { status: string }).status, 'rejected');
 
+    // Phase 3: semi-annual receipt is invoiced at plans.price_semiannual and extends the period ~180 days
+    const semiSubmit = await httpJson(
+      baseUrl,
+      '/api/subscription/receipts',
+      { method: 'POST', body: JSON.stringify({ planCode: 'pro', billingCycle: 'semiannual', bankName: 'مصرف الجمهورية', bankReference: `SEMI-${runSuffix}`, amount: 1890, receiptStorageKey: uploaded.storageKey }) },
+      tokenA
+    );
+    assert.equal(semiSubmit.status, 201);
+    const beforeSemiEnd = new Date(((await httpJson(baseUrl, '/api/subscription/status', {}, tokenA)).body.data as { currentPeriodEnd: string }).currentPeriodEnd).getTime();
+    assert.equal((await httpJson(baseUrl, `/api/admin/billing/receipts/${(semiSubmit.body.data as { id: string }).id}/approve`, { method: 'POST' }, superToken)).status, 200);
+    const semiStatusA = (await httpJson(baseUrl, '/api/subscription/status', {}, tokenA)).body.data as { billingCycle: string; currentPeriodEnd: string };
+    assert.equal(semiStatusA.billingCycle, 'semiannual');
+    assert.ok(new Date(semiStatusA.currentPeriodEnd).getTime() >= beforeSemiEnd + 179 * 86400 * 1000);
+    const semiInvoices = (await httpJson(baseUrl, '/api/subscription/invoices', {}, tokenA)).body.data as Array<{ billingCycle: string; subtotal: number }>;
+    const semiInvoice = semiInvoices.find((inv) => inv.billingCycle === 'semiannual');
+    assert.ok(semiInvoice, 'approved semi-annual receipt issues an invoice');
+    assert.equal(Number(semiInvoice.subtotal), 1890);
+
     // (e) Super-admin generates vouchers, Tenant B redeems + cumulative extension + replay blocked
     const genVoucherRes = await httpJson(
       baseUrl,
@@ -219,6 +237,13 @@ export async function verifyBilling(): Promise<void> {
     const replayRes = await httpJson(baseUrl, '/api/subscription/vouchers/redeem', { method: 'POST', body: JSON.stringify({ code: voucherObj.code }) }, tokenA);
     assert.equal(replayRes.status, 409);
     assert.equal(replayRes.body.code, 'VOUCHER_ALREADY_REDEEMED');
+
+    // Phase 3: semi-annual vouchers default to 180 days (redemption itself shares the per-IP limiter below)
+    const semiVoucherRes = await httpJson(baseUrl, '/api/admin/vouchers', { method: 'POST', body: JSON.stringify({ planCode: 'enterprise', billingCycle: 'semiannual', count: 1 }) }, superToken);
+    assert.equal(semiVoucherRes.status, 201);
+    const semiVoucher = (semiVoucherRes.body.data as Array<{ id: string; code: string; durationDays: number }>)[0];
+    createdVoucherIds.push(semiVoucher.id);
+    assert.equal(semiVoucher.durationDays, 180);
 
     // (f) RLS isolation + downgrade seat conflict (409) + 429 rate limiter
     const listA = (await httpJson(baseUrl, '/api/subscription/receipts', {}, tokenA)).body.data as Array<{ tenantId: string }>;
@@ -261,7 +286,7 @@ export async function verifyBilling(): Promise<void> {
     assert.equal(limitedRes.body.code, 'VOUCHER_RATE_LIMITED');
 
     console.log(
-      'REMAINING_BASE64=0\n[Billing Verify] PASSED: 402 exempt receipt upload + pending_review, 409 dup ref, 403 RBAC/super_admin, 409 double approve, voucher normalize/redeem + cumulative period, 409 downgrade seat conflict, 429 rate limit & RLS verified.'
+      'REMAINING_BASE64=0\n[Billing Verify] PASSED: 402 exempt receipt upload + pending_review, 409 dup ref, 403 RBAC/super_admin, 409 double approve, voucher normalize/redeem + cumulative period, semi-annual receipt invoice + 180-day voucher, 409 downgrade seat conflict, 429 rate limit & RLS verified.'
     );
   } finally {
     await new Promise<void>((r) => server.close(() => r()));

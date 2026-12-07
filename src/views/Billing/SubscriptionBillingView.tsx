@@ -15,6 +15,9 @@ import {
 import { PaymentMethodsPanel } from './PaymentMethodsPanel';
 import { ReceiptsHistoryCard } from './ReceiptsHistoryCard';
 import { SubscriptionInvoicesCard } from './SubscriptionInvoicesCard';
+import { BILLING_CYCLES, BILLING_CYCLE_DAYS, BILLING_CYCLE_LABELS_AR, cycleSavingsPercent, priceForCycle } from '../../config/billingCycles';
+import { ResourceUsageCard } from './ResourceUsageCard';
+import { formatStorageMb } from './formatStorage';
 
 const FEATURE_LABELS: Record<string, string> = {
   core: 'الفواتير والتقديرات وأوامر العمل',
@@ -26,11 +29,10 @@ const FEATURE_LABELS: Record<string, string> = {
   executive_reports: 'تقارير تنفيذية متقدمة',
 };
 
-const CYCLE_OPTIONS: Array<{ id: BillingCycle; label: string }> = [
-  { id: 'monthly', label: 'اشتراك شهري (30 يوم)' },
-  { id: 'quarterly', label: 'اشتراك ربع سنوي (90 يوم)' },
-  { id: 'yearly', label: 'اشتراك سنوي (365 يوم)' },
-];
+const CYCLE_OPTIONS: Array<{ id: BillingCycle; label: string }> = BILLING_CYCLES.map((id) => ({
+  id,
+  label: `${BILLING_CYCLE_LABELS_AR[id]} (${BILLING_CYCLE_DAYS[id]} يوم)`,
+}));
 
 export const SubscriptionBillingView: React.FC = () => {
   const { subscription, plans, isReadOnly, refreshSubscription } = useSubscription();
@@ -81,9 +83,7 @@ export const SubscriptionBillingView: React.FC = () => {
   const getPlanPrice = (planCode: string, cycle: BillingCycle): number => {
     const plan = plans.find((p) => p.code === planCode);
     if (!plan) return 0;
-    if (cycle === 'yearly') return plan.priceYearly;
-    if (cycle === 'quarterly') return plan.priceQuarterly;
-    return plan.priceMonthly;
+    return priceForCycle(plan, cycle);
   };
 
   const activePlanObj = plans.find((p) => p.code === selectedPlanCode) || plans[0];
@@ -136,6 +136,8 @@ export const SubscriptionBillingView: React.FC = () => {
         </div>
       </div>
 
+      <ResourceUsageCard subscription={subscription} />
+
       {/* Billing Cycle & Plan Cards */}
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -164,6 +166,7 @@ export const SubscriptionBillingView: React.FC = () => {
             const isSelected = selectedPlanCode === plan.code;
             const isCurrent = subscription?.planCode === plan.code;
             const price = getPlanPrice(plan.code, billingCycle);
+            const savings = cycleSavingsPercent(plan, billingCycle);
             const displayFeatures = plan.features.filter((f) => FEATURE_LABELS[f]);
 
             return (
@@ -186,12 +189,22 @@ export const SubscriptionBillingView: React.FC = () => {
                       </span>
                     )}
                   </div>
-                  <div className="text-2xl font-black text-blue-700 mb-1">
-                    {price} <span className="text-sm font-bold">{plan.currency}</span>
+                  <div className="text-2xl font-black text-blue-700 mb-1 flex items-center gap-2 flex-wrap">
+                    <span>
+                      {price} <span className="text-sm font-bold">{plan.currency}</span>
+                    </span>
+                    {savings > 0 && (
+                      <span className="text-[10px] font-bold bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full">
+                        وفّر {savings}%
+                      </span>
+                    )}
                   </div>
-                  <div className="text-xs font-bold text-slate-500 mb-3">
-                    المستخدمون: {plan.maxUsers === null ? 'غير محدود' : `حتى ${plan.maxUsers} مستخدمين`}
-                  </div>
+                  <ul className="text-xs font-bold text-slate-500 mb-3 space-y-0.5">
+                    <li>المستخدمون: {plan.maxUsers === null ? 'غير محدود' : `حتى ${plan.maxUsers} مستخدمين`}</li>
+                    <li>الموظفون: {plan.maxEmployees == null ? 'غير محدود' : `حتى ${plan.maxEmployees} موظف`}</li>
+                    <li>أجهزة البصمة: {plan.maxDevices == null ? 'غير محدود' : `حتى ${plan.maxDevices}`}</li>
+                    <li>التخزين: {plan.maxStorageMb == null ? 'غير محدود' : formatStorageMb(plan.maxStorageMb)}</li>
+                  </ul>
                   <ul className="space-y-1.5 text-xs text-slate-700">
                     {displayFeatures.map((feat) => (
                       <li key={feat} className="flex items-center gap-1.5">

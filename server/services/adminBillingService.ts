@@ -86,7 +86,7 @@ export async function adminApproveReceiptInTx(
   }
 
   const planRes = await txQuery<PlanBillingRow>(
-    `SELECT code, name_ar, max_users, currency, price_monthly, price_quarterly, price_yearly
+    `SELECT code, name_ar, max_users, currency, price_monthly, price_quarterly, price_semiannual, price_yearly
      FROM public.plans
      WHERE code = $1 AND is_active = TRUE
      LIMIT 1`,

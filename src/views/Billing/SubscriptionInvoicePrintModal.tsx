@@ -11,6 +11,7 @@ interface SubscriptionInvoicePrintModalProps {
 const CYCLE_LABELS: Record<string, string> = {
   monthly: 'شهري (30 يوماً)',
   quarterly: 'ربع سنوي (90 يوماً)',
+  semiannual: 'نصف سنوي (180 يوماً)',
   yearly: 'سنوي (365 يوماً)',
 };
 

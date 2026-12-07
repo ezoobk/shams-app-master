@@ -24,6 +24,7 @@ import {
 } from '../services/notifications/notificationTriggers';
 import { stripUserSecrets } from './authRoutes';
 import { scheduleTenantChangeBroadcast } from './eventsRoutes';
+import { countActiveEmployeesInTx, enforceEmployeeQuotaAfterUpsertInTx } from '../services/resourceQuotaService';
 
 function isAdminRole(role: string | undefined): boolean {
   return role === 'admin' || role === 'super_admin';
@@ -210,7 +211,12 @@ export function createCollectionRouter(): Router {
       }
 
       const tenantId = req.tenantContext?.tenantId ?? req.user?.tenantId;
+      const employeesBefore =
+        table === 'hr_employees' && tenantId ? await countActiveEmployeesInTx(tenantId) : null;
       const upsertSummary = await upsertCollection(table, typedItems);
+      if (employeesBefore !== null && tenantId) {
+        await enforceEmployeeQuotaAfterUpsertInTx(tenantId, employeesBefore);
+      }
       if (tenantId && upsertSummary.insertedItems.length > 0) {
         const candidates = await collectCollectionInsertNotificationsInTx(
           tenantId,

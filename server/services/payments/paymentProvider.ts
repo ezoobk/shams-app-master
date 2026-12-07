@@ -1,3 +1,5 @@
+import type { BillingCycle } from '../../../src/config/billingCycles';
+
 export type PaymentMethodId = 'bank_transfer' | 'voucher' | 'tadawul' | 'sadad' | 'edfa3ly';
 
 export interface BankAccountInfo {
@@ -15,7 +17,7 @@ export interface PaymentProviderInitiationInput {
   tenantId: string;
   userId: string;
   planCode: string;
-  billingCycle: 'monthly' | 'quarterly' | 'yearly';
+  billingCycle: BillingCycle;
   amount: number;
   currency: string;
 }

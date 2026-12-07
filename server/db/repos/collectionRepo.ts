@@ -19,6 +19,7 @@ import {
   hydrateSignedUrlsDeep,
   prepareStorageRefsForSave,
 } from '../../services/storage/storageService';
+import { reserveStorageInTx } from '../../services/resourceQuotaService';
 
 const MAX_PAGE_LIMIT = 200;
 const BCRYPT_REGEX = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
@@ -139,7 +140,9 @@ async function prepareItemForUpsert(def: TableDef, item: ApiRecord, tenantId: st
     prepared.items = await mergeMissingWorkOrderAttachments(String(prepared.id ?? ''), prepared.items);
   }
 
-  prepared = await prepareStorageRefsForSave(tenantId, resolveStorageCategory(def.table), prepared);
+  prepared = await prepareStorageRefsForSave(tenantId, resolveStorageCategory(def.table), prepared, (bytes) =>
+    reserveStorageInTx(tenantId, bytes)
+  );
 
   if (def.table === 'letters') {
     const toVal = prepared.to || prepared.customerName || prepared.to_name || null;
@@ -312,7 +315,8 @@ export async function setStoreObject(key: string, value: unknown): Promise<void>
   const normalizedValue = await prepareStorageRefsForSave(
     ctx.tenantId,
     resolveStorageCategory(key),
-    value ?? null
+    value ?? null,
+    (bytes) => reserveStorageInTx(ctx.tenantId as string, bytes)
   );
   await txQuery(
     `INSERT INTO public.store (tenant_id, key, value, updated_at)

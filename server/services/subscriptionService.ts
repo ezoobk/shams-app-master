@@ -13,9 +13,13 @@ export interface PlanCatalogItem {
   nameEn: string;
   priceMonthly: number;
   priceQuarterly: number;
+  priceSemiannual: number;
   priceYearly: number;
   currency: string;
   maxUsers: number | null;
+  maxDevices: number | null;
+  maxEmployees: number | null;
+  maxStorageMb: number | null;
   features: string[];
   sortOrder: number;
 }
@@ -33,6 +37,12 @@ export interface TenantSubscriptionStatus {
   maxUsers: number | null;
   activeUsersCount: number;
   remainingSeats: number | null;
+  /** Plan resource quotas (`null` = unlimited). */
+  maxDevices: number | null;
+  maxEmployees: number | null;
+  maxStorageMb: number | null;
+  /** Current consumption; only filled by `GET /api/subscription/status`. */
+  usage?: TenantResourceUsage;
   features: string[];
   isReadOnly: boolean;
   readOnlyReason: 'trial_expired' | 'subscription_expired' | 'past_due' | 'suspended' | 'cancelled' | null;
@@ -47,9 +57,13 @@ interface PlanDbRow {
   name_en: string;
   price_monthly: string | number;
   price_quarterly: string | number;
+  price_semiannual: string | number;
   price_yearly: string | number;
   currency: string;
   max_users: number | null;
+  max_devices: number | null;
+  max_employees: number | null;
+  max_storage_mb: number | null;
   features: unknown;
   sort_order: number;
 }
@@ -65,6 +79,9 @@ interface SubJoinRow {
   name_ar: string;
   name_en: string;
   max_users: number | null;
+  max_devices: number | null;
+  max_employees: number | null;
+  max_storage_mb: number | null;
   features: unknown;
   feature_overrides: unknown;
 }
@@ -73,6 +90,38 @@ function toIsoStringOrNull(val: string | Date | null | undefined): string | null
   if (!val) return null;
   if (val instanceof Date) return Number.isNaN(val.getTime()) ? null : val.toISOString();
   return String(val);
+}
+
+function nullableInt(value: number | string | null | undefined): number | null {
+  if (value === null || value === undefined) return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+export interface TenantResourceUsage {
+  activeDevicesCount: number;
+  activeEmployeesCount: number;
+  storageBytesUsed: number;
+  storedFilesCount: number;
+}
+
+/** Current resource consumption for quota meters (devices, active employees, uploaded bytes). */
+export async function fetchTenantResourceUsageInTx(tenantId: string): Promise<TenantResourceUsage> {
+  const res = await txQuery<{ devices: number; employees: number; bytes: string | null; files: number | null }>(
+    `SELECT
+       (SELECT COUNT(*)::int FROM public.agent_devices d WHERE d.tenant_id = $1 AND d.status = 'active') AS devices,
+       (SELECT COUNT(*)::int FROM public.hr_employees e WHERE e.tenant_id = $1 AND e.is_active = TRUE) AS employees,
+       (SELECT u.bytes_used::text FROM public.tenant_storage_usage u WHERE u.tenant_id = $1) AS bytes,
+       (SELECT u.files_count FROM public.tenant_storage_usage u WHERE u.tenant_id = $1) AS files`,
+    [tenantId]
+  );
+  const row = res.rows[0];
+  return {
+    activeDevicesCount: Number(row?.devices) || 0,
+    activeEmployeesCount: Number(row?.employees) || 0,
+    storageBytesUsed: Number(row?.bytes) || 0,
+    storedFilesCount: Number(row?.files) || 0,
+  };
 }
 
 function parseFeaturesList(raw: unknown): string[] {
@@ -186,8 +235,8 @@ function evaluateSubscriptionHealth(
 export async function getPublicPlans(): Promise<PlanCatalogItem[]> {
   const pool = getPool();
   const res = await pool.query<PlanDbRow>(
-    `SELECT code, name_ar, name_en, price_monthly, price_quarterly, price_yearly,
-            currency, max_users, features, sort_order
+    `SELECT code, name_ar, name_en, price_monthly, price_quarterly, price_semiannual, price_yearly,
+            currency, max_users, max_devices, max_employees, max_storage_mb, features, sort_order
      FROM public.plans
      WHERE is_active = TRUE
      ORDER BY sort_order ASC, code ASC`
@@ -198,9 +247,13 @@ export async function getPublicPlans(): Promise<PlanCatalogItem[]> {
     nameEn: row.name_en,
     priceMonthly: Number(row.price_monthly) || 0,
     priceQuarterly: Number(row.price_quarterly) || 0,
+    priceSemiannual: Number(row.price_semiannual) || 0,
     priceYearly: Number(row.price_yearly) || 0,
     currency: row.currency || 'د.ل',
     maxUsers: row.max_users === null ? null : Number(row.max_users),
+    maxDevices: nullableInt(row.max_devices),
+    maxEmployees: nullableInt(row.max_employees),
+    maxStorageMb: nullableInt(row.max_storage_mb),
     features: parseFeaturesList(row.features),
     sortOrder: Number(row.sort_order) || 0,
   }));
@@ -219,7 +272,8 @@ export async function fetchTenantSubscriptionStatusInTx(
   const subRes = await txQuery<SubJoinRow>(
     `SELECT s.tenant_id, s.plan_code, s.status, s.billing_cycle,
             s.trial_ends_at, s.current_period_start, s.current_period_end,
-            p.name_ar, p.name_en, p.max_users, p.features, s.feature_overrides
+            p.name_ar, p.name_en, p.max_users, p.max_devices, p.max_employees, p.max_storage_mb,
+            p.features, s.feature_overrides
      FROM public.subscriptions s
      JOIN public.plans p ON p.code = s.plan_code
      WHERE s.tenant_id = $1
@@ -233,7 +287,8 @@ export async function fetchTenantSubscriptionStatusInTx(
       `SELECT t.id AS tenant_id, p.code AS plan_code, t.status,
               'monthly'::text AS billing_cycle, t.trial_ends_at,
               t.created_at AS current_period_start, t.trial_ends_at AS current_period_end,
-              p.name_ar, p.name_en, p.max_users, p.features, '{}'::jsonb AS feature_overrides
+              p.name_ar, p.name_en, p.max_users, p.max_devices, p.max_employees, p.max_storage_mb,
+              p.features, '{}'::jsonb AS feature_overrides
        FROM public.tenants t
        JOIN public.plans p ON p.code = COALESCE(NULLIF(t.plan, ''), 'starter')
        WHERE t.id = $1
@@ -270,6 +325,9 @@ export async function fetchTenantSubscriptionStatusInTx(
     maxUsers,
     activeUsersCount,
     remainingSeats,
+    maxDevices: nullableInt(row.max_devices),
+    maxEmployees: nullableInt(row.max_employees),
+    maxStorageMb: nullableInt(row.max_storage_mb),
     // Effective entitlements: plan features adjusted by super-admin per-tenant add/remove overrides.
     features: applyFeatureOverrides(parseFeaturesList(row.features), row.feature_overrides),
     isReadOnly: health.isReadOnly,

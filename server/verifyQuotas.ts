@@ -6,6 +6,9 @@ import { loadLocalEnvIfPresent } from './db/migrate';
 import { closePool, createPool } from './db/pool';
 import { closeSseHub } from './routes/eventsRoutes';
 
+const PNG_1X1_DATA_URL =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
 interface HttpJsonResult {
   status: number;
   body: Record<string, unknown>;
@@ -68,6 +71,13 @@ export async function verifyQuotas(): Promise<void> {
     assert.equal(plansRes.status, 200);
     const planCodes = (plansRes.body.data as Array<{ code: string }>).map((p) => p.code);
     assert.deepEqual(planCodes, ['starter', 'pro', 'enterprise']);
+    // Phase 3: semi-annual price and resource quotas are part of the public catalog.
+    const catalog = plansRes.body.data as Array<{ code: string; priceSemiannual: number; maxDevices: number | null; maxEmployees: number | null; maxStorageMb: number | null }>;
+    assert.ok(catalog.every((p) => p.priceSemiannual > 0), 'every plan has a semi-annual price');
+    assert.deepEqual(
+      catalog.map((p) => [p.maxDevices, p.maxEmployees, p.maxStorageMb]),
+      [[1, 15, 1024], [3, 100, 10240], [null, null, null]]
+    );
 
     const regRes = await httpJson(baseUrl, '/api/auth/register', {
       method: 'POST',
@@ -293,6 +303,54 @@ export async function verifyQuotas(): Promise<void> {
     assert.equal((await httpJson(baseUrl, '/api/zkteco/stats', {}, token)).status, 200);
     assert.equal((await httpJson(baseUrl, '/api/collection/drivers', {}, token)).status, 200);
 
+    // Phase 3a: semi-annual cycle accepted by the schema and reported by status
+    await ownerPool.query("UPDATE public.subscriptions SET billing_cycle = 'semiannual' WHERE tenant_id = $1", [tenantId]);
+    const semiStatus = (await httpJson(baseUrl, '/api/subscription/status', {}, token)).body.data as {
+      billingCycle: string; maxDevices: number; maxEmployees: number; maxStorageMb: number;
+      usage: { activeDevicesCount: number; activeEmployeesCount: number; storageBytesUsed: number };
+    };
+    assert.equal(semiStatus.billingCycle, 'semiannual');
+    assert.deepEqual([semiStatus.maxDevices, semiStatus.maxEmployees, semiStatus.maxStorageMb], [3, 100, 10240]);
+    assert.ok(semiStatus.usage && typeof semiStatus.usage.storageBytesUsed === 'number');
+
+    // Phase 3b: fingerprint devices quota (pro = 3 active devices)
+    for (let i = 1; i <= 3; i += 1) {
+      const created = await httpJson(baseUrl, '/api/zkteco/agents', { method: 'POST', body: JSON.stringify({ name: `جهاز ${i}` }) }, token);
+      assert.equal(created.status, 201, `device ${i} must be created`);
+    }
+    const fourthDevice = await httpJson(baseUrl, '/api/zkteco/agents', { method: 'POST', body: JSON.stringify({ name: 'جهاز 4' }) }, token);
+    assert.equal(fourthDevice.status, 403);
+    assert.equal(fourthDevice.body.code, 'DEVICE_LIMIT_REACHED');
+
+    // Phase 3c: active employees quota (pro = 100); edits are allowed at the limit, additions are not
+    await ownerPool.query(
+      `INSERT INTO public.hr_employees (tenant_id, id, badge_number, name, shift_id, shift_ids, is_zk_linked, attendance_mode, salary_type, basic_salary, is_active)
+       SELECT $1, 'EMP-Q-' || g, g::text, 'موظف ' || g, NULL, '[]'::jsonb, FALSE, 'manual', 'monthly', 1000, TRUE
+       FROM generate_series(1, 100) g`,
+      [tenantId]
+    );
+    const extraEmployee = await httpJson(baseUrl, '/api/collection/hr_employees/upsert', { method: 'POST', body: JSON.stringify([{ id: 'EMP-Q-101', name: 'موظف زائد', isActive: true }]) }, token);
+    assert.equal(extraEmployee.status, 403);
+    assert.equal(extraEmployee.body.code, 'EMPLOYEE_LIMIT_REACHED');
+    const inactiveCount = await ownerPool.query<{ cnt: number }>("SELECT COUNT(*)::int AS cnt FROM public.hr_employees WHERE tenant_id = $1 AND id = 'EMP-Q-101'", [tenantId]);
+    assert.equal(inactiveCount.rows[0]?.cnt, 0, 'rejected employee batch must roll back');
+    const editEmployee = await httpJson(baseUrl, '/api/collection/hr_employees/upsert', { method: 'POST', body: JSON.stringify([{ id: 'EMP-Q-1', name: 'موظف معدّل', isActive: true }]) }, token);
+    assert.equal(editEmployee.status, 200, 'editing an existing employee at the limit is allowed');
+
+    // Phase 3d: storage quota (pro = 10 GB) counts uploads; receipts stay exempt
+    const firstUpload = await httpJson(baseUrl, '/api/storage/upload', { method: 'POST', body: JSON.stringify({ dataUrl: PNG_1X1_DATA_URL, category: 'attachments' }) }, token);
+    assert.equal(firstUpload.status, 200);
+    const usageRow = await ownerPool.query<{ bytes_used: string; files_count: number }>('SELECT bytes_used::text, files_count FROM public.tenant_storage_usage WHERE tenant_id = $1', [tenantId]);
+    assert.ok(Number(usageRow.rows[0]?.bytes_used) > 0 && usageRow.rows[0]?.files_count === 1, 'upload is counted');
+    await ownerPool.query('UPDATE public.tenant_storage_usage SET bytes_used = $2 WHERE tenant_id = $1', [tenantId, 10240 * 1024 * 1024]);
+    const overQuota = await httpJson(baseUrl, '/api/storage/upload', { method: 'POST', body: JSON.stringify({ dataUrl: PNG_1X1_DATA_URL, category: 'attachments' }) }, token);
+    assert.equal(overQuota.status, 413);
+    assert.equal(overQuota.body.code, 'STORAGE_QUOTA_EXCEEDED');
+    const embeddedOverQuota = await httpJson(baseUrl, '/api/collection/customers/upsert', { method: 'POST', body: JSON.stringify([{ id: 'C-IMG', name: 'عميل بصورة', avatar: PNG_1X1_DATA_URL }]) }, token);
+    assert.equal(embeddedOverQuota.status, 413, 'base64 embedded in records also counts toward storage');
+    const receiptUpload = await httpJson(baseUrl, '/api/storage/upload', { method: 'POST', body: JSON.stringify({ dataUrl: PNG_1X1_DATA_URL, category: 'receipts' }) }, token);
+    assert.equal(receiptUpload.status, 200, 'payment receipts are exempt from the storage quota');
+
     // 6. Read-Only Mode (`402 SUBSCRIPTION_EXPIRED_READ_ONLY`) when trial/subscription expires
     await ownerPool.query(
       "UPDATE public.subscriptions SET status = 'trial', trial_ends_at = NOW() - INTERVAL '1 hour' WHERE tenant_id = $1",
@@ -313,7 +371,7 @@ export async function verifyQuotas(): Promise<void> {
     assert.equal((await httpJson(baseUrl, '/api/subscription/status', {}, token)).status, 200);
     assert.equal((await httpJson(baseUrl, '/api/events/ticket', { method: 'POST' }, token)).status, 200);
 
-    console.log('[Quotas Verify] PASSED: plans read-only & vouchers 42501, is_owner 403 + SQL trigger + ON DELETE CASCADE, 3/3 seat quotas + batch atomicity, starter->pro feature gates, per-tenant feature overrides, and 402 read-only mode verified.');
+    console.log('[Quotas Verify] PASSED: plans read-only & vouchers 42501, is_owner 403 + SQL trigger + ON DELETE CASCADE, 3/3 seat quotas + batch atomicity, starter->pro feature gates, per-tenant feature overrides, semi-annual cycle, device/employee/storage quotas, and 402 read-only mode verified.');
   } finally {
     closeSseHub();
     await new Promise<void>((r) => server.close(() => r()));

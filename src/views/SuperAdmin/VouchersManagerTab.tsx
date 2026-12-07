@@ -90,6 +90,7 @@ export const VouchersManagerTab: React.FC<VouchersManagerTabProps> = ({
             <select value={billingCycle} onChange={(e) => setBillingCycle(e.target.value as BillingCycle)} className="w-full min-h-[38px] border border-slate-300 rounded-xl p-2 text-sm">
               <option value="monthly">شهري</option>
               <option value="quarterly">ربع سنوي</option>
+              <option value="semiannual">نصف سنوي</option>
               <option value="yearly">سنوي</option>
             </select>
           </div>
