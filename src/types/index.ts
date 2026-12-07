@@ -30,6 +30,8 @@ export interface Customer {
   name: string;
   phone?: string;
   notes?: string;
+  /** Debt carried over from before the system (positive = the customer owes us). */
+  openingBalance?: number;
 }
 
 export interface Driver {
@@ -286,6 +288,8 @@ export interface Invoice {
   netTotal: number;
   totalAmount?: number;
   remainingAmount?: number;
+  /** Server-maintained sum of recorded payments (read-only; see `payments`). */
+  paidAmount?: number;
   notes?: string;
   terms?: string;
   sourceTab?: string;
@@ -392,7 +396,9 @@ export type PrintDocumentType =
   | 'HR_PAYROLL'
   | 'HR_PAYSLIPS'
   | 'HR_SETTLEMENT'
-  | 'HR_OVERTIME_DAILY';
+  | 'HR_OVERTIME_DAILY'
+  | 'STATEMENT'
+  | 'PAYMENT_VOUCHER';
 
 export interface PrintPayload {
   id?: string | number;
@@ -523,6 +529,8 @@ export interface Supplier {
   phone?: string;
   address?: string;
   notes?: string;
+  /** Amount owed to the supplier from before the system. */
+  openingBalance?: number;
 }
 
 export interface PurchaseItem {
@@ -562,6 +570,8 @@ export interface PurchaseInvoice {
   status?: 'completed' | 'draft';
   createdBy?: string;
   createdById?: string;
+  /** Server-maintained sum of supplier payments (read-only). */
+  paidAmount?: number;
 }
 
 // ─── Human Resources (HR) & ZKTeco Interfaces ──────────────────────────────

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Building2, Edit, MapPin, Phone, ShoppingBag, Trash2 } from 'lucide-react';
+import { Building2, Edit, FileText, MapPin, Phone, ShoppingBag, Trash2 } from 'lucide-react';
 import type { Supplier } from '../../../types';
 
 interface SupplierCardsGridProps {
@@ -11,6 +11,8 @@ interface SupplierCardsGridProps {
   onEdit: (supplier: Supplier) => void;
   onDelete: (supplier: Supplier) => void;
   onViewInvoices: (supplier: Supplier) => void;
+  /** Opens the account statement; omitted when the user lacks `payments:view`. */
+  onViewStatement?: (supplier: Supplier) => void;
 }
 
 /** Responsive mobile-friendly card grid displaying supplier profiles and purchase invoice counters. */
@@ -23,6 +25,7 @@ export const SupplierCardsGrid: React.FC<SupplierCardsGridProps> = ({
   onEdit,
   onDelete,
   onViewInvoices,
+  onViewStatement,
 }) => {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -105,6 +108,14 @@ export const SupplierCardsGrid: React.FC<SupplierCardsGridProps> = ({
                   {invCount} {invCount === 1 ? 'فاتورة' : 'فواتير'}
                 </span>
               </button>
+              {onViewStatement && (
+                <button
+                  onClick={() => onViewStatement(s)}
+                  className="w-full min-h-[38px] mt-2 flex items-center justify-center gap-2 px-3 py-2 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold transition-all"
+                >
+                  <FileText className="w-4 h-4" /> كشف حساب المورد
+                </button>
+              )}
             </div>
           </div>
         );

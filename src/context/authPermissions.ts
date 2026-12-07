@@ -25,6 +25,7 @@ export const PAGE_PERMISSIONS: Record<string, { label: string; actions: string[]
   customers: { label: 'العملاء', actions: ['view', 'create', 'edit', 'delete'] },
   suppliers: { label: 'الموردون', actions: ['view', 'create', 'edit', 'delete'] },
   purchases: { label: 'المشتريات', actions: ['view', 'create', 'edit', 'delete', 'print'] },
+  payments: { label: 'الدفعات وكشوف الحساب', actions: ['view', 'create', 'delete', 'print'] },
   drivers: { label: 'السائقون', actions: ['view', 'create', 'edit', 'delete'] },
   materials: { label: 'إدارة المواد', actions: ['view', 'create', 'edit', 'delete'] },
   worksOf: { label: 'أنواع الأعمال', actions: ['view', 'create', 'edit', 'delete'] },

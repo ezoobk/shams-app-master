@@ -21,7 +21,13 @@ const INVOICE_COLUMNS: readonly ColumnDef[] = [
 export const CORE_TABLE_DEFINITIONS: Readonly<Record<string, TableDef>> = {
   customers: {
     table: 'customers',
-    columns: [c('id', 'id', 'text'), c('name', 'name', 'text', ''), c('phone', 'phone', 'text', null), c('notes', 'notes', 'text', null)],
+    columns: [
+      c('id', 'id', 'text'),
+      c('name', 'name', 'text', ''),
+      c('phone', 'phone', 'text', null),
+      c('notes', 'notes', 'text', null),
+      c('opening_balance', 'openingBalance', 'numeric', 0),
+    ],
     defaultOrderBy: 'name ASC, id ASC',
     allowedSortCols: { id: 'id', name: 'name', phone: 'phone' },
     searchCols: ['id', 'name', 'phone'],
@@ -119,7 +125,7 @@ export const CORE_TABLE_DEFINITIONS: Readonly<Record<string, TableDef>> = {
   },
   invoices: {
     table: 'invoices',
-    columns: INVOICE_COLUMNS,
+    columns: [...INVOICE_COLUMNS, { ...c('paid_amount', 'paidAmount', 'numeric', 0), readOnly: true }],
     defaultOrderBy: 'date DESC NULLS LAST, id DESC',
     allowedSortCols: { id: 'id', date: 'date', customerName: 'customer_name', netTotal: 'net_total', type: 'type' },
     searchCols: ['id', 'customer_name', 'notes'],
@@ -176,7 +182,14 @@ export const CORE_TABLE_DEFINITIONS: Readonly<Record<string, TableDef>> = {
   },
   suppliers: {
     table: 'suppliers',
-    columns: [c('id', 'id', 'text'), c('name', 'name', 'text', ''), c('phone', 'phone', 'text', null), c('address', 'address', 'text', null), c('notes', 'notes', 'text', null)],
+    columns: [
+      c('id', 'id', 'text'),
+      c('name', 'name', 'text', ''),
+      c('phone', 'phone', 'text', null),
+      c('address', 'address', 'text', null),
+      c('notes', 'notes', 'text', null),
+      c('opening_balance', 'openingBalance', 'numeric', 0),
+    ],
     defaultOrderBy: 'name ASC, id ASC',
     allowedSortCols: { id: 'id', name: 'name', phone: 'phone' },
     searchCols: ['id', 'name', 'phone', 'address'],
@@ -198,6 +211,7 @@ export const CORE_TABLE_DEFINITIONS: Readonly<Record<string, TableDef>> = {
       c('status', 'status', 'text', 'completed'),
       c('created_by', 'createdBy', 'text', null),
       c('created_by_id', 'createdById', 'text', null),
+      { ...c('paid_amount', 'paidAmount', 'numeric', 0), readOnly: true },
     ],
     defaultOrderBy: 'date DESC NULLS LAST, id DESC',
     allowedSortCols: { id: 'id', date: 'date', supplierName: 'supplier_name', netTotal: 'net_total', status: 'status' },

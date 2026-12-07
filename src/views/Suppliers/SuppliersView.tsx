@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { Building2, Trash2, Edit, X, Search, Phone, MapPin, Plus, ShoppingBag, Grid, List } from 'lucide-react';
+import { Building2, Trash2, Edit, X, Search, Phone, MapPin, Plus, ShoppingBag, Grid, List, FileText } from 'lucide-react';
 import { useSuppliers } from '../../context/SuppliersContext';
 import { usePurchases } from '../../context/PurchasesContext';
 import { useResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
@@ -10,6 +10,7 @@ import { PageContainer } from '../../components/ui/PageContainer';
 import { SupplierCardsGrid } from './components/SupplierCardsGrid';
 import { EditSupplierModal } from './components/EditSupplierModal';
 import type { Supplier } from '../../types';
+import { StatementModal } from '../../components/payments';
 
 interface SuppliersViewProps {
   onViewSupplierInvoices?: (supplierIdOrName: string) => void;
@@ -29,6 +30,8 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
   const [viewMode, setViewMode] = useResponsiveViewMode('shams_suppliers_view_mode', 'cards');
   
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
+  const [statementFor, setStatementFor] = useState<Supplier | null>(null);
+  const canViewStatement = hasPermission('payments', 'view');
 
   const getSupplierInvoicesCount = (s: Supplier) => {
     return purchaseInvoices.filter(inv => inv.supplierId === s.id || inv.supplierName === s.name).length;
@@ -226,6 +229,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
           onEdit={setEditingSupplier}
           onDelete={(s) => void handleDeleteSupplier(s)}
           onViewInvoices={handleViewInvoices}
+          onViewStatement={canViewStatement ? setStatementFor : undefined}
         />
       ) : (
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
@@ -291,6 +295,15 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
                       </td>
                       <td className="p-4 text-center">
                         <div className="flex justify-center gap-1 items-center">
+                          {canViewStatement && (
+                            <button
+                              onClick={() => setStatementFor(s)}
+                              className="text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 p-2 rounded-lg transition-colors"
+                              title="كشف حساب"
+                            >
+                              <FileText className="w-4 h-4" />
+                            </button>
+                          )}
                           {hasPermission('suppliers', 'edit') && (
                             <button
                               onClick={() => setEditingSupplier(s)}
@@ -309,7 +322,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
                               <Trash2 className="w-4 h-4" />
                             </button>
                           )}
-                          {!hasPermission('suppliers', 'edit') && !hasPermission('suppliers', 'delete') && (
+                          {!canViewStatement && !hasPermission('suppliers', 'edit') && !hasPermission('suppliers', 'delete') && (
                             <span className="text-xs text-slate-400">عرض فقط</span>
                           )}
                         </div>
@@ -335,6 +348,14 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
         setEditingSupplier={setEditingSupplier}
         onSave={saveEditedSupplier}
       />
+      {statementFor && (
+        <StatementModal
+          partyType="supplier"
+          partyId={statementFor.id}
+          partyName={statementFor.name}
+          onClose={() => setStatementFor(null)}
+        />
+      )}
     </PageContainer>
   );
 };

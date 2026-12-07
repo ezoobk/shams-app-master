@@ -9,8 +9,11 @@ import {
   Printer,
   Edit,
   Trash2,
+  Wallet,
 } from 'lucide-react';
 import { formatCurrency, parseDateSafely } from '../../../utils/formatters';
+import { remainingAmount } from '../../../config/payments';
+import { PaymentStatusBadge } from '../../../components/payments';
 import type { PurchaseInvoice } from '../../../types';
 
 export interface PurchasesTableViewProps {
@@ -25,6 +28,8 @@ export interface PurchasesTableViewProps {
   hasPrintPermission: boolean;
   hasEditPermission: boolean;
   hasDeletePermission: boolean;
+  /** Opens the supplier-payments modal; omitted when the user lacks `payments:view`. */
+  onPayments?: (inv: PurchaseInvoice) => void;
 }
 
 export const PurchasesTableView: React.FC<PurchasesTableViewProps> = ({
@@ -39,6 +44,7 @@ export const PurchasesTableView: React.FC<PurchasesTableViewProps> = ({
   hasPrintPermission,
   hasEditPermission,
   hasDeletePermission,
+  onPayments,
 }) => {
   return (
     <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden mb-6">
@@ -120,6 +126,11 @@ export const PurchasesTableView: React.FC<PurchasesTableViewProps> = ({
                         <Check className="w-3 h-3" /> مكتملة
                       </span>
                     )}
+                    {!isDraft && (
+                      <div className="mt-1">
+                        <PaymentStatusBadge netTotal={inv.netTotal} paidAmount={inv.paidAmount} />
+                      </div>
+                    )}
                   </td>
 
                   <td className="py-3.5 px-4">
@@ -152,6 +163,11 @@ export const PurchasesTableView: React.FC<PurchasesTableViewProps> = ({
                         {formatCurrency(inv.total)}
                       </div>
                     )}
+                    {!isDraft && remainingAmount(inv.netTotal, inv.paidAmount) > 0 && (inv.paidAmount ?? 0) > 0 && (
+                      <div className="text-[11px] font-bold text-red-600 font-mono dir-ltr" title="المتبقي">
+                        متبقٍ {formatCurrency(remainingAmount(inv.netTotal, inv.paidAmount))}
+                      </div>
+                    )}
                   </td>
 
                   <td className="py-3.5 px-3 text-center whitespace-nowrap">
@@ -163,6 +179,15 @@ export const PurchasesTableView: React.FC<PurchasesTableViewProps> = ({
                       >
                         <Eye className="w-4 h-4" />
                       </button>
+                      {onPayments && !isDraft && (
+                        <button
+                          onClick={() => onPayments(inv)}
+                          className="text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 p-1.5 rounded-lg transition-colors"
+                          title="سداد المورد"
+                        >
+                          <Wallet className="w-4 h-4" />
+                        </button>
+                      )}
                       {hasPrintPermission && (
                         <button
                           onClick={() => onPrint(inv)}

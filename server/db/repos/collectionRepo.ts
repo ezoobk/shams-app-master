@@ -205,7 +205,9 @@ export async function upsertCollection(table: string, items: ApiRecord[]): Promi
     throw new Error('[Repo] يتطلب الإدراج/التحديث وجود tenantId نشط في الجلسة.');
   }
 
-  const pgCols = def.columns.map((c) => c.pgCol);
+  // Server-maintained columns (e.g. invoices.paid_amount) are never overwritten by client upserts.
+  const writableColumns = def.columns.filter((c) => !c.readOnly);
+  const pgCols = writableColumns.map((c) => c.pgCol);
   const insertCols = ['tenant_id', ...pgCols].join(', ');
   const placeholders = ['tenant_id', ...pgCols].map((_, idx) => `$${idx + 1}`).join(', ');
   const updateAssignments = pgCols
@@ -249,7 +251,7 @@ export async function upsertCollection(table: string, items: ApiRecord[]): Promi
     const prepared = await prepareItemForUpsert(def, rawItem, ctx.tenantId);
     const values: unknown[] = [
       ctx.tenantId,
-      ...def.columns.map((col) => serializePgInput(prepared[col.apiKey], col)),
+      ...writableColumns.map((col) => serializePgInput(prepared[col.apiKey], col)),
     ];
     try {
       const res = await txQuery<{ inserted: boolean }>(sql, values);

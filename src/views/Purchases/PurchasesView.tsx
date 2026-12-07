@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { usePurchases } from '../../context/PurchasesContext';
 import { useSuppliers } from '../../context/SuppliersContext';
@@ -19,6 +19,8 @@ import { PurchasesExportModal } from './components/PurchasesExportModal';
 import { PurchaseInvoiceEditorModal } from './components/PurchaseInvoiceEditorModal';
 import { PurchaseInvoiceDetailsModal } from './components/PurchaseInvoiceDetailsModal';
 import { PurchaseAttachmentsLightboxModal } from './components/PurchaseAttachmentsLightboxModal';
+import { RecordPaymentModal, type PayableDocument } from '../../components/payments';
+import type { PurchaseInvoice } from '../../types';
 
 export interface PurchasesViewProps {
   initialSupplierFilter?: string;
@@ -40,6 +42,17 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
   const hasEditPermission = hasPermission('purchases', 'edit');
   const hasDeletePermission = hasPermission('purchases', 'delete');
   const hasPrintPermission = hasPermission('purchases', 'print');
+  const [paymentTarget, setPaymentTarget] = useState<PayableDocument | null>(null);
+  const openPayments = hasPermission('payments', 'view')
+    ? (inv: PurchaseInvoice) =>
+        setPaymentTarget({
+          id: inv.id,
+          partyName: inv.supplierName,
+          netTotal: Number(inv.netTotal) || 0,
+          paidAmount: inv.paidAmount,
+          externalNumber: inv.invoiceNumber,
+        })
+    : undefined;
 
   const filters = usePurchasesFilters({
     purchaseInvoices,
@@ -110,6 +123,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
           hasPrintPermission={hasPrintPermission}
           hasEditPermission={hasEditPermission}
           hasDeletePermission={hasDeletePermission}
+          onPayments={openPayments}
         />
       ) : (
         <PurchasesTableView
@@ -124,6 +138,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
           hasPrintPermission={hasPrintPermission}
           hasEditPermission={hasEditPermission}
           hasDeletePermission={hasDeletePermission}
+          onPayments={openPayments}
         />
       )}
 
@@ -165,6 +180,10 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
         setActiveIdx={actions.setActiveAttachmentIdx}
         onClose={() => actions.setViewingAttachmentsFor(null)}
       />
+
+      {paymentTarget && (
+        <RecordPaymentModal partyType="supplier" document={paymentTarget} onClose={() => setPaymentTarget(null)} />
+      )}
       </div>
     </PageContainer>
   );

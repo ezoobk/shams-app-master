@@ -5,6 +5,7 @@ import type { ResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import { KpiCard, HorizontalBarList } from './ReportCharts';
 import { getSafeAmount, isWithinDateRange } from './reportUtils';
 import { MaterialPriceVarianceSection } from './components/MaterialPriceVarianceSection';
+import { PartyBalancesSection } from './components/PartyBalancesSection';
 import type { Driver, PurchaseInvoice, ShippingOrder } from '../../types';
 
 interface PurchasesLogisticsTabProps {
@@ -252,6 +253,8 @@ export const PurchasesLogisticsTab: React.FC<PurchasesLogisticsTabProps> = ({
           )}
         </div>
       </div>
+
+      {canViewFinancials && <PartyBalancesSection partyType="supplier" asOf={endDate} viewMode={viewMode} />}
 
       <MaterialPriceVarianceSection
         materials={filteredMaterials}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { Users, Trash2, Edit, Save, X, Phone, Grid, List } from 'lucide-react';
+import { Users, Trash2, Edit, Save, X, Phone, Grid, List, FileText } from 'lucide-react';
 import { useCustomers } from '../../context/CustomersContext';
 import { useResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import { useToast } from '../../context/ToastContext';
@@ -8,6 +8,8 @@ import { useConfirm } from '../../context/ConfirmContext';
 import { PageContainer } from '../../components/ui/PageContainer';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { Customer } from '../../types';
+import { StatementModal } from '../../components/payments';
+import { formatCurrency } from '../../utils/formatters';
 
 export const CustomersView = () => {
   const { customers, setCustomers } = useCustomers();
@@ -19,6 +21,7 @@ export const CustomersView = () => {
   const [cPhone, setCPhone] = useState('');
 
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
+  const [statementFor, setStatementFor] = useState<Customer | null>(null);
 
   const addCustomer = () => {
     if (!hasPermission('customers', 'create')) {
@@ -56,6 +59,7 @@ export const CustomersView = () => {
 
   const canEdit = hasPermission('customers', 'edit');
   const canDelete = hasPermission('customers', 'delete');
+  const canViewStatement = hasPermission('payments', 'view');
 
   return (
     <PageContainer className="relative">
@@ -130,6 +134,7 @@ export const CustomersView = () => {
                 <tr>
                   <th className="p-4">اسم العميل</th>
                   <th className="p-4">رقم الهاتف</th>
+                  <th className="p-4 text-center whitespace-nowrap">رصيد افتتاحي</th>
                   <th className="p-4 w-32 text-center">الإجراءات</th>
                 </tr>
               </thead>
@@ -138,8 +143,20 @@ export const CustomersView = () => {
                   <tr key={c.id} className="border-b border-slate-100 hover:bg-slate-50">
                     <td className="p-4 font-bold">{c.name}</td>
                     <td className="p-4 font-mono tabular-nums">{c.phone}</td>
+                    <td className="p-4 text-center tabular-nums text-slate-600" dir="ltr">
+                      {c.openingBalance ? formatCurrency(c.openingBalance) : '—'}
+                    </td>
                     <td className="p-4 text-center">
                       <div className="flex justify-center gap-1">
+                        {canViewStatement && (
+                          <button
+                            onClick={() => setStatementFor(c)}
+                            className="text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 p-2 rounded transition-colors"
+                            title="كشف حساب"
+                          >
+                            <FileText className="w-4 h-4" />
+                          </button>
+                        )}
                         {canEdit && (
                           <button
                             onClick={() => setEditingCustomer(c)}
@@ -164,7 +181,7 @@ export const CustomersView = () => {
                 ))}
                 {customers.length === 0 && (
                   <tr>
-                    <td colSpan={3} className="p-8 text-center text-slate-500">
+                    <td colSpan={4} className="p-8 text-center text-slate-500">
                       لا يوجد عملاء مضافون.
                     </td>
                   </tr>
@@ -194,8 +211,17 @@ export const CustomersView = () => {
                       </span>
                     </div>
                   </div>
-                  {(canEdit || canDelete) && (
+                  {(canEdit || canDelete || canViewStatement) && (
                     <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
+                      {canViewStatement && (
+                        <button
+                          onClick={() => setStatementFor(c)}
+                          className="flex-1 min-h-[38px] text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                          title="كشف حساب"
+                        >
+                          <FileText className="w-4 h-4" /> كشف حساب
+                        </button>
+                      )}
                       {canEdit && (
                         <button
                           onClick={() => setEditingCustomer(c)}
@@ -254,6 +280,18 @@ export const CustomersView = () => {
                   className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:border-blue-500 text-start font-mono"
                 />
               </div>
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-1">رصيد افتتاحي (دين سابق على العميل)</label>
+                <input
+                  type="number"
+                  step="0.001"
+                  value={editingCustomer.openingBalance ?? 0}
+                  onChange={(e) => setEditingCustomer({ ...editingCustomer, openingBalance: Number(e.target.value) || 0 })}
+                  className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:border-blue-500 text-start font-mono"
+                  dir="ltr"
+                />
+                <p className="text-xs text-slate-500 mt-1">يظهر في كشف الحساب كرصيد مرحّل قبل أول فاتورة.</p>
+              </div>
             </div>
             <div className="p-4 border-t border-slate-200 bg-slate-50 flex flex-wrap gap-2 justify-end shrink-0">
               <button
@@ -271,6 +309,14 @@ export const CustomersView = () => {
             </div>
           </div>
         </div>
+      )}
+      {statementFor && (
+        <StatementModal
+          partyType="customer"
+          partyId={statementFor.id}
+          partyName={statementFor.name}
+          onClose={() => setStatementFor(null)}
+        />
       )}
     </PageContainer>
   );

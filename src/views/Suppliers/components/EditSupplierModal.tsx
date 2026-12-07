@@ -61,6 +61,17 @@ export const EditSupplierModal: React.FC<EditSupplierModalProps> = ({
             />
           </div>
           <div>
+            <label className="block text-sm font-bold text-slate-700 mb-1">رصيد افتتاحي (مستحق للمورد سابقاً)</label>
+            <input
+              type="number"
+              step="0.001"
+              value={editingSupplier.openingBalance ?? 0}
+              onChange={(e) => setEditingSupplier({ ...editingSupplier, openingBalance: Number(e.target.value) || 0 })}
+              className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:border-blue-500 text-sm text-start font-mono"
+              dir="ltr"
+            />
+          </div>
+          <div>
             <label className="block text-sm font-bold text-slate-700 mb-1">ملاحظات</label>
             <textarea
               rows={3}

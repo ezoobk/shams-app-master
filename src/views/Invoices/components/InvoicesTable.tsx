@@ -1,6 +1,8 @@
-import React from 'react';
-import { Download, Printer, Receipt, FileEdit, Trash2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { Download, Printer, Receipt, FileEdit, Trash2, Wallet } from 'lucide-react';
 import { formatCurrency } from '../../../utils/formatters';
+import { RECEIVABLE_INVOICE_TYPE, remainingAmount } from '../../../config/payments';
+import { PaymentStatusBadge, RecordPaymentModal, type PayableDocument } from '../../../components/payments';
 import type { ResponsiveViewMode } from '../../../hooks/useResponsiveViewMode';
 import type { PrintData } from '../../../types';
 import type { Invoice } from '../types';
@@ -42,6 +44,22 @@ export const InvoicesTable: React.FC<InvoicesTableProps> = ({
   deleteInvoice,
   setExportModalTarget,
 }) => {
+  const [paymentTarget, setPaymentTarget] = useState<PayableDocument | null>(null);
+  const canSeePayments = hasPermission('payments', 'view');
+  const isReceivable = (inv: Invoice) => inv.type === RECEIVABLE_INVOICE_TYPE && filterType !== 'محذوفة';
+  const openPayments = (inv: Invoice) =>
+    setPaymentTarget({ id: inv.id, partyName: inv.customerName, netTotal: inv.netTotal, paidAmount: inv.paidAmount });
+  const paymentButton = (inv: Invoice, size: 'sm' | 'lg') =>
+    canSeePayments && isReceivable(inv) ? (
+      <button
+        onClick={() => openPayments(inv)}
+        className={`text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 rounded inline-flex items-center justify-center ${size === 'lg' ? 'min-h-[38px] min-w-[38px] rounded-lg' : 'p-2'}`}
+        title="الدفعات والتحصيل"
+      >
+        <Wallet className="w-4 h-4" />
+      </button>
+    ) : null;
+
   const getBadgeClass = (type: string) =>
     type === 'نهائية'
       ? 'bg-indigo-100 text-indigo-700'
@@ -71,6 +89,7 @@ export const InvoicesTable: React.FC<InvoicesTableProps> = ({
                 <th className="p-4 text-center cursor-pointer group select-none hover:bg-slate-100 transition-colors" onClick={() => handleSort('netTotal')}>
                   المبلغ {getSortIcon('netTotal')}
                 </th>
+                <th className="p-4 text-center whitespace-nowrap">السداد</th>
                 <th className="p-4 text-center">الإجراءات</th>
               </tr>
             </thead>
@@ -99,12 +118,27 @@ export const InvoicesTable: React.FC<InvoicesTableProps> = ({
                   <td className="p-4 text-center text-slate-500 whitespace-nowrap">{new Date(inv.date).toLocaleDateString('ar-LY')}</td>
                   <td className="p-4 text-center font-bold text-blue-600 dir-ltr">{formatCurrency(inv.netTotal)}</td>
                   <td className="p-4 text-center">
+                    {isReceivable(inv) ? (
+                      <div className="flex flex-col items-center gap-1">
+                        <PaymentStatusBadge netTotal={inv.netTotal} paidAmount={inv.paidAmount} />
+                        {remainingAmount(inv.netTotal, inv.paidAmount) > 0 && (
+                          <span className="text-[11px] font-bold text-red-600 tabular-nums" dir="ltr">
+                            {formatCurrency(remainingAmount(inv.netTotal, inv.paidAmount))}
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="text-slate-300">—</span>
+                    )}
+                  </td>
+                  <td className="p-4 text-center">
                     {filterType === 'محذوفة' ? (
                       <span className="text-xs text-red-500 font-bold bg-red-50 px-2 py-1 rounded">
                         حُذفت في: {inv.deletedAt ? new Date(inv.deletedAt).toLocaleDateString('ar-LY') : 'غير معروف'}
                       </span>
                     ) : (
                       <div className="flex gap-2 justify-center">
+                        {paymentButton(inv, 'sm')}
                         {hasPermission('invoices', 'print') && (
                           <>
                             <button onClick={() => setPrintData({ type: 'INVOICE', data: inv, printMode: 'a4' })} className="text-slate-600 hover:text-blue-600 bg-slate-100 hover:bg-blue-50 p-2 rounded" title="طباعة A4">
@@ -132,7 +166,7 @@ export const InvoicesTable: React.FC<InvoicesTableProps> = ({
                 </tr>
               ))}
               {paginatedInvoices.length === 0 && (
-                <tr><td colSpan={6} className="p-8 text-center text-slate-400">لا توجد فواتير مطابقة.</td></tr>
+                <tr><td colSpan={7} className="p-8 text-center text-slate-400">لا توجد فواتير مطابقة.</td></tr>
               )}
             </tbody>
           </table>
@@ -174,13 +208,22 @@ export const InvoicesTable: React.FC<InvoicesTableProps> = ({
                       <div className="text-[10px] uppercase font-bold text-slate-400">الإجمالي</div>
                       <div className="font-bold text-emerald-600 text-sm tabular-nums" dir="ltr">{formatCurrency(inv.netTotal)}</div>
                     </div>
-                    <div>
-                      <div className="text-[10px] uppercase font-bold text-slate-400">المتبقي</div>
-                      <div className="font-bold text-red-600 text-sm tabular-nums" dir="ltr">{formatCurrency(inv.remainingAmount)}</div>
-                    </div>
+                    {isReceivable(inv) ? (
+                      <div>
+                        <div className="text-[10px] uppercase font-bold text-slate-400">المتبقي</div>
+                        <div className="font-bold text-red-600 text-sm tabular-nums" dir="ltr">{formatCurrency(remainingAmount(inv.netTotal, inv.paidAmount))}</div>
+                        <PaymentStatusBadge netTotal={inv.netTotal} paidAmount={inv.paidAmount} className="mt-1" />
+                      </div>
+                    ) : (
+                      <div>
+                        <div className="text-[10px] uppercase font-bold text-slate-400">السداد</div>
+                        <div className="text-slate-300 text-sm">—</div>
+                      </div>
+                    )}
                   </div>
                   <div className="flex flex-wrap justify-between items-center gap-2 border-t border-slate-100 pt-3">
                     <div className="flex flex-wrap gap-1.5">
+                      {paymentButton(inv, 'lg')}
                       {hasPermission('invoices', 'print') && (
                         <>
                           <button onClick={() => setPrintData({ type: 'INVOICE', data: inv, printMode: 'a4' })} className="text-slate-600 hover:text-blue-600 bg-slate-100 hover:bg-blue-50 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg" title="طباعة A4">
@@ -238,6 +281,9 @@ export const InvoicesTable: React.FC<InvoicesTableProps> = ({
             </div>
           )}
         </div>
+      )}
+      {paymentTarget && (
+        <RecordPaymentModal partyType="customer" document={paymentTarget} onClose={() => setPaymentTarget(null)} />
       )}
     </div>
   );

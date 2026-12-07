@@ -14,6 +14,7 @@ import {
 import type { ResponsiveViewMode } from '../../../hooks/useResponsiveViewMode';
 import type { SortConfig } from '../types';
 import { useSubscription } from '../../../context/SubscriptionContext';
+import { PAYMENT_STATUS_LABELS_AR } from '../../../config/payments';
 
 export interface OutboundFiltersBarProps {
   activeSubTab: string;
@@ -31,6 +32,8 @@ export interface OutboundFiltersBarProps {
   setFilterType: (val: string) => void;
   filterSpecialty: string;
   setFilterSpecialty: (val: string) => void;
+  filterPaymentStatus: string;
+  setFilterPaymentStatus: (val: string) => void;
   filterTechnician: string;
   setFilterTechnician: (val: string) => void;
   availableSpecialties: string[];
@@ -54,6 +57,8 @@ export const OutboundFiltersBar: React.FC<OutboundFiltersBarProps> = ({
   setFilterType,
   filterSpecialty,
   setFilterSpecialty,
+  filterPaymentStatus,
+  setFilterPaymentStatus,
   filterTechnician,
   setFilterTechnician,
   availableSpecialties,
@@ -67,6 +72,7 @@ export const OutboundFiltersBar: React.FC<OutboundFiltersBarProps> = ({
     filterType !== 'الكل' ||
     filterSpecialty !== 'الكل' ||
     filterTechnician !== 'الكل' ||
+    filterPaymentStatus !== 'الكل' ||
     generalCategoryFilter !== 'الكل';
 
   const clearAllFilters = () => {
@@ -74,6 +80,7 @@ export const OutboundFiltersBar: React.FC<OutboundFiltersBarProps> = ({
     setFilterType('الكل');
     setFilterSpecialty('الكل');
     setFilterTechnician('الكل');
+    setFilterPaymentStatus('الكل');
     setGeneralCategoryFilter('الكل');
     setSortConfig({ key: 'date', direction: 'desc' });
   };
@@ -226,6 +233,7 @@ export const OutboundFiltersBar: React.FC<OutboundFiltersBarProps> = ({
               value={filterType}
               onChange={(e) => {
                 setFilterType(e.target.value);
+                if (e.target.value !== 'الكل' && e.target.value !== 'نهائية') setFilterPaymentStatus('الكل');
                 setFilterSpecialty('الكل');
                 setFilterTechnician('الكل');
               }}
@@ -236,6 +244,20 @@ export const OutboundFiltersBar: React.FC<OutboundFiltersBarProps> = ({
               <option value="إنتاجية">إنتاجية (فنيين)</option>
               <option value="محذوفة">سجل المحذوفات</option>
             </select>
+
+            {(filterType === 'الكل' || filterType === 'نهائية') && (
+              <select
+                className="border border-slate-200 rounded p-2 bg-slate-50 outline-none w-44 shrink-0 font-medium text-sm"
+                value={filterPaymentStatus}
+                onChange={(e) => setFilterPaymentStatus(e.target.value)}
+                aria-label="حالة السداد"
+              >
+                <option value="الكل">كل حالات السداد</option>
+                <option value="unpaid">{PAYMENT_STATUS_LABELS_AR.unpaid}</option>
+                <option value="partial">{PAYMENT_STATUS_LABELS_AR.partial}</option>
+                <option value="paid">{PAYMENT_STATUS_LABELS_AR.paid}</option>
+              </select>
+            )}
 
             {filterType === 'إنتاجية' && (
               <>

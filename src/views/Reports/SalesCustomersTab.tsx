@@ -5,6 +5,7 @@ import type { ResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import { KpiCard, HorizontalBarList, DonutBreakdownChart, EmptyReportState } from './ReportCharts';
 import { getSafeAmount, isWithinDateRange } from './reportUtils';
 import { CustomersPerformanceSection } from './components/CustomersPerformanceSection';
+import { PartyBalancesSection } from './components/PartyBalancesSection';
 import type { Estimate, EstimateCategory, Invoice } from '../../types';
 
 interface SalesCustomersTabProps {
@@ -229,6 +230,8 @@ export const SalesCustomersTab: React.FC<SalesCustomersTabProps> = ({
           />
         </div>
       </div>
+
+      {canViewFinancials && <PartyBalancesSection partyType="customer" asOf={endDate} viewMode={viewMode} />}
 
       <CustomersPerformanceSection
         customers={filteredCustomers}

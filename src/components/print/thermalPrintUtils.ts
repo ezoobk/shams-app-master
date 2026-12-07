@@ -1,6 +1,7 @@
 import { numberToArabicWords } from '../../utils/formatters';
 import { FALLBACK_COMPANY_NAME_AR } from '../../config/platformBrand';
 import type { AppSettings, Invoice, InvoiceItem } from '../../types';
+import { RECEIVABLE_INVOICE_TYPE, remainingAmount as remainingAmountOf } from '../../config/payments';
 
 export interface ThermalReceiptLineItem {
   desc: string;
@@ -100,7 +101,12 @@ export function buildThermalReceiptData(
   const discount = Number(Math.max(0, toSafeNumber(invoice.discount, 0)).toFixed(3));
   const netFallback = Math.max(0, subtotal - discount);
   const netTotal = Number(toSafeNumber(invoice.netTotal ?? invoice.totalAmount, netFallback).toFixed(3));
-  const remainingAmount = Number(Math.max(0, toSafeNumber(invoice.remainingAmount, 0)).toFixed(3));
+  // Final invoices carry a server-maintained paidAmount; legacy snapshots may still hold remainingAmount.
+  const typeForBalance = String(invoice.type || 'نهائية').trim();
+  const remainingAmount =
+    typeForBalance === RECEIVABLE_INVOICE_TYPE && invoice.paidAmount !== undefined && invoice.paidAmount !== null
+      ? remainingAmountOf(netTotal, toSafeNumber(invoice.paidAmount, 0))
+      : Number(Math.max(0, toSafeNumber(invoice.remainingAmount, 0)).toFixed(3));
   const { dateStr, timeStr } = resolveDateAndTime(invoice.date);
 
   const typeRaw = String(invoice.type || 'نهائية').trim();

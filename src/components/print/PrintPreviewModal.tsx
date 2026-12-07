@@ -17,6 +17,10 @@ import {
   HRPayslipsPrintTemplate,
   HRSettlementPrintTemplate,
   HROvertimePrintTemplate,
+  StatementPrintTemplate,
+  PaymentVoucherPrintTemplate,
+  type StatementPrintData,
+  type PaymentVoucherPrintData,
   type WorkOrderPrintData,
   type InvoicePrintTemplateProps,
   type ShippingOrderPrintData,
@@ -171,6 +175,10 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
     });
   } else if (printData.type === 'HR_OVERTIME_DAILY') {
     availablePages.push({ id: 'hr-overtime-sheet', title: `كشف العمل الإضافي: ${doc.date || ''}` });
+  } else if (printData.type === 'STATEMENT') {
+    availablePages.push({ id: 'party-statement', title: 'كشف حساب' });
+  } else if (printData.type === 'PAYMENT_VOUCHER') {
+    availablePages.push({ id: 'payment-voucher', title: 'سند قبض / صرف' });
   }
 
   const printContainerStyle: React.CSSProperties & { '--print-zoom': number } = {
@@ -309,6 +317,20 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
               excludedPages={excludedPages}
               currentUser={currentUser}
               includeStampAndSignature={includeStampAndSignature}
+            />
+          )}
+          {printData.type === 'STATEMENT' && (
+            <StatementPrintTemplate
+              data={printData.data as StatementPrintData}
+              appSettings={appSettings}
+              excludedPages={excludedPages}
+            />
+          )}
+          {printData.type === 'PAYMENT_VOUCHER' && (
+            <PaymentVoucherPrintTemplate
+              data={printData.data as PaymentVoucherPrintData}
+              appSettings={appSettings}
+              excludedPages={excludedPages}
             />
           )}
           {printData.type === 'HR_OVERTIME_DAILY' && (

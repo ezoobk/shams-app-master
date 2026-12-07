@@ -11,8 +11,11 @@ import {
   Printer,
   Edit,
   Trash2,
+  Wallet,
 } from 'lucide-react';
 import { formatCurrency, parseDateSafely } from '../../../utils/formatters';
+import { remainingAmount } from '../../../config/payments';
+import { PaymentStatusBadge } from '../../../components/payments';
 import type { PurchaseInvoice } from '../../../types';
 
 export interface PurchasesCardsViewProps {
@@ -25,6 +28,8 @@ export interface PurchasesCardsViewProps {
   hasPrintPermission: boolean;
   hasEditPermission: boolean;
   hasDeletePermission: boolean;
+  /** Opens the supplier-payments modal; omitted when the user lacks `payments:view`. */
+  onPayments?: (inv: PurchaseInvoice) => void;
 }
 
 export const PurchasesCardsView: React.FC<PurchasesCardsViewProps> = ({
@@ -37,6 +42,7 @@ export const PurchasesCardsView: React.FC<PurchasesCardsViewProps> = ({
   hasPrintPermission,
   hasEditPermission,
   hasDeletePermission,
+  onPayments,
 }) => {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
@@ -125,6 +131,16 @@ export const PurchasesCardsView: React.FC<PurchasesCardsViewProps> = ({
                   <div className="text-lg font-black text-indigo-700 font-mono dir-ltr">
                     {formatCurrency(inv.netTotal)}
                   </div>
+                  {!isDraft && (
+                    <div className="flex items-center gap-1.5 mt-1">
+                      <PaymentStatusBadge netTotal={inv.netTotal} paidAmount={inv.paidAmount} />
+                      {remainingAmount(inv.netTotal, inv.paidAmount) > 0 && (inv.paidAmount ?? 0) > 0 && (
+                        <span className="text-[11px] font-bold text-red-600 font-mono dir-ltr">
+                          {formatCurrency(remainingAmount(inv.netTotal, inv.paidAmount))}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {inv.attachments && inv.attachments.length > 0 ? (
@@ -152,6 +168,16 @@ export const PurchasesCardsView: React.FC<PurchasesCardsViewProps> = ({
                 <Eye className="w-3.5 h-3.5" />
                 تفاصيل
               </button>
+
+              {onPayments && !isDraft && (
+                <button
+                  onClick={() => onPayments(inv)}
+                  className="min-h-[38px] min-w-[38px] flex items-center justify-center bg-white hover:bg-emerald-50 text-emerald-600 rounded-lg border border-slate-200 transition-colors"
+                  title="سداد المورد"
+                >
+                  <Wallet className="w-4 h-4" />
+                </button>
+              )}
 
               {hasPrintPermission && (
                 <button

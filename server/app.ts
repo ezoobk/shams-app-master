@@ -34,6 +34,7 @@ import { createAdminBillingRouter } from './routes/adminBillingRoutes';
 import { createSuperAdminRouter } from './routes/superAdminRoutes';
 import { createAgentRouter } from './routes/agentRoutes';
 import { createSystemRouter } from './routes/systemRoutes';
+import { createPaymentRouter } from './routes/paymentRoutes';
 
 export interface CreateServerAppOptions {
   serveStatic?: boolean;
@@ -119,6 +120,9 @@ export function createServerApp(options: CreateServerAppOptions = {}): Express {
   app.use('/api/invoices', requireFeature('invoices'), createInvoiceRouter());
   // The cost calculator is shared by the estimates and work-order screens.
   app.use('/api/estimates', requireFeature(['estimates', 'work_orders']), createEstimateRouter());
+
+  // Payments ledger, account statements and balances (Phase 4)
+  app.use('/api', createPaymentRouter());
 
   // RLS-protected generic collections, store, and document lookups
   app.use('/api', createCollectionRouter());

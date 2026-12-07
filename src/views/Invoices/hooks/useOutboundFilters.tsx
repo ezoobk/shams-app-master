@@ -3,6 +3,7 @@ import { ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react';
 import { useLocalStorage } from '../../../hooks/useLocalStorage';
 import { useResponsiveViewMode } from '../../../hooks/useResponsiveViewMode';
 import { useNavigation } from '../../../context/NavigationContext';
+import { RECEIVABLE_INVOICE_TYPE, paymentStatusOf } from '../../../config/payments';
 import type { Invoice, ShippingOrder, OutboundGeneralRecord, SortConfig, Letter } from '../types';
 
 export interface UseOutboundFiltersProps {
@@ -71,6 +72,8 @@ export function useOutboundFilters({ invoices, shippingOrders, letters, deletedI
     setFilterType(navParams.outboundFilterType ?? 'الكل');
   }, [navSeq, navParams.outboundFilterType]);
 
+  /** 'الكل' or a PaymentStatus; restricts the list to final (receivable) invoices. */
+  const [filterPaymentStatus, setFilterPaymentStatus] = useState<string>('الكل');
   const [filterSpecialty, setFilterSpecialty] = useLocalStorage<string>('shams_outbound_filterSpecialty', 'الكل');
   const [filterTechnician, setFilterTechnician] = useLocalStorage<string>('shams_outbound_filterTechnician', 'الكل');
   const [generalCategoryFilter, setGeneralCategoryFilter] = useLocalStorage<string>('shams_outbound_generalCategory', 'الكل');
@@ -137,12 +140,17 @@ export function useOutboundFilters({ invoices, shippingOrders, letters, deletedI
             (inv.items || []).some((it) => it.technicianName === filterTechnician);
         }
       }
-      return matchSearch && matchType && matchSpecialty && matchTechnician;
+      const matchPayment =
+        filterPaymentStatus === 'الكل' ||
+        (!isDeletedView &&
+          inv.type === RECEIVABLE_INVOICE_TYPE &&
+          paymentStatusOf(inv.netTotal, inv.paidAmount) === filterPaymentStatus);
+      return matchSearch && matchType && matchSpecialty && matchTechnician && matchPayment;
     });
 
     filtered.sort((a, b) => compareRecords(a, b, sortConfig));
     return filtered;
-  }, [sourceArray, searchTerm, filterType, filterSpecialty, filterTechnician, sortConfig]);
+  }, [sourceArray, isDeletedView, searchTerm, filterType, filterSpecialty, filterTechnician, filterPaymentStatus, sortConfig]);
 
   const paginatedInvoices = filteredInvoices.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
   const totalInvoicesPages = Math.ceil(filteredInvoices.length / rowsPerPage);
@@ -232,7 +240,7 @@ export function useOutboundFilters({ invoices, shippingOrders, letters, deletedI
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, sortConfig, activeSubTab, filterType, filterSpecialty, filterTechnician, generalCategoryFilter]);
+  }, [searchTerm, sortConfig, activeSubTab, filterType, filterSpecialty, filterTechnician, filterPaymentStatus, generalCategoryFilter]);
 
   const totalGeneralPages = Math.ceil(filteredGeneral.length / rowsPerPage);
   const paginatedGeneral = filteredGeneral.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
@@ -257,6 +265,8 @@ export function useOutboundFilters({ invoices, shippingOrders, letters, deletedI
     setFilterType,
     filterSpecialty,
     setFilterSpecialty,
+    filterPaymentStatus,
+    setFilterPaymentStatus,
     filterTechnician,
     setFilterTechnician,
     generalCategoryFilter,

@@ -1,0 +1,194 @@
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import type { AddressInfo } from 'node:net';
+import { createServerApp } from './app';
+import { loadLocalEnvIfPresent } from './db/migrate';
+import { closePool, createPool } from './db/pool';
+import { signAuthToken } from './middleware/auth';
+import { closeSseHub } from './routes/eventsRoutes';
+import { computeAging } from './services/paymentService';
+
+interface HttpJsonResult {
+  status: number;
+  body: Record<string, unknown>;
+}
+
+async function httpJson(baseUrl: string, reqPath: string, init: RequestInit = {}, token?: string): Promise<HttpJsonResult> {
+  const headers = new Headers(init.headers);
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  if (init.body && typeof init.body === 'string' && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  const res = await fetch(`${baseUrl}${reqPath}`, { ...init, headers });
+  const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  return { status: res.status, body };
+}
+
+const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) });
+
+interface StatementBody {
+  openingBalance: number;
+  broughtForward: number;
+  closingBalance: number;
+  totalDebit: number;
+  totalCredit: number;
+  lines: Array<{ kind: string; ref: string; debit: number; credit: number; balance: number }>;
+}
+
+/**
+ * Live verification for Phase 4: payments ledger, invoice paid amounts, statements, balances/aging,
+ * permissions and tenant isolation.
+ */
+export async function verifyPayments(): Promise<void> {
+  loadLocalEnvIfPresent(process.cwd());
+  const migrationUrl = process.env.MIGRATION_DATABASE_URL?.trim();
+  assert.ok(migrationUrl, 'MIGRATION_DATABASE_URL must be configured');
+  const ownerPool = createPool(migrationUrl);
+  const runSuffix = crypto.randomUUID().slice(0, 8);
+  const createdTenantIds: string[] = [];
+
+  const app = createServerApp({ serveStatic: false });
+  const server = await new Promise<ReturnType<typeof app.listen>>((r) => {
+    const s = app.listen(0, '127.0.0.1', () => r(s));
+  });
+
+  try {
+    const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const register = async (label: string) => {
+      const res = await httpJson(baseUrl, '/api/auth/register', post({
+        companyName: `شركة الدفعات ${label}`,
+        companyNameEn: `PayCo ${label} ${runSuffix}`,
+        adminDisplayName: 'المدير',
+        adminUsername: `pay${label}_${runSuffix}`,
+        adminPassword: 'PaymentsPass#2026',
+      }));
+      assert.equal(res.status, 201);
+      const data = res.body.data as { token: string; tenant: { id: string } };
+      createdTenantIds.push(data.tenant.id);
+      return data;
+    };
+    const { token, tenant } = await register('a');
+    const tenantId = tenant.id;
+
+    // Fixtures: customer with opening balance, supplier, final + proforma invoices, purchase invoice
+    assert.equal((await httpJson(baseUrl, '/api/collection/customers/upsert', post([{ id: 'C1', name: 'عميل الدفعات', openingBalance: 100 }]), token)).status, 200);
+    assert.equal((await httpJson(baseUrl, '/api/collection/suppliers/upsert', post([{ id: 'S1', name: 'مورد الدفعات' }]), token)).status, 200);
+    assert.equal((await httpJson(baseUrl, '/api/collection/invoices/upsert', post([
+      { id: 'INV-F1', type: 'نهائية', date: '2026-01-10', customerId: 'C1', customerName: 'عميل الدفعات', items: [], total: 1000, discount: 0, netTotal: 1000 },
+      { id: 'INV-F2', type: 'نهائية', date: '2026-03-01', customerId: 'C1', customerName: 'عميل الدفعات', items: [], total: 500, discount: 0, netTotal: 500 },
+      { id: 'INV-P1', type: 'مبدئية', date: '2026-03-02', customerId: 'C1', customerName: 'عميل الدفعات', items: [], total: 900, discount: 0, netTotal: 900 },
+    ]), token)).status, 200);
+    assert.equal((await httpJson(baseUrl, '/api/collection/purchase_invoices/upsert', post([
+      { id: 'PI-1', date: '2026-02-01', supplierId: 'S1', supplierName: 'مورد الدفعات', invoiceNumber: 'S-77', items: [{ name: 'x' }], total: 800, discount: 0, netTotal: 800, status: 'completed' },
+      { id: 'PI-DRAFT', date: '2026-02-02', supplierId: 'S1', supplierName: 'مورد الدفعات', items: [], total: 90, discount: 0, netTotal: 90, status: 'draft' },
+    ]), token)).status, 200);
+
+    // 1. Partial payment on a final invoice -> paid_amount maintained by trigger
+    const pay1 = await httpJson(baseUrl, '/api/payments', post({ partyType: 'customer', invoiceId: 'INV-F1', amount: 400, method: 'cash', date: '2026-01-15' }), token);
+    assert.equal(pay1.status, 201);
+    const pay1Data = pay1.body.data as { id: string; partyId: string; partyName: string };
+    assert.match(pay1Data.id, /^RCV-2026-\d{5}$/);
+    assert.equal(pay1Data.partyId, 'C1');
+    const invoices = (await httpJson(baseUrl, '/api/collection/invoices', {}, token)).body.data as Array<{ id: string; paidAmount: number }>;
+    assert.equal(invoices.find((i) => i.id === 'INV-F1')?.paidAmount, 400);
+
+    // 2. Client upserts can never overwrite paid_amount
+    assert.equal((await httpJson(baseUrl, '/api/collection/invoices/upsert', post([
+      { id: 'INV-F1', type: 'نهائية', date: '2026-01-10', customerId: 'C1', customerName: 'عميل الدفعات', items: [], total: 1000, discount: 0, netTotal: 1000, paidAmount: 1000 },
+    ]), token)).status, 200);
+    const afterUpsert = await ownerPool.query<{ paid_amount: string }>("SELECT paid_amount::text FROM public.invoices WHERE tenant_id = $1 AND id = 'INV-F1'", [tenantId]);
+    assert.equal(Number(afterUpsert.rows[0]?.paid_amount), 400, 'paid_amount must stay server-maintained');
+
+    // 3. Guards: overpayment 409, proforma 400, missing party 400
+    const over = await httpJson(baseUrl, '/api/payments', post({ partyType: 'customer', invoiceId: 'INV-F1', amount: 600.5 }), token);
+    assert.equal(over.status, 409);
+    assert.equal(over.body.code, 'PAYMENT_EXCEEDS_BALANCE');
+    const proforma = await httpJson(baseUrl, '/api/payments', post({ partyType: 'customer', invoiceId: 'INV-P1', amount: 10 }), token);
+    assert.equal(proforma.status, 400);
+    assert.equal(proforma.body.code, 'INVOICE_NOT_PAYABLE');
+    const draftPay = await httpJson(baseUrl, '/api/payments', post({ partyType: 'supplier', purchaseInvoiceId: 'PI-DRAFT', amount: 10 }), token);
+    assert.equal(draftPay.status, 400);
+    assert.equal(draftPay.body.code, 'INVOICE_NOT_PAYABLE');
+    assert.equal((await httpJson(baseUrl, '/api/payments', post({ partyType: 'customer', amount: 10 }), token)).status, 400);
+
+    // 4. On-account receipt + supplier payment against a purchase invoice
+    assert.equal((await httpJson(baseUrl, '/api/payments', post({ partyType: 'customer', partyId: 'C1', amount: 50, method: 'bank_transfer', reference: 'TRX-1', date: '2026-03-05' }), token)).status, 201);
+    const supPay = await httpJson(baseUrl, '/api/payments', post({ partyType: 'supplier', purchaseInvoiceId: 'PI-1', amount: 300, method: 'cheque', date: '2026-02-10' }), token);
+    assert.equal(supPay.status, 201);
+    assert.match((supPay.body.data as { id: string }).id, /^PAY-2026-\d{5}$/);
+    const purchase = await ownerPool.query<{ paid_amount: string }>("SELECT paid_amount::text FROM public.purchase_invoices WHERE tenant_id = $1 AND id = 'PI-1'", [tenantId]);
+    assert.equal(Number(purchase.rows[0]?.paid_amount), 300);
+
+    // 5. Customer statement: opening 100 + 1000 + 500 (proforma excluded) - 400 - 50 = 1150
+    const stmt = await httpJson(baseUrl, '/api/statements/customer/C1', {}, token);
+    assert.equal(stmt.status, 200);
+    const s = stmt.body.data as StatementBody;
+    assert.equal(s.openingBalance, 100);
+    assert.equal(s.closingBalance, 1150);
+    assert.deepEqual(s.lines.map((l) => [l.kind, l.debit, l.credit, l.balance]), [
+      ['invoice', 1000, 0, 1100],
+      ['payment', 0, 400, 700],
+      ['invoice', 500, 0, 1200],
+      ['payment', 0, 50, 1150],
+    ]);
+    assert.ok(!s.lines.some((l) => l.ref === 'INV-P1'), 'proforma invoices never hit the statement');
+    const ranged = (await httpJson(baseUrl, '/api/statements/customer/C1?from=2026-02-01&to=2026-03-31', {}, token)).body.data as StatementBody;
+    assert.equal(ranged.broughtForward, 700);
+    assert.equal(ranged.lines.length, 2);
+    assert.equal(ranged.closingBalance, 1150);
+
+    // 6. Supplier statement & balances
+    const supStmt = (await httpJson(baseUrl, '/api/statements/supplier/S1', {}, token)).body.data as StatementBody;
+    assert.equal(supStmt.closingBalance, 500);
+    const balances = (await httpJson(baseUrl, '/api/balances/customer?asOf=2026-03-20', {}, token)).body.data as Array<{ partyId: string; balance: number; aging: Record<string, number> }>;
+    const c1 = balances.find((b) => b.partyId === 'C1');
+    assert.equal(c1?.balance, 1150);
+    // FIFO: 450 of credits clears the 100 opening + 350 of INV-F1 → 650 (Jan, 61–90 days) + 500 (Mar, current)
+    assert.deepEqual(c1?.aging, { current: 500, days31to60: 0, days61to90: 650, over90: 0 });
+
+    // 7. Deleting a payment re-opens the invoice
+    assert.equal((await httpJson(baseUrl, `/api/payments/${encodeURIComponent(pay1Data.id)}`, { method: 'DELETE' }, token)).status, 200);
+    const reopened = await ownerPool.query<{ paid_amount: string }>("SELECT paid_amount::text FROM public.invoices WHERE tenant_id = $1 AND id = 'INV-F1'", [tenantId]);
+    assert.equal(Number(reopened.rows[0]?.paid_amount), 0);
+
+    // 8. Permissions: staff without `payments` permission get 403; with view they can read only
+    const staffNoPerm = signAuthToken({ id: `staff-${runSuffix}`, username: `staff_${runSuffix}`, role: 'user', tenantId, permissions: { invoices: ['view'] } });
+    assert.equal((await httpJson(baseUrl, '/api/payments', {}, staffNoPerm)).status, 403);
+    const staffView = signAuthToken({ id: `staff2-${runSuffix}`, username: `staff2_${runSuffix}`, role: 'user', tenantId, permissions: { payments: ['view'] } });
+    assert.equal((await httpJson(baseUrl, '/api/statements/customer/C1', {}, staffView)).status, 200);
+    const staffCreate = await httpJson(baseUrl, '/api/payments', post({ partyType: 'customer', partyId: 'C1', amount: 1 }), staffView);
+    assert.equal(staffCreate.status, 403);
+    assert.equal(staffCreate.body.code, 'PERMISSION_DENIED');
+
+    // 9. Tenant isolation: another tenant sees nothing and cannot pay on tenant A's invoice
+    const other = await register('b');
+    const otherList = (await httpJson(baseUrl, '/api/payments', {}, other.token)).body.data as unknown[];
+    assert.equal(otherList.length, 0);
+    assert.equal((await httpJson(baseUrl, '/api/payments', post({ partyType: 'customer', invoiceId: 'INV-F2', amount: 10 }), other.token)).status, 404);
+    assert.equal((await httpJson(baseUrl, '/api/statements/customer/C1', {}, other.token)).status, 404);
+
+    // 10. Pure aging maths: negative opening balance is a credit
+    assert.deepEqual(computeAging(-100, [{ date: '2026-03-01', amount: 300 }], 0, '2026-03-10'), { current: 200, days31to60: 0, days61to90: 0, over90: 0 });
+
+    console.log('[Payments Verify] PASSED: trigger-maintained paid amounts (read-only to clients), overpayment/proforma guards, on-account & supplier payments, statements with brought-forward, FIFO aging, delete re-opens invoice, payments permissions and tenant isolation verified.');
+  } finally {
+    closeSseHub();
+    await new Promise<void>((r) => server.close(() => r()));
+    if (createdTenantIds.length > 0) {
+      await ownerPool.query('DELETE FROM public.tenants WHERE id = ANY($1::uuid[])', [createdTenantIds]);
+    }
+    const leftover = await ownerPool.query<{ cnt: number }>('SELECT COUNT(*)::int AS cnt FROM public.tenants WHERE id = ANY($1::uuid[])', [createdTenantIds]);
+    console.log(`LEFTOVER_TENANTS=${leftover.rows[0]?.cnt ?? -1}`);
+    await ownerPool.end();
+    await closePool();
+  }
+}
+
+export async function verifyPaymentsCLI(): Promise<void> {
+  try {
+    await verifyPayments();
+  } catch (err: unknown) {
+    console.error('[Payments Verify] FAILED:', err);
+    process.exitCode = 1;
+  }
+}
