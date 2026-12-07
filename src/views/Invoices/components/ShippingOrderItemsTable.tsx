@@ -2,6 +2,9 @@ import React from 'react';
 import { Package, Truck, X, Plus, Search, AlertCircle, Trash2 } from 'lucide-react';
 import type { ShippingOrder, ShippingOrderItem, WorkOrder } from '../types';
 import type { useFactoryProducts } from '../hooks/useFactoryProducts';
+import { useProductFields } from '../../../hooks/useProductFields';
+import { getPrimaryFieldLabel, type ProductFieldKey } from '../../../config/industryProfiles';
+import { ProductSpecsInline } from '../../../components/ui/ProductSpecsInline';
 
 export interface ShippingOrderItemsTableProps {
   editingShippingOrder: ShippingOrder;
@@ -20,6 +23,9 @@ export const ShippingOrderItemsTable: React.FC<ShippingOrderItemsTableProps> = (
   handleItemChange,
   handleDeleteProduct,
 }) => {
+  const { fields: productFields } = useProductFields();
+  const primaryLabel = getPrimaryFieldLabel(productFields) || 'المواصفة';
+  const fieldLabel = (key: ProductFieldKey) => productFields.find((f) => f.key === key)?.label || '';
   const {
     productSearch,
     setProductSearch,
@@ -96,7 +102,7 @@ export const ShippingOrderItemsTable: React.FC<ShippingOrderItemsTableProps> = (
                 <Search className="w-4 h-4 text-slate-400 absolute right-3 top-2.5" />
                 <input
                   type="text"
-                  placeholder="بحث بالرقم التسلسلي (SN)، الوصف، الشاصية، الزبون..."
+                  placeholder={`بحث بالرقم التسلسلي (SN)، الوصف، ${primaryLabel}، الزبون...`}
                   value={productSearch}
                   onChange={(e) => setProductSearch(e.target.value)}
                   className="w-full pe-3 ps-9 py-2 bg-white border border-slate-300 rounded-lg text-xs outline-none focus:border-emerald-500"
@@ -135,8 +141,7 @@ export const ShippingOrderItemsTable: React.FC<ShippingOrderItemsTableProps> = (
                       </div>
                       <div className="text-xs text-slate-500 mt-1 flex gap-2 flex-wrap items-center">
                         <span>الزبون: <strong className="text-slate-800 bg-slate-100 px-1.5 py-0.5 rounded font-bold">{p.customerName}</strong></span>
-                        {p.chassis && <span>الشاصية: <strong className="text-slate-700">{p.chassis}</strong></span>}
-                        {(p.length || p.width) && <span>الأبعاد: {p.length}×{p.width}م</span>}
+                        <ProductSpecsInline item={p} valueClassName="font-bold text-slate-700" />
                       </div>
                     </div>
                     <button
@@ -168,8 +173,8 @@ export const ShippingOrderItemsTable: React.FC<ShippingOrderItemsTableProps> = (
                 <th className="p-2.5 text-center w-10">#</th>
                 <th className="p-2.5 text-start min-w-[220px]">البيان / وصف المنتج *</th>
                 <th className="p-2.5 text-start min-w-[140px]">الرقم التسلسلي (SN)</th>
-                <th className="p-2.5 text-start min-w-[120px]">رقم الشاصية</th>
-                <th className="p-2.5 text-center min-w-[180px]">الأبعاد (طول × عرض × ارتفاع) م</th>
+                <th className="p-2.5 text-start min-w-[120px]">{primaryLabel}</th>
+                <th className="p-2.5 text-center min-w-[180px]">المواصفات</th>
                 <th className="p-2.5 text-start min-w-[180px]">المحتويات / الملاحظات</th>
                 <th className="p-2.5 text-center w-12">حذف</th>
               </tr>
@@ -249,7 +254,7 @@ export const ShippingOrderItemsTable: React.FC<ShippingOrderItemsTableProps> = (
                           type="text"
                           value={item.chassis || ''}
                           onChange={(e) => handleItemChange(idx, 'chassis', e.target.value)}
-                          placeholder="الشاصية"
+                          placeholder={primaryLabel}
                           className="w-full p-2 text-xs border border-slate-200 rounded-md text-slate-700 bg-white outline-none focus:border-indigo-500"
                         />
                       </td>
@@ -257,7 +262,8 @@ export const ShippingOrderItemsTable: React.FC<ShippingOrderItemsTableProps> = (
                         <div className="flex items-center justify-center gap-1">
                           <input
                             type="text"
-                            placeholder="طول"
+                            placeholder={fieldLabel('length')}
+                            title={fieldLabel('length')}
                             value={item.length || ''}
                             onChange={(e) => handleItemChange(idx, 'length', e.target.value)}
                             className="w-12 p-1.5 text-center text-xs border border-slate-200 rounded-md bg-white outline-none focus:border-indigo-500"
@@ -265,7 +271,8 @@ export const ShippingOrderItemsTable: React.FC<ShippingOrderItemsTableProps> = (
                           <span className="text-slate-400 font-bold">×</span>
                           <input
                             type="text"
-                            placeholder="عرض"
+                            placeholder={fieldLabel('width')}
+                            title={fieldLabel('width')}
                             value={item.width || ''}
                             onChange={(e) => handleItemChange(idx, 'width', e.target.value)}
                             className="w-12 p-1.5 text-center text-xs border border-slate-200 rounded-md bg-white outline-none focus:border-indigo-500"
@@ -273,7 +280,8 @@ export const ShippingOrderItemsTable: React.FC<ShippingOrderItemsTableProps> = (
                           <span className="text-slate-400 font-bold">×</span>
                           <input
                             type="text"
-                            placeholder="ارتفاع"
+                            placeholder={fieldLabel('height')}
+                            title={fieldLabel('height')}
                             value={item.height || ''}
                             onChange={(e) => handleItemChange(idx, 'height', e.target.value)}
                             className="w-12 p-1.5 text-center text-xs border border-slate-200 rounded-md bg-white outline-none focus:border-indigo-500"

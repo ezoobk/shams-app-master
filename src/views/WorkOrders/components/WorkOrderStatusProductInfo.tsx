@@ -1,5 +1,6 @@
 import React from 'react';
 import { Calendar, Check, Clock, Sparkles } from 'lucide-react';
+import { ProductSpecsInline } from '../../../components/ui/ProductSpecsInline';
 
 export interface WorkOrderStatusProductInfoProps {
   item: {
@@ -42,17 +43,16 @@ export const WorkOrderStatusProductInfo: React.FC<WorkOrderStatusProductInfoProp
             <span className="font-mono text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
               SN: {item.serialNumber}
             </span>
-            {item.chassis && (
-              <span className="text-xs text-slate-500 font-medium">| شاصية: {item.chassis}</span>
-            )}
+            <ProductSpecsInline
+              item={item}
+              exclude={['length', 'width', 'height']}
+              className="text-xs text-slate-500 font-medium"
+              valueClassName=""
+            />
           </div>
           <h3 className="font-black text-slate-800 text-base truncate">{item.desc}</h3>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 mt-0.5">
-            {(item.length || item.width || item.height) && (
-              <span>
-                الأبعاد: {item.length}x{item.width}x{item.height} م
-              </span>
-            )}
+            <ProductSpecsInline item={item} exclude={['chassis']} valueClassName="" />
             {startDateRef && (
               <span className="flex items-center gap-1">
                 <Calendar className="w-3 h-3 text-slate-400" />

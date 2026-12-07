@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { Settings, Clock, Database, Printer, Loader2, Bell, FileText } from 'lucide-react';
-import shamsLogo from '../../assets/shamsLogo.png';
 import { useSettings } from '../../context/SettingsContext';
 import { SubTabNav } from '../../components/ui/SubTabNav';
 import { BackupManagerSection } from './BackupManagerSection';
@@ -9,6 +8,7 @@ import { NotificationSettingsPanel } from './NotificationSettingsPanel';
 import { LocalPrintBridgeCard } from './LocalPrintBridgeCard';
 import { TwoFactorAuthCard } from './TwoFactorAuthCard';
 import { AppearanceSettingsCard } from './AppearanceSettingsCard';
+import { IndustryProfileCard } from './IndustryProfileCard';
 import { PrintLayoutSettingsSection } from './PrintLayout/PrintLayoutSettingsSection';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { uploadStorageFile, resolveStorageAssetUrl } from '../../api/storageApi';
@@ -92,11 +92,11 @@ export const SettingsView = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">اسم الشركة (عربي)</label>
-            <textarea disabled={!canManage} className="w-full p-2 border border-slate-300 rounded outline-none h-20 leading-snug whitespace-pre-wrap disabled:bg-slate-50 disabled:text-slate-600" value={appSettings.companyNameAr} onChange={e => setAppSettings({ ...appSettings, companyNameAr: e.target.value })} placeholder="مثال: شمس للأعمال المعدنية&#10;والبيوت المتنقلة" />
+            <textarea disabled={!canManage} className="w-full p-2 border border-slate-300 rounded outline-none h-20 leading-snug whitespace-pre-wrap disabled:bg-slate-50 disabled:text-slate-600" value={appSettings.companyNameAr} onChange={e => setAppSettings({ ...appSettings, companyNameAr: e.target.value })} placeholder="مثال: مؤسسة النور للألمنيوم&#10;والأعمال المعدنية" />
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">اسم الشركة (إنجليزي)</label>
-            <textarea disabled={!canManage} className="w-full p-2 border border-slate-300 rounded outline-none h-20 text-left dir-ltr leading-snug whitespace-pre-wrap disabled:bg-slate-50 disabled:text-slate-600" value={appSettings.companyNameEn} onChange={e => setAppSettings({ ...appSettings, companyNameEn: e.target.value })} placeholder="Example: Shams Co.&#10;For Metal Fabrication" />
+            <textarea disabled={!canManage} className="w-full p-2 border border-slate-300 rounded outline-none h-20 text-left dir-ltr leading-snug whitespace-pre-wrap disabled:bg-slate-50 disabled:text-slate-600" value={appSettings.companyNameEn} onChange={e => setAppSettings({ ...appSettings, companyNameEn: e.target.value })} placeholder="Example: Al-Noor Co.&#10;For Aluminum Works" />
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">العنوان</label>
@@ -130,10 +130,10 @@ export const SettingsView = () => {
             {logoUploadError && (
               <div className="mt-1.5 text-xs font-medium text-red-600">{logoUploadError}</div>
             )}
-            {(appSettings.logoBase64 || shamsLogo) && (
+            {appSettings.logoBase64 && (
               <div className="mt-3 border border-slate-200 p-3 rounded bg-slate-50 text-center">
                 <div className="text-xs text-slate-500 mb-2">معاينة الشعار:</div>
-                <img src={resolveStorageAssetUrl(appSettings.logoBase64) || shamsLogo} crossOrigin="anonymous" alt="Logo Preview" className="h-20 w-auto object-contain mx-auto" />
+                <img src={resolveStorageAssetUrl(appSettings.logoBase64)} crossOrigin="anonymous" alt="Logo Preview" className="h-20 w-auto object-contain mx-auto" />
                 {appSettings.logoBase64 && (
                   <button disabled={!canManage} onClick={() => setAppSettings({ ...appSettings, logoBase64: null })} className="text-xs text-red-500 mt-2 hover:underline font-bold bg-white px-2 py-1 border border-red-200 rounded">إزالة الشعار المخصص واستعادة الافتراضي</button>
                 )}
@@ -337,6 +337,7 @@ export const SettingsView = () => {
         canManageBrand={canManage}
         isReadOnly={isReadOnly}
       />
+      <IndustryProfileCard canManage={canManage && !isReadOnly} />
       </>
       )}
     </PageContainer>

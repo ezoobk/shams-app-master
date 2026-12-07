@@ -11,6 +11,7 @@ import type {
   ShippingOrderIssuedBy,
   User,
 } from '../../../types/index';
+import { PrintProductSpecs } from '../PrintProductSpecs';
 
 export interface ShippingOrderDriver {
   name?: string;
@@ -100,14 +101,14 @@ export const ShippingOrderPrintTemplate: React.FC<ShippingOrderPrintTemplateProp
     <>
       <PrintPageWrapper
         id="shipping-order-driver"
-        title="أمر نقل - نسخة السائق"
+        title="أمر نقل - نسخة الناقل"
         className="print:break-after-page"
         isExcluded={excludedPages.includes('shipping-order-driver')}
       >
         <CompanyPrintHeader appSettings={appSettings} mode="standard" />
 
         <div className="text-center mb-6">
-          <h1 className="text-2xl font-black text-slate-900 mb-2 underline">أمر نقل منتجات (نسخة السائق / المصنع)</h1>
+          <h1 className="text-2xl font-black text-slate-900 mb-2 underline">أمر نقل منتجات (نسخة الناقل / المنشأة)</h1>
           <div className="text-slate-600">التاريخ: {new Date(data.date).toLocaleDateString('ar-LY')} | المرجع: <span className="font-mono">{data.id}</span></div>
         </div>
 
@@ -124,7 +125,7 @@ export const ShippingOrderPrintTemplate: React.FC<ShippingOrderPrintTemplateProp
             <div className="space-y-1">
               <div>الاسم: <span className="font-bold text-slate-800">{data.driver?.name}</span></div>
               {data.driver?.license && <div>الرخصة: <span className="font-bold text-slate-800">{data.driver?.license}</span></div>}
-              <div>السيارة: <span className="font-bold font-mono">{data.driver?.truckNumber}</span></div>
+              {data.driver?.truckNumber && <div>المركبة: <span className="font-bold font-mono">{data.driver?.truckNumber}</span></div>}
               {data.driver?.trailerNumber && <div>المقطورة: <span className="font-bold font-mono">{data.driver?.trailerNumber}</span></div>}
             </div>
           </div>
@@ -145,7 +146,7 @@ export const ShippingOrderPrintTemplate: React.FC<ShippingOrderPrintTemplateProp
                 <td className="p-2 border-l border-slate-400 text-center font-bold">{idx + 1}</td>
                 <td className="p-2 border-l border-slate-400">
                   <div className="font-bold mb-1">{item.desc || item.name}</div>
-                  <div className="text-xs font-semibold text-slate-700">الشاصية: {item.chassis} | الأبعاد: {item.length}x{item.width}x{item.height}m</div>
+                  <PrintProductSpecs item={item} appSettings={appSettings} variant="inline" className="text-xs font-semibold text-slate-700" />
                 </td>
                 <td className="p-2 border-l border-slate-400 font-semibold whitespace-pre-wrap leading-relaxed">{item.contents || '-'}</td>
                 <td className="p-2 border-l border-slate-400 text-center font-mono font-bold">{item.serialNumber}</td>
@@ -209,7 +210,7 @@ export const ShippingOrderPrintTemplate: React.FC<ShippingOrderPrintTemplateProp
             <div className="space-y-1">
               <div>الاسم: <span className="font-bold text-slate-800">{data.driver?.name}</span></div>
               {data.driver?.license && <div>الرخصة: <span className="font-bold text-slate-800">{data.driver?.license}</span></div>}
-              <div>السيارة: <span className="font-bold font-mono">{data.driver?.truckNumber}</span></div>
+              {data.driver?.truckNumber && <div>المركبة: <span className="font-bold font-mono">{data.driver?.truckNumber}</span></div>}
               {data.driver?.trailerNumber && <div>المقطورة: <span className="font-bold font-mono">{data.driver?.trailerNumber}</span></div>}
             </div>
           </div>
@@ -230,7 +231,7 @@ export const ShippingOrderPrintTemplate: React.FC<ShippingOrderPrintTemplateProp
                 <td className="p-2 border-l border-slate-400 text-center font-bold">{idx + 1}</td>
                 <td className="p-2 border-l border-slate-400">
                   <div className="font-bold mb-1">{item.desc || item.name}</div>
-                  <div className="text-xs font-semibold text-slate-700">الشاصية: {item.chassis} | الأبعاد: {item.length}x{item.width}x{item.height}m</div>
+                  <PrintProductSpecs item={item} appSettings={appSettings} variant="inline" className="text-xs font-semibold text-slate-700" />
                 </td>
                 <td className="p-2 border-l border-slate-400 font-semibold whitespace-pre-wrap leading-relaxed">{item.contents || '-'}</td>
                 <td className="p-2 border-l border-slate-400 text-center font-mono font-bold">{item.serialNumber}</td>

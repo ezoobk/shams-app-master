@@ -4,6 +4,7 @@ import { CompanyPrintHeader } from '../CompanyPrintHeader';
 import { formatCurrency } from '../../../utils/formatters';
 import { isImageAttachment, resolveStorageAssetUrl } from '../../../api/storageApi';
 import type { AppSettings, AttachmentItem } from '../../../types/index';
+import { PrintProductSpecs } from '../PrintProductSpecs';
 
 export interface EstimateMaterial {
   worksOf?: string;
@@ -59,8 +60,7 @@ export const EstimatePrintTemplate: React.FC<EstimatePrintTemplateProps> = ({
         <div className="bg-slate-100 p-4 border border-slate-300 rounded mb-6 text-lg">
           <div className="grid grid-cols-2 gap-4">
             <div>المنتج / الوصف: <span className="font-bold">{data.desc}</span></div>
-            <div>الشاصية: <span className="font-bold">{data.chassis}</span></div>
-            <div>الأبعاد: <span className="font-bold">{data.length}x{data.width}x{data.height}m</span></div>
+            <PrintProductSpecs item={data} appSettings={appSettings} />
             {data.notes && <div className="col-span-2 bg-yellow-100 p-2 rounded text-yellow-900">ملاحظات: <span className="font-bold">{data.notes}</span></div>}
           </div>
         </div>

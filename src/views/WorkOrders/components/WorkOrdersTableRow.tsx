@@ -9,6 +9,7 @@ import type { WorkOrder } from '../../../types';
 import type { FlattenedWorkOrderItem } from '../types';
 import { formatCurrency } from '../../../utils/formatters';
 import { getItemCost, getItemCompletionDurationText } from '../utils/workOrderHelpers';
+import { ProductSpecsInline } from '../../../components/ui/ProductSpecsInline';
 
 export interface WorkOrdersTableRowProps {
   item: FlattenedWorkOrderItem;
@@ -107,7 +108,7 @@ export const WorkOrdersTableRow: React.FC<WorkOrdersTableRowProps> = ({
           <div>
             <div className="font-semibold text-slate-800">{item.desc}</div>
             <div className="text-xs text-slate-500 mt-1">
-              شاصية: {item.chassis} | {item.length}x{item.width}x{item.height}
+              <ProductSpecsInline item={item} valueClassName="" />
             </div>
             {item.notes && (
               <div className="text-xs text-slate-500 mt-1">ملاحظة: {item.notes}</div>

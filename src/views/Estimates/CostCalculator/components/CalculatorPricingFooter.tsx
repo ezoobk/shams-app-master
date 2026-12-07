@@ -110,7 +110,7 @@ export const CalculatorPricingFooter: React.FC<CalculatorPricingFooterProps> = (
                   disabled={isBusy}
                   onClick={() => onSaveClick(true)}
                   className="flex-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white px-6 py-3 rounded-lg font-bold shadow-lg flex items-center justify-center gap-2"
-                  title="لتجنب التكرار يرجى تغيير أحد الأبعاد أو الوصف أو الملاحظات"
+                  title="لتجنب التكرار يرجى تغيير أحد المواصفات أو الوصف أو الملاحظات"
                 >
                   <Plus className="w-5 h-5" /> حفظ كجديد
                 </button>

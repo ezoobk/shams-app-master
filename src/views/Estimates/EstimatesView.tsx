@@ -7,6 +7,8 @@ import { EstimateCartBar } from './components/EstimateCartBar';
 import { EstimatesCardsGrid } from './components/EstimatesCardsGrid';
 import { EstimatesTable } from './components/EstimatesTable';
 import { useEstimatesView } from './hooks/useEstimatesView';
+import { useProductFields } from '../../hooks/useProductFields';
+import { getPrimaryFieldLabel } from '../../config/industryProfiles';
 
 interface EstimatesViewProps {
   setViewState: (state: string, targetTab?: string) => void;
@@ -23,6 +25,8 @@ export const EstimatesView = ({
   setEditingInvoice,
 }: EstimatesViewProps) => {
   const vm = useEstimatesView({ setViewState, setActiveTab, setTabStates, setEditingInvoice });
+  const { fields: productFields } = useProductFields();
+  const primaryLabel = getPrimaryFieldLabel(productFields);
   const canCreate = vm.hasPermission('estimates', 'create');
   const canEdit = vm.hasPermission('estimates', 'edit');
   const canDelete = vm.hasPermission('estimates', 'delete');
@@ -84,7 +88,7 @@ export const EstimatesView = ({
           <Search className="w-5 h-5 text-slate-400 ms-2 shrink-0" />
           <input
             type="text"
-            placeholder="ابحث بالوصف، الشاصية، أو الملاحظات..."
+            placeholder={`ابحث بالوصف${primaryLabel ? `، ${primaryLabel}` : ''}، أو الملاحظات...`}
             className="w-full bg-transparent outline-none p-1 text-start"
             value={vm.searchTerm}
             onChange={(e) => vm.setSearchTerm(e.target.value)}
@@ -150,10 +154,15 @@ export const EstimatesView = ({
         </div>
 
         {[
-          { label: 'الطول (م):', val: vm.filterLength, setVal: vm.setFilterLength },
-          { label: 'العرض (م):', val: vm.filterWidth, setVal: vm.setFilterWidth },
-          { label: 'الارتفاع (م):', val: vm.filterHeight, setVal: vm.setFilterHeight },
-        ].map((dim) => (
+          { key: 'length' as const, val: vm.filterLength, setVal: vm.setFilterLength },
+          { key: 'width' as const, val: vm.filterWidth, setVal: vm.setFilterWidth },
+          { key: 'height' as const, val: vm.filterHeight, setVal: vm.setFilterHeight },
+        ]
+          .map((dim) => ({ ...dim, field: productFields.find((f) => f.key === dim.key) }))
+          // Quick numeric filters only make sense for enabled numeric spec fields.
+          .filter((dim) => dim.field?.enabled && dim.field.type === 'number')
+          .map((dim) => ({ ...dim, label: `${dim.field?.label}:` }))
+          .map((dim) => (
           <div
             key={dim.label}
             className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg p-1.5 px-3 shadow-sm focus-within:border-blue-400 transition-colors"

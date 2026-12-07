@@ -169,7 +169,7 @@ export const AgentDevicesCard: React.FC = () => {
         <div>
           <h3 className="flex items-center gap-2 text-base font-black text-slate-900">
             <Cpu className="w-5 h-5 text-indigo-600" />
-            وكيل البصمة السحابي المحلي (Shams Local Agent)
+            وكيل البصمة السحابي المحلي (Local Agent)
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
             إدارة مفاتيح الربط الآمن للوكيل المحلي المثبّت داخل المصنع لمزامنة أجهزة ZKTeco سحابياً.

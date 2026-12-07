@@ -1,10 +1,10 @@
 import type { TranslationDictionary } from './i18nTypes';
 
 export const AR_TRANSLATIONS: TranslationDictionary = {
-  'app.title': 'شمس للأعمال المعدنية',
+  'app.title': 'منصة إدارة الورش والمصانع',
   'app.languageLabel': 'اللغة',
   'app.switchLangAria': 'تبديل اللغة إلى الإنجليزية',
-  'auth.loginTitle': 'شمس للأعمال المعدنية',
+  'auth.loginTitle': 'منصة إدارة الورش والمصانع',
   'auth.loginSubtitle': 'سجّل دخولك للمتابعة',
   'auth.username': 'اسم المستخدم',
   'auth.usernamePlaceholder': 'أدخل اسم المستخدم',

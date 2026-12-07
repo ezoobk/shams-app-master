@@ -240,7 +240,7 @@ export function useReportsData() {
         });
       });
 
-    exportMultiSheetExcel('تقرير_الأداء_الشامل_شمس', [
+    exportMultiSheetExcel('تقرير_الأداء_الشامل', [
       { sheetName: 'التدفق الشهري', rows: monthlyRows },
       { sheetName: 'فواتير الصادر والإنتاجية', rows: invoiceRows },
       { sheetName: 'فواتير المشتريات', rows: purchaseRows },

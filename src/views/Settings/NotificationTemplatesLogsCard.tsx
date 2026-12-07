@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { PLATFORM_NAME_AR } from '../../config/platformBrand';
 import {
   CheckCircle2,
   Clock,
@@ -76,7 +77,7 @@ export const NotificationTemplatesLogsCard: React.FC<NotificationTemplatesLogsCa
 }) => {
   const [testPhone, setTestPhone] = useState(defaultPhone);
   const [testMessage, setTestMessage] = useState(
-    'رسالة اختبار من منصة شمس: الربط مع بوابة الإشعارات يعمل بنجاح.'
+    `رسالة اختبار من ${PLATFORM_NAME_AR}: الربط مع بوابة الإشعارات يعمل بنجاح.`
   );
   const [testChannel, setTestChannel] = useState<NotificationChannel>(defaultChannel);
 

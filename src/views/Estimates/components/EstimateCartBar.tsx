@@ -2,6 +2,7 @@ import React from 'react';
 import { Factory, X } from 'lucide-react';
 import { CustomerSelect } from '../../../components/ui/CustomerSelect';
 import type { EstimateCartItem } from '../../../types';
+import { ProductSpecsInline } from '../../../components/ui/ProductSpecsInline';
 
 interface EstimateCartBarProps {
   cart: EstimateCartItem[];
@@ -43,7 +44,9 @@ export const EstimateCartBar: React.FC<EstimateCartBarProps> = ({
                 <X className="w-4 h-4" />
               </button>
               <div className="font-bold text-sm text-blue-900 truncate pe-6 mb-1">{item.desc}</div>
-              <div className="text-xs text-slate-500 mb-2 truncate">شاصية: {item.chassis}</div>
+              <div className="text-xs text-slate-500 mb-2 truncate">
+                <ProductSpecsInline item={item} valueClassName="" />
+              </div>
               <div className="flex items-center gap-2 mt-2 bg-white p-1 rounded border border-blue-100">
                 <span className="text-xs text-slate-500 px-1">الكمية:</span>
                 <input

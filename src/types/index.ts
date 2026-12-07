@@ -375,6 +375,10 @@ export interface AppSettings {
   invoicePrefix?: string;
   brandAccent?: BrandAccent;
   printHeaderConfig?: PrintHeaderConfig;
+  /** Activity type (see `src/config/industryProfiles.ts`); missing means the legacy trailers layout. */
+  industry?: string;
+  /** Per-tenant overrides of the four product spec slots (label, type, visibility, print). */
+  productFields?: Array<Record<string, unknown>>;
 }
 
 export type PrintDocumentType =

@@ -1,5 +1,12 @@
 import React, { useState } from 'react';
 import {
+  DEFAULT_REGISTRATION_INDUSTRY,
+  INDUSTRY_KEYS,
+  INDUSTRY_PROFILES,
+  isIndustryKey,
+  type IndustryKey,
+} from '../../config/industryProfiles';
+import {
   Building2,
   Loader2,
   Upload,
@@ -37,6 +44,11 @@ export const RegisterTenantView: React.FC<RegisterTenantViewProps> = ({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [invoicePrefix, setInvoicePrefix] = useState('Ref');
   const [currency, setCurrency] = useState('د.ل');
+  const [industry, setIndustry] = useState<IndustryKey>(() => {
+    if (typeof window === 'undefined') return DEFAULT_REGISTRATION_INDUSTRY;
+    const fromUrl = new URLSearchParams(window.location.search).get('industry');
+    return isIndustryKey(fromUrl) ? fromUrl : DEFAULT_REGISTRATION_INDUSTRY;
+  });
 
   const [address, setAddress] = useState('');
   const [phones, setPhones] = useState('');
@@ -76,6 +88,7 @@ export const RegisterTenantView: React.FC<RegisterTenantViewProps> = ({
         adminPassword,
         invoicePrefix: invoicePrefix.trim() || 'Ref',
         currency: currency.trim() || 'د.ل',
+        industry,
       });
 
       if (!res.success || !res.data) {
@@ -187,6 +200,24 @@ export const RegisterTenantView: React.FC<RegisterTenantViewProps> = ({
                 <label className="block text-xs font-bold text-slate-700 mb-1">اسم الشركة (إنجليزي — اختياري)</label>
                 <input type="text" dir="ltr" value={companyNameEn} onChange={(e) => setCompanyNameEn(e.target.value)} className="w-full p-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-blue-500" placeholder="Al-Noor Steel Co." />
               </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">نوع النشاط *</label>
+              <select
+                value={industry}
+                onChange={(e) => setIndustry(isIndustryKey(e.target.value) ? e.target.value : DEFAULT_REGISTRATION_INDUSTRY)}
+                className="w-full p-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-blue-500 bg-white"
+              >
+                {INDUSTRY_KEYS.map((key) => (
+                  <option key={key} value={key}>
+                    {INDUSTRY_PROFILES[key].labelAr}
+                  </option>
+                ))}
+              </select>
+              <p className="text-[11px] text-slate-500 mt-1">
+                يحدد مسميات حقول المنتجات في التسعير وأوامر العمل والمطبوعات، ويمكن تغييره لاحقاً من الإعدادات.
+              </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

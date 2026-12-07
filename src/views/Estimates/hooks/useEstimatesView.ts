@@ -19,6 +19,8 @@ import {
   buildWorkOrdersFromCart,
   filterAndSortEstimates,
 } from '../utils/estimatesViewHelpers';
+import { useProductFields } from '../../../hooks/useProductFields';
+import { formatProductSpecs } from '../../../config/industryProfiles';
 
 interface UseEstimatesViewParams {
   setViewState: (state: string, targetTab?: string) => void;
@@ -39,6 +41,7 @@ export function useEstimatesView({
   const { estimates, setEstimates, estimateCategories, cart, setCart, setEditingEstimate } =
     useEstimates();
   const { generateId } = useSettings();
+  const { fields: productFields } = useProductFields();
   const { workOrders, setWorkOrders } = useWorkOrders();
   const { customers } = useCustomers();
   const { hasPermission, currentUser } = useAuth();
@@ -193,13 +196,13 @@ export function useEstimatesView({
         entityType: 'التقديرات',
         entityId: String(est.id),
         title: `حذف تقدير: ${est.desc || est.id}`,
-        details: `سعر البيع: ${formatCurrency(est.sellPrice)} | الشاصية: ${est.chassis || '--'}`,
+        details: `سعر البيع: ${formatCurrency(est.sellPrice)} | ${formatProductSpecs(est, productFields) || '--'}`,
         targetCollection: 'estimates',
         previousState: est,
       });
       toast.success('تم حذف التقدير');
     },
-    [confirm, estimates, hasPermission, setEstimates, toast],
+    [confirm, estimates, hasPermission, productFields, setEstimates, toast],
   );
 
   const handleCreateWorkOrder = useCallback(() => {

@@ -14,8 +14,8 @@ import {
   ArrowRight,
   ArrowLeft,
   Globe,
+  Factory,
 } from 'lucide-react';
-import shamsLogo from '../../assets/shamsLogo.png';
 
 export const LoginView = () => {
   const {
@@ -137,12 +137,21 @@ export const LoginView = () => {
 
       <div className="w-full max-w-sm">
         <div className="text-center mb-7">
-          <img
-            src={branding.logoUrl || shamsLogo}
-            crossOrigin="anonymous"
-            alt={displayBrandName}
-            className="w-20 h-20 mx-auto mb-4 rounded-2xl shadow-lg object-contain bg-white/5 p-1"
-          />
+          {branding.logoUrl ? (
+            <img
+              src={branding.logoUrl}
+              crossOrigin="anonymous"
+              alt={displayBrandName}
+              className="w-20 h-20 mx-auto mb-4 rounded-2xl shadow-lg object-contain bg-white/5 p-1"
+            />
+          ) : (
+            <div
+              aria-hidden="true"
+              className="w-20 h-20 mx-auto mb-4 rounded-2xl shadow-lg bg-white/10 border border-white/15 flex items-center justify-center"
+            >
+              <Factory className="w-10 h-10 text-sky-300" />
+            </div>
+          )}
           <h1 className="text-2xl font-black text-white">{displayBrandName}</h1>
           <p className="text-slate-400 text-sm mt-1">
             {challengeToken ? t('auth.twoFactorTitle') : t('auth.loginSubtitle')}

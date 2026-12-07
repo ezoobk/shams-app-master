@@ -1,6 +1,8 @@
 import React from 'react';
 import { Database, X, Trash2, Plus, Save } from 'lucide-react';
 import type { LegacyWorkOrderRow } from '../types';
+import { useProductFields } from '../../../hooks/useProductFields';
+import { getPrimaryFieldLabel } from '../../../config/industryProfiles';
 
 interface WorkOrderLegacyImportModalProps {
   isOpen: boolean;
@@ -17,6 +19,8 @@ export const WorkOrderLegacyImportModal: React.FC<WorkOrderLegacyImportModalProp
   setLegacyItems,
   onSave,
 }) => {
+  const { fields } = useProductFields();
+  const primaryLabel = getPrimaryFieldLabel(fields) || 'المواصفة';
   if (!isOpen) return null;
 
   return (
@@ -48,7 +52,7 @@ export const WorkOrderLegacyImportModal: React.FC<WorkOrderLegacyImportModalProp
                   <th className="p-2 w-10"></th>
                   <th className="p-2 w-32">رقم التصنيع (SN)</th>
                   <th className="p-2">المنتج / الوصف</th>
-                  <th className="p-2 w-24">الشاصية</th>
+                  <th className="p-2 w-24">{primaryLabel}</th>
                   <th className="p-2 w-28">حالة التصنيع</th>
                   <th className="p-2 w-24">حالة البيع</th>
                   <th className="p-2 w-32">اسم الزبون (للمباع)</th>

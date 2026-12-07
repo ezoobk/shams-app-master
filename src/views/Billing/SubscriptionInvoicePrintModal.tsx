@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { Printer, X, CheckCircle2 } from 'lucide-react';
 import type { SubscriptionInvoiceView } from '../../api/subscriptionApi';
+import { PLATFORM_NAME_AR } from '../../config/platformBrand';
 
 interface SubscriptionInvoicePrintModalProps {
   invoice: SubscriptionInvoiceView | null;
@@ -73,7 +74,7 @@ function buildInvoicePrintHtml(inv: SubscriptionInvoiceView): string {
 <body>
   <div class="header">
     <div class="brand">
-      <h1>منصة شمس السحابية لإدارة الورش والمصانع</h1>
+      <h1>${escapeHtml(PLATFORM_NAME_AR)}</h1>
       <p>إدارة الاشتراكات والفوترة الإلكترونية — ليبيا</p>
     </div>
     <div class="meta">
@@ -118,7 +119,7 @@ function buildInvoicePrintHtml(inv: SubscriptionInvoiceView): string {
     <div class="total-row"><span>الخصم:</span><span>${escapeHtml(formatMoney(inv.discountAmount, inv.currency))}</span></div>
     <div class="total-row total-final"><span>الإجمالي المدفوع:</span><span>${escapeHtml(formatMoney(inv.totalAmount, inv.currency))}</span></div>
   </div>
-  <div class="footer">صدرت هذه الفاتورة إلكترونياً من منصة شمس السحابية وتُعد مستنداً رسمياً لتفعيل الاشتراك.</div>
+  <div class="footer">صدرت هذه الفاتورة إلكترونياً من ${escapeHtml(PLATFORM_NAME_AR)} وتُعد مستنداً رسمياً لتفعيل الاشتراك.</div>
 </body>
 </html>`;
 }
@@ -201,7 +202,7 @@ export const SubscriptionInvoicePrintModal: React.FC<SubscriptionInvoicePrintMod
         <div className="p-4 sm:p-6 space-y-5 text-sm overflow-y-auto flex-1">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
             <div>
-              <div className="text-lg font-black text-slate-900">منصة شمس السحابية لإدارة الورش والمصانع</div>
+              <div className="text-lg font-black text-slate-900">{PLATFORM_NAME_AR}</div>
               <div className="text-xs text-slate-500 mt-0.5">تاريخ الإصدار: {formatArDate(invoice.issuedAt)}</div>
             </div>
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 text-xs font-bold">

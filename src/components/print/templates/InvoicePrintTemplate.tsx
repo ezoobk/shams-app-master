@@ -14,6 +14,7 @@ import type {
   User,
   WorksOf,
 } from '../../../types/index';
+import { PrintProductSpecs } from '../PrintProductSpecs';
 
 interface GroupedInvoiceItem extends InvoiceItem {
   requestedQty: number;
@@ -73,9 +74,9 @@ export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
                 <td className="p-3 border-l border-slate-300 text-center">{i + 1}</td>
                 <td className="p-3 border-l border-slate-300">
                   <div className="font-bold text-lg">{item.desc}</div>
-                  {!item.isCustom && !item.isMaterial && item.chassis && (
+                  {!item.isCustom && !item.isMaterial && (
                     <>
-                      <div className="text-sm text-slate-700 mt-1">الشاصية: <span className="font-semibold">{item.chassis}</span> | الأبعاد: <span className="font-semibold">{item.length}x{item.width}x{item.height}m</span></div>
+                      <PrintProductSpecs item={item} appSettings={appSettings} variant="inline" className="text-sm text-slate-700 mt-1 font-semibold" />
                       {(data.type === 'نهائية' || data.type === 'إنتاجية') && item.serialNumbers?.length > 0 && (
                         <div className="flex flex-wrap items-center gap-2 mt-1">
                           <span className="text-sm font-mono text-slate-700 bg-slate-100 inline-block px-2 py-0.5 rounded font-bold">S/N: {item.serialNumbers.join(', ')}</span>
@@ -231,8 +232,7 @@ export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
             <div className="bg-slate-50 p-4 border border-slate-300 rounded mb-6 text-lg">
               <div className="grid grid-cols-2 gap-4">
                 <div>المنتج / الوصف: <span className="font-bold">{item.desc}</span></div>
-                <div>الشاصية: <span className="font-bold">{item.chassis}</span></div>
-                <div>الأبعاد: <span className="font-bold">{item.length}x{item.width}x{item.height}m</span></div>
+                <PrintProductSpecs item={item} appSettings={appSettings} />
                 {data.type === 'مبدئية' && <div>الكمية: <span className="font-bold">{item.requestedQty}</span></div>}
                 {data.type === 'نهائية' && <div>الرقم التسلسلي: <span className="font-bold font-mono">{item.serialNumber}</span></div>}
               </div>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useEstimates } from '../../context/EstimatesContext';
 import { useResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
+import { useProductFields } from '../../hooks/useProductFields';
 import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import { PageContainer } from '../../components/ui/PageContainer';
@@ -11,6 +12,7 @@ import { Plus, Trash2, Edit, Tags, Grid, List, Check, X } from 'lucide-react';
 export const EstimateCategoriesView = () => {
   const { estimates, estimateCategories, setEstimateCategories } = useEstimates();
   const { hasPermission } = useAuth();
+  const { profile } = useProductFields();
   const toast = useToast();
   const confirm = useConfirm();
   const [viewMode, setViewMode] = useResponsiveViewMode('estimate_categories_viewMode', 'table');
@@ -104,7 +106,7 @@ export const EstimateCategoriesView = () => {
           <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
             <input
               type="text"
-              placeholder="اسم التصنيف (مثال: مقطورات سكنية)"
+              placeholder={`اسم التصنيف (${profile.categoryExample})`}
               className="flex-1 p-3 border border-slate-300 rounded outline-none focus:border-blue-500 text-start"
               value={catName}
               onChange={(e) => setCatName(e.target.value)}

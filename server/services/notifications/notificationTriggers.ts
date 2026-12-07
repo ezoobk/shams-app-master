@@ -7,6 +7,7 @@ import { tryNormalizePhoneNumber } from './notificationCrypto';
 import { queueNotificationInTxAndSchedule } from './notificationDispatcher';
 import { getRawNotificationSettingsInTx } from './notificationService';
 import type { NotificationEventType } from './notificationTypes';
+import { FALLBACK_COMPANY_NAME_AR } from '../../../src/config/platformBrand';
 
 export interface NotificationTriggerCandidate {
   eventType: NotificationEventType;
@@ -40,19 +41,19 @@ async function tenantHasNotificationsEnabledInTx(tenantId: string): Promise<{
   );
   const row = subRes.rows[0];
   if (!row) {
-    return { allowed: false, companyName: 'شمس', adminPhone: null };
+    return { allowed: false, companyName: FALLBACK_COMPANY_NAME_AR, adminPhone: null };
   }
   const features = Array.isArray(row.features) ? row.features.map(String) : [];
   if (!features.includes('notifications')) {
-    return { allowed: false, companyName: row.tenant_name || 'شمس', adminPhone: null };
+    return { allowed: false, companyName: row.tenant_name || FALLBACK_COMPANY_NAME_AR, adminPhone: null };
   }
   const settings = await getRawNotificationSettingsInTx(tenantId);
   if (!settings?.is_enabled) {
-    return { allowed: false, companyName: row.tenant_name || 'شمس', adminPhone: null };
+    return { allowed: false, companyName: row.tenant_name || FALLBACK_COMPANY_NAME_AR, adminPhone: null };
   }
   return {
     allowed: true,
-    companyName: row.tenant_name || 'شمس',
+    companyName: row.tenant_name || FALLBACK_COMPANY_NAME_AR,
     adminPhone: tryNormalizePhoneNumber(settings.default_admin_phone),
   };
 }

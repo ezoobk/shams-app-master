@@ -7,6 +7,8 @@ import { useMaterials } from '../../../../context/MaterialsContext';
 import { useSettings } from '../../../../context/SettingsContext';
 import { useToast } from '../../../../context/ToastContext';
 import { useWorkOrders } from '../../../../context/WorkOrdersContext';
+import { useProductFields } from '../../../../hooks/useProductFields';
+import { formatProductSpecs } from '../../../../config/industryProfiles';
 import type { AttachmentItem, Estimate, EstimateMaterial, EstimateSpecsDraft, WorkOrderItem, WorksOf } from '../../../../types';
 import { formatCurrency } from '../../../../utils/formatters';
 import type { PendingSaveState, PendingStructureState, PriceChangeEntry } from '../types';
@@ -53,6 +55,7 @@ export function useCostCalculatorSave({
   setShowClosePrompt,
 }: UseCostCalculatorSaveParams) {
   const { hasPermission } = useAuth();
+  const { fields: productFields } = useProductFields();
   const {
     estimates,
     setEstimates,
@@ -222,7 +225,7 @@ export function useCostCalculatorSave({
           entityType: 'التقديرات',
           entityId: String(estimateData.id),
           title: `إضافة تقدير جديد: ${estimateData.desc || ''}`,
-          details: `سعر البيع المقترح: ${formatCurrency(estimateData.sellPrice)} | الشاصية: ${estimateData.chassis || '--'}`,
+          details: `سعر البيع المقترح: ${formatCurrency(estimateData.sellPrice)} | ${formatProductSpecs(estimateData, productFields) || '--'}`,
           targetCollection: 'estimates',
           nextState: estimateData,
         });
@@ -233,7 +236,7 @@ export function useCostCalculatorSave({
           entityType: 'التقديرات',
           entityId: String(estimateData.id),
           title: `تعديل تقدير: ${estimateData.desc || ''}`,
-          details: `سعر البيع: ${formatCurrency(estimateData.sellPrice)} | الشاصية: ${estimateData.chassis || '--'}`,
+          details: `سعر البيع: ${formatCurrency(estimateData.sellPrice)} | ${formatProductSpecs(estimateData, productFields) || '--'}`,
           targetCollection: 'estimates',
           previousState: editingEstimate,
           nextState: estimateData,
@@ -264,13 +267,13 @@ export function useCostCalculatorSave({
       return;
     }
 
-    if (!areCalculatorSpecsValid(specs)) {
-      toast.warning('الرجاء إدخال جميع المواصفات الفنية الإلزامية بشكل صحيح (بما فيها الارتفاع).');
+    if (!areCalculatorSpecsValid(specs, productFields)) {
+      toast.warning('الرجاء إدخال وصف المنتج وجميع المواصفات الفنية الإلزامية بشكل صحيح.');
       return;
     }
     if (hasDuplicateEstimateSpecs(estimates, specs, asNew, editingEstimate?.id)) {
       toast.warning(
-        'يوجد منتج بنفس المواصفات تماماً! لتجنب التكرار يرجى تغيير الأبعاد، الوصف، أو كتابة ملاحظة مميزة.'
+        'يوجد منتج بنفس المواصفات تماماً! لتجنب التكرار يرجى تغيير المواصفات، الوصف، أو كتابة ملاحظة مميزة.'
       );
       return;
     }

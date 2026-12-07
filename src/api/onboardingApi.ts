@@ -50,6 +50,7 @@ export interface RegisterTenantPayload {
   adminPassword: string;
   invoicePrefix?: string;
   currency?: string;
+  industry?: string;
 }
 
 export interface RegisterTenantResponse {

@@ -10,6 +10,7 @@ import type { WorkOrder } from '../../../types';
 import type { FlattenedWorkOrderItem } from '../types';
 import { formatCurrency } from '../../../utils/formatters';
 import { getItemCost, getItemCompletionDurationText } from '../utils/workOrderHelpers';
+import { ProductSpecsInline } from '../../../components/ui/ProductSpecsInline';
 
 export interface WorkOrdersGridProps {
   paginatedItems: FlattenedWorkOrderItem[];
@@ -185,11 +186,14 @@ export const WorkOrdersGrid: React.FC<WorkOrdersGridProps> = ({
             </div>
             <div className="col-span-2">
               <span className="text-slate-400 block text-[10px] uppercase font-bold mb-0.5">
-                الشاصية / الأبعاد
+                المواصفات
               </span>
-              <span className="font-medium text-slate-700 text-sm">
-                {item.chassis} | {item.length}x{item.width}x{item.height}
-              </span>
+              <ProductSpecsInline
+                item={item}
+                className="font-medium text-slate-700 text-sm"
+                valueClassName=""
+                fallback={<span className="font-medium text-slate-400 text-sm">—</span>}
+              />
             </div>
             {item.notes && (
               <div className="col-span-2">

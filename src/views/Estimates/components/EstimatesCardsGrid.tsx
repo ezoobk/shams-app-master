@@ -3,6 +3,7 @@ import { Edit, Paperclip, Printer, ShoppingCart, Trash2 } from 'lucide-react';
 import type { Estimate, EstimateCategory } from '../../../types';
 import { formatCurrency, parseDateSafely } from '../../../utils/formatters';
 import { getEstimateDate } from '../utils/estimatesViewHelpers';
+import { ProductSpecsInline } from '../../../components/ui/ProductSpecsInline';
 
 interface EstimatesCardsGridProps {
   estimates: Estimate[];
@@ -125,14 +126,8 @@ export const EstimatesCardsGrid: React.FC<EstimatesCardsGridProps> = ({
                   {estimateCategories.find((c) => c.id === est.categoryId)?.name || 'غير مصنف'}
                 </span>
               </div>
-              <div className="min-w-0">
-                الشاصية: <span className="font-semibold text-slate-700 break-words">{est.chassis}</span>
-              </div>
-              <div className="tabular-nums">
-                الأبعاد:{' '}
-                <span className="font-semibold text-slate-700 dir-ltr inline-block">
-                  {est.length}x{est.width}x{est.height}m
-                </span>
+              <div className="col-span-2 min-w-0 break-words tabular-nums">
+                <ProductSpecsInline item={est} />
               </div>
               <div className="col-span-2">
                 المرفقات:

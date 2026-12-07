@@ -2,6 +2,7 @@ import React from 'react';
 import { ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
 import type { Invoice, InvoiceItem } from '../../../../types';
 import { formatCurrency } from '../../../../utils/formatters';
+import { ProductSpecsInline } from '../../../../components/ui/ProductSpecsInline';
 
 export interface InvoiceItemsDesktopTableProps {
   items: InvoiceItem[];
@@ -79,12 +80,7 @@ export const InvoiceItemsDesktopTable: React.FC<InvoiceItemsDesktopTableProps> =
                   <>
                     <div className="font-bold text-slate-800">{item.desc}</div>
                     <div className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-2">
-                      {item.chassis && <span>شاصية: {item.chassis}</span>}
-                      {(item.length || item.width || item.height) && (
-                        <span className="tabular-nums">
-                          أبعاد: {item.length}x{item.width}x{item.height}
-                        </span>
-                      )}
+                      <ProductSpecsInline item={item} className="tabular-nums" valueClassName="" />
                       {item.mfgStatus && (
                         <span className="text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-bold border border-emerald-200">
                           الحالة: {item.mfgStatus}

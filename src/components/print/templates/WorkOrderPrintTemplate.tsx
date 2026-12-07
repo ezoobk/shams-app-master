@@ -3,6 +3,7 @@ import { PrintPageWrapper } from '../common/PrintPageWrapper';
 import { CompanyPrintHeader } from '../CompanyPrintHeader';
 import { isImageAttachment, resolveStorageAssetUrl } from '../../../api/storageApi';
 import type { AppSettings, WorkOrderItem } from '../../../types/index';
+import { PrintProductSpecs } from '../PrintProductSpecs';
 
 export interface WorkOrderPrintData {
   id: string;
@@ -42,8 +43,7 @@ export const WorkOrderPrintTemplate: React.FC<WorkOrderPrintTemplateProps> = ({
             <div className="grid grid-cols-2 gap-4">
               <div>المنتج / الوصف: <span className="font-bold">{item.desc}</span></div>
               <div>الرقم التسلسلي: <span className="font-mono font-bold">{item.serialNumber}</span></div>
-              <div>الشاصية: <span className="font-bold">{item.chassis}</span></div>
-              <div>الأبعاد: <span className="font-bold">{item.length}x{item.width}x{item.height}m</span></div>
+              <PrintProductSpecs item={item} appSettings={appSettings} />
               <div className="col-span-2">الكمية المطلوبة: <span className="font-bold">1</span></div>
               {item.notes && <div className="col-span-2 bg-yellow-100 p-2 rounded text-yellow-900">ملاحظات: <span className="font-bold">{item.notes}</span></div>}
             </div>

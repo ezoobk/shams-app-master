@@ -28,11 +28,8 @@ const EstimatesContext = createContext<EstimatesContextType | undefined>(undefin
 
 export const EstimatesProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [estimates, setEstimates] = useDatabaseCollection<Estimate>('estimates', []);
-  const [estimateCategories, setEstimateCategories] = useDatabaseCollection<EstimateCategory>('estimate_categories', [
-    { id: 'cat1', name: 'مقطورات سكنية' },
-    { id: 'cat2', name: 'مكاتب إدارية' },
-    { id: 'cat3', name: 'مخازن' },
-  ]);
+  // No sample rows: new tenants start empty and load industry starter data from Settings.
+  const [estimateCategories, setEstimateCategories] = useDatabaseCollection<EstimateCategory>('estimate_categories', []);
   const [cart, setCart] = useDatabaseObject<EstimateCartItem[]>('shams_cart', []);
   const [editingEstimate, setEditingEstimate] = React.useState<EditableEstimateItem | null>(null);
   const [editingContext, setEditingContext] = React.useState<EstimateEditingContext | null>(null);

@@ -3,6 +3,9 @@ import { ArrowDown, ArrowUp, Edit, Paperclip, Printer, ShoppingCart, Trash2 } fr
 import type { Estimate, EstimateCategory } from '../../../types';
 import { formatCurrency, parseDateSafely } from '../../../utils/formatters';
 import { getEstimateDate } from '../utils/estimatesViewHelpers';
+import { useProductFields } from '../../../hooks/useProductFields';
+import { ProductSpecsInline } from '../../../components/ui/ProductSpecsInline';
+import { getPrimaryFieldLabel } from '../../../config/industryProfiles';
 
 interface EstimatesTableProps {
   estimates: Estimate[];
@@ -36,6 +39,8 @@ export const EstimatesTable: React.FC<EstimatesTableProps> = ({
   onOpenAttachments,
   onEditDenied,
 }) => {
+  const { fields } = useProductFields();
+  const primaryLabel = getPrimaryFieldLabel(fields);
   return (
     <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm mb-8">
       <div className="overflow-x-auto">
@@ -44,7 +49,7 @@ export const EstimatesTable: React.FC<EstimatesTableProps> = ({
             <tr>
               <th className="p-4">المنتج / الوصف</th>
               <th className="p-4">التصنيف</th>
-              <th className="p-4">الشاصية</th>
+              {primaryLabel && <th className="p-4">{primaryLabel}</th>}
               <th
                 className="p-4 text-center cursor-pointer select-none hover:text-blue-600 transition-colors"
                 onClick={() => onChangeSort(sortBy === 'date' ? 'date_asc' : 'date')}
@@ -56,7 +61,7 @@ export const EstimatesTable: React.FC<EstimatesTableProps> = ({
                   {sortBy === 'date_asc' && <ArrowUp className="w-3.5 h-3.5 text-blue-600" />}
                 </div>
               </th>
-              <th className="p-4 text-center">الأبعاد (ط×ع×ا)</th>
+              <th className="p-4 text-center">المواصفات</th>
               <th className="p-4 text-center">المرفقات</th>
               <th className="p-4 text-center">التكلفة</th>
               <th className="p-4 text-center">الربح</th>
@@ -100,7 +105,7 @@ export const EstimatesTable: React.FC<EstimatesTableProps> = ({
                     {estimateCategories.find((c) => c.id === est.categoryId)?.name || 'غير مصنف'}
                   </span>
                 </td>
-                <td className="p-4 font-semibold text-slate-700">{est.chassis}</td>
+                {primaryLabel && <td className="p-4 font-semibold text-slate-700">{est.chassis}</td>}
                 <td className="p-4 text-center text-xs text-slate-600 font-medium whitespace-nowrap tabular-nums">
                   <div className="font-semibold text-slate-800">
                     {getEstimateDate(est).toLocaleDateString('ar-LY', {
@@ -115,8 +120,8 @@ export const EstimatesTable: React.FC<EstimatesTableProps> = ({
                     </div>
                   )}
                 </td>
-                <td className="p-4 text-center text-slate-600 tabular-nums dir-ltr">
-                  {est.length}x{est.width}x{est.height}
+                <td className="p-4 text-center text-xs text-slate-600 tabular-nums">
+                  <ProductSpecsInline item={est} exclude={['chassis']} separator=" • " fallback="—" />
                 </td>
                 <td className="p-4 text-center">
                   {est.attachments && est.attachments.length > 0 ? (

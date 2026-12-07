@@ -1,10 +1,10 @@
 import type { TranslationDictionary } from './i18nTypes';
 
 export const EN_TRANSLATIONS: TranslationDictionary = {
-  'app.title': 'Shams Metal Fabrication',
+  'app.title': 'Workshop & Factory Manager',
   'app.languageLabel': 'Language',
   'app.switchLangAria': 'Switch language to Arabic',
-  'auth.loginTitle': 'Shams Metal Fabrication',
+  'auth.loginTitle': 'Workshop & Factory Manager',
   'auth.loginSubtitle': 'Sign in to continue',
   'auth.username': 'Username',
   'auth.usernamePlaceholder': 'Enter your username',

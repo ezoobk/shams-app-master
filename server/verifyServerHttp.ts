@@ -8,6 +8,7 @@ import { closePool, createPool } from './db/pool';
 import { getJwtSecret } from './middleware/auth';
 import { closeSseHub } from './routes/eventsRoutes';
 import { seedHttpVerifyTenants } from './verifyServerFixtures';
+import { PLATFORM_NAME_AR } from '../src/config/platformBrand';
 
 interface JsonFetchResult {
   status: number;
@@ -105,6 +106,10 @@ export async function verifyServerHttp(): Promise<void> {
     const brandA = await httpJson(baseUrl, `/api/public/branding?tenantSlug=${tenantA.slug}`);
     assert.equal(brandA.status, 200);
     assert.equal((brandA.body.data as { companyName: string }).companyName, 'مصنع شمس التجريبي أ');
+    const brandNeutral = await httpJson(baseUrl, '/api/public/branding');
+    assert.equal(brandNeutral.status, 200);
+    assert.equal((brandNeutral.body.data as { companyName: string }).companyName, PLATFORM_NAME_AR);
+    assert.equal((brandNeutral.body.data as { logoUrl: string | null }).logoUrl, null);
 
     // 2. Reject unauthenticated access & fail-closed X-Agent-Key unless BOTH key & tenant UUID are set
     assert.equal((await httpJson(baseUrl, '/api/collection/customers')).status, 401);

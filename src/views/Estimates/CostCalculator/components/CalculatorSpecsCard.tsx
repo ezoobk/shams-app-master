@@ -1,5 +1,6 @@
 import React from 'react';
 import type { EstimateCategory, EstimateSpecsDraft } from '../../../../types';
+import { useProductFields } from '../../../../hooks/useProductFields';
 
 export interface CalculatorSpecsCardProps {
   specs: EstimateSpecsDraft;
@@ -12,6 +13,8 @@ export const CalculatorSpecsCard: React.FC<CalculatorSpecsCardProps> = ({
   estimateCategories,
   onChangeSpecs,
 }) => {
+  const { fields, profile } = useProductFields();
+  const enabledFields = fields.filter((f) => f.enabled);
   return (
     <div className="mb-8 bg-slate-50 p-4 rounded-lg border border-slate-100">
       <h3 className="font-semibold text-slate-700 mb-4 border-b border-slate-200 pb-2">
@@ -25,46 +28,26 @@ export const CalculatorSpecsCard: React.FC<CalculatorSpecsCardProps> = ({
             className="w-full p-2 border border-slate-300 rounded outline-none focus:border-blue-500"
             value={specs.desc}
             onChange={(e) => onChangeSpecs({ ...specs, desc: e.target.value })}
-            placeholder="مثال: مقطورة 3 محور"
+            placeholder={profile.productExample}
           />
         </div>
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">الشاصية *</label>
-          <input
-            type="text"
-            className="w-full p-2 border border-slate-300 rounded outline-none focus:border-blue-500"
-            value={specs.chassis}
-            onChange={(e) => onChangeSpecs({ ...specs, chassis: e.target.value })}
-            placeholder="نوع الشاصية"
-          />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">الطول (م) *</label>
-          <input
-            type="number"
-            className="w-full p-2 border border-slate-300 rounded text-center outline-none focus:border-blue-500 tabular-nums"
-            value={specs.length}
-            onChange={(e) => onChangeSpecs({ ...specs, length: e.target.value })}
-          />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">العرض (م) *</label>
-          <input
-            type="number"
-            className="w-full p-2 border border-slate-300 rounded text-center outline-none focus:border-blue-500 tabular-nums"
-            value={specs.width}
-            onChange={(e) => onChangeSpecs({ ...specs, width: e.target.value })}
-          />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">الارتفاع (م) *</label>
-          <input
-            type="number"
-            className="w-full p-2 border border-slate-300 rounded text-center outline-none focus:border-blue-500 tabular-nums"
-            value={specs.height}
-            onChange={(e) => onChangeSpecs({ ...specs, height: e.target.value })}
-          />
-        </div>
+        {enabledFields.map((f) => (
+          <div key={f.key}>
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              {f.label}
+              {f.required ? ' *' : ''}
+            </label>
+            <input
+              type={f.type === 'number' ? 'number' : 'text'}
+              className={`w-full p-2 border border-slate-300 rounded outline-none focus:border-blue-500 ${
+                f.type === 'number' ? 'text-center tabular-nums' : ''
+              }`}
+              value={specs[f.key] ?? ''}
+              onChange={(e) => onChangeSpecs({ ...specs, [f.key]: e.target.value })}
+              placeholder={f.placeholder}
+            />
+          </div>
+        ))}
         <div className="md:col-span-2">
           <label className="block text-sm font-medium text-slate-700 mb-1">التصنيف</label>
           <select

@@ -16,6 +16,7 @@ import { useLocalStorage } from '../../hooks/useLocalStorage';
 import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import type { WorkOrderItem, Invoice, InvoiceItem } from '../../types';
+import { ProductSpecsInline } from '../../components/ui/ProductSpecsInline';
 
 interface TechnicianInvoiceModalProps {
   isOpen: boolean;
@@ -446,10 +447,7 @@ export const TechnicianInvoiceModal: React.FC<TechnicianInvoiceModalProps> = ({
                             {item.desc}
                           </div>
                           <div className="text-[11px] text-slate-500 mt-0.5">
-                            {item.chassis && <span>شاصية: {item.chassis} • </span>}
-                            {(item.length || item.width || item.height) && (
-                              <span>الأبعاد: {item.length}×{item.width}×{item.height}م</span>
-                            )}
+                            <ProductSpecsInline item={item} separator=" • " valueClassName="" />
                           </div>
                         </td>
 

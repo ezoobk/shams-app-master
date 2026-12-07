@@ -15,6 +15,9 @@ import {
   Clock
 } from 'lucide-react';
 import { formatCurrency, parseDateSafely } from '../../utils/formatters';
+import { useProductFields } from '../../hooks/useProductFields';
+import { getPrimaryFieldLabel } from '../../config/industryProfiles';
+import { ProductSpecsInline } from '../../components/ui/ProductSpecsInline';
 
 export interface PickerItemBase {
   id?: string | number;
@@ -60,6 +63,8 @@ export function InvoiceItemPickerModal<T extends PickerItemBase>({
   onAddMultiple,
   estimateCategories = []
 }: InvoiceItemPickerModalProps<T>) {
+  const { fields: productFields } = useProductFields();
+  const primaryLabel = getPrimaryFieldLabel(productFields);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedUnit, setSelectedUnit] = useState<string>('all');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -289,8 +294,8 @@ export function InvoiceItemPickerModal<T extends PickerItemBase>({
               onChange={e => setSearchTerm(e.target.value)}
               placeholder={
                 isMaterialType ? 'بحث باسم المادة، الرمز، الوحدة...' :
-                isEstimateType ? 'بحث ببيان التقدير، الشاصية، الأبعاد...' :
-                'بحث برقم السيريال S/N، البيان، الشاصية...'
+                isEstimateType ? `بحث ببيان التقدير${primaryLabel ? `، ${primaryLabel}` : ''}...` :
+                `بحث برقم السيريال S/N، البيان${primaryLabel ? `، ${primaryLabel}` : ''}...`
               }
               className="w-full text-xs sm:text-sm ps-9 pe-8 py-2 bg-slate-50 border border-slate-300 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
             />
@@ -469,18 +474,20 @@ export function InvoiceItemPickerModal<T extends PickerItemBase>({
                               <span className="font-bold text-slate-800 text-sm sm:text-base">
                                 {item.desc}
                               </span>
-                              {item.chassis && (
-                                <span className="text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full font-bold">
-                                  الشاصية: {item.chassis}
-                                </span>
-                              )}
+                              <ProductSpecsInline
+                                item={item}
+                                exclude={['length', 'width', 'height']}
+                                className="text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full font-bold"
+                                valueClassName=""
+                              />
                             </div>
                             <div className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-3">
-                              {(item.length || item.width || item.height) && (
-                                <span className="bg-slate-100 px-2 py-0.5 rounded text-slate-700 font-mono text-[11px]">
-                                  الأبعاد: {item.length}×{item.width}×{item.height} م
-                                </span>
-                              )}
+                              <ProductSpecsInline
+                                item={item}
+                                exclude={['chassis']}
+                                className="bg-slate-100 px-2 py-0.5 rounded text-slate-700 font-mono text-[11px]"
+                                valueClassName=""
+                              />
                               <span>سعر البيع: <strong className="text-emerald-700 font-bold font-mono">{formatCurrency(item.sellPrice || 0)} د.ل</strong></span>
                               {(item.date || item.lastUpdated) && (
                                 <div className="flex items-center gap-2">
@@ -525,14 +532,7 @@ export function InvoiceItemPickerModal<T extends PickerItemBase>({
                               )}
                             </div>
                             <div className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-3">
-                              {item.chassis && (
-                                <span>الشاصية: <strong className="text-slate-700">{item.chassis}</strong></span>
-                              )}
-                              {(item.length || item.width || item.height) && (
-                                <span className="bg-slate-100 px-2 py-0.5 rounded text-slate-700 font-mono text-[11px]">
-                                  الأبعاد: {item.length}×{item.width}×{item.height} م
-                                </span>
-                              )}
+                              <ProductSpecsInline item={item} valueClassName="font-bold text-slate-700" />
                               {item.notes && (
                                 <span>ملاحظات: <strong className="text-slate-600">{item.notes}</strong></span>
                               )}

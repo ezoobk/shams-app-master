@@ -1,4 +1,5 @@
 import { numberToArabicWords } from '../../utils/formatters';
+import { FALLBACK_COMPANY_NAME_AR } from '../../config/platformBrand';
 import type { AppSettings, Invoice, InvoiceItem } from '../../types';
 
 export interface ThermalReceiptLineItem {
@@ -88,7 +89,7 @@ function buildGroupedItems(rawItems: InvoiceItem[]): ThermalReceiptLineItem[] {
   return Array.from(grouped.values());
 }
 
-/** Transforms a Shams invoice + appSettings snapshot into normalized 80mm POS receipt data. */
+/** Transforms an invoice + appSettings snapshot into normalized 80mm POS receipt data. */
 export function buildThermalReceiptData(
   invoice: Partial<Invoice> & { isDraft?: boolean },
   appSettings: Partial<AppSettings>
@@ -116,7 +117,7 @@ export function buildThermalReceiptData(
     timeStr,
     invoiceTypeLabel,
     customerName: String(invoice.customerName || 'زبون نقدي').trim(),
-    companyNameAr: String(appSettings.companyNameAr || 'شركة شمس').split('\n')[0].trim(),
+    companyNameAr: String(appSettings.companyNameAr || FALLBACK_COMPANY_NAME_AR).split('\n')[0].trim(),
     companySubtitle: String(appSettings.address || '').trim(),
     companyPhones: String(appSettings.phones || '').trim(),
     items,

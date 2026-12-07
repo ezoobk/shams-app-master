@@ -30,6 +30,7 @@ import { WorkOrdersGrid } from './components/WorkOrdersGrid';
 import { WorkOrdersPagination } from './components/WorkOrdersPagination';
 import { WorkOrdersSelectionBar } from './components/WorkOrdersSelectionBar';
 import { WorkOrdersModalsHost } from './components/WorkOrdersModalsHost';
+import { useProductFields } from '../../hooks/useProductFields';
 
 export interface WorkOrdersViewProps {
   setViewState?: (state: string, targetTab?: string) => void;
@@ -48,6 +49,7 @@ export const WorkOrdersView: React.FC<WorkOrdersViewProps> = ({
   const { workOrders, setWorkOrders } = useWorkOrders();
   const { worksOf } = useMaterials();
   const { generateId, generateIdAsync } = useSettings();
+  const { fields: productFields } = useProductFields();
   const { drivers } = useDrivers();
   const { shippingOrders, setShippingOrders } = useShippingOrders();
   const { setPrintData } = usePrint();
@@ -165,7 +167,7 @@ export const WorkOrdersView: React.FC<WorkOrdersViewProps> = ({
   };
 
   const handleExportExcel = (filters: ExportFilters) => {
-    exportWorkOrdersToExcel(filterState.sortedFlattenedItems, filters);
+    exportWorkOrdersToExcel(filterState.sortedFlattenedItems, filters, productFields);
     setShowExportModal(false);
   };
 

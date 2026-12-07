@@ -80,7 +80,7 @@ export const NOTIFICATION_EVENT_CATALOG: Record<NotificationEventType, Notificat
     eventType: 'subscription_expiry',
     labelAr: 'تنبيه قرب انتهاء الاشتراك',
     defaultTemplate:
-      'تنبيه من منصة شمس ({{company_name}}): متبقي {{days_remaining}} يوم/أيام على انتهاء باقة {{plan_name}} بتاريخ {{expiry_date}}. يرجى التجديد لتفادي التوقف.',
+      'تنبيه من المنصة ({{company_name}}): متبقي {{days_remaining}} يوم/أيام على انتهاء باقة {{plan_name}} بتاريخ {{expiry_date}}. يرجى التجديد لتفادي التوقف.',
     availableVariables: ['company_name', 'plan_name', 'days_remaining', 'expiry_date'],
   },
   voucher_disbursement: {

@@ -1,5 +1,7 @@
 import React from 'react';
 import { Search, FilterX, X } from 'lucide-react';
+import { useProductFields } from '../../../hooks/useProductFields';
+import { getPrimaryFieldLabel, type ProductFieldKey } from '../../../config/industryProfiles';
 
 export interface WorkOrdersFilterBarProps {
   searchTerm: string;
@@ -52,6 +54,13 @@ export const WorkOrdersFilterBar: React.FC<WorkOrdersFilterBarProps> = ({
   onHeightChange,
   onClearFilters,
 }) => {
+  const { fields } = useProductFields();
+  const primaryLabel = getPrimaryFieldLabel(fields);
+  // Quick numeric filters only make sense for enabled numeric spec fields.
+  const numericFilterLabel = (key: ProductFieldKey): string => {
+    const field = fields.find((f) => f.key === key);
+    return field?.enabled && field.type === 'number' ? field.label : '';
+  };
   const isFiltered = Boolean(
     searchTerm ||
       filterMfgStatus !== 'الكل' ||
@@ -71,7 +80,7 @@ export const WorkOrdersFilterBar: React.FC<WorkOrdersFilterBarProps> = ({
           <Search className="absolute right-3 top-2.5 text-slate-400 w-5 h-5" />
           <input
             type="text"
-            placeholder="بحث برقم التسلسل، الشاصية، الفاتورة، العميل، أمر العمل، النقل، أو التاريخ..."
+            placeholder={`بحث برقم التسلسل${primaryLabel ? `، ${primaryLabel}` : ''}، الفاتورة، العميل، أمر العمل، النقل، أو التاريخ...`}
             className="w-full pe-4 ps-10 py-2 bg-slate-50 border border-slate-200 rounded outline-none focus:border-blue-500"
             value={searchTerm}
             onChange={(e) => onSearchChange(e.target.value)}
@@ -186,8 +195,9 @@ export const WorkOrdersFilterBar: React.FC<WorkOrdersFilterBarProps> = ({
           )}
         </div>
 
+        {numericFilterLabel('length') && (
         <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg p-1.5 px-3 shadow-sm focus-within:border-blue-400 transition-colors">
-          <label className="text-sm font-medium text-slate-500">الطول (م):</label>
+          <label className="text-sm font-medium text-slate-500">{numericFilterLabel('length')}:</label>
           <input
             type="number"
             className="w-16 outline-none bg-transparent text-center font-bold text-slate-800"
@@ -203,9 +213,11 @@ export const WorkOrdersFilterBar: React.FC<WorkOrdersFilterBarProps> = ({
             </button>
           )}
         </div>
+        )}
 
+        {numericFilterLabel('width') && (
         <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg p-1.5 px-3 shadow-sm focus-within:border-blue-400 transition-colors">
-          <label className="text-sm font-medium text-slate-500">العرض (م):</label>
+          <label className="text-sm font-medium text-slate-500">{numericFilterLabel('width')}:</label>
           <input
             type="number"
             className="w-16 outline-none bg-transparent text-center font-bold text-slate-800"
@@ -221,9 +233,11 @@ export const WorkOrdersFilterBar: React.FC<WorkOrdersFilterBarProps> = ({
             </button>
           )}
         </div>
+        )}
 
+        {numericFilterLabel('height') && (
         <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg p-1.5 px-3 shadow-sm focus-within:border-blue-400 transition-colors">
-          <label className="text-sm font-medium text-slate-500">الارتفاع (م):</label>
+          <label className="text-sm font-medium text-slate-500">{numericFilterLabel('height')}:</label>
           <input
             type="number"
             className="w-16 outline-none bg-transparent text-center font-bold text-slate-800"
@@ -239,6 +253,7 @@ export const WorkOrdersFilterBar: React.FC<WorkOrdersFilterBarProps> = ({
             </button>
           )}
         </div>
+        )}
       </div>
     </>
   );

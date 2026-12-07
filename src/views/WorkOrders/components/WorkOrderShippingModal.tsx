@@ -4,6 +4,7 @@ import { resolveStorageAssetUrl } from '../../../api/storageApi';
 import { DriverSelect } from '../../../components/ui/DriverSelect';
 import type { Customer, WorkOrder } from '../../../types';
 import type { ShippingAttachmentItem } from '../types';
+import { ProductSpecsInline } from '../../../components/ui/ProductSpecsInline';
 
 interface WorkOrderShippingModalProps {
   isOpen: boolean;
@@ -131,7 +132,8 @@ export const WorkOrderShippingModal: React.FC<WorkOrderShippingModalProps> = ({
                       <div>
                         <div className="font-bold text-lg text-slate-800">{item.desc}</div>
                         <div className="text-sm text-slate-600">
-                          S/N: <span className="font-mono font-bold">{item.serialNumber}</span> | الشاصية: {item.chassis}
+                          S/N: <span className="font-mono font-bold">{item.serialNumber}</span>
+                          <ProductSpecsInline item={item} exclude={['length', 'width', 'height']} valueClassName="" className="ms-1" />
                         </div>
                       </div>
                     </div>
