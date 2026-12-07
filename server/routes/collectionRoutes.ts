@@ -25,6 +25,7 @@ import {
 import { stripUserSecrets } from './authRoutes';
 import { scheduleTenantChangeBroadcast } from './eventsRoutes';
 import { countActiveEmployeesInTx, enforceEmployeeQuotaAfterUpsertInTx } from '../services/resourceQuotaService';
+import { assertUniquePartyNamesInTx } from '../services/partyNameGuard';
 
 function isAdminRole(role: string | undefined): boolean {
   return role === 'admin' || role === 'super_admin';
@@ -208,6 +209,10 @@ export function createCollectionRouter(): Router {
         if (tenantId) {
           await enforceUsersUpsertInTx(typedItems, tenantId);
         }
+      }
+
+      if (table === 'customers' || table === 'suppliers') {
+        await assertUniquePartyNamesInTx(table, typedItems);
       }
 
       const tenantId = req.tenantContext?.tenantId ?? req.user?.tenantId;

@@ -1,7 +1,11 @@
 import { txQuery } from '../db/tenantContext';
 import { computeAging, type AgingBuckets } from '../../src/config/payments';
 
+/** Parties with an account statement. */
 export type PartyType = 'customer' | 'supplier';
+/** Any voucher party: 'other' covers expenses and other income with a free-text name. */
+export type VoucherPartyType = PartyType | 'other';
+export type PaymentDirection = 'in' | 'out';
 export type PaymentMethod = 'cash' | 'bank_transfer' | 'cheque' | 'card' | 'other';
 
 /** Sales invoices that create a receivable. Proforma and technician invoices never do. */
@@ -20,7 +24,9 @@ export class PaymentServiceError extends Error {
 
 export interface PaymentView {
   id: string;
-  partyType: PartyType;
+  partyType: VoucherPartyType;
+  direction: PaymentDirection;
+  category: string | null;
   partyId: string | null;
   partyName: string;
   invoiceId: string | null;
@@ -36,7 +42,9 @@ export interface PaymentView {
 
 interface PaymentRow {
   id: string;
-  party_type: PartyType;
+  party_type: VoucherPartyType;
+  direction: PaymentDirection | null;
+  category: string | null;
   party_id: string | null;
   party_name: string;
   invoice_id: string | null;
@@ -67,6 +75,8 @@ function mapPayment(r: PaymentRow): PaymentView {
   return {
     id: r.id,
     partyType: r.party_type,
+    direction: r.direction ?? (r.party_type === 'supplier' ? 'out' : 'in'),
+    category: r.category ?? null,
     partyId: r.party_id,
     partyName: r.party_name,
     invoiceId: r.invoice_id,
@@ -104,8 +114,8 @@ async function loadParty(partyType: PartyType, partyId: string): Promise<PartyRo
   return row;
 }
 
-async function nextPaymentId(tenantId: string, partyType: PartyType, date: string): Promise<string> {
-  const key = partyType === 'customer' ? 'payment_receipt' : 'payment_voucher';
+async function nextPaymentId(tenantId: string, direction: PaymentDirection, date: string): Promise<string> {
+  const key = direction === 'in' ? 'payment_receipt' : 'payment_voucher';
   const res = await txQuery<{ current_value: string }>(
     `INSERT INTO public.tenant_counters (tenant_id, counter_key, current_value, updated_at)
      VALUES ($1, $2, 1, NOW())
@@ -116,12 +126,17 @@ async function nextPaymentId(tenantId: string, partyType: PartyType, date: strin
   );
   const seq = Number(res.rows[0]?.current_value) || 1;
   const year = /^\d{4}/.test(date) ? date.slice(0, 4) : String(new Date().getFullYear());
-  return `${partyType === 'customer' ? 'RCV' : 'PAY'}-${year}-${String(seq).padStart(5, '0')}`;
+  return `${direction === 'in' ? 'RCV' : 'PAY'}-${year}-${String(seq).padStart(5, '0')}`;
 }
 
 export interface CreatePaymentInput {
   tenantId: string;
-  partyType: PartyType;
+  partyType: VoucherPartyType;
+  /** Required for 'other' vouchers; implied for customers ('in') and suppliers ('out'). */
+  direction?: PaymentDirection | null;
+  category?: string | null;
+  /** Free-text name for 'other' vouchers (payee / payer). */
+  partyName?: string | null;
   partyId?: string | null;
   invoiceId?: string | null;
   purchaseInvoiceId?: string | null;
@@ -148,8 +163,26 @@ export async function createPaymentInTx(input: CreatePaymentInput): Promise<Paym
   let partyName = '';
   let invoiceId: string | null = null;
   let purchaseInvoiceId: string | null = null;
+  const direction: PaymentDirection =
+    input.partyType === 'customer' ? 'in' : input.partyType === 'supplier' ? 'out' : (input.direction ?? 'out');
+  const category = input.category?.trim() || null;
 
-  if (input.partyType === 'customer' && input.invoiceId) {
+  if (input.partyType === 'other') {
+    if (input.direction !== 'in' && input.direction !== 'out') {
+      throw new PaymentServiceError(400, 'DIRECTION_REQUIRED', 'يرجى تحديد نوع السند (قبض أو صرف).');
+    }
+    if (input.invoiceId || input.purchaseInvoiceId) {
+      throw new PaymentServiceError(400, 'INVALID_ALLOCATION', 'السندات العامة لا ترتبط بالفواتير.');
+    }
+    partyName = input.partyName?.trim() || '';
+    if (!partyName) {
+      throw new PaymentServiceError(400, 'PARTY_NAME_REQUIRED', direction === 'in' ? 'يرجى إدخال اسم الدافع.' : 'يرجى إدخال اسم المستفيد.');
+    }
+    if (!category) {
+      throw new PaymentServiceError(400, 'CATEGORY_REQUIRED', 'يرجى اختيار بند السند.');
+    }
+    partyId = null;
+  } else if (input.partyType === 'customer' && input.invoiceId) {
     const res = await txQuery<{ id: string; type: string; customer_id: string | null; customer_name: string | null; net_total: string; paid_amount: string }>(
       `SELECT id, type, customer_id, customer_name, net_total::text, paid_amount::text
        FROM public.invoices WHERE id = $1 FOR UPDATE`,
@@ -191,7 +224,7 @@ export async function createPaymentInTx(input: CreatePaymentInput): Promise<Paym
     }
   }
 
-  if (partyId) {
+  if (partyId && input.partyType !== 'other') {
     const party = await loadParty(input.partyType, partyId).catch((err: unknown) => {
       // An invoice may reference a customer that was later deleted; keep the invoice's name in that case.
       if (invoiceId || purchaseInvoiceId) return null;
@@ -200,15 +233,15 @@ export async function createPaymentInTx(input: CreatePaymentInput): Promise<Paym
     if (party) partyName = party.name;
   }
 
-  const id = await nextPaymentId(input.tenantId, input.partyType, date);
+  const id = await nextPaymentId(input.tenantId, direction, date);
   const res = await txQuery<PaymentRow>(
     `INSERT INTO public.payments (
-       tenant_id, id, party_type, party_id, party_name, invoice_id, purchase_invoice_id,
+       tenant_id, id, party_type, direction, category, party_id, party_name, invoice_id, purchase_invoice_id,
        amount, method, reference, date, notes, created_by
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
      RETURNING *`,
     [
-      input.tenantId, id, input.partyType, partyId, partyName, invoiceId, purchaseInvoiceId,
+      input.tenantId, id, input.partyType, direction, category, partyId, partyName, invoiceId, purchaseInvoiceId,
       amount, input.method, input.reference?.trim() || null, date, input.notes?.trim() || null, input.createdBy,
     ]
   );
@@ -216,10 +249,13 @@ export async function createPaymentInTx(input: CreatePaymentInput): Promise<Paym
 }
 
 export async function listPaymentsInTx(filters: {
-  partyType?: PartyType;
+  partyType?: VoucherPartyType;
+  direction?: PaymentDirection;
   partyId?: string;
   invoiceId?: string;
   purchaseInvoiceId?: string;
+  from?: string;
+  to?: string;
   limit?: number;
 }): Promise<PaymentView[]> {
   const where: string[] = [];
@@ -229,10 +265,13 @@ export async function listPaymentsInTx(filters: {
     where.push(sql.replace('?', `$${params.length}`));
   };
   if (filters.partyType) add('party_type = ?', filters.partyType);
+  if (filters.direction) add('direction = ?', filters.direction);
+  if (filters.from && /^\d{4}-\d{2}-\d{2}$/.test(filters.from)) add('date >= ?', filters.from);
+  if (filters.to && /^\d{4}-\d{2}-\d{2}$/.test(filters.to)) add('date <= ?', filters.to);
   if (filters.partyId) add('party_id = ?', filters.partyId);
   if (filters.invoiceId) add('invoice_id = ?', filters.invoiceId);
   if (filters.purchaseInvoiceId) add('purchase_invoice_id = ?', filters.purchaseInvoiceId);
-  params.push(Math.max(1, Math.min(filters.limit ?? 500, 2000)));
+  params.push(Math.max(1, Math.min(filters.limit ?? 1000, 5000)));
   const res = await txQuery<PaymentRow>(
     `SELECT * FROM public.payments
      ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
@@ -249,6 +288,78 @@ export async function deletePaymentInTx(id: string): Promise<PaymentView> {
     throw new PaymentServiceError(404, 'PAYMENT_NOT_FOUND', 'لم يتم العثور على الدفعة.');
   }
   return mapPayment(res.rows[0]);
+}
+
+/** Everything a printed receipt needs: the voucher, the document it settles and the balances around it. */
+export interface PaymentReceiptView {
+  payment: PaymentView;
+  partyPhone: string | null;
+  /** Present when the payment is allocated to a sales or purchase invoice. */
+  document: {
+    kind: 'invoice' | 'purchase_invoice';
+    id: string;
+    externalNumber: string | null;
+    date: string;
+    netTotal: number;
+    /** Paid on the document before this payment. */
+    paidBefore: number;
+    /** Remaining on the document right after this payment. */
+    remainingAfter: number;
+  } | null;
+  /** Account balance (customers/suppliers) including every movement up to the payment date. */
+  accountBalance: number | null;
+}
+
+export async function getPaymentReceiptInTx(id: string): Promise<PaymentReceiptView> {
+  const res = await txQuery<PaymentRow>('SELECT * FROM public.payments WHERE id = $1', [id]);
+  const row = res.rows[0];
+  if (!row) throw new PaymentServiceError(404, 'PAYMENT_NOT_FOUND', 'لم يتم العثور على الدفعة.');
+  const payment = mapPayment(row);
+
+  let document: PaymentReceiptView['document'] = null;
+  const docId = payment.invoiceId || payment.purchaseInvoiceId;
+  if (docId) {
+    const isSales = Boolean(payment.invoiceId);
+    const docRes = await txQuery<{ id: string; date: string | Date; net_total: string; ext: string | null }>(
+      isSales
+        ? 'SELECT id, date, net_total::text, NULL::text AS ext FROM public.invoices WHERE id = $1'
+        : 'SELECT id, date, net_total::text, invoice_number AS ext FROM public.purchase_invoices WHERE id = $1',
+      [docId]
+    );
+    const prior = await txQuery<{ total: string | null }>(
+      `SELECT SUM(amount)::text AS total FROM public.payments
+       WHERE ${isSales ? 'invoice_id' : 'purchase_invoice_id'} = $1
+         AND (created_at, id) < ($2::timestamptz, $3)`,
+      [docId, row.created_at, row.id]
+    );
+    const doc = docRes.rows[0];
+    if (doc) {
+      const netTotal = round3(Number(doc.net_total) || 0);
+      const paidBefore = round3(Number(prior.rows[0]?.total) || 0);
+      document = {
+        kind: isSales ? 'invoice' : 'purchase_invoice',
+        id: doc.id,
+        externalNumber: doc.ext,
+        date: toDateString(doc.date),
+        netTotal,
+        paidBefore,
+        remainingAfter: Math.max(0, round3(netTotal - paidBefore - payment.amount)),
+      };
+    }
+  }
+
+  let partyPhone: string | null = null;
+  let accountBalance: number | null = null;
+  if (payment.partyId && (payment.partyType === 'customer' || payment.partyType === 'supplier')) {
+    const table = payment.partyType === 'customer' ? 'customers' : 'suppliers';
+    const phoneRes = await txQuery<{ phone: string | null }>(`SELECT phone FROM public.${table} WHERE id = $1`, [payment.partyId]);
+    partyPhone = phoneRes.rows[0]?.phone || null;
+    if (phoneRes.rows[0]) {
+      const statement = await getPartyStatementInTx({ partyType: payment.partyType, partyId: payment.partyId, to: payment.date });
+      accountBalance = statement.closingBalance;
+    }
+  }
+  return { payment, partyPhone, document, accountBalance };
 }
 
 // ─── Statements & balances ──────────────────────────────────────────────────

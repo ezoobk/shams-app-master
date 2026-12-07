@@ -5,6 +5,7 @@ import {
   Factory,
   Archive,
   ShoppingBag,
+  Wallet,
   Users,
   Package,
   UserCheck,
@@ -88,6 +89,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
       label: t('nav.customers'),
       permitted: hasPermission('customers', 'view') || hasPermission('drivers', 'view'),
     },
+    { id: 'payments', icon: Wallet, label: t('nav.payments'), permitted: hasPermission('payments', 'view') },
     {
       id: 'materials',
       icon: Package,

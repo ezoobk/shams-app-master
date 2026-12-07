@@ -15,6 +15,34 @@ export const PAYMENT_METHOD_LABELS_AR: Record<PaymentMethod, string> = {
 };
 
 export type PartyType = 'customer' | 'supplier';
+/** Voucher party: customers and suppliers have statements; 'other' is a free-text payee or payer. */
+export type VoucherPartyType = PartyType | 'other';
+export type PaymentDirection = 'in' | 'out';
+
+export const DIRECTION_LABELS_AR: Record<PaymentDirection, string> = { in: 'سند قبض', out: 'سند صرف' };
+
+export const VOUCHER_PARTY_LABELS_AR: Record<VoucherPartyType, string> = {
+  customer: 'عميل',
+  supplier: 'مورد',
+  other: 'أخرى',
+};
+
+/** Suggested categories for general vouchers (users may type their own). */
+export const EXPENSE_CATEGORIES_AR = [
+  'إيجار',
+  'رواتب وأجور',
+  'كهرباء ومياه',
+  'وقود ومواصلات',
+  'صيانة وإصلاح',
+  'اتصالات وإنترنت',
+  'ضرائب ورسوم',
+  'مستلزمات مكتبية',
+  'ضيافة',
+  'سلفة',
+  'مصروفات أخرى',
+];
+
+export const INCOME_CATEGORIES_AR = ['إيرادات متنوعة', 'بيع خردة', 'استرداد مبلغ', 'رأس مال / تمويل', 'سداد سلفة', 'أخرى'];
 
 /** Only final sales invoices create a receivable; proforma/production ones are not payable. */
 export const RECEIVABLE_INVOICE_TYPE = 'نهائية';

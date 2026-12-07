@@ -30,6 +30,7 @@ export type TranslationKey =
   | 'nav.workOrders'
   | 'nav.invoices'
   | 'nav.purchases'
+  | 'nav.payments'
   | 'nav.customers'
   | 'nav.materials'
   | 'nav.hr'

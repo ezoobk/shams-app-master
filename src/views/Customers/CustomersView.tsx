@@ -1,18 +1,27 @@
-import { useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { Users, Trash2, Edit, Save, X, Phone, Grid, List, FileText } from 'lucide-react';
+import { Users, Trash2, Edit, Save, X, Phone, Grid, List, FileText, Search } from 'lucide-react';
 import { useCustomers } from '../../context/CustomersContext';
+import { useInvoices } from '../../context/InvoicesContext';
+import { findDuplicateParty, findSimilarParties, normalizeArabicLetters } from '../../config/partyNames';
+import { roundMoney } from '../../config/payments';
 import { useResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import { PageContainer } from '../../components/ui/PageContainer';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { Customer } from '../../types';
-import { StatementModal } from '../../components/payments';
+import { StatementModal, usePartyBalances } from '../../components/payments';
 import { formatCurrency } from '../../utils/formatters';
+
+type BalanceFilter = 'all' | 'debit' | 'settled' | 'credit';
+type SortKey = 'name' | 'balance_desc' | 'balance_asc';
+
+const balanceClass = (b: number) => (b > 0.0005 ? 'text-red-600' : b < -0.0005 ? 'text-emerald-700' : 'text-slate-400');
 
 export const CustomersView = () => {
   const { customers, setCustomers } = useCustomers();
+  const { invoices } = useInvoices();
   const { hasPermission } = useAuth();
   const toast = useToast();
   const confirm = useConfirm();
@@ -23,23 +32,83 @@ export const CustomersView = () => {
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [statementFor, setStatementFor] = useState<Customer | null>(null);
 
-  const addCustomer = () => {
+  const [search, setSearch] = useState('');
+  const [balanceFilter, setBalanceFilter] = useState<BalanceFilter>('all');
+  const [minBalance, setMinBalance] = useState('');
+  const [sortKey, setSortKey] = useState<SortKey>('name');
+
+  const canViewBalances = hasPermission('payments', 'view');
+  const { balances } = usePartyBalances('customer', canViewBalances, `${customers.length}:${invoices.length}`);
+  const balanceOf = useCallback(
+    (c: Customer) => balances.get(c.id)?.balance ?? roundMoney(Number(c.openingBalance) || 0),
+    [balances]
+  );
+
+  const visibleCustomers = useMemo(() => {
+    const term = normalizeArabicLetters(search.trim());
+    const digits = search.replace(/\D/g, '');
+    const min = minBalance.trim() === '' ? null : Number(minBalance);
+    const list = customers.filter((c) => {
+      if (term) {
+        const nameHit = normalizeArabicLetters(c.name || '').includes(term);
+        const phoneHit = digits.length >= 3 && String(c.phone || '').replace(/\D/g, '').includes(digits);
+        if (!nameHit && !phoneHit) return false;
+      }
+      if (!canViewBalances) return true;
+      const b = balanceOf(c);
+      if (balanceFilter === 'debit' && !(b > 0.0005)) return false;
+      if (balanceFilter === 'settled' && Math.abs(b) > 0.0005) return false;
+      if (balanceFilter === 'credit' && !(b < -0.0005)) return false;
+      if (min !== null && Number.isFinite(min) && b < min) return false;
+      return true;
+    });
+    if (sortKey === 'name') return list.sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
+    const dir = sortKey === 'balance_desc' ? -1 : 1;
+    return list.sort((a, b) => dir * (balanceOf(a) - balanceOf(b)));
+  }, [customers, search, balanceFilter, minBalance, sortKey, balanceOf, canViewBalances]);
+
+  const totalReceivable = useMemo(
+    () => roundMoney(customers.reduce((sum, c) => sum + Math.max(0, balanceOf(c)), 0)),
+    [customers, balanceOf]
+  );
+
+  /** Blocks the same business twice; asks before saving a merely similar name. */
+  const confirmUniqueName = async (name: string, selfId?: string): Promise<boolean> => {
+    const dup = findDuplicateParty(name, customers, selfId);
+    if (dup) {
+      toast.error(`يوجد عميل مسجل بنفس الاسم أو اسم مطابق: «${dup.name}». استخدم السجل الموجود.`);
+      return false;
+    }
+    const similar = findSimilarParties(name, customers, selfId);
+    if (similar.length === 0) return true;
+    return confirm({
+      title: 'اسم مشابه لعميل موجود',
+      message: `يوجد عملاء بأسماء مشابهة: ${similar.slice(0, 3).map((s) => `«${s.name}»`).join('، ')}. هل هذا عميل مختلف فعلاً؟`,
+      confirmLabel: 'نعم، عميل مختلف',
+    });
+  };
+
+  const addCustomer = async () => {
     if (!hasPermission('customers', 'create')) {
       toast.error('ليس لديك صلاحية لإضافة عميل جديد');
       return;
     }
-    if (!cName) return;
-    setCustomers([{ id: `C${Date.now()}`, name: cName, phone: cPhone, notes: '' }, ...customers]);
+    const name = cName.trim();
+    if (!name) return;
+    if (!(await confirmUniqueName(name))) return;
+    setCustomers([{ id: `C${Date.now()}`, name, phone: cPhone.trim(), notes: '' }, ...customers]);
     setCName('');
     setCPhone('');
     toast.success('تم إضافة العميل بنجاح');
   };
 
-  const saveEditedCustomer = () => {
-    if (!editingCustomer || !editingCustomer.name) {
+  const saveEditedCustomer = async () => {
+    if (!editingCustomer || !editingCustomer.name?.trim()) {
       toast.warning('الرجاء إدخال اسم العميل');
       return;
     }
+    const original = customers.find((c) => c.id === editingCustomer.id);
+    if (original?.name !== editingCustomer.name && !(await confirmUniqueName(editingCustomer.name, editingCustomer.id))) return;
     setCustomers(customers.map((c) => (c.id === editingCustomer.id ? editingCustomer : c)));
     setEditingCustomer(null);
     toast.success('تم تحديث بيانات العميل بنجاح');
@@ -93,6 +162,11 @@ export const CustomersView = () => {
             <span className="bg-blue-50 text-blue-700 px-3 py-1.5 rounded-full text-xs font-bold border border-blue-200 tabular-nums">
               إجمالي العملاء: {customers.length}
             </span>
+            {canViewBalances && (
+              <span className="bg-red-50 text-red-700 px-3 py-1.5 rounded-full text-xs font-bold border border-red-200 tabular-nums">
+                إجمالي المستحق: <span dir="ltr">{formatCurrency(totalReceivable)}</span>
+              </span>
+            )}
           </div>
         }
       />
@@ -118,13 +192,70 @@ export const CustomersView = () => {
             />
           </div>
           <button
-            onClick={addCustomer}
+            onClick={() => void addCustomer()}
             className="bg-blue-600 text-white px-6 py-2 rounded font-bold hover:bg-blue-700 w-full md:w-auto min-h-[42px]"
           >
             إضافة عميل
           </button>
         </div>
       )}
+
+      <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-sm mb-4 flex flex-wrap items-end gap-3">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="بحث بالاسم أو رقم الهاتف…"
+            className="w-full p-2 ps-9 border border-slate-300 rounded-lg outline-none focus:border-blue-500 text-sm"
+          />
+        </div>
+        {canViewBalances && (
+          <>
+            <select
+              value={balanceFilter}
+              onChange={(e) => setBalanceFilter(e.target.value as BalanceFilter)}
+              className="p-2 border border-slate-300 rounded-lg outline-none text-sm bg-white"
+              aria-label="حالة الرصيد"
+            >
+              <option value="all">كل الأرصدة</option>
+              <option value="debit">عليه رصيد مستحق</option>
+              <option value="settled">رصيد صفري</option>
+              <option value="credit">له رصيد دائن</option>
+            </select>
+            <input
+              type="number"
+              step="0.001"
+              value={minBalance}
+              onChange={(e) => setMinBalance(e.target.value)}
+              placeholder="رصيد لا يقل عن…"
+              className="w-40 p-2 border border-slate-300 rounded-lg outline-none text-sm"
+              dir="ltr"
+              aria-label="الحد الأدنى للرصيد"
+            />
+          </>
+        )}
+        <select
+          value={sortKey}
+          onChange={(e) => setSortKey(e.target.value as SortKey)}
+          className="p-2 border border-slate-300 rounded-lg outline-none text-sm bg-white"
+          aria-label="الترتيب"
+        >
+          <option value="name">ترتيب بالاسم</option>
+          {canViewBalances && <option value="balance_desc">الأعلى رصيداً أولاً</option>}
+          {canViewBalances && <option value="balance_asc">الأقل رصيداً أولاً</option>}
+        </select>
+        {(search || balanceFilter !== 'all' || minBalance) && (
+          <button
+            onClick={() => { setSearch(''); setBalanceFilter('all'); setMinBalance(''); }}
+            className="min-h-[38px] px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm"
+          >
+            مسح الفلاتر
+          </button>
+        )}
+        <span className="text-xs text-slate-500 font-bold self-center">{visibleCustomers.length} نتيجة</span>
+      </div>
 
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         {viewMode === 'table' ? (
@@ -134,18 +265,20 @@ export const CustomersView = () => {
                 <tr>
                   <th className="p-4">اسم العميل</th>
                   <th className="p-4">رقم الهاتف</th>
-                  <th className="p-4 text-center whitespace-nowrap">رصيد افتتاحي</th>
+                  {canViewBalances && <th className="p-4 text-center whitespace-nowrap">الرصيد الحالي</th>}
                   <th className="p-4 w-32 text-center">الإجراءات</th>
                 </tr>
               </thead>
               <tbody>
-                {customers.map((c) => (
+                {visibleCustomers.map((c) => (
                   <tr key={c.id} className="border-b border-slate-100 hover:bg-slate-50">
                     <td className="p-4 font-bold">{c.name}</td>
                     <td className="p-4 font-mono tabular-nums">{c.phone}</td>
-                    <td className="p-4 text-center tabular-nums text-slate-600" dir="ltr">
-                      {c.openingBalance ? formatCurrency(c.openingBalance) : '—'}
-                    </td>
+                    {canViewBalances && (
+                      <td className={`p-4 text-center font-bold tabular-nums ${balanceClass(balanceOf(c))}`} dir="ltr">
+                        {formatCurrency(balanceOf(c))}
+                      </td>
+                    )}
                     <td className="p-4 text-center">
                       <div className="flex justify-center gap-1">
                         {canViewStatement && (
@@ -179,10 +312,10 @@ export const CustomersView = () => {
                     </td>
                   </tr>
                 ))}
-                {customers.length === 0 && (
+                {visibleCustomers.length === 0 && (
                   <tr>
-                    <td colSpan={4} className="p-8 text-center text-slate-500">
-                      لا يوجد عملاء مضافون.
+                    <td colSpan={canViewBalances ? 4 : 3} className="p-8 text-center text-slate-500">
+                      {customers.length === 0 ? 'لا يوجد عملاء مضافون.' : 'لا توجد نتائج مطابقة.'}
                     </td>
                   </tr>
                 )}
@@ -191,10 +324,12 @@ export const CustomersView = () => {
           </div>
         ) : (
           <div className="p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 bg-slate-50/50">
-            {customers.length === 0 ? (
-              <div className="col-span-full p-8 text-center text-slate-500">لا يوجد عملاء مضافون.</div>
+            {visibleCustomers.length === 0 ? (
+              <div className="col-span-full p-8 text-center text-slate-500">
+                {customers.length === 0 ? 'لا يوجد عملاء مضافون.' : 'لا توجد نتائج مطابقة.'}
+              </div>
             ) : (
-              customers.map((c, idx) => (
+              visibleCustomers.map((c, idx) => (
                 <div
                   key={c.id}
                   className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between gap-3"
@@ -210,6 +345,14 @@ export const CustomersView = () => {
                         {c.phone || '—'}
                       </span>
                     </div>
+                    {canViewBalances && (
+                      <div className="flex items-center justify-between mt-2 text-xs bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                        <span className="font-bold text-slate-500">الرصيد الحالي</span>
+                        <span className={`font-black tabular-nums ${balanceClass(balanceOf(c))}`} dir="ltr">
+                          {formatCurrency(balanceOf(c))}
+                        </span>
+                      </div>
+                    )}
                   </div>
                   {(canEdit || canDelete || canViewStatement) && (
                     <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
@@ -301,7 +444,7 @@ export const CustomersView = () => {
                 إلغاء
               </button>
               <button
-                onClick={saveEditedCustomer}
+                onClick={() => void saveEditedCustomer()}
                 className="px-6 py-2 min-h-[38px] rounded font-bold text-white bg-blue-600 hover:bg-blue-700 shadow flex items-center gap-2"
               >
                 <Save className="w-4 h-4" /> حفظ التعديلات

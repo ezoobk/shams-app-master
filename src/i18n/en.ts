@@ -30,6 +30,7 @@ export const EN_TRANSLATIONS: TranslationDictionary = {
   'nav.workOrders': 'Work Orders',
   'nav.invoices': 'Invoices Registry',
   'nav.purchases': 'Purchases & Supply',
+  'nav.payments': 'Treasury & Vouchers',
   'nav.customers': 'Customers & Drivers',
   'nav.materials': 'Materials & Catalog',
   'nav.hr': 'Human Resources',

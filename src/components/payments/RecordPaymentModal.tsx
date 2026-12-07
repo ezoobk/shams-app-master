@@ -21,6 +21,7 @@ import {
   type PaymentView,
 } from '../../api/paymentsApi';
 import { PaymentStatusBadge } from './PaymentStatusBadge';
+import { printPaymentReceipt } from './printPaymentReceipt';
 
 export interface PayableDocument {
   id: string;
@@ -60,6 +61,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({ partyTyp
   const [date, setDate] = useState(today());
   const [reference, setReference] = useState('');
   const [notes, setNotes] = useState('');
+  const [printAfterSave, setPrintAfterSave] = useState(true);
 
   const filter = partyType === 'customer' ? { invoiceId: doc.id } : { purchaseInvoiceId: doc.id };
 
@@ -81,7 +83,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({ partyTyp
   }, [reload]);
 
   const printVoucher = (payment: PaymentView) => {
-    setPrintData({ type: 'PAYMENT_VOUCHER', data: { payment } });
+    void printPaymentReceipt(payment, setPrintData);
   };
 
   const submit = async () => {
@@ -111,6 +113,11 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({ partyTyp
     }
     toast.success(`تم تسجيل الدفعة ${res.data.id}`);
     notifyPaymentTablesChanged(partyType);
+    if (printAfterSave && canPrint) {
+      // The print preview replaces the screen, so this modal closes with it.
+      await printPaymentReceipt(res.data, setPrintData);
+      return;
+    }
     const newRemaining = remainingAmount(doc.netTotal, paid + value);
     setAmount(newRemaining ? String(newRemaining) : '');
     setReference('');
@@ -203,7 +210,20 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({ partyTyp
                   <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} className={inputClass} maxLength={500} />
                 </div>
               </div>
-              <div className="flex justify-end">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                {canPrint ? (
+                  <label className="flex items-center gap-2 text-sm font-bold text-slate-600 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={printAfterSave}
+                      onChange={(e) => setPrintAfterSave(e.target.checked)}
+                      className="w-4 h-4 accent-emerald-600"
+                    />
+                    طباعة إيصال الاستلام بعد الحفظ
+                  </label>
+                ) : (
+                  <span />
+                )}
                 <button
                   onClick={() => void submit()}
                   disabled={saving}

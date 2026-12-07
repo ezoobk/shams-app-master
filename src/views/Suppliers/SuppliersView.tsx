@@ -11,6 +11,7 @@ import { SupplierCardsGrid } from './components/SupplierCardsGrid';
 import { EditSupplierModal } from './components/EditSupplierModal';
 import type { Supplier } from '../../types';
 import { StatementModal } from '../../components/payments';
+import { findDuplicateParty } from '../../config/partyNames';
 
 interface SuppliersViewProps {
   onViewSupplierInvoices?: (supplierIdOrName: string) => void;
@@ -46,6 +47,8 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
   const addSupplier = () => { 
     if (!hasPermission('suppliers', 'create')) { toast.error('ليس لديك صلاحية لإضافة مورد جديد'); return; }
     if (!sName.trim()) { toast.warning('الرجاء إدخال اسم المورد'); return; }
+    const duplicate = findDuplicateParty(sName, suppliers);
+    if (duplicate) { toast.error(`يوجد مورد مسجل بنفس الاسم أو اسم مطابق: «${duplicate.name}».`); return; }
     
     const newSupplier: Supplier = {
       id: `S${Date.now()}`,
@@ -66,6 +69,12 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
   const saveEditedSupplier = () => {
     if (!hasPermission('suppliers', 'edit')) { toast.error('ليس لديك صلاحية لتعديل المورد'); return; }
     if (!editingSupplier || !editingSupplier.name.trim()) { toast.warning('الرجاء إدخال اسم المورد'); return; }
+    const duplicate = findDuplicateParty(editingSupplier.name, suppliers, editingSupplier.id);
+    const original = suppliers.find((s) => s.id === editingSupplier.id);
+    if (duplicate && original?.name !== editingSupplier.name) {
+      toast.error(`يوجد مورد مسجل بنفس الاسم أو اسم مطابق: «${duplicate.name}».`);
+      return;
+    }
     
     setSuppliers(suppliers.map(s => s.id === editingSupplier.id ? editingSupplier : s));
     setEditingSupplier(null);

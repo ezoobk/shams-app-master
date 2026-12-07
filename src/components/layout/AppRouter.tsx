@@ -26,6 +26,7 @@ import { InvoiceEditorView } from '../../views/Invoices/InvoiceEditorView';
 import { PurchasesView } from '../../views/Purchases/PurchasesView';
 import { SuppliersView } from '../../views/Suppliers/SuppliersView';
 import { CustomersView } from '../../views/Customers/CustomersView';
+import { PaymentsView } from '../../views/Payments/PaymentsView';
 import { DriversView } from '../../views/Drivers/DriversView';
 import { MaterialsView } from '../../views/Materials/MaterialsView';
 import { WorksOfView } from '../../views/WorksOf/WorksOfView';
@@ -246,6 +247,9 @@ export const AppRouter: React.FC<AppRouterProps> = ({
             )}
           </div>
         )}
+
+        {/* 6b. Treasury: receipt & payment vouchers */}
+        {activeTab === 'payments' && <PaymentsView />}
 
         {/* 7. Materials & Works */}
         {activeTab === 'materials' && viewState !== 'edit_invoice' && (

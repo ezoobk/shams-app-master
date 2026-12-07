@@ -146,6 +146,39 @@ export async function verifyPayments(): Promise<void> {
     // FIFO: 450 of credits clears the 100 opening + 350 of INV-F1 → 650 (Jan, 61–90 days) + 500 (Mar, current)
     assert.deepEqual(c1?.aging, { current: 500, days31to60: 0, days61to90: 650, over90: 0 });
 
+    // 6b. Receipt data: invoice total, paid before, remaining after, and account balance at that date
+    const receipt = await httpJson(baseUrl, `/api/payments/${encodeURIComponent(pay1Data.id)}/receipt`, {}, token);
+    assert.equal(receipt.status, 200);
+    const r = receipt.body.data as { document: { netTotal: number; paidBefore: number; remainingAfter: number }; accountBalance: number };
+    assert.deepEqual([r.document.netTotal, r.document.paidBefore, r.document.remainingAfter], [1000, 0, 600]);
+    assert.equal(r.accountBalance, 700); // 100 opening + 1000 - 400 as of 2026-01-15
+
+    // 6c. General vouchers: expenses/other income need a name and a category, never touch invoices or statements
+    const expense = await httpJson(baseUrl, '/api/payments', post({ partyType: 'other', direction: 'out', partyName: 'مالك المبنى', category: 'إيجار', amount: 250, date: '2026-03-10' }), token);
+    assert.equal(expense.status, 201);
+    const expenseData = expense.body.data as { id: string; direction: string; category: string; partyId: string | null };
+    assert.match(expenseData.id, /^PAY-2026-\d{5}$/);
+    assert.deepEqual([expenseData.direction, expenseData.category, expenseData.partyId], ['out', 'إيجار', null]);
+    const income = await httpJson(baseUrl, '/api/payments', post({ partyType: 'other', direction: 'in', partyName: 'تاجر خردة', category: 'بيع خردة', amount: 40 }), token);
+    assert.match((income.body.data as { id: string }).id, /^RCV-\d{4}-\d{5}$/);
+    assert.equal((await httpJson(baseUrl, '/api/payments', post({ partyType: 'other', direction: 'out', partyName: 'x', amount: 5 }), token)).body.code, 'CATEGORY_REQUIRED');
+    assert.equal((await httpJson(baseUrl, '/api/payments', post({ partyType: 'other', partyName: 'x', category: 'y', amount: 5 }), token)).body.code, 'DIRECTION_REQUIRED');
+    assert.equal((await httpJson(baseUrl, '/api/payments', post({ partyType: 'other', direction: 'in', partyName: 'x', category: 'y', invoiceId: 'INV-F2', amount: 5 }), token)).status, 400);
+    const forcedIn = await httpJson(baseUrl, '/api/payments', post({ partyType: 'customer', partyId: 'C1', direction: 'out', amount: 1, date: '2026-03-20' }), token);
+    assert.equal((forcedIn.body.data as { direction: string }).direction, 'in', 'customer vouchers are always receipts');
+    await httpJson(baseUrl, `/api/payments/${encodeURIComponent((forcedIn.body.data as { id: string }).id)}`, { method: 'DELETE' }, token);
+    const stillSame = (await httpJson(baseUrl, '/api/statements/customer/C1', {}, token)).body.data as StatementBody;
+    assert.equal(stillSame.closingBalance, 1150, 'general vouchers never reach statements');
+    const outs = (await httpJson(baseUrl, '/api/payments?direction=out&from=2026-01-01&to=2026-12-31', {}, token)).body.data as Array<{ partyType: string }>;
+    assert.deepEqual(outs.map((p) => p.partyType).sort(), ['other', 'supplier']);
+
+    // 6d. The same business cannot be registered twice ("شركة X" vs "X"); unchanged rows still save
+    const dupCustomer = await httpJson(baseUrl, '/api/collection/customers/upsert', post([{ id: 'C9', name: 'شركة عميل الدفعات' }]), token);
+    assert.equal(dupCustomer.status, 409);
+    assert.equal(dupCustomer.body.code, 'DUPLICATE_PARTY_NAME');
+    assert.equal((await httpJson(baseUrl, '/api/collection/customers/upsert', post([{ id: 'C1', name: 'عميل الدفعات', phone: '0910000000', openingBalance: 100 }]), token)).status, 200);
+    assert.equal((await httpJson(baseUrl, '/api/collection/suppliers/upsert', post([{ id: 'S9', name: 'مؤسسة مورد الدفعات' }]), token)).status, 409);
+
     // 7. Deleting a payment re-opens the invoice
     assert.equal((await httpJson(baseUrl, `/api/payments/${encodeURIComponent(pay1Data.id)}`, { method: 'DELETE' }, token)).status, 200);
     const reopened = await ownerPool.query<{ paid_amount: string }>("SELECT paid_amount::text FROM public.invoices WHERE tenant_id = $1 AND id = 'INV-F1'", [tenantId]);
@@ -170,7 +203,7 @@ export async function verifyPayments(): Promise<void> {
     // 10. Pure aging maths: negative opening balance is a credit
     assert.deepEqual(computeAging(-100, [{ date: '2026-03-01', amount: 300 }], 0, '2026-03-10'), { current: 200, days31to60: 0, days61to90: 0, over90: 0 });
 
-    console.log('[Payments Verify] PASSED: trigger-maintained paid amounts (read-only to clients), overpayment/proforma guards, on-account & supplier payments, statements with brought-forward, FIFO aging, delete re-opens invoice, payments permissions and tenant isolation verified.');
+    console.log('[Payments Verify] PASSED: trigger-maintained paid amounts (read-only to clients), overpayment/proforma guards, on-account & supplier payments, statements with brought-forward, FIFO aging, receipt balances, general expense/income vouchers, duplicate party names 409, delete re-opens invoice, payments permissions and tenant isolation verified.');
   } finally {
     closeSseHub();
     await new Promise<void>((r) => server.close(() => r()));

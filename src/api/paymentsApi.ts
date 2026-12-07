@@ -1,9 +1,11 @@
 import { API_BASE_URL, getAuthToken, type ApiResult } from './client';
-import type { PartyType, PaymentMethod } from '../config/payments';
+import type { PartyType, PaymentDirection, PaymentMethod, VoucherPartyType } from '../config/payments';
 
 export interface PaymentView {
   id: string;
-  partyType: PartyType;
+  partyType: VoucherPartyType;
+  direction: PaymentDirection;
+  category: string | null;
   partyId: string | null;
   partyName: string;
   invoiceId: string | null;
@@ -17,8 +19,26 @@ export interface PaymentView {
   createdAt: string;
 }
 
+export interface PaymentReceiptView {
+  payment: PaymentView;
+  partyPhone: string | null;
+  document: {
+    kind: 'invoice' | 'purchase_invoice';
+    id: string;
+    externalNumber: string | null;
+    date: string;
+    netTotal: number;
+    paidBefore: number;
+    remainingAfter: number;
+  } | null;
+  accountBalance: number | null;
+}
+
 export interface CreatePaymentPayload {
-  partyType: PartyType;
+  partyType: VoucherPartyType;
+  direction?: PaymentDirection | null;
+  category?: string | null;
+  partyName?: string | null;
   partyId?: string | null;
   invoiceId?: string | null;
   purchaseInvoiceId?: string | null;
@@ -108,12 +128,19 @@ function toQuery(params: Record<string, string | undefined | null>): string {
 }
 
 export function listPayments(filters: {
-  partyType?: PartyType;
+  partyType?: VoucherPartyType;
+  direction?: PaymentDirection;
   partyId?: string;
   invoiceId?: string;
   purchaseInvoiceId?: string;
+  from?: string;
+  to?: string;
 }) {
   return paymentsRequest<PaymentView[]>(`/api/payments${toQuery(filters)}`);
+}
+
+export function getPaymentReceipt(id: string) {
+  return paymentsRequest<PaymentReceiptView>(`/api/payments/${encodeURIComponent(id)}/receipt`);
 }
 
 export function createPayment(payload: CreatePaymentPayload) {
@@ -135,8 +162,10 @@ export function listPartyBalances(partyType: PartyType, asOf?: string) {
 }
 
 /** Tells open collection screens (useDatabaseCollection) to reload after a payment changes. */
-export function notifyPaymentTablesChanged(partyType: PartyType): void {
+export function notifyPaymentTablesChanged(partyType: VoucherPartyType): void {
   if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent('shams-payments-change'));
+  if (partyType === 'other') return;
   const table = partyType === 'customer' ? 'invoices' : 'purchase_invoices';
   window.dispatchEvent(new CustomEvent('shams-db-change', { detail: table }));
 }

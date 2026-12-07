@@ -7,6 +7,7 @@ import {
   createPaymentInTx,
   deletePaymentInTx,
   getPartyStatementInTx,
+  getPaymentReceiptInTx,
   listPartyBalancesInTx,
   listPaymentsInTx,
   type PartyType,
@@ -17,8 +18,14 @@ import { scheduleTenantChangeBroadcast } from './eventsRoutes';
 const partyTypeSchema = z.enum(['customer', 'supplier']);
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'صيغة التاريخ غير صحيحة');
 
+const voucherPartyTypeSchema = z.enum(['customer', 'supplier', 'other']);
+const directionSchema = z.enum(['in', 'out']);
+
 const createPaymentSchema = z.object({
-  partyType: partyTypeSchema,
+  partyType: voucherPartyTypeSchema,
+  direction: directionSchema.optional().nullable(),
+  category: z.string().trim().max(80).optional().nullable(),
+  partyName: z.string().trim().max(200).optional().nullable(),
   partyId: z.string().trim().max(120).optional().nullable(),
   invoiceId: z.string().trim().max(200).optional().nullable(),
   purchaseInvoiceId: z.string().trim().max(200).optional().nullable(),
@@ -31,8 +38,9 @@ const createPaymentSchema = z.object({
 
 const queryString = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 
-/** Sales receipts need the invoices module, supplier payments the purchases module. */
-async function assertPartyModule(req: Request, partyType: PartyType): Promise<void> {
+/** Sales receipts need the invoices module, supplier payments the purchases module; general vouchers none. */
+async function assertPartyModule(req: Request, partyType: PartyType | 'other'): Promise<void> {
+  if (partyType === 'other') return;
   await assertTenantFeatureInTx(req, partyType === 'customer' ? 'invoices' : 'purchases');
 }
 
@@ -54,9 +62,13 @@ export function createPaymentRouter(): Router {
     '/payments',
     requirePagePermission('payments', 'view'),
     ...withTenantTxRoute(async (req: Request, res: Response) => {
-      const partyType = partyTypeSchema.safeParse(req.query.partyType);
+      const partyType = voucherPartyTypeSchema.safeParse(req.query.partyType);
+      const direction = directionSchema.safeParse(req.query.direction);
       const data = await listPaymentsInTx({
         partyType: partyType.success ? partyType.data : undefined,
+        direction: direction.success ? direction.data : undefined,
+        from: queryString(req.query.from),
+        to: queryString(req.query.to),
         partyId: queryString(req.query.partyId),
         invoiceId: queryString(req.query.invoiceId),
         purchaseInvoiceId: queryString(req.query.purchaseInvoiceId),
@@ -83,6 +95,16 @@ export function createPaymentRouter(): Router {
       });
       broadcastPaymentChange(res, tenantId, payment);
       res.status(201).json({ success: true, data: payment });
+    })
+  );
+
+  router.get(
+    '/payments/:id/receipt',
+    requirePagePermission('payments', 'view'),
+    ...withTenantTxRoute(async (req: Request, res: Response) => {
+      const id = typeof req.params.id === 'string' ? req.params.id : '';
+      const data = await getPaymentReceiptInTx(id);
+      res.json({ success: true, data });
     })
   );
 
