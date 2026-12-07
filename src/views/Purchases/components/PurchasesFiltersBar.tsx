@@ -15,7 +15,13 @@ import {
 } from 'lucide-react';
 import { formatCurrency } from '../../../utils/formatters';
 import type { Supplier } from '../../../types';
-import type { PurchasesViewMode, PurchasesSortBy, PurchasesFilterStatus } from '../types';
+import { PAYMENT_STATUS_LABELS_AR } from '../../../config/payments';
+import type {
+  PurchasesViewMode,
+  PurchasesSortBy,
+  PurchasesFilterStatus,
+  PurchasesFilterPaymentStatus,
+} from '../types';
 
 export interface PurchasesFiltersBarProps {
   viewMode: PurchasesViewMode;
@@ -28,6 +34,8 @@ export interface PurchasesFiltersBarProps {
   setFilterUser: (usr: string) => void;
   filterStatus: PurchasesFilterStatus;
   setFilterStatus: (status: PurchasesFilterStatus) => void;
+  filterPaymentStatus: PurchasesFilterPaymentStatus;
+  setFilterPaymentStatus: (status: PurchasesFilterPaymentStatus) => void;
   sortBy: PurchasesSortBy;
   setSortBy: (sort: PurchasesSortBy) => void;
   suppliers: Supplier[];
@@ -52,6 +60,8 @@ export const PurchasesFiltersBar: React.FC<PurchasesFiltersBarProps> = ({
   setFilterUser,
   filterStatus,
   setFilterStatus,
+  filterPaymentStatus,
+  setFilterPaymentStatus,
   sortBy,
   setSortBy,
   suppliers,
@@ -64,12 +74,13 @@ export const PurchasesFiltersBar: React.FC<PurchasesFiltersBarProps> = ({
   onClearSupplierFilter,
   hasCreatePermission,
 }) => {
-  const isFiltered = Boolean(filterSupplier || filterUser || filterStatus || searchTerm);
+  const isFiltered = Boolean(filterSupplier || filterUser || filterStatus || filterPaymentStatus || searchTerm);
 
   const clearAllFilters = () => {
     setFilterSupplier('');
     setFilterUser('');
     setFilterStatus('');
+    setFilterPaymentStatus('');
     setSearchTerm('');
     onClearSupplierFilter?.();
   };
@@ -196,7 +207,7 @@ export const PurchasesFiltersBar: React.FC<PurchasesFiltersBarProps> = ({
             )}
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
             <select
               className="p-2 border border-slate-200 rounded-xl bg-white text-xs md:text-sm font-semibold text-slate-700 outline-none w-full"
               value={
@@ -242,6 +253,18 @@ export const PurchasesFiltersBar: React.FC<PurchasesFiltersBarProps> = ({
 
             <select
               className="p-2 border border-slate-200 rounded-xl bg-white text-xs md:text-sm font-semibold text-slate-700 outline-none w-full"
+              value={filterPaymentStatus}
+              onChange={(e) => setFilterPaymentStatus(e.target.value as PurchasesFilterPaymentStatus)}
+              title="حالة الدفع"
+            >
+              <option value="">كل حالات الدفع</option>
+              <option value="unpaid">{PAYMENT_STATUS_LABELS_AR.unpaid}</option>
+              <option value="partial">{PAYMENT_STATUS_LABELS_AR.partial}</option>
+              <option value="paid">{PAYMENT_STATUS_LABELS_AR.paid}</option>
+            </select>
+
+            <select
+              className="p-2 border border-slate-200 rounded-xl bg-white text-xs md:text-sm font-semibold text-slate-700 outline-none w-full"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as PurchasesSortBy)}
             >
@@ -283,6 +306,14 @@ export const PurchasesFiltersBar: React.FC<PurchasesFiltersBarProps> = ({
               <span className="bg-amber-50 text-amber-700 px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1 border border-amber-200">
                 الحالة: {filterStatus === 'draft' ? 'مسودة تحتاج إكمال' : 'مكتملة'}
                 <button onClick={() => setFilterStatus('')}>
+                  <X className="w-3 h-3 hover:text-red-500" />
+                </button>
+              </span>
+            )}
+            {filterPaymentStatus && (
+              <span className="bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1 border border-emerald-200">
+                الدفع: {PAYMENT_STATUS_LABELS_AR[filterPaymentStatus]}
+                <button onClick={() => setFilterPaymentStatus('')} title="إلغاء تصفية حالة الدفع">
                   <X className="w-3 h-3 hover:text-red-500" />
                 </button>
               </span>

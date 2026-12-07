@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { Building2, Trash2, Edit, X, Search, Phone, MapPin, Plus, ShoppingBag, Grid, List, FileText } from 'lucide-react';
 import { useSuppliers } from '../../context/SuppliersContext';
@@ -10,8 +10,16 @@ import { PageContainer } from '../../components/ui/PageContainer';
 import { SupplierCardsGrid } from './components/SupplierCardsGrid';
 import { EditSupplierModal } from './components/EditSupplierModal';
 import type { Supplier } from '../../types';
-import { StatementModal } from '../../components/payments';
-import { findDuplicateParty } from '../../config/partyNames';
+import { StatementModal, usePartyBalances } from '../../components/payments';
+import { findDuplicateParty, findSimilarParties, normalizeArabicLetters } from '../../config/partyNames';
+import { roundMoney } from '../../config/payments';
+import { formatCurrency } from '../../utils/formatters';
+
+/** Supplier balance = what we still owe them (positive), or an advance we paid (negative). */
+type BalanceFilter = 'all' | 'owed' | 'settled' | 'advance';
+type SortKey = 'name' | 'balance_desc' | 'balance_asc';
+
+const balanceClass = (b: number) => (b > 0.0005 ? 'text-red-600' : b < -0.0005 ? 'text-emerald-700' : 'text-slate-400');
 
 interface SuppliersViewProps {
   onViewSupplierInvoices?: (supplierIdOrName: string) => void;
@@ -33,6 +41,34 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
   const [statementFor, setStatementFor] = useState<Supplier | null>(null);
   const canViewStatement = hasPermission('payments', 'view');
+  const [balanceFilter, setBalanceFilter] = useState<BalanceFilter>('all');
+  const [minBalance, setMinBalance] = useState('');
+  const [sortKey, setSortKey] = useState<SortKey>('name');
+  const { balances } = usePartyBalances('supplier', canViewStatement, `${suppliers.length}:${purchaseInvoices.length}`);
+  const balanceOf = useCallback(
+    (s: Supplier) => balances.get(s.id)?.balance ?? roundMoney(Number(s.openingBalance) || 0),
+    [balances]
+  );
+  const totalPayable = useMemo(
+    () => roundMoney(suppliers.reduce((sum, s) => sum + Math.max(0, balanceOf(s)), 0)),
+    [suppliers, balanceOf]
+  );
+
+  /** Blocks the same business twice; asks before saving a merely similar name. */
+  const confirmUniqueName = async (name: string, selfId?: string): Promise<boolean> => {
+    const dup = findDuplicateParty(name, suppliers, selfId);
+    if (dup) {
+      toast.error(`يوجد مورد مسجل بنفس الاسم أو اسم مطابق: «${dup.name}». استخدم السجل الموجود.`);
+      return false;
+    }
+    const similar = findSimilarParties(name, suppliers, selfId);
+    if (similar.length === 0) return true;
+    return confirm({
+      title: 'اسم مشابه لمورد موجود',
+      message: `يوجد موردون بأسماء مشابهة: ${similar.slice(0, 3).map((x) => `«${x.name}»`).join('، ')}. هل هذا مورد مختلف فعلاً؟`,
+      confirmLabel: 'نعم، مورد مختلف',
+    });
+  };
 
   const getSupplierInvoicesCount = (s: Supplier) => {
     return purchaseInvoices.filter(inv => inv.supplierId === s.id || inv.supplierName === s.name).length;
@@ -44,11 +80,10 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
     }
   };
 
-  const addSupplier = () => { 
+  const addSupplier = async () => {
     if (!hasPermission('suppliers', 'create')) { toast.error('ليس لديك صلاحية لإضافة مورد جديد'); return; }
     if (!sName.trim()) { toast.warning('الرجاء إدخال اسم المورد'); return; }
-    const duplicate = findDuplicateParty(sName, suppliers);
-    if (duplicate) { toast.error(`يوجد مورد مسجل بنفس الاسم أو اسم مطابق: «${duplicate.name}».`); return; }
+    if (!(await confirmUniqueName(sName.trim()))) return;
     
     const newSupplier: Supplier = {
       id: `S${Date.now()}`,
@@ -66,13 +101,11 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
     toast.success('تم إضافة المورد بنجاح');
   };
   
-  const saveEditedSupplier = () => {
+  const saveEditedSupplier = async () => {
     if (!hasPermission('suppliers', 'edit')) { toast.error('ليس لديك صلاحية لتعديل المورد'); return; }
     if (!editingSupplier || !editingSupplier.name.trim()) { toast.warning('الرجاء إدخال اسم المورد'); return; }
-    const duplicate = findDuplicateParty(editingSupplier.name, suppliers, editingSupplier.id);
     const original = suppliers.find((s) => s.id === editingSupplier.id);
-    if (duplicate && original?.name !== editingSupplier.name) {
-      toast.error(`يوجد مورد مسجل بنفس الاسم أو اسم مطابق: «${duplicate.name}».`);
+    if (original?.name.trim() !== editingSupplier.name.trim() && !(await confirmUniqueName(editingSupplier.name.trim(), editingSupplier.id))) {
       return;
     }
     
@@ -97,14 +130,32 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
     toast.success('تم حذف المورد');
   };
 
-  const filteredSuppliers = suppliers.filter(s => {
-    const q = searchTerm.toLowerCase();
-    return !searchTerm ||
-      (s.name && s.name.toLowerCase().includes(q)) ||
-      (s.phone && s.phone.toLowerCase().includes(q)) ||
-      (s.address && s.address.toLowerCase().includes(q)) ||
-      (s.notes && s.notes.toLowerCase().includes(q));
-  });
+  const filteredSuppliers = useMemo(() => {
+    const term = normalizeArabicLetters(searchTerm.trim());
+    const digits = searchTerm.replace(/\D/g, '');
+    const min = minBalance.trim() === '' ? null : Number(minBalance);
+    const list = suppliers.filter((s) => {
+      if (term) {
+        const hit =
+          normalizeArabicLetters(s.name || '').includes(term) ||
+          (digits.length >= 3 && String(s.phone || '').replace(/\D/g, '').includes(digits)) ||
+          normalizeArabicLetters(s.address || '').includes(term) ||
+          normalizeArabicLetters(s.notes || '').includes(term);
+        if (!hit) return false;
+      }
+      if (!canViewStatement) return true;
+      const b = balanceOf(s);
+      if (balanceFilter === 'owed' && !(b > 0.0005)) return false;
+      if (balanceFilter === 'settled' && Math.abs(b) > 0.0005) return false;
+      if (balanceFilter === 'advance' && !(b < -0.0005)) return false;
+      if (min !== null && Number.isFinite(min) && b < min) return false;
+      return true;
+    });
+    if (sortKey === 'name') return list;
+    const dir = sortKey === 'balance_desc' ? -1 : 1;
+    return [...list].sort((a, b) => dir * (balanceOf(a) - balanceOf(b)));
+  }, [suppliers, searchTerm, balanceFilter, minBalance, sortKey, balanceOf, canViewStatement]);
+  const isFiltered = Boolean(searchTerm || balanceFilter !== 'all' || minBalance);
 
   return (
     <PageContainer className="relative pb-20">
@@ -146,6 +197,11 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
           <span className="bg-blue-50 text-blue-700 px-3 py-1 rounded-full text-xs font-bold border border-blue-200">
             إجمالي الموردين: {suppliers.length}
           </span>
+          {canViewStatement && (
+            <span className="bg-red-50 text-red-700 px-3 py-1 rounded-full text-xs font-bold border border-red-200 tabular-nums">
+              إجمالي المستحق للموردين: <span dir="ltr">{formatCurrency(totalPayable)}</span>
+            </span>
+          )}
         </div>
       </div>
       
@@ -200,7 +256,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
           </div>
           <div className="flex justify-end">
             <button
-              onClick={addSupplier}
+              onClick={() => void addSupplier()}
               className="bg-blue-600 text-white px-6 py-2 rounded-lg font-bold hover:bg-blue-700 transition-colors shadow-sm flex items-center gap-2 text-sm"
             >
               <Plus className="w-4 h-4" />
@@ -210,28 +266,74 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
         </div>
       )}
 
-      {/* Search */}
-      <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-sm mb-4 flex items-center gap-3">
-        <Search className="w-5 h-5 text-slate-400 ms-1" />
-        <input
-          type="text"
-          placeholder="بحث بالاسم، رقم الهاتف، العنوان، أو الملاحظات..."
-          className="w-full bg-transparent outline-none text-sm text-slate-700"
-          value={searchTerm}
-          onChange={e => setSearchTerm(e.target.value)}
-        />
-        {searchTerm && (
-          <button onClick={() => setSearchTerm('')} className="text-slate-400 hover:text-red-500 p-1">
-            <X className="w-4 h-4" />
+      {/* Search & balance filters */}
+      <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-sm mb-4 flex flex-wrap items-center gap-3">
+        <div className="flex-1 min-w-[220px] flex items-center gap-2">
+          <Search className="w-5 h-5 text-slate-400 ms-1 flex-shrink-0" />
+          <input
+            type="text"
+            placeholder="بحث بالاسم، رقم الهاتف، العنوان، أو الملاحظات..."
+            className="w-full bg-transparent outline-none text-sm text-slate-700"
+            value={searchTerm}
+            onChange={e => setSearchTerm(e.target.value)}
+          />
+          {searchTerm && (
+            <button onClick={() => setSearchTerm('')} className="text-slate-400 hover:text-red-500 p-1">
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+        {canViewStatement && (
+          <>
+            <select
+              value={balanceFilter}
+              onChange={(e) => setBalanceFilter(e.target.value as BalanceFilter)}
+              className="p-2 border border-slate-300 rounded-lg outline-none text-sm bg-white"
+              aria-label="حالة الدفع"
+            >
+              <option value="all">كل حالات الدفع</option>
+              <option value="owed">له مستحقات علينا</option>
+              <option value="settled">مسدد بالكامل</option>
+              <option value="advance">دفعنا له مقدماً</option>
+            </select>
+            <input
+              type="number"
+              step="0.001"
+              value={minBalance}
+              onChange={(e) => setMinBalance(e.target.value)}
+              placeholder="رصيد لا يقل عن…"
+              className="w-40 p-2 border border-slate-300 rounded-lg outline-none text-sm"
+              dir="ltr"
+              aria-label="الحد الأدنى للرصيد"
+            />
+          </>
+        )}
+        <select
+          value={sortKey}
+          onChange={(e) => setSortKey(e.target.value as SortKey)}
+          className="p-2 border border-slate-300 rounded-lg outline-none text-sm bg-white"
+          aria-label="الترتيب"
+        >
+          <option value="name">الترتيب الافتراضي</option>
+          {canViewStatement && <option value="balance_desc">الأعلى رصيداً أولاً</option>}
+          {canViewStatement && <option value="balance_asc">الأقل رصيداً أولاً</option>}
+        </select>
+        {isFiltered && (
+          <button
+            onClick={() => { setSearchTerm(''); setBalanceFilter('all'); setMinBalance(''); }}
+            className="min-h-[38px] px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm"
+          >
+            مسح الفلاتر
           </button>
         )}
+        <span className="text-xs text-slate-500 font-bold">{filteredSuppliers.length} نتيجة</span>
       </div>
 
       {/* Suppliers Table or Cards */}
       {viewMode === 'cards' ? (
         <SupplierCardsGrid
           suppliers={filteredSuppliers}
-          searchTerm={searchTerm}
+          isFiltered={isFiltered}
           getInvoicesCount={getSupplierInvoicesCount}
           canEdit={hasPermission('suppliers', 'edit')}
           canDelete={hasPermission('suppliers', 'delete')}
@@ -239,6 +341,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
           onDelete={(s) => void handleDeleteSupplier(s)}
           onViewInvoices={handleViewInvoices}
           onViewStatement={canViewStatement ? setStatementFor : undefined}
+          getBalance={canViewStatement ? balanceOf : undefined}
         />
       ) : (
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
@@ -251,6 +354,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
                   <th className="p-4">رقم الهاتف</th>
                   <th className="p-4">العنوان</th>
                   <th className="p-4">ملاحظات</th>
+                  {canViewStatement && <th className="p-4 text-center whitespace-nowrap">الرصيد المستحق</th>}
                   <th className="p-4 text-center">فواتير المشتريات</th>
                   <th className="p-4 w-28 text-center">الإجراءات</th>
                 </tr>
@@ -287,6 +391,11 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
                       <td className="p-4 text-slate-500 text-xs max-w-xs truncate" title={s.notes || ''}>
                         {s.notes || '-'}
                       </td>
+                      {canViewStatement && (
+                        <td className={`p-4 text-center font-bold tabular-nums ${balanceClass(balanceOf(s))}`} dir="ltr">
+                          {formatCurrency(balanceOf(s))}
+                        </td>
+                      )}
                       <td className="p-4 text-center">
                         <button
                           onClick={() => handleViewInvoices(s)}
@@ -341,8 +450,8 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
                 })}
                 {filteredSuppliers.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="p-10 text-center text-slate-400 font-medium">
-                      {searchTerm ? 'لا توجد نتائج تطابق بحثك' : 'لا يوجد موردون مضافون حالياً.'}
+                    <td colSpan={canViewStatement ? 8 : 7} className="p-10 text-center text-slate-400 font-medium">
+                      {isFiltered ? 'لا توجد نتائج تطابق بحثك' : 'لا يوجد موردون مضافون حالياً.'}
                     </td>
                   </tr>
                 )}
@@ -355,7 +464,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
       <EditSupplierModal
         editingSupplier={editingSupplier}
         setEditingSupplier={setEditingSupplier}
-        onSave={saveEditedSupplier}
+        onSave={() => void saveEditedSupplier()}
       />
       {statementFor && (
         <StatementModal

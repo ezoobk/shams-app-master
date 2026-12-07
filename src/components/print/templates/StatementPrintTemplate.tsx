@@ -19,14 +19,16 @@ const fmtDate = (d: string | null | undefined) => (d ? new Date(d).toLocaleDateS
 
 export const StatementPrintTemplate: React.FC<StatementPrintTemplateProps> = ({ data, appSettings, excludedPages }) => {
   const st = data.statement;
-  const isCustomer = st.partyType === 'customer';
+  const partyLabel = st.partyType === 'customer' ? 'العميل:' : st.partyType === 'supplier' ? 'المورد:' : 'الحساب:';
+  const owedLabel =
+    st.partyType === 'customer' ? 'المستحق على العميل:' : st.partyType === 'supplier' ? 'المستحق للمورد:' : 'رصيد مدين:';
   return (
     <PrintPageWrapper id="party-statement" title="كشف حساب" isExcluded={excludedPages.includes('party-statement')}>
       <CompanyPrintHeader className="pb-4 mb-4" appSettings={appSettings} mode="compact" />
 
       <div className="text-center mb-6">
         <h1 className="text-2xl font-black text-slate-900 mb-1 underline">
-          كشف حساب {isCustomer ? 'عميل' : 'مورد'}
+          كشف حساب {st.partyType === 'customer' ? 'عميل' : st.partyType === 'supplier' ? 'مورد' : 'عام'}
         </h1>
         <div className="text-slate-600 text-sm">
           الفترة: من {fmtDate(st.from)} إلى {st.to ? fmtDate(st.to) : fmtDate(new Date().toISOString())}
@@ -35,7 +37,7 @@ export const StatementPrintTemplate: React.FC<StatementPrintTemplateProps> = ({ 
 
       <div className="grid grid-cols-2 gap-4 mb-6 bg-slate-50 p-4 rounded-xl border border-slate-300">
         <div>
-          <div className="text-xs text-slate-500 font-bold mb-1">{isCustomer ? 'العميل:' : 'المورد:'}</div>
+          <div className="text-xs text-slate-500 font-bold mb-1">{partyLabel}</div>
           <div className="font-bold text-slate-800 text-lg">{st.partyName}</div>
         </div>
         <div>
@@ -89,7 +91,7 @@ export const StatementPrintTemplate: React.FC<StatementPrintTemplateProps> = ({ 
         <div className="w-72 bg-slate-100 p-4 border border-slate-300 rounded-lg">
           <div className="flex justify-between items-center text-base">
             <span className="font-black text-slate-800">
-              {st.closingBalance >= 0 ? (isCustomer ? 'المستحق على العميل:' : 'المستحق للمورد:') : 'رصيد دائن:'}
+              {st.closingBalance >= 0 ? owedLabel : 'رصيد دائن:'}
             </span>
             <span className="font-black font-mono text-indigo-700 dir-ltr">{formatCurrency(Math.abs(st.closingBalance))}</span>
           </div>

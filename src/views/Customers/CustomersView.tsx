@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { Users, Trash2, Edit, Save, X, Phone, Grid, List, FileText, Search } from 'lucide-react';
+import { Users, Trash2, Edit, Save, X, Phone, Grid, List, FileText, Search, Archive } from 'lucide-react';
+import { useNavigation } from '../../context/NavigationContext';
 import { useCustomers } from '../../context/CustomersContext';
 import { useInvoices } from '../../context/InvoicesContext';
 import { findDuplicateParty, findSimilarParties, normalizeArabicLetters } from '../../config/partyNames';
@@ -38,6 +39,43 @@ export const CustomersView = () => {
   const [sortKey, setSortKey] = useState<SortKey>('name');
 
   const canViewBalances = hasPermission('payments', 'view');
+  const { navigate } = useNavigation();
+  const canViewInvoices = hasPermission('invoices', 'view');
+  /** Invoices per customer: linked by id, or by exact name for invoices saved without one. */
+  const invoiceCountOf = useMemo(() => {
+    const byId = new Map<string, number>();
+    const byName = new Map<string, number>();
+    for (const inv of invoices) {
+      if (inv.customerId) byId.set(inv.customerId, (byId.get(inv.customerId) ?? 0) + 1);
+      else if (inv.customerName) {
+        const key = inv.customerName.trim();
+        byName.set(key, (byName.get(key) ?? 0) + 1);
+      }
+    }
+    return (c: Customer) => (byId.get(String(c.id)) ?? 0) + (byName.get(String(c.name || '').trim()) ?? 0);
+  }, [invoices]);
+  const openCustomerInvoices = (c: Customer) => {
+    navigate('invoices', { outboundTab: 'invoices', customerFilter: { id: String(c.id), name: String(c.name || '') } });
+    window.scrollTo(0, 0);
+  };
+  const invoicesButton = (c: Customer, wide = false) => {
+    const count = invoiceCountOf(c);
+    return (
+      <button
+        onClick={() => openCustomerInvoices(c)}
+        className={`${
+          wide ? 'flex-1 min-h-[38px] px-3 py-1.5 rounded-lg text-xs justify-center' : 'px-2.5 py-1.5 rounded-lg text-xs'
+        } inline-flex items-center gap-1.5 bg-slate-50 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 font-bold transition-colors`}
+        title={`عرض فواتير ${c.name}`}
+      >
+        <Archive className="w-4 h-4" />
+        {wide && <span>فواتير العميل</span>}
+        <span className={`text-[10px] font-bold tabular-nums px-1.5 rounded-full ${count > 0 ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-600'}`}>
+          {count}
+        </span>
+      </button>
+    );
+  };
   const { balances } = usePartyBalances('customer', canViewBalances, `${customers.length}:${invoices.length}`);
   const balanceOf = useCallback(
     (c: Customer) => balances.get(c.id)?.balance ?? roundMoney(Number(c.openingBalance) || 0),
@@ -266,7 +304,7 @@ export const CustomersView = () => {
                   <th className="p-4">اسم العميل</th>
                   <th className="p-4">رقم الهاتف</th>
                   {canViewBalances && <th className="p-4 text-center whitespace-nowrap">الرصيد الحالي</th>}
-                  <th className="p-4 w-32 text-center">الإجراءات</th>
+                  <th className="p-4 w-44 text-center">الإجراءات</th>
                 </tr>
               </thead>
               <tbody>
@@ -280,7 +318,8 @@ export const CustomersView = () => {
                       </td>
                     )}
                     <td className="p-4 text-center">
-                      <div className="flex justify-center gap-1">
+                      <div className="flex justify-center items-center gap-1">
+                        {canViewInvoices && invoicesButton(c)}
                         {canViewStatement && (
                           <button
                             onClick={() => setStatementFor(c)}
@@ -354,8 +393,9 @@ export const CustomersView = () => {
                       </div>
                     )}
                   </div>
-                  {(canEdit || canDelete || canViewStatement) && (
+                  {(canEdit || canDelete || canViewStatement || canViewInvoices) && (
                     <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
+                      {canViewInvoices && invoicesButton(c, true)}
                       {canViewStatement && (
                         <button
                           onClick={() => setStatementFor(c)}

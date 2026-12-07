@@ -4,6 +4,7 @@ import type { CollectionSetter } from '../../../hooks/useDatabaseCollection';
 import { processAttachmentFile } from '../../../utils/imageCompression';
 import type { PurchaseInvoice, PurchaseItem, Supplier, MasterMaterial } from '../../../types';
 import type { AttachmentFile } from '../types';
+import { findDuplicateParty } from '../../../config/partyNames';
 
 export function createEmptyPurchaseItem(suffix = ''): PurchaseItem {
   return {
@@ -70,9 +71,9 @@ export interface BuildPurchaseInvoicePayloadInput {
 
 export function buildPurchaseInvoicePayload(input: BuildPurchaseInvoicePayloadInput): PurchaseInvoice {
   const trimmedSupplier = input.supplierName.trim();
-  const matchedSupplier = input.suppliers.find(
-    (s) => s.name.trim().toLowerCase() === trimmedSupplier.toLowerCase()
-  );
+  const matchedSupplier =
+    input.suppliers.find((s) => s.name.trim().toLowerCase() === trimmedSupplier.toLowerCase()) ||
+    (trimmedSupplier ? findDuplicateParty(trimmedSupplier, input.suppliers) : undefined);
   const resolvedSupplierId =
     input.selectedSupplierId && input.selectedSupplierId !== '__manual__'
       ? input.selectedSupplierId

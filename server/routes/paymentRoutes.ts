@@ -13,12 +13,26 @@ import {
   type PartyType,
   type PaymentView,
 } from '../services/paymentService';
+import {
+  createGeneralAccountInTx,
+  deleteGeneralAccountInTx,
+  listGeneralAccountsInTx,
+  updateGeneralAccountInTx,
+} from '../services/generalAccountService';
 import { scheduleTenantChangeBroadcast } from './eventsRoutes';
 
-const partyTypeSchema = z.enum(['customer', 'supplier']);
+const partyTypeSchema = z.enum(['customer', 'supplier', 'account']);
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'صيغة التاريخ غير صحيحة');
 
-const voucherPartyTypeSchema = z.enum(['customer', 'supplier', 'other']);
+const voucherPartyTypeSchema = z.enum(['customer', 'supplier', 'other', 'account']);
+
+const generalAccountSchema = z.object({
+  name: z.string().trim().min(1, 'يرجى إدخال اسم الحساب').max(200),
+  kind: z.enum(['expense', 'revenue', 'advance', 'other']).default('expense'),
+  phone: z.string().trim().max(40).optional().nullable(),
+  notes: z.string().trim().max(500).optional().nullable(),
+  openingBalance: z.coerce.number().min(-1_000_000_000).max(1_000_000_000).optional().nullable(),
+});
 const directionSchema = z.enum(['in', 'out']);
 
 const createPaymentSchema = z.object({
@@ -34,21 +48,27 @@ const createPaymentSchema = z.object({
   reference: z.string().trim().max(120).optional().nullable(),
   date: dateSchema.optional().nullable(),
   notes: z.string().trim().max(500).optional().nullable(),
+  /** Spread an on-account customer/supplier voucher over open invoices, oldest first. */
+  autoAllocate: z.boolean().optional(),
 });
 
 const queryString = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 
 /** Sales receipts need the invoices module, supplier payments the purchases module; general vouchers none. */
 async function assertPartyModule(req: Request, partyType: PartyType | 'other'): Promise<void> {
-  if (partyType === 'other') return;
+  if (partyType === 'other' || partyType === 'account') return;
   await assertTenantFeatureInTx(req, partyType === 'customer' ? 'invoices' : 'purchases');
 }
 
 /** Lets open invoice/purchase screens refresh their paid amounts after a payment changes. */
 function broadcastPaymentChange(res: Response, tenantId: string | null, payment: PaymentView): void {
   if (!tenantId) return;
-  if (payment.invoiceId) scheduleTenantChangeBroadcast(res, tenantId, 'invoices');
-  if (payment.purchaseInvoiceId) scheduleTenantChangeBroadcast(res, tenantId, 'purchase_invoices');
+  if (payment.invoiceId || payment.allocations.some((a) => a.invoiceId)) {
+    scheduleTenantChangeBroadcast(res, tenantId, 'invoices');
+  }
+  if (payment.purchaseInvoiceId || payment.allocations.some((a) => a.purchaseInvoiceId)) {
+    scheduleTenantChangeBroadcast(res, tenantId, 'purchase_invoices');
+  }
 }
 
 /**
@@ -151,6 +171,56 @@ export function createPaymentRouter(): Router {
       await assertPartyModule(req, partyType.data);
       const data = await listPartyBalancesInTx(partyType.data, queryString(req.query.asOf));
       res.json({ success: true, data });
+    })
+  );
+
+  // ─── General accounts (الحسابات العامة) ───────────────────────────────────
+  router.get(
+    '/general-accounts',
+    requirePagePermission('payments', 'view'),
+    ...withTenantTxRoute(async (_req: Request, res: Response) => {
+      res.json({ success: true, data: await listGeneralAccountsInTx() });
+    })
+  );
+
+  router.post(
+    '/general-accounts',
+    requirePagePermission('payments', 'create'),
+    ...withTenantTxRoute(async (req: Request, res: Response) => {
+      const parsed = generalAccountSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({ success: false, code: 'INVALID_ACCOUNT_INPUT', error: parsed.error.issues[0]?.message || 'بيانات الحساب غير صالحة.' });
+        return;
+      }
+      const data = await createGeneralAccountInTx(
+        req.tenantContext?.tenantId ?? '',
+        parsed.data,
+        req.user?.displayName || req.user?.username || req.user?.id || 'user'
+      );
+      res.status(201).json({ success: true, data });
+    })
+  );
+
+  router.put(
+    '/general-accounts/:id',
+    requirePagePermission('payments', 'create'),
+    ...withTenantTxRoute(async (req: Request, res: Response) => {
+      const parsed = generalAccountSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({ success: false, code: 'INVALID_ACCOUNT_INPUT', error: parsed.error.issues[0]?.message || 'بيانات الحساب غير صالحة.' });
+        return;
+      }
+      const data = await updateGeneralAccountInTx(String(req.params.id ?? ''), parsed.data);
+      res.json({ success: true, data });
+    })
+  );
+
+  router.delete(
+    '/general-accounts/:id',
+    requirePagePermission('payments', 'delete'),
+    ...withTenantTxRoute(async (req: Request, res: Response) => {
+      await deleteGeneralAccountInTx(String(req.params.id ?? ''));
+      res.json({ success: true });
     })
   );
 

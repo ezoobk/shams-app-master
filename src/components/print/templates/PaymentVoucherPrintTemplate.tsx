@@ -33,9 +33,16 @@ export const PaymentVoucherPrintTemplate: React.FC<PaymentVoucherPrintTemplatePr
   const docRef = p.invoiceId || p.purchaseInvoiceId;
   const docLabel = p.purchaseInvoiceId ? 'فاتورة مشتريات' : 'فاتورة';
   const company = (appSettings.companyNameAr || '').split('\n')[0].trim();
+  const spread = data.allocations ?? [];
+  const unallocated = data.unallocated ?? 0;
+  const spreadLabel = spread[0]?.kind === 'purchase_invoice' ? 'فاتورة مشتريات' : 'فاتورة';
   const purpose = docRef
     ? `سداد ${doc && doc.remainingAfter > 0 ? 'جزء من ' : ''}${docLabel} رقم ${doc?.externalNumber || docRef}`
-    : p.category
+    : spread.length > 0
+      ? `سداد ${spread.length === 1 ? spreadLabel : `${spread.length} فواتير`} (الأقدم أولاً)${
+          unallocated > 0 ? ` والباقي ${formatCurrency(unallocated)} رصيد على الحساب` : ''
+        }`
+      : p.category
       ? p.category
       : p.partyType === 'other'
         ? '—'
@@ -116,11 +123,55 @@ export const PaymentVoucherPrintTemplate: React.FC<PaymentVoucherPrintTemplatePr
         </table>
       )}
 
+      {spread.length > 0 && (
+        <table className="w-full text-center border-collapse mb-5 text-sm">
+          <thead>
+            <tr className="bg-slate-200 border-y border-slate-800">
+              <th className="p-2 border-l border-slate-400">{spreadLabel}</th>
+              <th className="p-2 border-l border-slate-400">قيمة الفاتورة</th>
+              <th className="p-2 border-l border-slate-400">المدفوع سابقاً</th>
+              <th className="p-2 border-l border-slate-400">المخصص من هذه الدفعة</th>
+              <th className="p-2">المتبقي بعد الدفعة</th>
+            </tr>
+          </thead>
+          <tbody>
+            {spread.map((a) => (
+              <tr key={a.id} className="border-b border-slate-400">
+                <td className="p-2 border-l border-slate-300 font-mono text-xs break-all">
+                  {a.externalNumber || a.id}
+                  {a.date && <div className="text-[11px] text-slate-500">{new Date(a.date).toLocaleDateString('ar-LY')}</div>}
+                </td>
+                <td className="p-2 border-l border-slate-300">{money(a.netTotal)}</td>
+                <td className="p-2 border-l border-slate-300">{money(a.paidBefore)}</td>
+                <td className="p-2 border-l border-slate-300 bg-emerald-50">{money(a.amount)}</td>
+                <td className="p-2 bg-red-50">
+                  {money(a.remainingAfter)}
+                  {a.remainingAfter <= 0 && <div className="text-[11px] font-bold text-emerald-700">مسددة بالكامل</div>}
+                </td>
+              </tr>
+            ))}
+            {unallocated > 0 && (
+              <tr className="border-b border-slate-400 bg-indigo-50">
+                <td className="p-2 border-l border-slate-300 font-bold" colSpan={3}>
+                  {isReceipt ? 'رصيد دائن محفوظ على الحساب' : 'دفعة مقدمة محفوظة للمورد'}
+                </td>
+                <td className="p-2 border-l border-slate-300 font-bold">{money(unallocated)}</td>
+                <td className="p-2">—</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      )}
+
       {data.accountBalance !== undefined && data.accountBalance !== null && (
         <div className="flex justify-end mb-5">
           <div className="bg-slate-100 border border-slate-300 rounded-lg px-4 py-2 text-sm">
             <span className="font-bold text-slate-700">
-              {isReceipt ? 'إجمالي المستحق على الحساب حتى تاريخه: ' : 'إجمالي المستحق للمورد حتى تاريخه: '}
+              {p.partyType === 'account'
+                ? 'رصيد الحساب حتى تاريخه: '
+                : isReceipt
+                  ? 'إجمالي المستحق على الحساب حتى تاريخه: '
+                  : 'إجمالي المستحق للمورد حتى تاريخه: '}
             </span>
             {money(data.accountBalance)}
           </div>

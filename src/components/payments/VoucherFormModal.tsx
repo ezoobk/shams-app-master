@@ -1,31 +1,32 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { X, Save, ArrowDownCircle, ArrowUpCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { usePrint } from '../../context/PrintContext';
 import { useCustomers } from '../../context/CustomersContext';
 import { useSuppliers } from '../../context/SuppliersContext';
-import { useInvoices } from '../../context/InvoicesContext';
-import { usePurchases } from '../../context/PurchasesContext';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { formatCurrency } from '../../utils/formatters';
 import {
   EXPENSE_CATEGORIES_AR,
+  GENERAL_ACCOUNT_KIND_LABELS_AR,
   INCOME_CATEGORIES_AR,
   PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS_AR,
-  RECEIVABLE_INVOICE_TYPE,
-  remainingAmount,
+  planOldestFirst,
   roundMoney,
   type PaymentDirection,
   type PaymentMethod,
   type VoucherPartyType,
 } from '../../config/payments';
-import { createPayment, notifyPaymentTablesChanged } from '../../api/paymentsApi';
+import { createPayment, listGeneralAccounts, notifyPaymentTablesChanged, type GeneralAccount } from '../../api/paymentsApi';
 import { printPaymentReceipt } from './printPaymentReceipt';
+import { useOpenDocuments } from './useOpenDocuments';
 
 export interface VoucherFormModalProps {
   initialDirection?: PaymentDirection;
+  /** Pre-selects the party (voucher issued from a statement or the General Accounts page). */
+  initialParty?: { type: 'customer' | 'supplier' | 'account'; id: string };
   onClose: () => void;
   onSaved?: () => void;
 }
@@ -36,14 +37,12 @@ const today = () => new Date().toISOString().slice(0, 10);
  * Issues a receipt (قبض) or payment (صرف) voucher from the treasury page: to a customer or supplier
  * (optionally settling one of their open invoices) or a general voucher for expenses and other income.
  */
-export const VoucherFormModal: React.FC<VoucherFormModalProps> = ({ initialDirection = 'in', onClose, onSaved }) => {
+export const VoucherFormModal: React.FC<VoucherFormModalProps> = ({ initialDirection = 'in', initialParty, onClose, onSaved }) => {
   const { hasPermission } = useAuth();
   const toast = useToast();
   const { setPrintData } = usePrint();
   const { customers } = useCustomers();
   const { suppliers } = useSuppliers();
-  const { invoices } = useInvoices();
-  const { purchaseInvoices } = usePurchases();
   const { hasFeature, isLoading: subLoading } = useSubscription();
   const canPrint = hasPermission('payments', 'print');
   const salesAllowed = subLoading || hasFeature('invoices');
@@ -51,8 +50,13 @@ export const VoucherFormModal: React.FC<VoucherFormModalProps> = ({ initialDirec
 
   const [direction, setDirection] = useState<PaymentDirection>(initialDirection);
   const partyOptionAllowed = direction === 'in' ? salesAllowed : purchasesAllowed;
-  const [partyType, setPartyType] = useState<VoucherPartyType>(partyOptionAllowed ? (initialDirection === 'in' ? 'customer' : 'supplier') : 'other');
-  const [partyId, setPartyId] = useState('');
+  const [partyType, setPartyType] = useState<VoucherPartyType>(
+    initialParty?.type ?? (partyOptionAllowed ? (initialDirection === 'in' ? 'customer' : 'supplier') : 'other')
+  );
+  const [partyId, setPartyId] = useState(initialParty?.id ?? '');
+  /** No invoice chosen: spread the amount over open invoices oldest first (excess stays as credit). */
+  const [autoAllocate, setAutoAllocate] = useState(true);
+  const [accounts, setAccounts] = useState<GeneralAccount[]>([]);
   const [partyName, setPartyName] = useState('');
   const [documentId, setDocumentId] = useState('');
   const [category, setCategory] = useState('');
@@ -64,8 +68,23 @@ export const VoucherFormModal: React.FC<VoucherFormModalProps> = ({ initialDirec
   const [printAfterSave, setPrintAfterSave] = useState(true);
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    let alive = true;
+    void listGeneralAccounts().then((res) => {
+      if (alive && res.success && res.data) setAccounts(res.data);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const switchDirection = (next: PaymentDirection) => {
     setDirection(next);
+    // A general account takes vouchers in both directions, so keep it selected.
+    if (partyType === 'account') {
+      setCategory('');
+      return;
+    }
     const allowed = next === 'in' ? salesAllowed : purchasesAllowed;
     setPartyType(allowed ? (next === 'in' ? 'customer' : 'supplier') : 'other');
     setPartyId('');
@@ -73,38 +92,25 @@ export const VoucherFormModal: React.FC<VoucherFormModalProps> = ({ initialDirec
     setCategory('');
   };
 
-  const parties = partyType === 'customer' ? customers : partyType === 'supplier' ? suppliers : [];
+  const parties: Array<{ id: string | number; name: string }> =
+    partyType === 'customer' ? customers : partyType === 'supplier' ? suppliers : partyType === 'account' ? accounts : [];
   const selectedParty = parties.find((p) => String(p.id) === partyId);
 
   /** Open (not fully paid) invoices of the selected party, oldest first. */
-  const openDocuments = useMemo(() => {
-    if (!selectedParty) return [];
-    const matches = (id?: string, name?: string) => (id ? id === selectedParty.id : name === selectedParty.name);
-    if (partyType === 'customer') {
-      return (invoices || [])
-        .filter((inv) => inv.type === RECEIVABLE_INVOICE_TYPE && matches(inv.customerId, inv.customerName))
-        .map((inv) => ({ id: inv.id, label: inv.id, date: inv.date, remaining: remainingAmount(inv.netTotal, inv.paidAmount) }))
-        .filter((d) => d.remaining > 0)
-        .sort((a, b) => String(a.date).localeCompare(String(b.date)));
-    }
-    return (purchaseInvoices || [])
-      .filter((inv) => inv.status !== 'draft' && (inv.items?.length ?? 0) > 0 && matches(inv.supplierId, inv.supplierName))
-      .map((inv) => ({
-        id: inv.id,
-        label: inv.invoiceNumber ? `${inv.invoiceNumber} (${inv.id})` : inv.id,
-        date: inv.date,
-        remaining: remainingAmount(inv.netTotal, inv.paidAmount),
-      }))
-      .filter((d) => d.remaining > 0)
-      .sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  }, [selectedParty, partyType, invoices, purchaseInvoices]);
-
+  const openDocuments = useOpenDocuments(partyType, selectedParty);
   const selectedDoc = openDocuments.find((d) => d.id === documentId);
+  const canSpread = (partyType === 'customer' || partyType === 'supplier') && Boolean(selectedParty) && !documentId;
+  const spreadPlan = useMemo(
+    () => (canSpread && autoAllocate ? planOldestFirst(openDocuments, Number(amount) || 0) : null),
+    [canSpread, autoAllocate, openDocuments, amount]
+  );
 
   const submit = async () => {
     const value = roundMoney(Number(amount));
     if (!(value > 0)) return toast.warning('أدخل مبلغاً صحيحاً أكبر من صفر');
-    if (partyType !== 'other' && !partyId) return toast.warning(partyType === 'customer' ? 'اختر العميل' : 'اختر المورد');
+    if (partyType !== 'other' && !partyId) {
+      return toast.warning(partyType === 'customer' ? 'اختر العميل' : partyType === 'supplier' ? 'اختر المورد' : 'اختر الحساب');
+    }
     if (partyType === 'other' && !partyName.trim()) return toast.warning(direction === 'in' ? 'أدخل اسم الدافع' : 'أدخل اسم المستفيد');
     if (partyType === 'other' && !category.trim()) return toast.warning('اختر بند السند');
     if (selectedDoc && value > selectedDoc.remaining + 0.0005) {
@@ -113,12 +119,13 @@ export const VoucherFormModal: React.FC<VoucherFormModalProps> = ({ initialDirec
     setSaving(true);
     const res = await createPayment({
       partyType,
-      direction: partyType === 'other' ? direction : undefined,
+      direction: partyType === 'other' || partyType === 'account' ? direction : undefined,
       category: category.trim() || null,
       partyName: partyType === 'other' ? partyName.trim() : null,
       partyId: partyType === 'other' ? null : partyId,
       invoiceId: partyType === 'customer' && documentId ? documentId : null,
       purchaseInvoiceId: partyType === 'supplier' && documentId ? documentId : null,
+      autoAllocate: canSpread && autoAllocate && openDocuments.length > 0,
       amount: value,
       method,
       date,
@@ -184,12 +191,21 @@ export const VoucherFormModal: React.FC<VoucherFormModalProps> = ({ initialDirec
                   type="button"
                   onClick={() => { setPartyType(isIn ? 'customer' : 'supplier'); setPartyId(''); setDocumentId(''); }}
                   className={`px-4 min-h-[38px] rounded-lg text-sm font-bold border ${
-                    partyType !== 'other' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-300'
+                    partyType === 'customer' || partyType === 'supplier' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-300'
                   }`}
                 >
                   {isIn ? 'عميل' : 'مورد'}
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => { setPartyType('account'); setPartyId(''); setDocumentId(''); }}
+                className={`px-4 min-h-[38px] rounded-lg text-sm font-bold border ${
+                  partyType === 'account' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-300'
+                }`}
+              >
+                حساب عام
+              </button>
               <button
                 type="button"
                 onClick={() => { setPartyType('other'); setPartyId(''); setDocumentId(''); }}
@@ -202,7 +218,36 @@ export const VoucherFormModal: React.FC<VoucherFormModalProps> = ({ initialDirec
             </div>
           </div>
 
-          {partyType !== 'other' ? (
+          {partyType === 'account' ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-1">الحساب العام</label>
+                <select value={partyId} onChange={(e) => setPartyId(e.target.value)} className={inputClass}>
+                  <option value="">— اختر —</option>
+                  {accounts.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name} ({GENERAL_ACCOUNT_KIND_LABELS_AR[a.kind]})
+                    </option>
+                  ))}
+                </select>
+                {accounts.length === 0 && (
+                  <p className="text-xs text-slate-500 mt-1">لا توجد حسابات عامة بعد. أضفها من صفحة الحسابات ← الحسابات العامة.</p>
+                )}
+              </div>
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-1">البند (اختياري)</label>
+                <input
+                  type="text"
+                  list={`voucher-categories-${direction}`}
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className={inputClass}
+                  maxLength={80}
+                  placeholder="اختر أو اكتب بنداً"
+                />
+              </div>
+            </div>
+          ) : partyType !== 'other' ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-sm font-bold text-slate-700 mb-1">{partyType === 'customer' ? 'العميل' : 'المورد'}</label>
@@ -251,14 +296,56 @@ export const VoucherFormModal: React.FC<VoucherFormModalProps> = ({ initialDirec
                   maxLength={80}
                   placeholder="اختر أو اكتب بنداً"
                 />
-                <datalist id={`voucher-categories-${direction}`}>
-                  {categories.map((c) => (
-                    <option key={c} value={c} />
-                  ))}
-                </datalist>
               </div>
             </div>
           )}
+
+          {canSpread && (
+            <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2">
+              <label className="flex items-center gap-2 text-sm font-bold text-slate-700 cursor-pointer select-none">
+                <input type="checkbox" checked={autoAllocate} onChange={(e) => setAutoAllocate(e.target.checked)} className="w-4 h-4" />
+                توزيع المبلغ على الفواتير المفتوحة (الأقدم أولاً)
+              </label>
+              {!autoAllocate ? (
+                <p className="text-xs text-slate-500">يُسجَّل المبلغ دفعةً على الحساب دون تغيير حالة أي فاتورة، الآن أو لاحقاً.</p>
+              ) : openDocuments.length === 0 ? (
+                <p className="text-xs text-slate-500">لا توجد فواتير مفتوحة؛ سيُحفظ المبلغ رصيداً على الحساب ويُستخدم تلقائياً لسداد الفواتير القادمة.</p>
+              ) : spreadPlan && spreadPlan.shares.length > 0 ? (
+                <div className="text-xs space-y-1">
+                  {spreadPlan.shares.map((sh) => (
+                    <div key={sh.id} className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-slate-600">{sh.label}</span>
+                      <span className="flex items-center gap-2">
+                        <span className="tabular-nums font-bold" dir="ltr">{formatCurrency(sh.share)}</span>
+                        <span className={`px-1.5 rounded font-bold ${sh.settles ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                          {sh.settles ? 'تُسدَّد بالكامل' : `يتبقى ${formatCurrency(roundMoney(sh.remaining - sh.share))}`}
+                        </span>
+                      </span>
+                    </div>
+                  ))}
+                  {spreadPlan.credit > 0 && (
+                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200 text-indigo-700 font-bold">
+                      <span>
+                        {partyType === 'customer' ? 'يُحفظ رصيداً دائناً للعميل' : 'يُحفظ دفعةً مقدمة للمورد'}
+                        <span className="block text-[11px] font-normal text-slate-500">يُستخدم تلقائياً لسداد الفواتير القادمة</span>
+                      </span>
+                      <span className="tabular-nums" dir="ltr">{formatCurrency(spreadPlan.credit)}</span>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500">
+                  {openDocuments.length} فاتورة مفتوحة بإجمالي {formatCurrency(roundMoney(openDocuments.reduce((s, d) => s + d.remaining, 0)))}. أدخل المبلغ لمعاينة التوزيع.
+                </p>
+              )}
+            </div>
+          )}
+
+          <datalist id={`voucher-categories-${direction}`}>
+            {categories.map((c) => (
+              <option key={c} value={c} />
+            ))}
+          </datalist>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>

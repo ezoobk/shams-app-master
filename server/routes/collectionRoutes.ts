@@ -26,6 +26,7 @@ import { stripUserSecrets } from './authRoutes';
 import { scheduleTenantChangeBroadcast } from './eventsRoutes';
 import { countActiveEmployeesInTx, enforceEmployeeQuotaAfterUpsertInTx } from '../services/resourceQuotaService';
 import { assertUniquePartyNamesInTx } from '../services/partyNameGuard';
+import { applyStoredCreditForDocumentsInTx, releaseDocumentAllocationsInTx } from '../services/paymentService';
 
 function isAdminRole(role: string | undefined): boolean {
   return role === 'admin' || role === 'super_admin';
@@ -222,6 +223,10 @@ export function createCollectionRouter(): Router {
       if (employeesBefore !== null && tenantId) {
         await enforceEmployeeQuotaAfterUpsertInTx(tenantId, employeesBefore);
       }
+      if (tenantId && (table === 'invoices' || table === 'purchase_invoices')) {
+        // Credit kept from an earlier overpayment settles newly saved invoices (oldest first).
+        await applyStoredCreditForDocumentsInTx(tenantId, table, typedItems);
+      }
       if (tenantId && upsertSummary.insertedItems.length > 0) {
         const candidates = await collectCollectionInsertNotificationsInTx(
           tenantId,
@@ -278,7 +283,16 @@ export function createCollectionRouter(): Router {
       }
 
       await deleteFromCollection(table, ids as Array<string | number>);
-      scheduleTenantChangeBroadcast(res, req.tenantContext?.tenantId ?? req.user?.tenantId, table);
+      const deleteTenantId = req.tenantContext?.tenantId ?? req.user?.tenantId;
+      if (deleteTenantId && (table === 'invoices' || table === 'purchase_invoices')) {
+        // Shares of spread vouchers on the deleted invoices go back to the party's credit.
+        await releaseDocumentAllocationsInTx(
+          deleteTenantId,
+          table,
+          (ids as unknown[]).filter((id) => id !== null && id !== undefined).map(String)
+        );
+      }
+      scheduleTenantChangeBroadcast(res, deleteTenantId, table);
       res.json({ success: true });
     })
   );

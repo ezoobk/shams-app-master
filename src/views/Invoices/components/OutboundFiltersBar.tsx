@@ -4,12 +4,14 @@ import {
   Database,
   FileText,
   Truck,
+  IdCard,
   Mail,
   Plus,
   List,
   Grid,
   Search,
   FilterX,
+  X,
 } from 'lucide-react';
 import type { ResponsiveViewMode } from '../../../hooks/useResponsiveViewMode';
 import type { SortConfig } from '../types';
@@ -19,6 +21,13 @@ import { PAYMENT_STATUS_LABELS_AR } from '../../../config/payments';
 export interface OutboundFiltersBarProps {
   activeSubTab: string;
   setActiveSubTab: (tab: string) => void;
+  /** Inside the transport-orders tab: orders list or drivers directory. */
+  shippingView: 'orders' | 'drivers';
+  setShippingView: (view: 'orders' | 'drivers') => void;
+  canViewDrivers: boolean;
+  /** Archive limited to one customer (opened from the customers page). */
+  filterCustomer: { id: string; name: string } | null;
+  setFilterCustomer: (value: { id: string; name: string } | null) => void;
   hasPermission: (resource: string, action: string) => boolean;
   handleCreateInvoice: (type: 'مبدئية' | 'نهائية') => void;
   handleCreateShippingOrder: () => void;
@@ -44,6 +53,11 @@ export interface OutboundFiltersBarProps {
 export const OutboundFiltersBar: React.FC<OutboundFiltersBarProps> = ({
   activeSubTab,
   setActiveSubTab,
+  shippingView,
+  setShippingView,
+  canViewDrivers,
+  filterCustomer,
+  setFilterCustomer,
   hasPermission,
   handleCreateInvoice,
   handleCreateShippingOrder,
@@ -73,6 +87,7 @@ export const OutboundFiltersBar: React.FC<OutboundFiltersBarProps> = ({
     filterSpecialty !== 'الكل' ||
     filterTechnician !== 'الكل' ||
     filterPaymentStatus !== 'الكل' ||
+    Boolean(filterCustomer) ||
     generalCategoryFilter !== 'الكل';
 
   const clearAllFilters = () => {
@@ -81,6 +96,7 @@ export const OutboundFiltersBar: React.FC<OutboundFiltersBarProps> = ({
     setFilterSpecialty('الكل');
     setFilterTechnician('الكل');
     setFilterPaymentStatus('الكل');
+    setFilterCustomer(null);
     setGeneralCategoryFilter('الكل');
     setSortConfig({ key: 'date', direction: 'desc' });
   };
@@ -161,7 +177,7 @@ export const OutboundFiltersBar: React.FC<OutboundFiltersBarProps> = ({
           </div>
         )}
 
-        {activeSubTab === 'shipping' && shippingAllowed && hasPermission('invoices', 'create') && (
+        {activeSubTab === 'shipping' && shippingAllowed && shippingView === 'orders' && hasPermission('invoices', 'create') && (
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
@@ -177,6 +193,32 @@ export const OutboundFiltersBar: React.FC<OutboundFiltersBarProps> = ({
         )}
       </div>
 
+      {activeSubTab === 'shipping' && shippingAllowed && canViewDrivers && (
+        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 w-fit mb-4" role="tablist">
+          <button
+            role="tab"
+            aria-selected={shippingView === 'orders'}
+            onClick={() => setShippingView('orders')}
+            className={`px-4 min-h-[38px] rounded-lg text-sm font-bold flex items-center gap-2 transition-all ${
+              shippingView === 'orders' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <Truck className="w-4 h-4" /> أوامر النقل
+          </button>
+          <button
+            role="tab"
+            aria-selected={shippingView === 'drivers'}
+            onClick={() => setShippingView('drivers')}
+            className={`px-4 min-h-[38px] rounded-lg text-sm font-bold flex items-center gap-2 transition-all ${
+              shippingView === 'drivers' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <IdCard className="w-4 h-4" /> السائقون والمركبات
+          </button>
+        </div>
+      )}
+
+      {!(activeSubTab === 'shipping' && shippingView === 'drivers' && canViewDrivers) && (
       <div className="flex flex-wrap gap-4 mb-6 bg-white p-3 rounded-lg border border-slate-200 shadow-sm items-center">
         {activeSubTab !== 'letters' && (
           <div className="flex bg-slate-100 p-1 rounded-lg">
@@ -291,6 +333,14 @@ export const OutboundFiltersBar: React.FC<OutboundFiltersBarProps> = ({
           </>
         )}
 
+        {filterCustomer && (
+          <span className="bg-indigo-50 text-indigo-700 px-3 py-1.5 rounded-full text-sm font-bold flex items-center gap-1.5 border border-indigo-200">
+            العميل: {filterCustomer.name}
+            <button onClick={() => setFilterCustomer(null)} title="إلغاء تصفية العميل" aria-label="إلغاء تصفية العميل">
+              <X className="w-3.5 h-3.5 hover:text-red-500" />
+            </button>
+          </span>
+        )}
         {isFiltered && (
           <button
             onClick={clearAllFilters}
@@ -301,6 +351,7 @@ export const OutboundFiltersBar: React.FC<OutboundFiltersBarProps> = ({
           </button>
         )}
       </div>
+      )}
     </>
   );
 };

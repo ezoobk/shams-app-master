@@ -1,10 +1,12 @@
 import React from 'react';
 import { Building2, Edit, FileText, MapPin, Phone, ShoppingBag, Trash2 } from 'lucide-react';
 import type { Supplier } from '../../../types';
+import { formatCurrency } from '../../../utils/formatters';
 
 interface SupplierCardsGridProps {
   suppliers: Supplier[];
-  searchTerm: string;
+  /** True when search or filters are active (changes the empty-state message). */
+  isFiltered: boolean;
   getInvoicesCount: (supplier: Supplier) => number;
   canEdit: boolean;
   canDelete: boolean;
@@ -13,12 +15,14 @@ interface SupplierCardsGridProps {
   onViewInvoices: (supplier: Supplier) => void;
   /** Opens the account statement; omitted when the user lacks `payments:view`. */
   onViewStatement?: (supplier: Supplier) => void;
+  /** Current balance (what we owe the supplier); omitted when the user lacks `payments:view`. */
+  getBalance?: (supplier: Supplier) => number;
 }
 
 /** Responsive mobile-friendly card grid displaying supplier profiles and purchase invoice counters. */
 export const SupplierCardsGrid: React.FC<SupplierCardsGridProps> = ({
   suppliers,
-  searchTerm,
+  isFiltered,
   getInvoicesCount,
   canEdit,
   canDelete,
@@ -26,11 +30,13 @@ export const SupplierCardsGrid: React.FC<SupplierCardsGridProps> = ({
   onDelete,
   onViewInvoices,
   onViewStatement,
+  getBalance,
 }) => {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
       {suppliers.map((s, idx) => {
         const invCount = getInvoicesCount(s);
+        const balance = getBalance?.(s);
         return (
           <div
             key={s.id}
@@ -91,6 +97,19 @@ export const SupplierCardsGrid: React.FC<SupplierCardsGridProps> = ({
               </div>
             </div>
 
+            {balance !== undefined && (
+              <div className="flex items-center justify-between bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 mb-2 text-xs">
+                <span className="font-bold text-slate-500">الرصيد المستحق</span>
+                <span
+                  className={`font-black tabular-nums ${
+                    balance > 0.0005 ? 'text-red-600' : balance < -0.0005 ? 'text-emerald-700' : 'text-slate-400'
+                  }`}
+                  dir="ltr"
+                >
+                  {formatCurrency(balance)}
+                </span>
+              </div>
+            )}
             <div className="pt-3 border-t border-slate-100 mt-2">
               <button
                 onClick={() => onViewInvoices(s)}
@@ -122,7 +141,7 @@ export const SupplierCardsGrid: React.FC<SupplierCardsGridProps> = ({
       })}
       {suppliers.length === 0 && (
         <div className="col-span-full bg-white p-10 rounded-2xl border border-slate-200 text-center text-slate-400 font-medium">
-          {searchTerm ? 'لا توجد نتائج تطابق بحثك' : 'لا يوجد موردون مضافون حالياً.'}
+          {isFiltered ? 'لا توجد نتائج تطابق بحثك' : 'لا يوجد موردون مضافون حالياً.'}
         </div>
       )}
     </div>

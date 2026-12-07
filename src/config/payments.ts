@@ -14,9 +14,19 @@ export const PAYMENT_METHOD_LABELS_AR: Record<PaymentMethod, string> = {
   other: 'أخرى',
 };
 
-export type PartyType = 'customer' | 'supplier';
-/** Voucher party: customers and suppliers have statements; 'other' is a free-text payee or payer. */
+/** Parties with a balance and statement: customers, suppliers and general accounts. */
+export type PartyType = 'customer' | 'supplier' | 'account';
+/** Voucher party: statement parties, or 'other' (a free-text payee or payer with no statement). */
 export type VoucherPartyType = PartyType | 'other';
+
+export type GeneralAccountKind = 'expense' | 'revenue' | 'advance' | 'other';
+
+export const GENERAL_ACCOUNT_KIND_LABELS_AR: Record<GeneralAccountKind, string> = {
+  expense: 'مصروفات',
+  revenue: 'إيرادات أخرى',
+  advance: 'سُلف وعُهد',
+  other: 'أخرى',
+};
 export type PaymentDirection = 'in' | 'out';
 
 export const DIRECTION_LABELS_AR: Record<PaymentDirection, string> = { in: 'سند قبض', out: 'سند صرف' };
@@ -24,6 +34,7 @@ export const DIRECTION_LABELS_AR: Record<PaymentDirection, string> = { in: 'سن
 export const VOUCHER_PARTY_LABELS_AR: Record<VoucherPartyType, string> = {
   customer: 'عميل',
   supplier: 'مورد',
+  account: 'حساب عام',
   other: 'أخرى',
 };
 
@@ -64,6 +75,34 @@ export function roundMoney(value: number): number {
 /** Remaining balance of a document (never negative). */
 export function remainingAmount(netTotal: number | undefined, paidAmount: number | undefined): number {
   return Math.max(0, roundMoney((Number(netTotal) || 0) - (Number(paidAmount) || 0)));
+}
+
+export interface OpenDocument {
+  id: string;
+  label: string;
+  date?: string;
+  remaining: number;
+}
+
+/**
+ * How an amount is spread over open documents, oldest first (same rule as the server): each document
+ * takes up to its remaining balance; what is left after the last one stays on the account as a credit.
+ */
+export function planOldestFirst(
+  documents: readonly OpenDocument[],
+  amount: number
+): { shares: Array<OpenDocument & { share: number; settles: boolean }>; credit: number } {
+  const ordered = [...documents].sort((a, b) => String(a.date ?? '').localeCompare(String(b.date ?? '')));
+  const shares: Array<OpenDocument & { share: number; settles: boolean }> = [];
+  let left = roundMoney(amount);
+  for (const doc of ordered) {
+    if (left <= EPSILON) break;
+    const share = roundMoney(Math.min(doc.remaining, left));
+    if (share <= EPSILON) continue;
+    shares.push({ ...doc, share, settles: share >= doc.remaining - EPSILON });
+    left = roundMoney(left - share);
+  }
+  return { shares, credit: Math.max(0, left) };
 }
 
 export function paymentStatusOf(netTotal: number | undefined, paidAmount: number | undefined): PaymentStatus {

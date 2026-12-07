@@ -31,7 +31,7 @@ export const AR_TRANSLATIONS: TranslationDictionary = {
   'nav.invoices': 'سجل الصادر',
   'nav.purchases': 'المشتريات والتوريد',
   'nav.payments': 'الخزينة والسندات',
-  'nav.customers': 'العملاء والسائقون',
+  'nav.customers': 'الحسابات',
   'nav.materials': 'المواد والأصناف',
   'nav.hr': 'الموارد البشرية',
   'nav.reports': 'التقارير والأداء',

@@ -12,7 +12,7 @@ export class DuplicatePartyNameError extends Error {
  * block unrelated edits.
  */
 export async function assertUniquePartyNamesInTx(
-  table: 'customers' | 'suppliers',
+  table: 'customers' | 'suppliers' | 'general_accounts',
   items: Array<Record<string, unknown>>
 ): Promise<void> {
   const existing = await txQuery<{ id: string; name: string }>(`SELECT id, name FROM public.${table}`);
@@ -22,7 +22,7 @@ export async function assertUniquePartyNamesInTx(
     const key = partyNameKey(r.name);
     if (key && !owners.has(key)) owners.set(key, { id: String(r.id), name: r.name });
   }
-  const label = table === 'customers' ? 'عميل' : 'مورد';
+  const label = table === 'customers' ? 'عميل' : table === 'suppliers' ? 'مورد' : 'حساب';
 
   for (const item of items) {
     const id = String(item?.id ?? '');

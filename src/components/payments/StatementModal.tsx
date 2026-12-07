@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import * as XLSX from 'xlsx';
-import { X, Printer, Download, RefreshCw, FileText } from 'lucide-react';
+import { X, Printer, Download, RefreshCw, FileText, ArrowDownCircle, ArrowUpCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { usePrint } from '../../context/PrintContext';
 import { formatCurrency } from '../../utils/formatters';
 import { getPartyStatement, type PartyStatement } from '../../api/paymentsApi';
-import type { PartyType } from '../../config/payments';
+import type { PartyType, PaymentDirection } from '../../config/payments';
+import { VoucherFormModal } from './VoucherFormModal';
 
 export interface StatementModalProps {
   partyType: PartyType;
@@ -23,6 +24,10 @@ export const StatementModal: React.FC<StatementModalProps> = ({ partyType, party
   const toast = useToast();
   const { setPrintData } = usePrint();
   const canPrint = hasPermission('payments', 'print');
+  const canCreate = hasPermission('payments', 'create');
+  /** Receive from a customer / pay a supplier straight from the statement (spread over open invoices). */
+  const [voucherDirection, setVoucherDirection] = useState<PaymentDirection | null>(null);
+  const directions: PaymentDirection[] = partyType === 'customer' ? ['in'] : partyType === 'supplier' ? ['out'] : ['out', 'in'];
 
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -77,7 +82,10 @@ export const StatementModal: React.FC<StatementModalProps> = ({ partyType, party
     setPrintData({ type: 'STATEMENT', data: { statement } });
   };
 
-  const isCustomer = partyType === 'customer';
+  const partyLabel = partyType === 'customer' ? 'العميل' : partyType === 'supplier' ? 'المورد' : 'الحساب';
+  const debitLabel =
+    partyType === 'customer' ? 'فواتير (مدين)' : partyType === 'supplier' ? 'مشتريات (مدين)' : 'مصروف / صرف (مدين)';
+  const creditLabel = partyType === 'account' ? 'مقبوض (دائن)' : 'دفعات (دائن)';
   const inputClass = 'p-2 border border-slate-300 rounded-lg outline-none focus:border-blue-500 text-sm';
 
   return (
@@ -86,7 +94,7 @@ export const StatementModal: React.FC<StatementModalProps> = ({ partyType, party
         <div className="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50 shrink-0">
           <h3 className="font-bold text-slate-800 text-lg flex items-center gap-2 min-w-0">
             <FileText className="w-5 h-5 text-indigo-600 shrink-0" />
-            <span className="truncate">كشف حساب {isCustomer ? 'العميل' : 'المورد'}: {partyName}</span>
+            <span className="truncate">كشف حساب {partyLabel}: {partyName}</span>
           </h3>
           <button onClick={onClose} className="p-1.5 hover:bg-slate-200 rounded-lg transition-colors" aria-label="إغلاق">
             <X className="w-5 h-5" />
@@ -106,6 +114,19 @@ export const StatementModal: React.FC<StatementModalProps> = ({ partyType, party
             <RefreshCw className="w-4 h-4" /> عرض
           </button>
           <div className="flex-1" />
+          {canCreate &&
+            directions.map((d) => (
+              <button
+                key={d}
+                onClick={() => setVoucherDirection(d)}
+                className={`min-h-[38px] px-4 rounded-lg text-white font-bold text-sm flex items-center gap-1.5 ${
+                  d === 'in' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-red-600 hover:bg-red-700'
+                }`}
+              >
+                {d === 'in' ? <ArrowDownCircle className="w-4 h-4" /> : <ArrowUpCircle className="w-4 h-4" />}
+                {d === 'in' ? 'قبض دفعة' : 'صرف دفعة'}
+              </button>
+            ))}
           <button onClick={exportExcel} disabled={!statement} className="min-h-[38px] px-4 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-sm flex items-center gap-1.5 disabled:opacity-50">
             <Download className="w-4 h-4" /> Excel
           </button>
@@ -129,11 +150,11 @@ export const StatementModal: React.FC<StatementModalProps> = ({ partyType, party
                   <div className="font-bold tabular-nums" dir="ltr">{formatCurrency(statement.broughtForward)}</div>
                 </div>
                 <div className="bg-slate-50 border border-slate-200 rounded-lg p-2">
-                  <div className="text-[11px] font-bold text-slate-400">{isCustomer ? 'فواتير (مدين)' : 'مشتريات (مدين)'}</div>
+                  <div className="text-[11px] font-bold text-slate-400">{debitLabel}</div>
                   <div className="font-bold tabular-nums" dir="ltr">{formatCurrency(statement.totalDebit)}</div>
                 </div>
                 <div className="bg-slate-50 border border-slate-200 rounded-lg p-2">
-                  <div className="text-[11px] font-bold text-slate-400">دفعات (دائن)</div>
+                  <div className="text-[11px] font-bold text-slate-400">{creditLabel}</div>
                   <div className="font-bold tabular-nums" dir="ltr">{formatCurrency(statement.totalCredit)}</div>
                 </div>
                 <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-2">
@@ -184,6 +205,17 @@ export const StatementModal: React.FC<StatementModalProps> = ({ partyType, party
           ) : null}
         </div>
       </div>
+      {voucherDirection && (
+        <VoucherFormModal
+          initialDirection={voucherDirection}
+          initialParty={{ type: partyType, id: partyId }}
+          onClose={() => setVoucherDirection(null)}
+          onSaved={() => {
+            setVoucherDirection(null);
+            void load({ from: from || undefined, to: to || undefined });
+          }}
+        />
+      )}
     </div>
   );
 };

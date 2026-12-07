@@ -55,6 +55,13 @@ function compareRecords(a: unknown, b: unknown, sortConfig: SortConfig): number 
 export function useOutboundFilters({ invoices, shippingOrders, letters, deletedInvoices }: UseOutboundFiltersProps) {
   const { navParams, navSeq, updateNavParams } = useNavigation();
   const activeSubTab = navParams.outboundTab ?? 'general';
+  const shippingView = navParams.shippingView ?? 'orders';
+  const setShippingView = useCallback(
+    (view: 'orders' | 'drivers') => {
+      updateNavParams({ shippingView: view });
+    },
+    [updateNavParams]
+  );
   const setActiveSubTab = useCallback(
     (tab: string) => {
       updateNavParams({ outboundTab: tab });
@@ -64,13 +71,25 @@ export function useOutboundFilters({ invoices, shippingOrders, letters, deletedI
   const [searchTerm, setSearchTerm] = useState<string>('');
 
   const [filterType, setFilterType] = useState<string>(() => navParams.outboundFilterType ?? 'الكل');
+  /** Set from the customers page ("فواتير العميل"); cleared from the filters bar. */
+  const [filterCustomer, setFilterCustomerState] = useState<{ id: string; name: string } | null>(
+    () => navParams.customerFilter ?? null
+  );
+  const setFilterCustomer = useCallback(
+    (value: { id: string; name: string } | null) => {
+      setFilterCustomerState(value);
+      if (!value) updateNavParams({ customerFilter: undefined });
+    },
+    [updateNavParams]
+  );
 
   const prevNavSeqRef = useRef(navSeq);
   useEffect(() => {
     if (prevNavSeqRef.current === navSeq) return;
     prevNavSeqRef.current = navSeq;
     setFilterType(navParams.outboundFilterType ?? 'الكل');
-  }, [navSeq, navParams.outboundFilterType]);
+    setFilterCustomerState(navParams.customerFilter ?? null);
+  }, [navSeq, navParams.outboundFilterType, navParams.customerFilter]);
 
   /** 'الكل' or a PaymentStatus; restricts the list to final (receivable) invoices. */
   const [filterPaymentStatus, setFilterPaymentStatus] = useState<string>('الكل');
@@ -145,12 +164,16 @@ export function useOutboundFilters({ invoices, shippingOrders, letters, deletedI
         (!isDeletedView &&
           inv.type === RECEIVABLE_INVOICE_TYPE &&
           paymentStatusOf(inv.netTotal, inv.paidAmount) === filterPaymentStatus);
-      return matchSearch && matchType && matchSpecialty && matchTechnician && matchPayment;
+      const matchCustomer =
+        !filterCustomer ||
+        (filterCustomer.id && inv.customerId === filterCustomer.id) ||
+        (!inv.customerId && String(inv.customerName || '').trim() === filterCustomer.name.trim());
+      return matchSearch && matchType && matchSpecialty && matchTechnician && matchPayment && matchCustomer;
     });
 
     filtered.sort((a, b) => compareRecords(a, b, sortConfig));
     return filtered;
-  }, [sourceArray, isDeletedView, searchTerm, filterType, filterSpecialty, filterTechnician, filterPaymentStatus, sortConfig]);
+  }, [sourceArray, isDeletedView, searchTerm, filterType, filterSpecialty, filterTechnician, filterPaymentStatus, filterCustomer, sortConfig]);
 
   const paginatedInvoices = filteredInvoices.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
   const totalInvoicesPages = Math.ceil(filteredInvoices.length / rowsPerPage);
@@ -240,7 +263,7 @@ export function useOutboundFilters({ invoices, shippingOrders, letters, deletedI
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, sortConfig, activeSubTab, filterType, filterSpecialty, filterTechnician, filterPaymentStatus, generalCategoryFilter]);
+  }, [searchTerm, sortConfig, activeSubTab, filterType, filterSpecialty, filterTechnician, filterPaymentStatus, filterCustomer, generalCategoryFilter]);
 
   const totalGeneralPages = Math.ceil(filteredGeneral.length / rowsPerPage);
   const paginatedGeneral = filteredGeneral.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
@@ -259,6 +282,10 @@ export function useOutboundFilters({ invoices, shippingOrders, letters, deletedI
   return {
     activeSubTab,
     setActiveSubTab,
+    shippingView,
+    setShippingView,
+    filterCustomer,
+    setFilterCustomer,
     searchTerm,
     setSearchTerm,
     filterType,

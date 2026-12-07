@@ -1,6 +1,7 @@
 import { useState, useMemo, useRef, useCallback } from 'react';
 import type { CollectionSetter } from '../../../hooks/useDatabaseCollection';
 import { useToast } from '../../../context/ToastContext';
+import { findDuplicateParty } from '../../../config/partyNames';
 import type { PurchaseInvoice, PurchaseItem, Supplier, MasterMaterial } from '../../../types';
 import type { AttachmentFile } from '../types';
 import {
@@ -163,6 +164,17 @@ export function usePurchaseEditor({
   const handleQuickAddSupplier = () => {
     if (!quickSupplierName.trim()) {
       toast.warning('الرجاء كتابة اسم المورد');
+      return;
+    }
+    // Same business under a slightly different name ("شركة السلام" / "السلام"): reuse the existing supplier.
+    const existing = findDuplicateParty(quickSupplierName, suppliers);
+    if (existing) {
+      setSelectedSupplierId(existing.id);
+      setSupplierName(existing.name);
+      setQuickSupplierName('');
+      setQuickSupplierPhone('');
+      setShowQuickAddSupplier(false);
+      toast.info(`المورد «${existing.name}» مسجل مسبقاً، تم اختياره بدلاً من إنشاء مورد مكرر.`);
       return;
     }
     const newId = `S${Date.now()}`;

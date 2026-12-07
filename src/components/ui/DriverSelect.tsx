@@ -2,12 +2,17 @@ import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useDrivers } from '../../context/DriversContext';
 import { useToast } from '../../context/ToastContext';
+import { useAuth } from '../../context/AuthContext';
 import { Search, ChevronDown, Plus, Edit, X } from 'lucide-react';
 import type { Driver } from '../../types';
 
-export const DriverSelect = ({ value, onChange, direction = 'down' }: { value?: string; onChange: (id: string) => void; direction?: 'up' | 'down' }) => {
+/** `onChange` also receives the driver record, so callers never look up a just-created driver in a stale list. */
+export const DriverSelect = ({ value, onChange, direction = 'down' }: { value?: string; onChange: (id: string, driver?: Driver) => void; direction?: 'up' | 'down' }) => {
     const { drivers, setDrivers } = useDrivers();
     const toast = useToast();
+    const { hasPermission } = useAuth();
+    const canCreate = hasPermission('drivers', 'create');
+    const canEdit = hasPermission('drivers', 'edit');
     const [isOpen, setIsOpen] = useState(false);
     const [search, setSearch] = useState('');
     const wrapperRef = useRef<HTMLDivElement>(null);
@@ -39,6 +44,10 @@ export const DriverSelect = ({ value, onChange, direction = 'down' }: { value?: 
     const filteredDrivers = drivers.filter(d => d.name.toLowerCase().includes(search.toLowerCase()) || (d.truckNumber && d.truckNumber.toLowerCase().includes(search.toLowerCase())));
 
     const handleQuickCreate = () => {
+      if (!canCreate) {
+        toast.error('ليس لديك صلاحية لإضافة سائق جديد');
+        return;
+      }
       setNewDriverData({ name: search, truckNumber: '', trailerNumber: '', license: '' });
       setEditingDriverId('new');
     };
@@ -55,13 +64,23 @@ export const DriverSelect = ({ value, onChange, direction = 'down' }: { value?: 
         return;
       }
       
+      const sameText = (a?: string, b?: string) => (a || '').replace(/\s+/g, ' ').trim().toLowerCase() === (b || '').replace(/\s+/g, ' ').trim().toLowerCase();
       if (editingDriverId === 'new') {
-        const newDriver = { id: `D${Date.now()}`, ...newDriverData };
-        setDrivers([newDriver, ...drivers]);
-        onChange(newDriver.id);
+        // Same driver and vehicle already registered: select it instead of creating a duplicate.
+        const existing = drivers.find(d => sameText(d.name, newDriverData.name) && sameText(d.truckNumber, newDriverData.truckNumber));
+        if (existing) {
+          toast.info(`السائق «${existing.name}» بنفس المركبة مسجل مسبقاً، تم اختياره.`);
+          onChange(existing.id, existing);
+        } else {
+          const newDriver: Driver = { id: `D${Date.now()}`, ...newDriverData };
+          setDrivers([newDriver, ...drivers]);
+          onChange(newDriver.id, newDriver);
+        }
       } else if (editingDriverId) {
+        const current = drivers.find(d => d.id === editingDriverId);
+        const updated = current ? { ...current, ...newDriverData } : undefined;
         setDrivers(drivers.map(d => d.id === editingDriverId ? { ...d, ...newDriverData } : d));
-        onChange(editingDriverId);
+        onChange(editingDriverId, updated);
       }
       setIsOpen(false);
       setEditingDriverId(null);
@@ -94,9 +113,9 @@ export const DriverSelect = ({ value, onChange, direction = 'down' }: { value?: 
                   onChange={e => setSearch(e.target.value)}
                 />
               </div>
-              <button onClick={handleQuickCreate} className="bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 flex items-center gap-1 transition-colors">
+              {canCreate && <button onClick={handleQuickCreate} className="bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 flex items-center gap-1 transition-colors">
                 <Plus className="w-3.5 h-3.5" /> جديد
-              </button>
+              </button>}
             </div>
             <div className="max-h-60 overflow-y-auto divide-y divide-slate-100">
               {filteredDrivers.length > 0 ? (
@@ -104,7 +123,7 @@ export const DriverSelect = ({ value, onChange, direction = 'down' }: { value?: 
                   <div
                     key={d.id}
                     className={`p-3 cursor-pointer hover:bg-blue-50/80 flex justify-between items-start gap-2 group transition-colors ${value === d.id ? 'bg-blue-50' : ''}`}
-                    onClick={() => { onChange(d.id); setIsOpen(false); setSearch(''); }}
+                    onClick={() => { onChange(d.id, d); setIsOpen(false); setSearch(''); }}
                   >
                     <div className="min-w-0 flex-1">
                       <div className={`font-bold text-sm ${value === d.id ? 'text-blue-700' : 'text-slate-800'}`}>{d.name}</div>
@@ -126,16 +145,16 @@ export const DriverSelect = ({ value, onChange, direction = 'down' }: { value?: 
                         )}
                       </div>
                     </div>
-                    <button
+                    {canEdit && <button
                       onClick={(e) => handleEditDriver(e, d)}
                       className="p-1.5 bg-slate-100 text-slate-500 hover:text-blue-600 hover:bg-blue-100 rounded-lg opacity-0 group-hover:opacity-100 transition-all shrink-0 mt-0.5"
                       title="تعديل بيانات السائق"
                     >
                       <Edit className="w-3.5 h-3.5" />
-                    </button>
+                    </button>}
                   </div>
                 ))
-              ) : search.trim() !== '' ? (
+              ) : search.trim() !== '' && canCreate ? (
                 <div
                   className="px-4 py-3 cursor-pointer hover:bg-emerald-50 text-emerald-700 flex items-center gap-2 font-semibold text-sm"
                   onClick={handleQuickCreate}

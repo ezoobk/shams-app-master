@@ -2,9 +2,11 @@ import { useState, useMemo, useEffect } from 'react';
 import { useResponsiveViewMode } from '../../../hooks/useResponsiveViewMode';
 import { parseDateSafely } from '../../../utils/formatters';
 import type { PurchaseInvoice, Supplier } from '../../../types';
+import { paymentStatusOf } from '../../../config/payments';
 import type {
   PurchasesSortBy,
   PurchasesFilterStatus,
+  PurchasesFilterPaymentStatus,
 } from '../types';
 
 export interface UsePurchasesFiltersProps {
@@ -26,6 +28,7 @@ export function usePurchasesFilters({
   const [filterSupplier, setFilterSupplier] = useState(initialSupplierFilter || '');
   const [filterUser, setFilterUser] = useState('');
   const [filterStatus, setFilterStatus] = useState<PurchasesFilterStatus>('');
+  const [filterPaymentStatus, setFilterPaymentStatus] = useState<PurchasesFilterPaymentStatus>('');
   const [sortBy, setSortBy] = useState<PurchasesSortBy>('date');
 
   useEffect(() => {
@@ -74,8 +77,12 @@ export function usePurchasesFilters({
           !filterStatus ||
           (filterStatus === 'draft' && isInvDraft) ||
           (filterStatus === 'completed' && !isInvDraft);
+        // Drafts are not payable, so they never match a payment-status filter.
+        const matchesPayment =
+          !filterPaymentStatus ||
+          (!isInvDraft && paymentStatusOf(Number(inv.netTotal) || 0, inv.paidAmount) === filterPaymentStatus);
 
-        return matchesSearch && matchesSupplier && matchesUser && matchesStatus;
+        return matchesSearch && matchesSupplier && matchesUser && matchesStatus && matchesPayment;
       })
       .sort((a, b) => {
         if (sortBy === 'total') return (b.netTotal || 0) - (a.netTotal || 0);
@@ -85,7 +92,7 @@ export function usePurchasesFilters({
         if (sortBy === 'user') return (a.createdBy || '').localeCompare(b.createdBy || '', 'ar');
         return parseDateSafely(b.date || b.id).getTime() - parseDateSafely(a.date || a.id).getTime();
       });
-  }, [purchaseInvoices, searchTerm, filterSupplier, filterUser, filterStatus, sortBy, suppliers]);
+  }, [purchaseInvoices, searchTerm, filterSupplier, filterUser, filterStatus, filterPaymentStatus, sortBy, suppliers]);
 
   const [currentPage, setCurrentPage] = useState(1);
   const rowsPerPage = 15;
@@ -93,7 +100,7 @@ export function usePurchasesFilters({
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, filterSupplier, filterUser, filterStatus, sortBy]);
+  }, [searchTerm, filterSupplier, filterUser, filterStatus, filterPaymentStatus, sortBy]);
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -126,6 +133,8 @@ export function usePurchasesFilters({
     setFilterUser,
     filterStatus,
     setFilterStatus,
+    filterPaymentStatus,
+    setFilterPaymentStatus,
     sortBy,
     setSortBy,
     creatorUsersList,

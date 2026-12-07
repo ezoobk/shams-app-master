@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { Truck, Trash2, List, Grid, Edit, Save, X } from 'lucide-react';
 import { useDrivers } from '../../context/DriversContext';
@@ -9,7 +9,10 @@ import { PageContainer } from '../../components/ui/PageContainer';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { Driver } from '../../types';
 
-export const DriversView = () => {
+const EmbeddedWrapper = ({ children }: { children: ReactNode }) => <div className="space-y-6">{children}</div>;
+
+/** `embedded`: rendered inside another page (Outbound → transport orders), so no outer page container. */
+export const DriversView = ({ embedded = false }: { embedded?: boolean }) => {
   const { drivers, setDrivers } = useDrivers();
   const { hasPermission } = useAuth();
   const toast = useToast();
@@ -78,8 +81,9 @@ export const DriversView = () => {
     toast.success('تم حذف السائق');
   };
 
+  const Wrapper = embedded ? EmbeddedWrapper : PageContainer;
   return (
-    <PageContainer>
+    <Wrapper>
       <PageHeader
         title="إدارة السائقين والمركبات"
         icon={Truck}
@@ -195,7 +199,7 @@ export const DriversView = () => {
           </div>
         )}
       </div>
-    </PageContainer>
+    </Wrapper>
   );
 };
 

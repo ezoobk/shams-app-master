@@ -1,5 +1,5 @@
 import { API_BASE_URL, getAuthToken, type ApiResult } from './client';
-import type { PartyType, PaymentDirection, PaymentMethod, VoucherPartyType } from '../config/payments';
+import type { GeneralAccountKind, PartyType, PaymentDirection, PaymentMethod, VoucherPartyType } from '../config/payments';
 
 export interface PaymentView {
   id: string;
@@ -17,6 +17,8 @@ export interface PaymentView {
   notes: string | null;
   createdBy: string | null;
   createdAt: string;
+  /** Invoices a voucher was spread over (oldest first); empty for single-invoice or on-account vouchers. */
+  allocations: Array<{ invoiceId: string | null; purchaseInvoiceId: string | null; amount: number }>;
 }
 
 export interface PaymentReceiptView {
@@ -31,6 +33,19 @@ export interface PaymentReceiptView {
     paidBefore: number;
     remainingAfter: number;
   } | null;
+  /** Invoices a spread voucher settled, each with its before/after amounts. */
+  allocations?: Array<{
+    kind: 'invoice' | 'purchase_invoice';
+    id: string;
+    externalNumber: string | null;
+    date: string;
+    netTotal: number;
+    paidBefore: number;
+    amount: number;
+    remainingAfter: number;
+  }>;
+  /** Part of a spread voucher kept on the account as a credit. */
+  unallocated?: number;
   accountBalance: number | null;
 }
 
@@ -47,6 +62,8 @@ export interface CreatePaymentPayload {
   reference?: string | null;
   date?: string | null;
   notes?: string | null;
+  /** Customer/supplier voucher with no invoice: spread over open invoices oldest first, excess kept as credit. */
+  autoAllocate?: boolean;
 }
 
 export interface StatementLine {
@@ -90,9 +107,33 @@ export interface PartyBalance {
   aging: AgingBuckets;
 }
 
+export interface GeneralAccount {
+  id: string;
+  name: string;
+  kind: GeneralAccountKind;
+  phone: string | null;
+  notes: string | null;
+  openingBalance: number;
+  totalOut: number;
+  totalIn: number;
+  /** opening + out − in: positive = debit (مدين), negative = credit (دائن). */
+  balance: number;
+  vouchersCount: number;
+  lastVoucherDate: string | null;
+  createdAt: string;
+}
+
+export interface GeneralAccountPayload {
+  name: string;
+  kind: GeneralAccountKind;
+  phone?: string | null;
+  notes?: string | null;
+  openingBalance?: number | null;
+}
+
 async function paymentsRequest<T>(
   path: string,
-  method: 'GET' | 'POST' | 'DELETE' = 'GET',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET',
   body?: unknown
 ): Promise<ApiResult<T>> {
   const headers = new Headers();
@@ -161,11 +202,27 @@ export function listPartyBalances(partyType: PartyType, asOf?: string) {
   return paymentsRequest<PartyBalance[]>(`/api/balances/${partyType}${toQuery({ asOf })}`);
 }
 
+export function listGeneralAccounts() {
+  return paymentsRequest<GeneralAccount[]>('/api/general-accounts');
+}
+
+export function createGeneralAccount(payload: GeneralAccountPayload) {
+  return paymentsRequest<GeneralAccount>('/api/general-accounts', 'POST', payload);
+}
+
+export function updateGeneralAccount(id: string, payload: GeneralAccountPayload) {
+  return paymentsRequest<GeneralAccount>(`/api/general-accounts/${encodeURIComponent(id)}`, 'PUT', payload);
+}
+
+export function deleteGeneralAccount(id: string) {
+  return paymentsRequest<void>(`/api/general-accounts/${encodeURIComponent(id)}`, 'DELETE');
+}
+
 /** Tells open collection screens (useDatabaseCollection) to reload after a payment changes. */
 export function notifyPaymentTablesChanged(partyType: VoucherPartyType): void {
   if (typeof window === 'undefined') return;
   window.dispatchEvent(new CustomEvent('shams-payments-change'));
-  if (partyType === 'other') return;
+  if (partyType === 'other' || partyType === 'account') return;
   const table = partyType === 'customer' ? 'invoices' : 'purchase_invoices';
   window.dispatchEvent(new CustomEvent('shams-db-change', { detail: table }));
 }

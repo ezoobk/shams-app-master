@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   computeAging,
   paymentStatusOf,
+  planOldestFirst,
   remainingAmount,
   PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS_AR,
@@ -77,5 +78,32 @@ describe('computeAging', () => {
       days61to90: 0,
       over90: 0,
     });
+  });
+});
+
+describe('planOldestFirst', () => {
+  const docs = [
+    { id: 'B', label: 'B', date: '2026-02-01', remaining: 200 },
+    { id: 'A', label: 'A', date: '2026-01-01', remaining: 100 },
+    { id: 'C', label: 'C', date: '2026-03-01', remaining: 300 },
+  ];
+
+  it('settles the oldest invoices first and leaves the newest partly paid', () => {
+    const plan = planOldestFirst(docs, 250);
+    expect(plan.shares.map((s) => [s.id, s.share, s.settles])).toEqual([
+      ['A', 100, true],
+      ['B', 150, false],
+    ]);
+    expect(plan.credit).toBe(0);
+  });
+
+  it('keeps the excess over all open invoices as a credit', () => {
+    const plan = planOldestFirst(docs, 750.5);
+    expect(plan.shares.map((s) => s.share)).toEqual([100, 200, 300]);
+    expect(plan.credit).toBe(150.5);
+  });
+
+  it('is all credit when nothing is open', () => {
+    expect(planOldestFirst([], 40)).toEqual({ shares: [], credit: 40 });
   });
 });

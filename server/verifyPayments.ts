@@ -179,6 +179,151 @@ export async function verifyPayments(): Promise<void> {
     assert.equal((await httpJson(baseUrl, '/api/collection/customers/upsert', post([{ id: 'C1', name: 'عميل الدفعات', phone: '0910000000', openingBalance: 100 }]), token)).status, 200);
     assert.equal((await httpJson(baseUrl, '/api/collection/suppliers/upsert', post([{ id: 'S9', name: 'مؤسسة مورد الدفعات' }]), token)).status, 409);
 
+    // 6e. Invoices that carry only the customer's name: the receipt is linked to the customer and reaches the statement
+    assert.equal((await httpJson(baseUrl, '/api/collection/customers/upsert', post([{ id: 'C2', name: 'عميل بالاسم فقط' }]), token)).status, 200);
+    assert.equal((await httpJson(baseUrl, '/api/collection/invoices/upsert', post([
+      { id: 'INV-N1', type: 'نهائية', date: '2026-04-01', customerName: 'عميل بالاسم فقط', items: [], total: 300, discount: 0, netTotal: 300 },
+    ]), token)).status, 200);
+    const namePay = await httpJson(baseUrl, '/api/payments', post({ partyType: 'customer', invoiceId: 'INV-N1', amount: 120, date: '2026-04-02' }), token);
+    assert.equal(namePay.status, 201);
+    const namePayData = namePay.body.data as { id: string; partyId: string | null };
+    assert.equal(namePayData.partyId, 'C2', 'payment on a name-only invoice is linked to the matching customer');
+    const nameStmt = (await httpJson(baseUrl, '/api/statements/customer/C2', {}, token)).body.data as StatementBody;
+    assert.deepEqual(nameStmt.lines.map((l) => [l.kind, l.debit, l.credit]), [['invoice', 300, 0], ['payment', 0, 120]]);
+    assert.equal(nameStmt.closingBalance, 180);
+    // Older receipts saved without party_id are still matched by name (statement, balances and receipt)
+    await ownerPool.query('UPDATE public.payments SET party_id = NULL WHERE tenant_id = $1 AND id = $2', [tenantId, namePayData.id]);
+    assert.equal(((await httpJson(baseUrl, '/api/statements/customer/C2', {}, token)).body.data as StatementBody).closingBalance, 180);
+    const nameBalances = (await httpJson(baseUrl, '/api/balances/customer', {}, token)).body.data as Array<{ partyId: string; balance: number }>;
+    assert.equal(nameBalances.find((b) => b.partyId === 'C2')?.balance, 180);
+    const nameReceipt = (await httpJson(baseUrl, `/api/payments/${encodeURIComponent(namePayData.id)}/receipt`, {}, token)).body.data as { accountBalance: number | null };
+    assert.equal(nameReceipt.accountBalance, 180);
+
+    // 6f. General accounts: vouchers in both directions build a balance and a statement; names are unique;
+    //     an account with vouchers cannot be deleted
+    const acc = await httpJson(baseUrl, '/api/general-accounts', post({ name: 'سلفة موظف', kind: 'advance', openingBalance: 20 }), token);
+    assert.equal(acc.status, 201);
+    const accId = (acc.body.data as { id: string }).id;
+    assert.match(accId, /^ACC-\d{4}$/);
+    assert.equal((await httpJson(baseUrl, '/api/general-accounts', post({ name: 'سلفه موظف', kind: 'advance' }), token)).status, 409);
+    assert.equal((await httpJson(baseUrl, '/api/payments', post({ partyType: 'account', partyId: accId, amount: 10 }), token)).body.code, 'DIRECTION_REQUIRED');
+    assert.equal((await httpJson(baseUrl, '/api/payments', post({ partyType: 'account', direction: 'out', amount: 10 }), token)).body.code, 'PARTY_REQUIRED');
+    const accOut = await httpJson(baseUrl, '/api/payments', post({ partyType: 'account', partyId: accId, direction: 'out', amount: 300, date: '2026-04-05', category: 'سلفة' }), token);
+    assert.equal(accOut.status, 201);
+    assert.equal((accOut.body.data as { partyName: string }).partyName, 'سلفة موظف');
+    assert.equal((await httpJson(baseUrl, '/api/payments', post({ partyType: 'account', partyId: accId, direction: 'in', amount: 120, date: '2026-04-20' }), token)).status, 201);
+    const accStmt = (await httpJson(baseUrl, `/api/statements/account/${accId}`, {}, token)).body.data as StatementBody;
+    assert.deepEqual(accStmt.lines.map((l) => [l.debit, l.credit, l.balance]), [[300, 0, 320], [0, 120, 200]]);
+    const accList = (await httpJson(baseUrl, '/api/general-accounts', {}, token)).body.data as Array<{ id: string; balance: number; totalOut: number; totalIn: number }>;
+    const accRow = accList.find((a) => a.id === accId);
+    assert.deepEqual([accRow?.totalOut, accRow?.totalIn, accRow?.balance], [300, 120, 200]);
+    const accDelete = await httpJson(baseUrl, `/api/general-accounts/${accId}`, { method: 'DELETE' }, token);
+    assert.equal(accDelete.status, 409);
+    assert.equal(accDelete.body.code, 'ACCOUNT_HAS_VOUCHERS');
+    const renamed = await httpJson(baseUrl, `/api/general-accounts/${accId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'سلفة الموظف أحمد', kind: 'advance', openingBalance: 20 }) }, token);
+    assert.equal(renamed.status, 200);
+    const renamedVouchers = (await httpJson(baseUrl, `/api/payments?partyType=account`, {}, token)).body.data as Array<{ partyName: string }>;
+    assert.ok(renamedVouchers.every((p) => p.partyName === 'سلفة الموظف أحمد'), 'vouchers follow the account name');
+    const emptyAcc = (await httpJson(baseUrl, '/api/general-accounts', post({ name: 'حساب فارغ', kind: 'other' }), token)).body.data as { id: string };
+    assert.equal((await httpJson(baseUrl, `/api/general-accounts/${emptyAcc.id}`, { method: 'DELETE' }, token)).status, 200);
+
+    // 6g. A receipt from the statement is spread over open invoices oldest first; the excess stays as credit
+    assert.equal((await httpJson(baseUrl, '/api/collection/customers/upsert', post([{ id: 'C3', name: 'عميل التوزيع' }]), token)).status, 200);
+    assert.equal((await httpJson(baseUrl, '/api/collection/invoices/upsert', post([
+      { id: 'INV-D3', type: 'نهائية', date: '2026-03-01', customerId: 'C3', customerName: 'عميل التوزيع', items: [], total: 300, discount: 0, netTotal: 300 },
+      { id: 'INV-D1', type: 'نهائية', date: '2026-01-01', customerName: 'عميل التوزيع', items: [], total: 100, discount: 0, netTotal: 100 },
+      { id: 'INV-D2', type: 'نهائية', date: '2026-02-01', customerId: 'C3', customerName: 'عميل التوزيع', items: [], total: 200, discount: 0, netTotal: 200 },
+      { id: 'INV-DP', type: 'مبدئية', date: '2025-12-01', customerId: 'C3', customerName: 'عميل التوزيع', items: [], total: 999, discount: 0, netTotal: 999 },
+    ]), token)).status, 200);
+    const paidOf = async (ids: string[]) => {
+      const r = await ownerPool.query<{ id: string; paid_amount: string }>(
+        'SELECT id, paid_amount::text FROM public.invoices WHERE tenant_id = $1 AND id = ANY($2::text[]) ORDER BY id',
+        [tenantId, ids]
+      );
+      return Object.fromEntries(r.rows.map((x) => [x.id, Number(x.paid_amount)]));
+    };
+    const spread1 = await httpJson(baseUrl, '/api/payments', post({ partyType: 'customer', partyId: 'C3', amount: 250, autoAllocate: true, date: '2026-04-01' }), token);
+    assert.equal(spread1.status, 201);
+    const spread1Data = spread1.body.data as { id: string; allocations: Array<{ invoiceId: string; amount: number }> };
+    assert.deepEqual(spread1Data.allocations.map((a) => [a.invoiceId, a.amount]), [['INV-D1', 100], ['INV-D2', 150]]);
+    assert.deepEqual(await paidOf(['INV-D1', 'INV-D2', 'INV-D3', 'INV-DP']), { 'INV-D1': 100, 'INV-D2': 150, 'INV-D3': 0, 'INV-DP': 0 });
+    const spread2 = await httpJson(baseUrl, '/api/payments', post({ partyType: 'customer', partyId: 'C3', amount: 500, autoAllocate: true, date: '2026-04-02' }), token);
+    const spread2Data = spread2.body.data as { id: string; allocations: Array<{ invoiceId: string; amount: number }> };
+    assert.deepEqual(spread2Data.allocations.map((a) => [a.invoiceId, a.amount]), [['INV-D2', 50], ['INV-D3', 300]]);
+    const spreadStmt = (await httpJson(baseUrl, '/api/statements/customer/C3', {}, token)).body.data as StatementBody;
+    assert.equal(spreadStmt.closingBalance, -150, 'the excess 150 is a credit on the account');
+    assert.ok(spreadStmt.lines.some((l) => String((l as { description?: string }).description).includes('150.000 على الحساب')));
+    const spreadReceipt = (await httpJson(baseUrl, `/api/payments/${encodeURIComponent(spread2Data.id)}/receipt`, {}, token)).body.data as {
+      allocations: Array<{ id: string; netTotal: number; paidBefore: number; amount: number; remainingAfter: number }>;
+      unallocated: number;
+      accountBalance: number;
+    };
+    assert.deepEqual(spreadReceipt.allocations.map((a) => [a.id, a.netTotal, a.paidBefore, a.amount, a.remainingAfter]), [
+      ['INV-D2', 200, 150, 50, 0],
+      ['INV-D3', 300, 0, 300, 0],
+    ]);
+    assert.equal(spreadReceipt.unallocated, 150);
+    assert.equal(spreadReceipt.accountBalance, -150);
+    const listed = (await httpJson(baseUrl, '/api/payments?partyId=C3', {}, token)).body.data as Array<{ id: string; allocations: unknown[] }>;
+    assert.equal(listed.find((p) => p.id === spread1Data.id)?.allocations.length, 2);
+    // Deleting a spread voucher re-opens the invoices it settled; the other voucher's stored 150 credit then
+    // covers them oldest first (INV-D1 100, INV-D2 +50)
+    assert.equal((await httpJson(baseUrl, `/api/payments/${encodeURIComponent(spread1Data.id)}`, { method: 'DELETE' }, token)).status, 200);
+    assert.deepEqual(await paidOf(['INV-D1', 'INV-D2', 'INV-D3']), { 'INV-D1': 100, 'INV-D2': 100, 'INV-D3': 300 });
+
+    // 6h. Stored credit settles invoices saved later; a plain on-account payment (no spreading) never does
+    assert.equal((await httpJson(baseUrl, '/api/collection/customers/upsert', post([{ id: 'C4', name: 'عميل الرصيد المقدم' }]), token)).status, 200);
+    const advance = (await httpJson(baseUrl, '/api/payments', post({ partyType: 'customer', partyId: 'C4', amount: 300, autoAllocate: true, date: '2026-05-01' }), token)).body.data as { allocations: unknown[] };
+    assert.equal(advance.allocations.length, 0, 'nothing open yet: the whole amount is stored as credit');
+    assert.equal((await httpJson(baseUrl, '/api/payments', post({ partyType: 'customer', partyId: 'C4', amount: 80, date: '2026-05-01' }), token)).status, 201);
+    assert.equal((await httpJson(baseUrl, '/api/collection/invoices/upsert', post([
+      { id: 'INV-L1', type: 'نهائية', date: '2026-05-05', customerId: 'C4', customerName: 'عميل الرصيد المقدم', items: [], total: 200, discount: 0, netTotal: 200 },
+    ]), token)).status, 200);
+    assert.equal((await httpJson(baseUrl, '/api/collection/invoices/upsert', post([
+      { id: 'INV-L2', type: 'نهائية', date: '2026-05-06', customerName: 'عميل الرصيد المقدم', items: [], total: 150, discount: 0, netTotal: 150 },
+    ]), token)).status, 200);
+    assert.deepEqual(await paidOf(['INV-L1', 'INV-L2']), { 'INV-L1': 200, 'INV-L2': 100 });
+    // Re-saving an invoice does not allocate twice
+    assert.equal((await httpJson(baseUrl, '/api/collection/invoices/upsert', post([
+      { id: 'INV-L2', type: 'نهائية', date: '2026-05-06', customerName: 'عميل الرصيد المقدم', items: [], total: 150, discount: 0, netTotal: 150, notes: 'edit' },
+    ]), token)).status, 200);
+    assert.deepEqual(await paidOf(['INV-L1', 'INV-L2']), { 'INV-L1': 200, 'INV-L2': 100 });
+    // Balance: 350 invoiced - 300 - 80 = -30 (the 80 on-account payment stays unallocated but counts)
+    assert.equal(((await httpJson(baseUrl, '/api/statements/customer/C4', {}, token)).body.data as StatementBody).closingBalance, -30);
+    // Lowering an invoice's total gives the excess share back as credit, which settles the next open invoice
+    assert.equal((await httpJson(baseUrl, '/api/collection/invoices/upsert', post([
+      { id: 'INV-L1', type: 'نهائية', date: '2026-05-05', customerId: 'C4', customerName: 'عميل الرصيد المقدم', items: [], total: 120, discount: 0, netTotal: 120 },
+    ]), token)).status, 200);
+    assert.deepEqual(await paidOf(['INV-L1', 'INV-L2']), { 'INV-L1': 120, 'INV-L2': 150 });
+    // Deleting an invoice releases its shares (nothing else is open, so they stay as credit)
+    assert.equal((await httpJson(baseUrl, '/api/collection/invoices/delete', post({ ids: ['INV-L2'] }), token)).status, 200);
+    const leftAlloc = await ownerPool.query<{ total: string }>(
+      "SELECT COALESCE(SUM(amount), 0)::text AS total FROM public.payment_allocations WHERE tenant_id = $1 AND invoice_id = 'INV-L2'",
+      [tenantId]
+    );
+    assert.equal(Number(leftAlloc.rows[0]?.total), 0, 'no allocation survives on a deleted invoice');
+    assert.equal(((await httpJson(baseUrl, '/api/statements/customer/C4', {}, token)).body.data as StatementBody).closingBalance, -260);
+    // Moving an invoice to another customer drops the first customer's shares on it
+    assert.equal((await httpJson(baseUrl, '/api/collection/invoices/upsert', post([
+      { id: 'INV-L1', type: 'نهائية', date: '2026-05-05', customerId: 'C3', customerName: 'عميل التوزيع', items: [], total: 120, discount: 0, netTotal: 120 },
+    ]), token)).status, 200);
+    assert.deepEqual(await paidOf(['INV-L1']), { 'INV-L1': 0 });
+    assert.equal(((await httpJson(baseUrl, '/api/statements/customer/C4', {}, token)).body.data as StatementBody).closingBalance, -380);
+    // Supplier side: PI-1 has 500 left; paying 600 settles it and keeps 100 as an advance
+    const supSpread = (await httpJson(baseUrl, '/api/payments', post({ partyType: 'supplier', partyId: 'S1', amount: 600, autoAllocate: true, date: '2026-04-03' }), token)).body.data as {
+      allocations: Array<{ purchaseInvoiceId: string; amount: number }>;
+    };
+    assert.deepEqual(supSpread.allocations.map((a) => [a.purchaseInvoiceId, a.amount]), [['PI-1', 500]]);
+    const pi1 = await ownerPool.query<{ paid_amount: string }>("SELECT paid_amount::text FROM public.purchase_invoices WHERE tenant_id = $1 AND id = 'PI-1'", [tenantId]);
+    assert.equal(Number(pi1.rows[0]?.paid_amount), 800);
+    assert.equal(((await httpJson(baseUrl, '/api/statements/supplier/S1', {}, token)).body.data as StatementBody).closingBalance, -100);
+    // A later purchase invoice from S1 is paid from that advance
+    assert.equal((await httpJson(baseUrl, '/api/collection/purchase_invoices/upsert', post([
+      { id: 'PI-2', date: '2026-04-10', supplierId: 'S1', supplierName: 'مورد الدفعات', items: [{ name: 'y' }], total: 70, discount: 0, netTotal: 70, status: 'completed' },
+    ]), token)).status, 200);
+    const pi2 = await ownerPool.query<{ paid_amount: string }>("SELECT paid_amount::text FROM public.purchase_invoices WHERE tenant_id = $1 AND id = 'PI-2'", [tenantId]);
+    assert.equal(Number(pi2.rows[0]?.paid_amount), 70);
+
     // 7. Deleting a payment re-opens the invoice
     assert.equal((await httpJson(baseUrl, `/api/payments/${encodeURIComponent(pay1Data.id)}`, { method: 'DELETE' }, token)).status, 200);
     const reopened = await ownerPool.query<{ paid_amount: string }>("SELECT paid_amount::text FROM public.invoices WHERE tenant_id = $1 AND id = 'INV-F1'", [tenantId]);
@@ -203,7 +348,7 @@ export async function verifyPayments(): Promise<void> {
     // 10. Pure aging maths: negative opening balance is a credit
     assert.deepEqual(computeAging(-100, [{ date: '2026-03-01', amount: 300 }], 0, '2026-03-10'), { current: 200, days31to60: 0, days61to90: 0, over90: 0 });
 
-    console.log('[Payments Verify] PASSED: trigger-maintained paid amounts (read-only to clients), overpayment/proforma guards, on-account & supplier payments, statements with brought-forward, FIFO aging, receipt balances, general expense/income vouchers, duplicate party names 409, delete re-opens invoice, payments permissions and tenant isolation verified.');
+    console.log('[Payments Verify] PASSED: trigger-maintained paid amounts (read-only to clients), overpayment/proforma guards, on-account & supplier payments, statements with brought-forward, FIFO aging, receipt balances, general expense/income vouchers, duplicate party names 409, name-only invoice receipts on statements, general accounts (balances, statements, unique names, delete guard), oldest-first spread receipts with stored credit applied to later invoices (released on invoice edit/delete), delete re-opens invoice, payments permissions and tenant isolation verified.');
   } finally {
     closeSseHub();
     await new Promise<void>((r) => server.close(() => r()));

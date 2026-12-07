@@ -4,15 +4,22 @@ export interface WorkOrdersNavFilter {
   shippingStatus?: string;
 }
 
+export type AccountsSubTab = 'overview' | 'customers' | 'suppliers' | 'accounts';
+
 export interface NavigationParams {
   outboundTab?: string;
   outboundFilterType?: string;
   workOrdersFilter?: WorkOrdersNavFilter;
   hrTab?: string;
   hrAttendanceStatusFilter?: string;
-  purchasesSubTab?: 'invoices' | 'suppliers';
+  purchasesSubTab?: 'invoices';
   supplierFilter?: string;
-  customersSubTab?: 'customers' | 'drivers';
+  /** Sub-tab of the Accounts page (tab id stays `customers` so saved links and permissions keep working). */
+  customersSubTab?: AccountsSubTab;
+  /** Inside Outbound → transport orders: the orders list or the drivers directory. */
+  shippingView?: 'orders' | 'drivers';
+  /** Outbound invoices archive limited to one customer (by id, or by name for invoices without an id). */
+  customerFilter?: { id: string; name: string };
   estimatesSubTab?: 'estimates' | 'categories';
   materialsSubTab?: 'materials' | 'worksOf';
   lettersCreate?: boolean;
@@ -47,8 +54,9 @@ const FALLBACK_TAB_ORDER = [
 ] as const;
 
 const LEGACY_TAB_MAP: Record<string, { tab: string; extra: Partial<NavigationParams> }> = {
-  suppliers: { tab: 'purchases', extra: { purchasesSubTab: 'suppliers' } },
-  drivers: { tab: 'customers', extra: { customersSubTab: 'drivers' } },
+  suppliers: { tab: 'customers', extra: { customersSubTab: 'suppliers' } },
+  drivers: { tab: 'invoices', extra: { outboundTab: 'shipping', shippingView: 'drivers' } },
+  accounts: { tab: 'customers', extra: {} },
   estimateCategories: { tab: 'estimates', extra: { estimatesSubTab: 'categories' } },
   worksOf: { tab: 'materials', extra: { materialsSubTab: 'worksOf' } },
 };
@@ -62,9 +70,20 @@ export function sanitizeNavigationParams(params?: NavigationParams): NavigationP
   if (params.hrAttendanceStatusFilter !== undefined) {
     next.hrAttendanceStatusFilter = params.hrAttendanceStatusFilter;
   }
-  if (params.purchasesSubTab !== undefined) next.purchasesSubTab = params.purchasesSubTab;
+  if (params.purchasesSubTab === 'invoices') next.purchasesSubTab = params.purchasesSubTab;
   if (params.supplierFilter !== undefined) next.supplierFilter = params.supplierFilter;
-  if (params.customersSubTab !== undefined) next.customersSubTab = params.customersSubTab;
+  if (
+    params.customersSubTab === 'overview' ||
+    params.customersSubTab === 'customers' ||
+    params.customersSubTab === 'suppliers' ||
+    params.customersSubTab === 'accounts'
+  ) {
+    next.customersSubTab = params.customersSubTab;
+  }
+  if (params.shippingView === 'orders' || params.shippingView === 'drivers') next.shippingView = params.shippingView;
+  if (params.customerFilter && typeof params.customerFilter.name === 'string') {
+    next.customerFilter = { id: String(params.customerFilter.id ?? ''), name: params.customerFilter.name };
+  }
   if (params.estimatesSubTab !== undefined) next.estimatesSubTab = params.estimatesSubTab;
   if (params.materialsSubTab !== undefined) next.materialsSubTab = params.materialsSubTab;
   if (params.lettersCreate !== undefined) next.lettersCreate = params.lettersCreate;
@@ -84,6 +103,10 @@ export function normalizeNavigationTarget(
   tab: string,
   params?: NavigationParams
 ): { tab: string; params: NavigationParams } {
+  // Older saved states: suppliers lived under Purchases and drivers under Customers.
+  const rawSub = (params as { purchasesSubTab?: string; customersSubTab?: string } | undefined) ?? {};
+  if (tab === 'purchases' && rawSub.purchasesSubTab === 'suppliers') return normalizeNavigationTarget('suppliers');
+  if (tab === 'customers' && rawSub.customersSubTab === 'drivers') return normalizeNavigationTarget('drivers');
   const cleanParams = sanitizeNavigationParams(params);
   const legacy = LEGACY_TAB_MAP[tab];
   if (legacy) {
@@ -101,6 +124,9 @@ export function areNavParamsEqual(a: NavigationParams, b: NavigationParams): boo
     a.purchasesSubTab !== b.purchasesSubTab ||
     a.supplierFilter !== b.supplierFilter ||
     a.customersSubTab !== b.customersSubTab ||
+    a.shippingView !== b.shippingView ||
+    a.customerFilter?.id !== b.customerFilter?.id ||
+    a.customerFilter?.name !== b.customerFilter?.name ||
     a.estimatesSubTab !== b.estimatesSubTab ||
     a.materialsSubTab !== b.materialsSubTab ||
     a.lettersCreate !== b.lettersCreate
@@ -130,8 +156,11 @@ export function isTabPermittedForNavigation(
   hasPermission: PermissionCheckFn,
   hrFeatureAllowed: boolean
 ): boolean {
-  if (tab === 'purchases') return hasPermission('purchases', 'view') || hasPermission('suppliers', 'view');
-  if (tab === 'customers') return hasPermission('customers', 'view') || hasPermission('drivers', 'view');
+  if (tab === 'purchases') return hasPermission('purchases', 'view');
+  if (tab === 'customers') {
+    return hasPermission('customers', 'view') || hasPermission('suppliers', 'view') || hasPermission('payments', 'view');
+  }
+  if (tab === 'invoices') return hasPermission('invoices', 'view') || hasPermission('drivers', 'view');
   if (tab === 'estimates') {
     return hasPermission('estimates', 'view') || hasPermission('estimateCategories', 'view');
   }

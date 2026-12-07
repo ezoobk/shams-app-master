@@ -39,10 +39,18 @@ const monthStart = () => {
 };
 const today = () => new Date().toISOString().slice(0, 10);
 
-const purposeOf = (p: PaymentView) =>
-  p.invoiceId || p.purchaseInvoiceId
-    ? `سداد ${p.purchaseInvoiceId ? 'فاتورة مشتريات' : 'فاتورة'} ${p.invoiceId || p.purchaseInvoiceId}`
-    : p.category || (p.partyType === 'other' ? '—' : 'دفعة على الحساب');
+const purposeOf = (p: PaymentView) => {
+  if (p.invoiceId || p.purchaseInvoiceId) {
+    return `سداد ${p.purchaseInvoiceId ? 'فاتورة مشتريات' : 'فاتورة'} ${p.invoiceId || p.purchaseInvoiceId}`;
+  }
+  const spread = p.allocations ?? [];
+  if (spread.length > 0) {
+    const ids = spread.map((a) => a.invoiceId || a.purchaseInvoiceId).join('، ');
+    const left = roundMoney(p.amount - spread.reduce((sum, a) => sum + a.amount, 0));
+    return `سداد ${ids}${left > 0 ? ` + ${formatCurrency(left)} على الحساب` : ''}`;
+  }
+  return p.category || (p.partyType === 'other' ? '—' : 'دفعة على الحساب');
+};
 
 /** Treasury: every receipt and payment voucher, with filters, totals, printing and new vouchers. */
 export const PaymentsView: React.FC = () => {
@@ -275,6 +283,7 @@ export const PaymentsView: React.FC = () => {
           <option value="">كل الجهات</option>
           <option value="customer">العملاء</option>
           <option value="supplier">الموردون</option>
+          <option value="account">الحسابات العامة</option>
           <option value="other">مصروفات وإيرادات أخرى</option>
         </select>
         <select value={method} onChange={(e) => setMethod(e.target.value)} className={inputClass} aria-label="طريقة الدفع">

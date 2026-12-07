@@ -196,8 +196,8 @@ export const ShippingOrderModal: React.FC<ShippingOrderModalProps> = ({
               </label>
               <DriverSelect
                 value={editingShippingOrder.driver?.id || editingShippingOrder.driverId}
-                onChange={(id) => {
-                  const driver = drivers.find((d) => d.id === id);
+                onChange={(id, picked) => {
+                  const driver = picked ?? drivers.find((d) => d.id === id);
                   setEditingShippingOrder({
                     ...editingShippingOrder,
                     driver,
