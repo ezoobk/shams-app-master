@@ -3,6 +3,7 @@ import { PrintPageWrapper } from '../common/PrintPageWrapper';
 import { PrintInvoiceHeader } from '../common/PrintInvoiceHeader';
 import { InvoiceApprovalBox } from './InvoiceApprovalBox';
 import { formatCurrency, numberToArabicWords } from '../../../utils/formatters';
+import { formatDimensions, measureModeForUnit, normalizeDimensionRows } from '../../../config/linePricing';
 import { isImageAttachment, resolveStorageAssetUrl } from '../../../api/storageApi';
 import type {
   AppSettings,
@@ -47,7 +48,7 @@ export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
   const groupedPrintItems: GroupedInvoiceItem[] = data.items ? Object.values(data.items.reduce<Record<string, GroupedInvoiceItem>>((acc, item) => {
     const key = data.type === 'إنتاجية'
       ? `tech_${item.serialNumber || ''}_${item.desc}_${item.specialty || ''}_${item.sellPrice}`
-      : `${item.desc}_${item.notes || ''}_${item.chassis}_${item.length}_${item.width}_${item.height}_${item.sellPrice}`;
+      : `${item.desc}_${item.notes || ''}_${item.chassis}_${item.length}_${item.width}_${item.height}_${item.sellPrice}_${item.priceTier || ''}_${JSON.stringify(item.dimensions ?? [])}`;
     if (!acc[key]) { acc[key] = { ...item, requestedQty: 0, serialNumbers: [] }; }
     acc[key].requestedQty += Number(item.requestedQty || 1);
     if (item.serialNumber) acc[key].serialNumbers.push(item.serialNumber);
@@ -87,8 +88,18 @@ export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
                     </>
                   )}
                   {(item.isMaterial || item.isCustom) && item.unit && (
-                    <div className="text-xs text-slate-500 mt-0.5 font-medium">الوحدة: {item.unit}</div>
+                    <div className="text-xs text-slate-500 mt-0.5 font-medium">
+                      الوحدة: {item.unit}
+                      {item.priceTier && <span> · الدرجة: {item.priceTier}</span>}
+                    </div>
                   )}
+                  {(() => {
+                    const mode = measureModeForUnit(item.unit, item.unitCode);
+                    const dims = normalizeDimensionRows(item.dimensions, mode);
+                    return dims.length > 0 ? (
+                      <div className="text-xs text-slate-600 mt-0.5 font-medium">القياسات (سم): {formatDimensions(dims, mode)}</div>
+                    ) : null;
+                  })()}
                   {item.notes && (
                     <div className="text-xs text-slate-600 mt-1 font-medium bg-slate-50 border border-slate-200/80 p-1.5 rounded">
                       <span className="font-bold text-slate-700">ملاحظة:</span> {item.notes}

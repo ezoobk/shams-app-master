@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, Edit, Package, Trash2, X } from 'lucide-react';
+import { Check, Edit, Package, Tags, Trash2, X } from 'lucide-react';
 import type { MasterMaterial, WorksOf } from '../../../types';
 import { formatCurrency } from '../../../utils/formatters';
 import { UnitSelect } from '../../../components/ui/UnitSelect';
@@ -28,6 +28,7 @@ interface MaterialsCardsGridProps {
   onStartEdit: (mat: MasterMaterial) => void;
   onDelete: (mat: MasterMaterial) => void;
   onToggleTag: (matId: string | number, workId: string) => void;
+  onEditTiers: (mat: MasterMaterial) => void;
 }
 
 /** Responsive mobile-friendly card grid for raw materials and work-section tagging. */
@@ -46,6 +47,7 @@ export const MaterialsCardsGrid: React.FC<MaterialsCardsGridProps> = ({
   onStartEdit,
   onDelete,
   onToggleTag,
+  onEditTiers,
 }) => {
   return (
     <div className="p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 bg-white border-t border-slate-200">
@@ -127,6 +129,9 @@ export const MaterialsCardsGrid: React.FC<MaterialsCardsGridProps> = ({
                     {formatCurrency(mm.defaultPrice)}
                   </span>
                 </div>
+                {(mm.priceTiers?.length ?? 0) > 0 && (
+                  <span className="block text-[11px] font-bold text-indigo-600">{mm.priceTiers!.length} درجات سعر</span>
+                )}
               </div>
               <div className="flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-100 mt-auto">
                 {canEdit && (
@@ -141,6 +146,13 @@ export const MaterialsCardsGrid: React.FC<MaterialsCardsGridProps> = ({
                       title="ربط بأقسام العمل"
                     >
                       <Package className="w-4 h-4" /> ربط
+                    </button>
+                    <button
+                      onClick={() => onEditTiers(mm)}
+                      className="text-indigo-600 bg-indigo-50 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg hover:bg-indigo-100"
+                      title="أسعار البيع حسب الدرجة"
+                    >
+                      <Tags className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => onStartEdit(mm)}

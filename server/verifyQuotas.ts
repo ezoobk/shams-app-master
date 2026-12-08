@@ -278,11 +278,16 @@ export async function verifyQuotas(): Promise<void> {
       Number(((await httpJson(baseUrl, '/api/collection/master_materials', {}, token)).body.data as Array<{ id: string; defaultPrice: number }>).find((m) => m.id === 'MK')?.defaultPrice);
     assert.equal(await kitPrice(), 22, 'kit price is rolled up server-side (client value ignored)');
     // Standard units: free text resolves to a code + canonical label; unknown text stays custom.
-    assert.equal((await upsertMats([{ id: 'MU1', name: 'زجاج', defaultPrice: 40, unit: 'متر مربع' }, { id: 'MU2', name: 'برميل زيت', defaultPrice: 5, unit: 'برميل' }])).status, 200);
+    assert.equal((await upsertMats([{ id: 'MU1', name: 'زجاج', defaultPrice: 40, unit: 'متر مربع', priceTiers: [{ name: 'عادي', price: '120' }, { name: 'عادي', price: 1 }, { name: 'ممتاز', price: 160 }] }, { id: 'MU2', name: 'برميل زيت', defaultPrice: 5, unit: 'برميل' }])).status, 200);
     const unitRows = (await httpJson(baseUrl, '/api/collection/master_materials', {}, token)).body.data as Array<{ id: string; unit: string; unitCode: string | null }>;
     assert.deepEqual(
       unitRows.filter((m) => m.id === 'MU1' || m.id === 'MU2' || m.id === 'MW').map((m) => [m.id, m.unit, m.unitCode]).sort(),
       [['MU1', 'م²', 'm2'], ['MU2', 'برميل', null], ['MW', 'قطعة', 'pcs']]
+    );
+    assert.deepEqual(
+      (unitRows.find((m) => m.id === 'MU1') as unknown as { priceTiers: unknown }).priceTiers,
+      [{ name: 'عادي', price: 120 }, { name: 'ممتاز', price: 160 }],
+      'price tiers are normalized (deduped, numeric)'
     );
     assert.equal((await httpJson(baseUrl, '/api/collection/master_materials/delete', { method: 'POST', body: JSON.stringify({ ids: ['MU1', 'MU2'] }) }, token)).status, 200);
     assert.equal((await upsertMats([{ id: 'MW', name: 'عجلة', defaultPrice: 3, unit: 'قطعة' }])).status, 200);
@@ -420,7 +425,7 @@ export async function verifyQuotas(): Promise<void> {
     assert.equal((await httpJson(baseUrl, '/api/subscription/status', {}, token)).status, 200);
     assert.equal((await httpJson(baseUrl, '/api/events/ticket', { method: 'POST' }, token)).status, 200);
 
-    console.log('[Quotas Verify] PASSED: plans read-only & vouchers 42501, is_owner 403 + SQL trigger + ON DELETE CASCADE, 3/3 seat quotas + batch atomicity, starter->pro feature gates (estimates Pro+), composite materials on starter (rollup, cycles 422, delete guard 409), standard unit codes, per-tenant feature overrides, semi-annual cycle, device/employee/storage quotas, and 402 read-only mode verified.');
+    console.log('[Quotas Verify] PASSED: plans read-only & vouchers 42501, is_owner 403 + SQL trigger + ON DELETE CASCADE, 3/3 seat quotas + batch atomicity, starter->pro feature gates (estimates Pro+), composite materials on starter (rollup, cycles 422, delete guard 409), standard unit codes, price tiers, per-tenant feature overrides, semi-annual cycle, device/employee/storage quotas, and 402 read-only mode verified.');
   } finally {
     closeSseHub();
     await new Promise<void>((r) => server.close(() => r()));

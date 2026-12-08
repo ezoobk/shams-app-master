@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowDown, ArrowUp, Check, Edit, Package, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Edit, Package, Tags, Trash2, X } from 'lucide-react';
 import { CompositeBadge } from './CompositeBadge';
 import type { MasterMaterial, WorksOf } from '../../../types';
 import { formatCurrency } from '../../../utils/formatters';
@@ -32,6 +32,7 @@ interface MaterialsTableProps {
   onStartEdit: (mat: MasterMaterial) => void;
   onDelete: (mat: MasterMaterial) => void;
   onToggleTag: (matId: string | number, workId: string) => void;
+  onEditTiers: (mat: MasterMaterial) => void;
 }
 
 /** Sortable table displaying raw materials with inline editing and work-section tagging. */
@@ -52,6 +53,7 @@ export const MaterialsTable: React.FC<MaterialsTableProps> = ({
   onStartEdit,
   onDelete,
   onToggleTag,
+  onEditTiers,
 }) => {
   const renderSortIcon = (key: MaterialSortKey) => {
     if (sortConfig.key !== key) {
@@ -147,9 +149,14 @@ export const MaterialsTable: React.FC<MaterialsTableProps> = ({
                       onChange={(e) => setEditForm((prev) => ({ ...prev, price: e.target.value }))}
                     />
                   ) : (
-                    <span className="font-bold text-slate-700 tabular-nums dir-ltr inline-block">
-                      {formatCurrency(mm.defaultPrice)}
-                    </span>
+                    <>
+                      <span className="font-bold text-slate-700 tabular-nums dir-ltr inline-block">
+                        {formatCurrency(mm.defaultPrice)}
+                      </span>
+                      {(mm.priceTiers?.length ?? 0) > 0 && (
+                        <span className="block text-[11px] font-bold text-indigo-600">{mm.priceTiers!.length} درجات سعر</span>
+                      )}
+                    </>
                   )}
                 </td>
                 <td className="p-4 text-center">
@@ -184,6 +191,13 @@ export const MaterialsTable: React.FC<MaterialsTableProps> = ({
                             title="ربط بأقسام العمل وتصنيف المادة"
                           >
                             <Package className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => onEditTiers(mm)}
+                            className="text-indigo-600 bg-indigo-50 p-2 rounded hover:bg-indigo-100"
+                            title="أسعار البيع حسب الدرجة"
+                          >
+                            <Tags className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => onStartEdit(mm)}

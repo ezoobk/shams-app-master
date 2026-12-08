@@ -266,7 +266,7 @@ export function InvoiceItemPickerModal<T extends PickerItemBase>({
                 </span>
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                {isMaterialType && 'اختر المواد لإدراجها في الفاتورة (المواد المضافة مسبقاً مستبعدة تلقائياً)'}
+                {isMaterialType && 'اختر المواد لإدراجها في الفاتورة (يمكن إضافة المادة نفسها أكثر من مرة بدرجة أو قياسات مختلفة)'}
                 {isEstimateType && 'اختر التقدير لإدراجه بالفاتورة المبدئية مع كامل أبعاده ومواصفاته'}
                 {isReadyProductType && 'اختر منتجاً غير مباع من جدول أوامر التصنيع لإدراجه في الفاتورة النهائية'}
               </p>

@@ -59,6 +59,7 @@ export const CORE_TABLE_DEFINITIONS: Readonly<Record<string, TableDef>> = {
       c('kind', 'kind', 'text', 'simple'),
       c('components', 'components', 'json_array', []),
       c('yield_qty', 'yieldQty', 'numeric', 1),
+      c('price_tiers', 'priceTiers', 'json_array', []),
     ],
     defaultOrderBy: 'name ASC, id ASC',
     allowedSortCols: { id: 'id', name: 'name', shortName: 'short_name', defaultPrice: 'default_price', unit: 'unit' },

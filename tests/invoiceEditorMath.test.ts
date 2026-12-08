@@ -112,7 +112,7 @@ describe('InvoiceEditor pure math & filtering helpers', () => {
     });
   });
 
-  it('excludes already added materials and sold/shipped serial numbers in final invoices', () => {
+  it('keeps materials re-addable and excludes sold/shipped serial numbers in final invoices', () => {
     const masterMaterials: MasterMaterial[] = [
       { id: 1, name: 'صاج 2مم', defaultPrice: 100, unit: 'لوح' },
       { id: 2, name: 'زاوية حديد', defaultPrice: 60, unit: 'متر' },
@@ -120,7 +120,7 @@ describe('InvoiceEditor pure math & filtering helpers', () => {
     const items: InvoiceItem[] = [
       { isMaterial: true, materialId: 1, desc: 'صاج 2مم', requestedQty: 1, sellPrice: 100 },
     ];
-    expect(filterAvailableInvoiceMaterials(masterMaterials, items).map((m) => m.id)).toEqual([2]);
+    expect(filterAvailableInvoiceMaterials(masterMaterials, items).map((m) => m.id)).toEqual([1, 2]);
 
     const workOrders: WorkOrder[] = [
       {

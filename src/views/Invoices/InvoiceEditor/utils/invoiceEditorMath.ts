@@ -113,20 +113,15 @@ export function buildInitialInvoiceDraft(
   return initial;
 }
 
+/**
+ * Materials offered by the invoice picker. A material may appear on several lines (e.g. the same
+ * "window per m²" at two grades or for two rooms), so lines already on the invoice are not excluded.
+ */
 export function filterAvailableInvoiceMaterials(
   masterMaterials: ReadonlyArray<MasterMaterial>,
-  items: ReadonlyArray<InvoiceItem>
+  _items: ReadonlyArray<InvoiceItem>
 ): MasterMaterial[] {
-  const existingIds = new Set(
-    items.filter((it) => it.isMaterial && it.materialId != null).map((it) => String(it.materialId))
-  );
-  const existingNames = new Set(
-    items.filter((it) => it.isMaterial && it.desc).map((it) => (it.desc || '').trim().toLowerCase())
-  );
-
-  return (masterMaterials || []).filter(
-    (m) => !existingIds.has(m.id.toString()) && !existingNames.has(m.name.trim().toLowerCase())
-  );
+  return [...(masterMaterials || [])];
 }
 
 export function filterAvailableEstimatesOrProducts(params: {

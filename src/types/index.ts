@@ -1,4 +1,5 @@
 import type { MaterialComponent, MaterialKind } from '../config/compositeMaterials';
+import type { DimensionRow, PriceTier } from '../config/linePricing';
 
 export interface AttachmentItem {
   name: string;
@@ -60,6 +61,8 @@ export interface MasterMaterial {
   /** Composite parts per `yieldQty` units of this material. */
   components?: MaterialComponent[];
   yieldQty?: number;
+  /** Optional sell prices by grade, offered on invoice lines. */
+  priceTiers?: PriceTier[];
 }
 
 export interface WorksOf {
@@ -249,6 +252,11 @@ export interface InvoiceItem {
   estimateId?: string;
   woId?: string;
   unit?: string;
+  unitCode?: string | null;
+  /** Selected price tier name (material lines with tiers). */
+  priceTier?: string;
+  /** Measured pieces (cm) the quantity was computed from, for m² / m lines. */
+  dimensions?: DimensionRow[];
   notes?: string;
   chassis?: string;
   length?: number | string;

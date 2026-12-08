@@ -1,8 +1,9 @@
 import React from 'react';
 import { ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
-import type { Invoice, InvoiceItem } from '../../../../types';
+import type { Invoice, InvoiceItem, MasterMaterial } from '../../../../types';
 import { formatCurrency } from '../../../../utils/formatters';
 import { ProductSpecsInline } from '../../../../components/ui/ProductSpecsInline';
+import { InvoiceLinePricingControls } from './InvoiceLinePricingControls';
 
 export interface InvoiceItemsDesktopTableProps {
   items: InvoiceItem[];
@@ -11,6 +12,10 @@ export interface InvoiceItemsDesktopTableProps {
   onItemChange: (index: number, field: keyof InvoiceItem, value: string | number) => void;
   onMoveItem: (index: number, direction: 'up' | 'down') => void;
   onRemoveItem: (index: number) => void;
+  /** Sets several line fields at once (grade price, measured quantity). */
+  onItemPatch: (index: number, patch: Partial<InvoiceItem>) => void;
+  /** Master materials by normalized id, for grade prices on material lines. */
+  materialsById: ReadonlyMap<string, MasterMaterial>;
 }
 
 export const InvoiceItemsDesktopTable: React.FC<InvoiceItemsDesktopTableProps> = ({
@@ -20,6 +25,8 @@ export const InvoiceItemsDesktopTable: React.FC<InvoiceItemsDesktopTableProps> =
   onItemChange,
   onMoveItem,
   onRemoveItem,
+  onItemPatch,
+  materialsById,
 }) => {
   return (
     <div className="hidden md:block overflow-x-auto rounded-lg border border-slate-200">
@@ -69,13 +76,20 @@ export const InvoiceItemsDesktopTable: React.FC<InvoiceItemsDesktopTableProps> =
               </td>
               <td className="p-3">
                 {item.isCustom || item.isMaterial ? (
-                  <input
-                    type="text"
-                    className="w-full p-2 border border-slate-300 rounded outline-none focus:border-blue-500 font-medium"
-                    placeholder="اسم المادة أو البيان..."
-                    value={item.desc}
-                    onChange={(e) => onItemChange(idx, 'desc', e.target.value)}
-                  />
+                  <>
+                    <input
+                      type="text"
+                      className="w-full p-2 border border-slate-300 rounded outline-none focus:border-blue-500 font-medium"
+                      placeholder="اسم المادة أو البيان..."
+                      value={item.desc}
+                      onChange={(e) => onItemChange(idx, 'desc', e.target.value)}
+                    />
+                    <InvoiceLinePricingControls
+                      item={item}
+                      material={item.isMaterial && item.materialId != null ? materialsById.get(String(item.materialId).replace(/\.0$/, '').trim()) : undefined}
+                      onPatch={(patch) => onItemPatch(idx, patch)}
+                    />
+                  </>
                 ) : (
                   <>
                     <div className="font-bold text-slate-800">{item.desc}</div>

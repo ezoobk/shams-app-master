@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
+import { useMaterials } from '../../context/MaterialsContext';
 import { FileEdit, Package, X } from 'lucide-react';
 import { PageContainer } from '../../components/ui/PageContainer';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -26,6 +27,11 @@ export const InvoiceEditorView: React.FC<InvoiceEditorViewProps> = ({
   setViewState,
   setActiveTab,
 }) => {
+  const { masterMaterials } = useMaterials();
+  const materialsById = useMemo(
+    () => new Map(masterMaterials.map((m) => [String(m.id).replace(/\.0$/, '').trim(), m])),
+    [masterMaterials]
+  );
   const editor = useInvoiceEditorActions({
     editingInvoice,
     setEditingInvoice,
@@ -173,6 +179,8 @@ export const InvoiceEditorView: React.FC<InvoiceEditorViewProps> = ({
 
         <InvoiceItemsMobileList
           items={inv.items}
+          onItemPatch={editor.handleItemPatch}
+          materialsById={materialsById}
           invoiceType={inv.type}
           showSerialNumber={showSerialNumber}
           onItemChange={editor.handleItemChange}
@@ -182,6 +190,8 @@ export const InvoiceEditorView: React.FC<InvoiceEditorViewProps> = ({
 
         <InvoiceItemsDesktopTable
           items={inv.items}
+          onItemPatch={editor.handleItemPatch}
+          materialsById={materialsById}
           invoiceType={inv.type}
           showSerialNumber={showSerialNumber}
           onItemChange={editor.handleItemChange}

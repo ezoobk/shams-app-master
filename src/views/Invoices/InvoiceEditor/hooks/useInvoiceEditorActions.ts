@@ -1,3 +1,4 @@
+import { normalizePriceTiers } from '../../../../config/linePricing';
 import { useEffect, useMemo, useState } from 'react';
 import { apiCalculateInvoice } from '../../../../api/client';
 import { useAuth } from '../../../../context/AuthContext';
@@ -17,6 +18,22 @@ import {
   filterAvailableInvoiceMaterials,
 } from '../utils/invoiceEditorMath';
 import { useInvoiceEditorSave } from './useInvoiceEditorSave';
+
+/** New invoice line for a material; when it has grade prices the first grade is preselected. */
+function materialToInvoiceLine(mat: MasterMaterial): InvoiceItem {
+  const tiers = normalizePriceTiers(mat.priceTiers);
+  return {
+    isMaterial: true,
+    materialId: mat.id,
+    desc: mat.name,
+    notes: '',
+    unit: mat.unit || 'قطعة',
+    unitCode: mat.unitCode ?? null,
+    requestedQty: 1,
+    sellPrice: tiers[0]?.price ?? (Number(mat.defaultPrice) || 0),
+    ...(tiers[0] ? { priceTier: tiers[0].name } : {}),
+  };
+}
 
 export function useInvoiceEditorActions({
   editingInvoice,
@@ -112,8 +129,22 @@ export function useInvoiceEditorActions({
     newItems[index] = {
       ...newItems[index],
       [field]: field === 'desc' || field === 'unit' || field === 'notes' ? String(value) : Number(value),
+      // Typed unit text replaces the picked standard unit; a typed price drops the selected grade.
+      ...(field === 'unit' ? { unitCode: null } : {}),
+      ...(field === 'sellPrice' ? { priceTier: undefined } : {}),
+      // A hand-typed quantity no longer matches the measured pieces.
+      ...(field === 'requestedQty' ? { dimensions: undefined } : {}),
     };
     setInv({ ...inv, items: newItems });
+  };
+
+  const handleItemPatch = (index: number, patch: Partial<InvoiceItem>) => {
+    setInv((prev) => {
+      if (!prev.items[index]) return prev;
+      const items = [...prev.items];
+      items[index] = { ...items[index], ...patch };
+      return { ...prev, items };
+    });
   };
 
   const handleMoveItem = (index: number, direction: 'up' | 'down') => {
@@ -140,33 +171,11 @@ export function useInvoiceEditorActions({
   };
 
   const handleAddMaterialItem = (mat: MasterMaterial) => {
-    setInv((prev) => ({
-      ...prev,
-      items: [
-        ...prev.items,
-        {
-          isMaterial: true,
-          materialId: mat.id,
-          desc: mat.name,
-          notes: '',
-          unit: mat.unit || 'قطعة',
-          requestedQty: 1,
-          sellPrice: Number(mat.defaultPrice) || 0,
-        },
-      ],
-    }));
+    setInv((prev) => ({ ...prev, items: [...prev.items, materialToInvoiceLine(mat)] }));
   };
 
   const handleAddMultipleMaterials = (mats: MasterMaterial[]) => {
-    const newItems: InvoiceItem[] = mats.map((mat) => ({
-      isMaterial: true,
-      materialId: mat.id,
-      desc: mat.name,
-      notes: '',
-      unit: mat.unit || 'قطعة',
-      requestedQty: 1,
-      sellPrice: Number(mat.defaultPrice) || 0,
-    }));
+    const newItems: InvoiceItem[] = mats.map(materialToInvoiceLine);
     setInv((prev) => ({ ...prev, items: [...prev.items, ...newItems] }));
   };
 
@@ -242,6 +251,7 @@ export function useInvoiceEditorActions({
     availableEstimatesOrProducts,
     closeEditor,
     handleItemChange,
+    handleItemPatch,
     handleMoveItem,
     handleRemoveItem,
     handleAddCustomItem,

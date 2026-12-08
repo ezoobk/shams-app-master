@@ -10,6 +10,7 @@ import type { Invoice, MasterMaterial } from '../../types';
 import { MaterialsCardsGrid } from './components/MaterialsCardsGrid';
 import { MaterialsTable, type MaterialSortKey } from './components/MaterialsTable';
 import { CompositeMaterialModal } from './components/CompositeMaterialModal';
+import { PriceTiersModal } from './components/PriceTiersModal';
 import { UnitSelect } from '../../components/ui/UnitSelect';
 import { findCompositesUsing, isCompositeKind } from '../../config/compositeMaterials';
 
@@ -34,6 +35,22 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
     const [taggingId, setTaggingId] = useState<string | number | null>(null);
     /** undefined = closed, null = creating, material = editing that kit. */
     const [compositeTarget, setCompositeTarget] = useState<MasterMaterial | null | undefined>(undefined);
+
+    const [tiersTarget, setTiersTarget] = useState<MasterMaterial | null>(null);
+
+    const saveTiers = async (mat: MasterMaterial): Promise<boolean> => {
+      if (!hasPermission('materials', 'edit')) {
+        toast.error('ليس لديك صلاحية للتعديل');
+        return false;
+      }
+      const res = await setMasterMaterials(masterMaterials.map((m) => (m.id === mat.id ? mat : m)));
+      if (!res.success) {
+        toast.error(res.error || 'تعذّر حفظ الأسعار');
+        return false;
+      }
+      toast.success('تم حفظ أسعار الدرجات');
+      return true;
+    };
 
     const saveComposite = async (kit: MasterMaterial): Promise<boolean> => {
       const exists = masterMaterials.some((m) => m.id === kit.id);
@@ -182,6 +199,7 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
           onStartEdit={startEdit}
           onDelete={(mm) => void handleDeleteMaterial(mm)}
           onToggleTag={toggleTag}
+          onEditTiers={setTiersTarget}
         />
       ) : (
         <MaterialsCardsGrid
@@ -199,6 +217,7 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
           onStartEdit={startEdit}
           onDelete={(mm) => void handleDeleteMaterial(mm)}
           onToggleTag={toggleTag}
+          onEditTiers={setTiersTarget}
         />
       );
     };
@@ -342,6 +361,7 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
           )}
         </div>
       </div>
+      {tiersTarget && <PriceTiersModal material={tiersTarget} onClose={() => setTiersTarget(null)} onSave={saveTiers} />}
       {compositeTarget !== undefined && (
         <CompositeMaterialModal
           material={compositeTarget}

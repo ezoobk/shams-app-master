@@ -1,4 +1,5 @@
 import { normalizeUnitPair } from '../../../src/config/units';
+import { normalizePriceTiers } from '../../../src/config/linePricing';
 import {
   cleanDateInput,
   cleanTimestamptzInput,
@@ -57,6 +58,7 @@ export function ensureRequiredColumnsForUpsert(table: string, record: ApiRecord)
       const pair = normalizeUnitPair(out.unit, out.unitCode);
       out.unit = toNonNullText(pair.unit, '');
       out.unitCode = pair.unitCode;
+      if (out.priceTiers !== undefined) out.priceTiers = normalizePriceTiers(out.priceTiers);
       break;
     }
 
