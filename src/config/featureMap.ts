@@ -119,6 +119,7 @@ export function applyFeatureOverrides(planFeatures: readonly string[], rawOverri
 
 /** Lowest standard plan that includes a feature (for upgrade hints); `null` for starter features. */
 export const FEATURE_MIN_PLAN: Partial<Record<FeatureKey, 'Pro' | 'Enterprise'>> = {
+  estimates: 'Pro',
   hr: 'Pro',
   zkteco: 'Pro',
   shipping: 'Pro',

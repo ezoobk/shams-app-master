@@ -258,8 +258,47 @@ export async function verifyQuotas(): Promise<void> {
       assert.equal(r.body.code, 'FEATURE_NOT_IN_PLAN');
     }
 
-    // Starter keeps its core modules (estimates, work orders, invoices, purchases + service routes)
-    for (const path of ['/api/collection/estimates', '/api/collection/work_orders', '/api/collection/invoices', '/api/collection/purchase_invoices', '/api/collection/customers']) {
+    // Detailed cost estimates are Pro+ since migration 022 (composite materials stay on every plan).
+    const starterEstimates = await httpJson(baseUrl, '/api/collection/estimates', {}, token);
+    assert.equal(starterEstimates.status, 403, 'estimates must be locked on a new starter tenant');
+    assert.equal(starterEstimates.body.code, 'FEATURE_NOT_IN_PLAN');
+    assert.equal((await httpJson(baseUrl, '/api/collection/master_materials', {}, token)).status, 200, 'materials (incl. kits) stay open on starter');
+    // Composite materials (kits) on starter: server rolls up the price, rejects cycles, guards deletes.
+    const upsertMats = (rows: unknown[]) =>
+      httpJson(baseUrl, '/api/collection/master_materials/upsert', { method: 'POST', body: JSON.stringify(rows) }, token);
+    assert.equal(
+      (await upsertMats([
+        { id: 'MW', name: 'عجلة', defaultPrice: 2.5, unit: 'قطعة' },
+        { id: 'ML', name: 'قفل', defaultPrice: 12, unit: 'قطعة' },
+        { id: 'MK', name: 'طقم سحاب', unit: 'طقم', kind: 'kit', defaultPrice: 999, yieldQty: 1, components: [{ materialId: 'MW', qty: 4 }, { materialId: 'ML', qty: 1 }] },
+      ])).status,
+      200
+    );
+    const kitPrice = async () =>
+      Number(((await httpJson(baseUrl, '/api/collection/master_materials', {}, token)).body.data as Array<{ id: string; defaultPrice: number }>).find((m) => m.id === 'MK')?.defaultPrice);
+    assert.equal(await kitPrice(), 22, 'kit price is rolled up server-side (client value ignored)');
+    assert.equal((await upsertMats([{ id: 'MW', name: 'عجلة', defaultPrice: 3, unit: 'قطعة' }])).status, 200);
+    assert.equal(await kitPrice(), 24, 'component price change re-rolls the kit');
+    const cycle = await upsertMats([{ id: 'MW', name: 'عجلة', unit: 'قطعة', kind: 'kit', components: [{ materialId: 'MK', qty: 1 }] }]);
+    assert.equal(cycle.status, 422, 'cyclic kit is rejected');
+    assert.equal(cycle.body.code, 'INVALID_COMPOSITE_MATERIAL');
+    const delUsed = await httpJson(baseUrl, '/api/collection/master_materials/delete', { method: 'POST', body: JSON.stringify({ ids: ['ML'] }) }, token);
+    assert.equal(delUsed.status, 409, 'deleting a kit component is blocked');
+    assert.equal(
+      (await httpJson(baseUrl, '/api/collection/master_materials/delete', { method: 'POST', body: JSON.stringify({ ids: ['MK', 'MW', 'ML'] }) }, token)).status,
+      200,
+      'deleting the kit together with its parts is allowed'
+    );
+    // Existing starter tenants keep estimates through an `add` override (what migration 022 grants them).
+    await ownerPool.query(
+      `UPDATE public.subscriptions SET feature_overrides = '{"add":["estimates"]}'::jsonb WHERE tenant_id = $1`,
+      [tenantId]
+    );
+    assert.equal((await httpJson(baseUrl, '/api/collection/estimates', {}, token)).status, 200, 'override add:estimates keeps estimates');
+    await ownerPool.query("UPDATE public.subscriptions SET feature_overrides = '{}'::jsonb WHERE tenant_id = $1", [tenantId]);
+
+    // Starter keeps its core modules (work orders, invoices, purchases + service routes)
+    for (const path of ['/api/collection/work_orders', '/api/collection/invoices', '/api/collection/purchase_invoices', '/api/collection/customers']) {
       assert.equal((await httpJson(baseUrl, path, {}, token)).status, 200, `${path} must stay open on starter`);
     }
     assert.notEqual((await httpJson(baseUrl, '/api/invoices/calculate', { method: 'POST', body: '{}' }, token)).status, 403);
@@ -373,7 +412,7 @@ export async function verifyQuotas(): Promise<void> {
     assert.equal((await httpJson(baseUrl, '/api/subscription/status', {}, token)).status, 200);
     assert.equal((await httpJson(baseUrl, '/api/events/ticket', { method: 'POST' }, token)).status, 200);
 
-    console.log('[Quotas Verify] PASSED: plans read-only & vouchers 42501, is_owner 403 + SQL trigger + ON DELETE CASCADE, 3/3 seat quotas + batch atomicity, starter->pro feature gates, per-tenant feature overrides, semi-annual cycle, device/employee/storage quotas, and 402 read-only mode verified.');
+    console.log('[Quotas Verify] PASSED: plans read-only & vouchers 42501, is_owner 403 + SQL trigger + ON DELETE CASCADE, 3/3 seat quotas + batch atomicity, starter->pro feature gates (estimates Pro+), composite materials on starter (rollup, cycles 422, delete guard 409), per-tenant feature overrides, semi-annual cycle, device/employee/storage quotas, and 402 read-only mode verified.');
   } finally {
     closeSseHub();
     await new Promise<void>((r) => server.close(() => r()));

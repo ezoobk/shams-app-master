@@ -1,3 +1,5 @@
+import type { MaterialComponent, MaterialKind } from '../config/compositeMaterials';
+
 export interface AttachmentItem {
   name: string;
   type: string;
@@ -51,6 +53,11 @@ export interface MasterMaterial {
   price?: number;
   unit: string;
   worksOfIds?: string[];
+  /** 'simple' (default) or 'kit' (composite: price rolled up from `components`); 'semi' reserved. */
+  kind?: MaterialKind;
+  /** Composite parts per `yieldQty` units of this material. */
+  components?: MaterialComponent[];
+  yieldQty?: number;
 }
 
 export interface WorksOf {

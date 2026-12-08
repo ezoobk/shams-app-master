@@ -27,6 +27,10 @@ import { scheduleTenantChangeBroadcast } from './eventsRoutes';
 import { countActiveEmployeesInTx, enforceEmployeeQuotaAfterUpsertInTx } from '../services/resourceQuotaService';
 import { assertUniquePartyNamesInTx } from '../services/partyNameGuard';
 import { applyStoredCreditForDocumentsInTx, releaseDocumentAllocationsInTx } from '../services/paymentService';
+import {
+  assertMaterialsNotUsedByCompositesInTx,
+  recomputeCompositeMaterialsInTx,
+} from '../services/compositeMaterialService';
 
 function isAdminRole(role: string | undefined): boolean {
   return role === 'admin' || role === 'super_admin';
@@ -223,6 +227,10 @@ export function createCollectionRouter(): Router {
       if (employeesBefore !== null && tenantId) {
         await enforceEmployeeQuotaAfterUpsertInTx(tenantId, employeesBefore);
       }
+      if (table === 'master_materials') {
+        // Validates kits (cycles, missing parts, depth) and re-rolls every kit's price from its parts.
+        await recomputeCompositeMaterialsInTx();
+      }
       if (tenantId && (table === 'invoices' || table === 'purchase_invoices')) {
         // Credit kept from an earlier overpayment settles newly saved invoices (oldest first).
         await applyStoredCreditForDocumentsInTx(tenantId, table, typedItems);
@@ -280,6 +288,10 @@ export function createCollectionRouter(): Router {
 
       if (table === 'users') {
         await enforceUsersDeleteInTx(ids as Array<string | number>);
+      }
+
+      if (table === 'master_materials') {
+        await assertMaterialsNotUsedByCompositesInTx(ids as Array<string | number>);
       }
 
       await deleteFromCollection(table, ids as Array<string | number>);

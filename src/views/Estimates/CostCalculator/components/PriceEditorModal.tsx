@@ -4,6 +4,7 @@ import type { EstimateMaterial, MasterMaterial, WorksOf } from '../../../../type
 import { formatCurrency } from '../../../../utils/formatters';
 import type { PriceModalState } from '../types';
 import { findMasterMaterialMatch } from '../utils/costCalculatorMath';
+import { isCompositeKind } from '../../../../config/compositeMaterials';
 
 export interface PriceEditorModalProps {
   priceModal: PriceModalState;
@@ -30,6 +31,8 @@ export const PriceEditorModal: React.FC<PriceEditorModalProps> = ({
   if (!mat) return null;
   const w = worksOf.find((sec) => sec.id === mat.worksOf);
   const masterMat = findMasterMaterialMatch(mat, masterMaterials);
+  // A composite's reference price is rolled up from its components, so it can't be overwritten here.
+  const isComposite = !!masterMat && isCompositeKind(masterMat.kind);
   const currentTotal = Number(mat.qty || 0) * Number(priceModal.price || 0);
 
   return (
@@ -110,6 +113,12 @@ export const PriceEditorModal: React.FC<PriceEditorModalProps> = ({
             >
               <Check className="w-5 h-5" /> الاستخدام هنا فقط
             </button>
+            {isComposite ? (
+              <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3 leading-relaxed">
+                «{masterMat?.name}» مادة مركبة: سعرها المرجعي يُحسب من مكوناتها. لتغييره عدّل أسعار المكونات أو تركيبها من صفحة
+                المواد.
+              </p>
+            ) : (
             <button
               onClick={() => onSaveMaster(mat.id, priceModal.price)}
               className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 rounded-lg shadow transition-colors flex items-center justify-center gap-2"
@@ -117,6 +126,7 @@ export const PriceEditorModal: React.FC<PriceEditorModalProps> = ({
               <Save className="w-5 h-5" />{' '}
               {masterMat ? 'تعديل السعر المرجعي واعتماده هنا' : 'إضافة كصنف مرجعي جديد واعتماده هنا'}
             </button>
+            )}
             <button
               onClick={onClose}
               className="w-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-3.5 rounded-lg transition-colors mt-2"

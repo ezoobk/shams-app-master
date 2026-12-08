@@ -2,6 +2,7 @@ import React from 'react';
 import { Check, Edit, Package, Trash2, X } from 'lucide-react';
 import type { MasterMaterial, WorksOf } from '../../../types';
 import { formatCurrency } from '../../../utils/formatters';
+import { CompositeBadge } from './CompositeBadge';
 
 interface MaterialEditForm {
   name: string;
@@ -108,6 +109,7 @@ export const MaterialsCardsGrid: React.FC<MaterialsCardsGridProps> = ({
                   <h3 className="font-bold text-slate-800 text-base sm:text-lg leading-tight break-words min-w-0">
                     {mm.name}
                   </h3>
+                  <CompositeBadge material={mm} />
                 </div>
                 <span className="font-bold text-slate-600 bg-slate-100 px-2 py-1 rounded text-xs shrink-0">
                   {mm.shortName || '-'}

@@ -5,10 +5,12 @@ import { useMaterials } from '../../context/MaterialsContext';
 import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import { PageContainer } from '../../components/ui/PageContainer';
-import { Package, Plus, List, Grid, ArrowUp, ArrowDown, Settings, Check, FileText, FileCheck } from 'lucide-react';
+import { Package, Plus, List, Grid, ArrowUp, ArrowDown, Settings, Check, FileText, FileCheck, Layers } from 'lucide-react';
 import type { Invoice, MasterMaterial } from '../../types';
 import { MaterialsCardsGrid } from './components/MaterialsCardsGrid';
 import { MaterialsTable, type MaterialSortKey } from './components/MaterialsTable';
+import { CompositeMaterialModal } from './components/CompositeMaterialModal';
+import { findCompositesUsing, isCompositeKind } from '../../config/compositeMaterials';
 
 interface MaterialsViewProps {
   setActiveTab?: (tab: string) => void;
@@ -29,6 +31,37 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
     const [sortConfig, setSortConfig] = useState<{ key: MaterialSortKey | null; direction: 'asc' | 'desc' }>({ key: null, direction: 'asc' });
     const [expandedSections, setExpandedSections] = useState<string[]>([]);
     const [taggingId, setTaggingId] = useState<string | number | null>(null);
+    /** undefined = closed, null = creating, material = editing that kit. */
+    const [compositeTarget, setCompositeTarget] = useState<MasterMaterial | null | undefined>(undefined);
+
+    const saveComposite = async (kit: MasterMaterial): Promise<boolean> => {
+      const exists = masterMaterials.some((m) => m.id === kit.id);
+      if (!hasPermission('materials', exists ? 'edit' : 'create')) {
+        toast.error('ليس لديك صلاحية لحفظ المادة');
+        return false;
+      }
+      const res = await setMasterMaterials(exists ? masterMaterials.map((m) => (m.id === kit.id ? kit : m)) : [...masterMaterials, kit]);
+      if (!res.success) {
+        toast.error(res.error || 'تعذّر حفظ المادة المركبة');
+        return false;
+      }
+      toast.success(exists ? 'تم حفظ تعديل المادة المركبة' : 'تمت إضافة المادة المركبة');
+      return true;
+    };
+
+    const startEdit = (mm: MasterMaterial) => {
+      if (isCompositeKind(mm.kind)) {
+        setCompositeTarget(mm);
+        return;
+      }
+      setEditingId(mm.id);
+      setEditForm({
+        name: mm.name,
+        shortName: mm.shortName || '',
+        price: mm.defaultPrice,
+        unit: mm.unit || '',
+      });
+    };
 
     const requestSort = (key: MaterialSortKey) => {
       let direction: 'asc' | 'desc' = 'asc';
@@ -101,6 +134,11 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
     };
 
     const handleDeleteMaterial = async (mat: MasterMaterial) => {
+      const usedBy = findCompositesUsing(masterMaterials, [String(mat.id)]);
+      if (usedBy.length > 0) {
+        toast.error(`لا يمكن حذف «${mat.name}» لأنها مكوّن في: ${usedBy.slice(0, 3).map((u) => `«${u.name}»`).join('، ')}. احذفها من مكوناتها أولاً.`);
+        return;
+      }
       const ok = await confirm({
         title: 'حذف المادة',
         message: `هل أنت متأكد من حذف المادة "${mat.name}"؟`,
@@ -108,7 +146,11 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
         variant: 'danger',
       });
       if (!ok) return;
-      setMasterMaterials(masterMaterials.filter(m => m.id !== mat.id));
+      const res = await setMasterMaterials(masterMaterials.filter(m => m.id !== mat.id));
+      if (!res.success) {
+        toast.error(res.error || 'تعذّر حذف المادة');
+        return;
+      }
       toast.success('تم حذف المادة');
     };
 
@@ -134,15 +176,7 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
           canDelete={hasPermission('materials', 'delete')}
           onSaveEdit={saveEdit}
           onCancelEdit={() => setEditingId(null)}
-          onStartEdit={(mm) => {
-            setEditingId(mm.id);
-            setEditForm({
-              name: mm.name,
-              shortName: mm.shortName || '',
-              price: mm.defaultPrice,
-              unit: mm.unit || '',
-            });
-          }}
+          onStartEdit={startEdit}
           onDelete={(mm) => void handleDeleteMaterial(mm)}
           onToggleTag={toggleTag}
         />
@@ -159,15 +193,7 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
           canDelete={hasPermission('materials', 'delete')}
           onSaveEdit={saveEdit}
           onCancelEdit={() => setEditingId(null)}
-          onStartEdit={(mm) => {
-            setEditingId(mm.id);
-            setEditForm({
-              name: mm.name,
-              shortName: mm.shortName || '',
-              price: mm.defaultPrice,
-              unit: mm.unit || '',
-            });
-          }}
+          onStartEdit={startEdit}
           onDelete={(mm) => void handleDeleteMaterial(mm)}
           onToggleTag={toggleTag}
         />
@@ -215,6 +241,16 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
           </div>
 
           <div className="flex items-center gap-2.5 flex-wrap">
+            {hasPermission('materials', 'create') && (
+              <button
+                onClick={() => setCompositeTarget(null)}
+                className="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 shadow-sm transition-all hover:shadow active:scale-95"
+                title="مادة تتكون من عدة مواد، ويُحسب سعرها تلقائياً"
+              >
+                <Layers className="w-4 h-4 text-amber-600" />
+                <span>مادة مركبة جديدة</span>
+              </button>
+            )}
             {hasPermission('invoices', 'create') && (
               <>
                 <button
@@ -241,15 +277,15 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
 
         {hasPermission('materials', 'create') && <div className="mb-6 bg-slate-50 p-4 border border-slate-200 rounded-lg shadow-sm">
           <div className="flex flex-wrap md:flex-nowrap gap-2">
-            <input type="text" placeholder="الاسم الكامل للمادة (مطلوب) الاسم الكامل للمادة (مطلوب) الاسم الكامل للمادة (مطلوب) (الاسم الكامل للمادة (مطلوب))" className="flex-1 p-2 border border-slate-300 rounded outline-none min-w-0 sm:min-w-[200px] w-full" value={newMatForm.name} onChange={e => setNewMatForm({ ...newMatForm, name: e.target.value })} />
-            <input type="text" placeholder="الاسم المختصر الاسم المختصر" className="w-full md:w-32 p-2 border border-slate-300 rounded outline-none" value={newMatForm.shortName} onChange={e => setNewMatForm({ ...newMatForm, shortName: e.target.value })} />
+            <input type="text" placeholder="الاسم الكامل للمادة (مطلوب)" className="flex-1 p-2 border border-slate-300 rounded outline-none min-w-0 sm:min-w-[200px] w-full" value={newMatForm.name} onChange={e => setNewMatForm({ ...newMatForm, name: e.target.value })} />
+            <input type="text" placeholder="الاسم المختصر" className="w-full md:w-32 p-2 border border-slate-300 rounded outline-none" value={newMatForm.shortName} onChange={e => setNewMatForm({ ...newMatForm, shortName: e.target.value })} />
             <input type="text" placeholder="الوحدة" className="w-full md:w-24 p-2 border border-slate-300 rounded outline-none" value={newMatForm.unit} onChange={e => setNewMatForm({ ...newMatForm, unit: e.target.value })} />
-            <input type="number" placeholder="السعر (مطلوب) (السعر (مطلوب))" className="w-full md:w-32 p-2 border border-slate-300 rounded outline-none" value={newMatForm.price} onChange={e => setNewMatForm({ ...newMatForm, price: e.target.value })} />
+            <input type="number" placeholder="السعر (مطلوب)" className="w-full md:w-32 p-2 border border-slate-300 rounded outline-none" value={newMatForm.price} onChange={e => setNewMatForm({ ...newMatForm, price: e.target.value })} />
             <button onClick={addMaterial} className="w-full md:w-auto bg-blue-600 text-white px-6 py-2 rounded font-bold hover:bg-blue-700 flex items-center justify-center gap-2"><Plus className="w-5 h-5" /> إضافة</button>
           </div>
           {newMatForm.name.trim().length > 0 && (
             <div className="mt-4 pt-4 border-t border-slate-200 animate-in fade-in slide-in-from-top-2">
-              <span className="text-sm font-bold text-purple-800 mb-3 block">اختر أقسام العمل التي تنتمي إليها هذه المادة لتسهيل البحث عنها: اختر أقسام العمل التي تنتمي إليها هذه المادة لتسهيل البحث عنها: اختر أقسام العمل التي تنتمي إليها هذه المادة لتسهيل البحث عنها: اختر أقسام العمل التي تنتمي إليها هذه المادة لتسهيل البحث عنها: اختر أقسام العمل التي تنتمي إليها هذه المادة لتسهيل البحث عنها: اختر أقسام العمل التي تنتمي إليها هذه المادة لتسهيل البحث عنها: اختر أقسام العمل التي تنتمي إليها هذه المادة لتسهيل البحث عنها: اختر أقسام العمل التي تنتمي إليها هذه المادة لتسهيل البحث عنها: اختر أقسام العمل التي تنتمي إليها هذه المادة لتسهيل البحث عنها: اختر أقسام العمل التي تنتمي إليها هذه المادة لتسهيل البحث عنها: اختر أقسام العمل التي تنتمي إليها هذه المادة لتسهيل البحث عنها::</span>
+              <span className="text-sm font-bold text-purple-800 mb-3 block">اختر أقسام العمل التي تنتمي إليها هذه المادة لتسهيل البحث عنها:</span>
               <div className="flex flex-wrap gap-2">
                 {worksOf.map(w => {
                   const isSelected = newMatForm.worksOfIds.includes(w.id);
@@ -303,6 +339,14 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
           )}
         </div>
       </div>
+      {compositeTarget !== undefined && (
+        <CompositeMaterialModal
+          material={compositeTarget}
+          materials={masterMaterials}
+          onClose={() => setCompositeTarget(undefined)}
+          onSave={saveComposite}
+        />
+      )}
       </PageContainer>
     );
   };

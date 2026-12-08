@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowDown, ArrowUp, Check, Edit, Package, Trash2, X } from 'lucide-react';
+import { CompositeBadge } from './CompositeBadge';
 import type { MasterMaterial, WorksOf } from '../../../types';
 import { formatCurrency } from '../../../utils/formatters';
 
@@ -102,7 +103,10 @@ export const MaterialsTable: React.FC<MaterialsTableProps> = ({
                       onChange={(e) => setEditForm((prev) => ({ ...prev, name: e.target.value }))}
                     />
                   ) : (
-                    <span className="font-semibold text-slate-700">{mm.name}</span>
+                    <span className="font-semibold text-slate-700 inline-flex flex-wrap items-center gap-2">
+                      {mm.name}
+                      <CompositeBadge material={mm} />
+                    </span>
                   )}
                 </td>
                 <td className="p-4 text-center">
