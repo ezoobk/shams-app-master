@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Check, Edit, Package, Trash2, X } from 'lucide-reac
 import { CompositeBadge } from './CompositeBadge';
 import type { MasterMaterial, WorksOf } from '../../../types';
 import { formatCurrency } from '../../../utils/formatters';
+import { UnitSelect } from '../../../components/ui/UnitSelect';
 
 export type MaterialSortKey = 'id' | 'name' | 'shortName' | 'unit' | 'defaultPrice';
 
@@ -11,6 +12,7 @@ interface MaterialEditForm {
   shortName: string;
   price: string | number;
   unit: string;
+  unitCode: string | null;
 }
 
 interface MaterialsTableProps {
@@ -126,11 +128,11 @@ export const MaterialsTable: React.FC<MaterialsTableProps> = ({
                 </td>
                 <td className="p-4 text-center">
                   {editingId === mm.id ? (
-                    <input
-                      type="text"
-                      className="w-full p-2 border border-blue-300 rounded outline-none text-center"
-                      value={editForm.unit}
-                      onChange={(e) => setEditForm((prev) => ({ ...prev, unit: e.target.value }))}
+                    <UnitSelect
+                      className="w-full"
+                      unit={editForm.unit}
+                      unitCode={editForm.unitCode}
+                      onChange={(u) => setEditForm((prev) => ({ ...prev, ...u }))}
                     />
                   ) : (
                     <span className="font-semibold text-slate-700">{mm.unit || '-'}</span>

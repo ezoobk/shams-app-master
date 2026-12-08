@@ -10,6 +10,7 @@ import {
   round3,
 } from '../../../config/compositeMaterials';
 import { formatCurrency } from '../../../utils/formatters';
+import { UnitSelect } from '../../../components/ui/UnitSelect';
 
 interface DraftRow {
   key: number;
@@ -34,6 +35,7 @@ export function CompositeMaterialModal({ material, materials, onClose, onSave }:
   const [name, setName] = useState(material?.name ?? '');
   const [shortName, setShortName] = useState(material?.shortName ?? '');
   const [unit, setUnit] = useState(material?.unit || 'طقم');
+  const [unitCode, setUnitCode] = useState<string | null>(material ? (material.unitCode ?? null) : 'set');
   const [yieldQty, setYieldQty] = useState(String(material?.yieldQty ?? 1));
   const [rows, setRows] = useState<DraftRow[]>(() => {
     const existing = normalizeComponents(material?.components);
@@ -86,6 +88,7 @@ export function CompositeMaterialModal({ material, materials, onClose, onSave }:
       name: name.trim(),
       shortName: shortName.trim(),
       unit: unit.trim() || 'طقم',
+      unitCode: unit.trim() ? unitCode : 'set',
       kind: 'kit',
       components,
       yieldQty: normalizeYieldQty(yieldQty),
@@ -133,10 +136,17 @@ export function CompositeMaterialModal({ material, materials, onClose, onSave }:
               <input className={input} value={shortName} onChange={(e) => setShortName(e.target.value)} placeholder="اختياري" />
             </label>
             <div className="grid grid-cols-2 gap-2">
-              <label className="block">
+              <div className="block min-w-0">
                 <span className="text-xs font-bold text-slate-600">الوحدة</span>
-                <input className={input} value={unit} onChange={(e) => setUnit(e.target.value)} />
-              </label>
+                <UnitSelect
+                  unit={unit}
+                  unitCode={unitCode}
+                  onChange={(u) => {
+                    setUnit(u.unit);
+                    setUnitCode(u.unitCode);
+                  }}
+                />
+              </div>
               <label className="block">
                 <span className="text-xs font-bold text-slate-600">المكونات تنتج</span>
                 <input

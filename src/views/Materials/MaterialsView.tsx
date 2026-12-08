@@ -10,6 +10,7 @@ import type { Invoice, MasterMaterial } from '../../types';
 import { MaterialsCardsGrid } from './components/MaterialsCardsGrid';
 import { MaterialsTable, type MaterialSortKey } from './components/MaterialsTable';
 import { CompositeMaterialModal } from './components/CompositeMaterialModal';
+import { UnitSelect } from '../../components/ui/UnitSelect';
 import { findCompositesUsing, isCompositeKind } from '../../config/compositeMaterials';
 
 interface MaterialsViewProps {
@@ -25,8 +26,8 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
     const confirm = useConfirm();
   const [viewMode, setViewMode] = useResponsiveViewMode('materials_viewMode', 'table');
     const [editingId, setEditingId] = useState<string | number | null>(null);
-    const [editForm, setEditForm] = useState<{ name: string; shortName: string; price: string | number; unit: string }>({ name: '', shortName: '', price: '', unit: '' });
-    const [newMatForm, setNewMatForm] = useState<{ name: string; shortName: string; price: string; unit: string; worksOfIds: string[] }>({ name: '', shortName: '', price: '', unit: '', worksOfIds: [] });
+    const [editForm, setEditForm] = useState<{ name: string; shortName: string; price: string | number; unit: string; unitCode: string | null }>({ name: '', shortName: '', price: '', unit: '', unitCode: null });
+    const [newMatForm, setNewMatForm] = useState<{ name: string; shortName: string; price: string; unit: string; unitCode: string | null; worksOfIds: string[] }>({ name: '', shortName: '', price: '', unit: 'قطعة', unitCode: 'pcs', worksOfIds: [] });
     
     const [sortConfig, setSortConfig] = useState<{ key: MaterialSortKey | null; direction: 'asc' | 'desc' }>({ key: null, direction: 'asc' });
     const [expandedSections, setExpandedSections] = useState<string[]>([]);
@@ -60,6 +61,7 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
         shortName: mm.shortName || '',
         price: mm.defaultPrice,
         unit: mm.unit || '',
+        unitCode: mm.unitCode ?? null,
       });
     };
 
@@ -116,9 +118,10 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
         shortName: newMatForm.shortName, 
         defaultPrice: Number(newMatForm.price), 
         unit: newMatForm.unit || 'قطعة',
+        unitCode: newMatForm.unit ? newMatForm.unitCode : 'pcs',
         worksOfIds: finalTags
       }]);
-      setNewMatForm({ name: '', shortName: '', price: '', unit: '', worksOfIds: [] });
+      setNewMatForm({ name: '', shortName: '', price: '', unit: 'قطعة', unitCode: 'pcs', worksOfIds: [] });
       toast.success('تم إضافة المادة بنجاح');
     };
 
@@ -128,7 +131,7 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
         return;
       }
       const newPrice = Number(editForm.price);
-      setMasterMaterials(masterMaterials.map(mm => mm.id === id ? { ...mm, name: editForm.name, shortName: editForm.shortName, defaultPrice: newPrice, unit: editForm.unit } : mm));
+      setMasterMaterials(masterMaterials.map(mm => mm.id === id ? { ...mm, name: editForm.name, shortName: editForm.shortName, defaultPrice: newPrice, unit: editForm.unit, unitCode: editForm.unitCode } : mm));
       setEditingId(null);
       toast.success('تم حفظ تعديل المادة');
     };
@@ -279,7 +282,7 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
           <div className="flex flex-wrap md:flex-nowrap gap-2">
             <input type="text" placeholder="الاسم الكامل للمادة (مطلوب)" className="flex-1 p-2 border border-slate-300 rounded outline-none min-w-0 sm:min-w-[200px] w-full" value={newMatForm.name} onChange={e => setNewMatForm({ ...newMatForm, name: e.target.value })} />
             <input type="text" placeholder="الاسم المختصر" className="w-full md:w-32 p-2 border border-slate-300 rounded outline-none" value={newMatForm.shortName} onChange={e => setNewMatForm({ ...newMatForm, shortName: e.target.value })} />
-            <input type="text" placeholder="الوحدة" className="w-full md:w-24 p-2 border border-slate-300 rounded outline-none" value={newMatForm.unit} onChange={e => setNewMatForm({ ...newMatForm, unit: e.target.value })} />
+            <UnitSelect className="w-full md:w-48" unit={newMatForm.unit} unitCode={newMatForm.unitCode} onChange={(u) => setNewMatForm({ ...newMatForm, ...u })} />
             <input type="number" placeholder="السعر (مطلوب)" className="w-full md:w-32 p-2 border border-slate-300 rounded outline-none" value={newMatForm.price} onChange={e => setNewMatForm({ ...newMatForm, price: e.target.value })} />
             <button onClick={addMaterial} className="w-full md:w-auto bg-blue-600 text-white px-6 py-2 rounded font-bold hover:bg-blue-700 flex items-center justify-center gap-2"><Plus className="w-5 h-5" /> إضافة</button>
           </div>

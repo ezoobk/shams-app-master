@@ -52,6 +52,8 @@ export interface MasterMaterial {
   defaultPrice: number;
   price?: number;
   unit: string;
+  /** Standard unit code (see config/units.ts); null/undefined = custom free-text unit. */
+  unitCode?: string | null;
   worksOfIds?: string[];
   /** 'simple' (default) or 'kit' (composite: price rolled up from `components`); 'semi' reserved. */
   kind?: MaterialKind;

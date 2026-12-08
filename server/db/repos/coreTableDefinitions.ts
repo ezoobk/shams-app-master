@@ -54,6 +54,7 @@ export const CORE_TABLE_DEFINITIONS: Readonly<Record<string, TableDef>> = {
       c('short_name', 'shortName', 'text', null),
       c('default_price', 'defaultPrice', 'numeric', 0),
       c('unit', 'unit', 'text', ''),
+      c('unit_code', 'unitCode', 'text', null),
       c('works_of_ids', 'worksOfIds', 'json_array', []),
       c('kind', 'kind', 'text', 'simple'),
       c('components', 'components', 'json_array', []),

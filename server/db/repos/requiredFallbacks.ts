@@ -1,3 +1,4 @@
+import { normalizeUnitPair } from '../../../src/config/units';
 import {
   cleanDateInput,
   cleanTimestamptzInput,
@@ -51,9 +52,13 @@ export function ensureRequiredColumnsForUpsert(table: string, record: ApiRecord)
   }
 
   switch (table) {
-    case 'master_materials':
-      out.unit = toNonNullText(out.unit, '');
+    case 'master_materials': {
+      // Canonical label + standard code ("ق" → قطعة/pcs); unknown units stay free text with a null code.
+      const pair = normalizeUnitPair(out.unit, out.unitCode);
+      out.unit = toNonNullText(pair.unit, '');
+      out.unitCode = pair.unitCode;
       break;
+    }
 
     case 'deleted_invoices':
       out.deletedAt =

@@ -2,6 +2,7 @@ import React from 'react';
 import { Check, Edit, Package, Trash2, X } from 'lucide-react';
 import type { MasterMaterial, WorksOf } from '../../../types';
 import { formatCurrency } from '../../../utils/formatters';
+import { UnitSelect } from '../../../components/ui/UnitSelect';
 import { CompositeBadge } from './CompositeBadge';
 
 interface MaterialEditForm {
@@ -9,6 +10,7 @@ interface MaterialEditForm {
   shortName: string;
   price: string | number;
   unit: string;
+  unitCode: string | null;
 }
 
 interface MaterialsCardsGridProps {
@@ -69,12 +71,11 @@ export const MaterialsCardsGrid: React.FC<MaterialsCardsGridProps> = ({
                   value={editForm.shortName || ''}
                   onChange={(e) => setEditForm((prev) => ({ ...prev, shortName: e.target.value }))}
                 />
-                <input
-                  type="text"
-                  className="w-1/2 p-2 border border-blue-300 rounded outline-none text-sm text-start"
-                  placeholder="الوحدة"
-                  value={editForm.unit}
-                  onChange={(e) => setEditForm((prev) => ({ ...prev, unit: e.target.value }))}
+                <UnitSelect
+                  className="w-1/2"
+                  unit={editForm.unit}
+                  unitCode={editForm.unitCode}
+                  onChange={(u) => setEditForm((prev) => ({ ...prev, ...u }))}
                 />
               </div>
               <input
