@@ -26,7 +26,7 @@ export const DashboardActivityCards: React.FC<DashboardActivityCardsProps> = ({
             <div
               key={`${activity.id}-${idx}`}
               onClick={() => onNavigate(activity)}
-              className="bg-white rounded-xl border border-slate-200 hover:border-indigo-400 hover:shadow-lg p-4 transition-all duration-200 cursor-pointer flex flex-col justify-between group relative overflow-hidden"
+              className="bg-white rounded-xl border border-slate-200 hover:border-blue-400 hover:shadow-lg p-4 transition-all duration-200 cursor-pointer flex flex-col justify-between group relative overflow-hidden"
             >
               <div className={`absolute top-0 right-0 left-0 h-1 bg-gradient-to-r ${conf.gradientBar}`} />
 
@@ -45,26 +45,26 @@ export const DashboardActivityCards: React.FC<DashboardActivityCardsProps> = ({
                   </span>
                 </div>
 
-                <div className="font-mono text-xs font-bold text-slate-900 bg-slate-50 p-2.5 rounded-lg border border-slate-200/80 break-words break-all [overflow-wrap:anywhere] leading-relaxed group-hover:bg-indigo-50/50 group-hover:border-indigo-200 transition-colors">
+                <div className="font-mono text-xs font-bold text-slate-900 bg-slate-50 p-2.5 rounded-lg border border-slate-200/80 break-words break-all [overflow-wrap:anywhere] leading-relaxed group-hover:bg-blue-50/50 group-hover:border-blue-200 transition-colors">
                   {activity.id}
                 </div>
 
                 <div className="mt-3">
                   <div className="text-[11px] text-slate-400 font-medium mb-0.5">البيان / العميل:</div>
-                  <div className="text-sm font-bold text-slate-800 break-words break-all [overflow-wrap:anywhere] leading-snug line-clamp-2 group-hover:text-indigo-600 transition-colors">
+                  <div className="text-sm font-bold text-slate-800 break-words break-all [overflow-wrap:anywhere] leading-snug line-clamp-2 group-hover:text-blue-600 transition-colors">
                     {activity.title}
                   </div>
                 </div>
 
                 {activity.details && (
                   <div className="mt-2.5 pt-2 border-t border-slate-100 text-xs font-semibold text-slate-600 flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0"></span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0"></span>
                     <span className="truncate">{activity.details}</span>
                   </div>
                 )}
               </div>
 
-              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-indigo-600 group-hover:text-indigo-700">
+              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-blue-600 group-hover:text-blue-700">
                 <span>فتح السجل</span>
                 <ChevronLeft className="w-4 h-4 -translate-x-0 group-hover:-translate-x-1 transition-transform" />
               </div>
@@ -80,7 +80,7 @@ export const DashboardActivityCards: React.FC<DashboardActivityCardsProps> = ({
           {searchQuery && (
             <button
               onClick={onResetFilters}
-              className="mt-2 text-xs text-indigo-600 font-bold hover:underline"
+              className="mt-2 text-xs text-blue-600 font-bold hover:underline"
             >
               إعادة ضبط التصفية
             </button>

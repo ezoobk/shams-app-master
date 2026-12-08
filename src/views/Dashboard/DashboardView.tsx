@@ -12,6 +12,14 @@ import { DashboardRecentActivitySection } from './components/DashboardRecentActi
 import { DashboardEmptyState } from './components/DashboardEmptyState';
 import type { DashboardViewProps } from './types';
 
+/** e.g. «الثلاثاء، 8 ديسمبر 2026» under the page title. */
+const TODAY_FORMATTER = new Intl.DateTimeFormat('ar-LY-u-nu-latn', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
+
 export const DashboardView: React.FC<DashboardViewProps> = ({
   setActiveTab,
   setEditingInvoice,
@@ -51,22 +59,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   });
 
   return (
-    <PageContainer maxWidth="7xl" className="space-y-8 animate-in fade-in zoom-in-95 duration-300">
-      <PageHeader title="لوحة التحكم" icon={LayoutDashboard} />
-
-      {permissions.hasAnyQuickAction && (
-        <DashboardQuickActions
-          canQaEstimates={permissions.canQaEstimates}
-          canQaFinalInvoices={permissions.canQaFinalInvoices}
-          canQaWorkOrders={permissions.canQaWorkOrders}
-          canQaShipping={permissions.canQaShipping}
-          canQaLetters={permissions.canQaLetters}
-          onCreateInvoice={actions.handleCreateInvoice}
-          onGoToEstimates={actions.handleGoToEstimates}
-          onGoToShippingQueue={actions.handleGoToShippingQueue}
-          onGoToCreateLetter={actions.handleGoToCreateLetter}
-        />
-      )}
+    <PageContainer maxWidth="7xl" className="space-y-6 animate-in fade-in duration-300">
+      <PageHeader
+        title="لوحة التحكم"
+        icon={LayoutDashboard}
+        subtitle={TODAY_FORMATTER.format(new Date())}
+        actions={
+          permissions.hasAnyQuickAction ? (
+            <DashboardQuickActions
+              canQaEstimates={permissions.canQaEstimates}
+              canQaFinalInvoices={permissions.canQaFinalInvoices}
+              canQaWorkOrders={permissions.canQaWorkOrders}
+              canQaShipping={permissions.canQaShipping}
+              canQaLetters={permissions.canQaLetters}
+              onCreateInvoice={actions.handleCreateInvoice}
+              onGoToEstimates={actions.handleGoToEstimates}
+              onGoToShippingQueue={actions.handleGoToShippingQueue}
+              onGoToCreateLetter={actions.handleGoToCreateLetter}
+            />
+          ) : undefined
+        }
+      />
 
       {permissions.canViewStats && (
         <DashboardStatsCards
@@ -74,6 +87,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           readyWorkOrdersCount={woMetrics.readyWorkOrdersCount}
           invoicesCount={invoicesCount}
           customersCount={customersCount}
+          onGoToWorkOrders={hasPermission('workOrders', 'view') ? actions.handleGoToWorkOrders : undefined}
+          onGoToInvoices={hasPermission('invoices', 'view') ? () => actions.handleGoToInvoicesArchive('الكل') : undefined}
+          onGoToCustomers={hasPermission('customers', 'view') ? () => setActiveTab('customers') : undefined}
         />
       )}
 

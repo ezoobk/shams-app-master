@@ -17,6 +17,12 @@ import type { ResponsiveViewMode } from '../../../hooks/useResponsiveViewMode';
 import type { SortConfig } from '../types';
 import { useSubscription } from '../../../context/SubscriptionContext';
 import { PAYMENT_STATUS_LABELS_AR } from '../../../config/payments';
+import { PageHeader } from '../../../components/ui/PageHeader';
+import { SubTabNav, type SubTabItem } from '../../../components/ui/SubTabNav';
+import { Button } from '../../../components/ui/Button';
+import { Card } from '../../../components/ui/Card';
+import { Badge } from '../../../components/ui/Badge';
+import { Input, Select } from '../../../components/ui/Field';
 
 export interface OutboundFiltersBarProps {
   activeSubTab: string;
@@ -101,256 +107,213 @@ export const OutboundFiltersBar: React.FC<OutboundFiltersBarProps> = ({
     setSortConfig({ key: 'date', direction: 'desc' });
   };
 
+  const tabs: SubTabItem[] = [
+    { id: 'general', label: 'السجل العام', icon: Database },
+    { id: 'invoices', label: 'أرشيف الفواتير', icon: FileText },
+    ...(shippingAllowed ? [{ id: 'shipping', label: 'أوامر النقل', icon: Truck }] : []),
+    { id: 'letters', label: 'الرسائل والمخاطبات', icon: Mail },
+  ];
+  const canCreate = hasPermission('invoices', 'create');
+  const showsDrivers = activeSubTab === 'shipping' && shippingView === 'drivers' && canViewDrivers;
+
+  let actions: React.ReactNode = null;
+  if (activeSubTab === 'invoices' && canCreate) {
+    actions = (
+      <>
+        <Button variant="secondary" icon={Plus} onClick={() => handleCreateInvoice('مبدئية')} title="إنشاء فاتورة مبدئية جديدة">
+          فاتورة مبدئية
+        </Button>
+        <Button icon={Plus} onClick={() => handleCreateInvoice('نهائية')} title="إنشاء فاتورة نهائية جديدة">
+          فاتورة نهائية
+        </Button>
+      </>
+    );
+  } else if (activeSubTab === 'shipping' && shippingAllowed && shippingView === 'orders' && canCreate) {
+    actions = (
+      <Button icon={Plus} onClick={handleCreateShippingOrder} title="إنشاء أمر نقل جديد">
+        أمر نقل
+      </Button>
+    );
+  }
+
   return (
     <>
-      <h1 className="text-2xl font-bold text-slate-800 mb-6 flex items-center gap-2">
-        <Archive className="w-6 h-6 text-slate-500" /> سجل الصادر (الفواتير والنقل)
-      </h1>
+      <PageHeader
+        icon={Archive}
+        title="سجل الصادر"
+        subtitle="الفواتير وأوامر النقل والمراسلات الصادرة في مكان واحد"
+        actions={actions}
+        className="mb-5"
+      />
 
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-6">
-        <div className="flex flex-wrap gap-2 sm:gap-4">
-          <button
-            onClick={() => setActiveSubTab('general')}
-            className={`px-6 py-3 rounded-lg font-bold shadow-sm flex items-center gap-2 transition-colors ${
-              activeSubTab === 'general'
-                ? 'bg-slate-800 text-white'
-                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-            }`}
-          >
-            <Database className="w-5 h-5" /> السجل العام
-          </button>
-          <button
-            onClick={() => setActiveSubTab('invoices')}
-            className={`px-6 py-3 rounded-lg font-bold shadow-sm flex items-center gap-2 transition-colors ${
-              activeSubTab === 'invoices'
-                ? 'bg-indigo-600 text-white'
-                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-            }`}
-          >
-            <FileText className="w-5 h-5" /> أرشيف الفواتير
-          </button>
-          {shippingAllowed && (
-            <button
-              onClick={() => setActiveSubTab('shipping')}
-              className={`px-6 py-3 rounded-lg font-bold shadow-sm flex items-center gap-2 transition-colors ${
-                activeSubTab === 'shipping'
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-              }`}
-            >
-              <Truck className="w-5 h-5" /> سجلات أوامر النقل
-            </button>
-          )}
-          <button
-            onClick={() => setActiveSubTab('letters')}
-            className={`px-6 py-3 rounded-lg font-bold shadow-sm flex items-center gap-2 transition-colors ${
-              activeSubTab === 'letters'
-                ? 'bg-blue-600 text-white'
-                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-            }`}
-          >
-            <Mail className="w-5 h-5" /> الرسائل والمخاطبات
-          </button>
-        </div>
-
-        {activeSubTab === 'invoices' && hasPermission('invoices', 'create') && (
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => handleCreateInvoice('مبدئية')}
-              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-lg font-bold shadow-sm flex items-center gap-2 text-xs sm:text-sm transition-all hover:shadow hover:-translate-y-0.5 active:translate-y-0"
-              title="إنشاء فاتورة مبدئية جديدة"
-            >
-              <Plus className="w-4 h-4" />
-              <span>إنشاء فاتورة مبدئية</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleCreateInvoice('نهائية')}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-lg font-bold shadow-sm flex items-center gap-2 text-xs sm:text-sm transition-all hover:shadow hover:-translate-y-0.5 active:translate-y-0"
-              title="إنشاء فاتورة نهائية جديدة"
-            >
-              <Plus className="w-4 h-4" />
-              <span>إنشاء فاتورة نهائية</span>
-            </button>
-          </div>
-        )}
-
-        {activeSubTab === 'shipping' && shippingAllowed && shippingView === 'orders' && hasPermission('invoices', 'create') && (
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={handleCreateShippingOrder}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-lg font-bold shadow-sm flex items-center gap-2 text-xs sm:text-sm transition-all hover:shadow hover:-translate-y-0.5 active:translate-y-0"
-              title="إنشاء أمر نقل جديد"
-            >
-              <Plus className="w-4 h-4" />
-              <Truck className="w-4 h-4" />
-              <span>إنشاء أمر نقل</span>
-            </button>
-          </div>
-        )}
-      </div>
+      <SubTabNav tabs={tabs} activeTab={activeSubTab} onChange={setActiveSubTab} ariaLabel="أقسام سجل الصادر" className="mb-4" />
 
       {activeSubTab === 'shipping' && shippingAllowed && canViewDrivers && (
-        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 w-fit mb-4" role="tablist">
-          <button
-            role="tab"
-            aria-selected={shippingView === 'orders'}
-            onClick={() => setShippingView('orders')}
-            className={`px-4 min-h-[38px] rounded-lg text-sm font-bold flex items-center gap-2 transition-all ${
-              shippingView === 'orders' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <Truck className="w-4 h-4" /> أوامر النقل
-          </button>
-          <button
-            role="tab"
-            aria-selected={shippingView === 'drivers'}
-            onClick={() => setShippingView('drivers')}
-            className={`px-4 min-h-[38px] rounded-lg text-sm font-bold flex items-center gap-2 transition-all ${
-              shippingView === 'drivers' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <IdCard className="w-4 h-4" /> السائقون والمركبات
-          </button>
+        <div role="tablist" aria-label="عرض أوامر النقل" className="flex items-center gap-1 p-1 rounded-control bg-surface-muted w-fit mb-4">
+          {(
+            [
+              ['orders', Truck, 'أوامر النقل'],
+              ['drivers', IdCard, 'السائقون والمركبات'],
+            ] as const
+          ).map(([view, Icon, label]) => (
+            <button
+              key={view}
+              type="button"
+              role="tab"
+              aria-selected={shippingView === view}
+              onClick={() => setShippingView(view)}
+              className={`h-9 px-3 rounded-[calc(var(--radius-control)-2px)] text-sm font-semibold flex items-center gap-2 transition-colors ${
+                shippingView === view ? 'bg-surface-card text-ink shadow-card' : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              <Icon className="w-4 h-4" aria-hidden="true" /> {label}
+            </button>
+          ))}
         </div>
       )}
 
-      {!(activeSubTab === 'shipping' && shippingView === 'drivers' && canViewDrivers) && (
-      <div className="flex flex-wrap gap-4 mb-6 bg-white p-3 rounded-lg border border-slate-200 shadow-sm items-center">
-        {activeSubTab !== 'letters' && (
-          <div className="flex bg-slate-100 p-1 rounded-lg">
-            <button
-              onClick={() => setViewMode('table')}
-              className={`p-1.5 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-md transition-colors ${
-                viewMode === 'table' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'
-              }`}
-              title="عرض كجدول"
-            >
-              <List className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => setViewMode('cards')}
-              className={`p-1.5 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-md transition-colors ${
-                viewMode === 'cards' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'
-              }`}
-              title="عرض كبطاقات"
-            >
-              <Grid className="w-4 h-4" />
-            </button>
+      {!showsDrivers && (
+        <Card className="mb-5 flex flex-wrap gap-3 items-center !p-3">
+          {activeSubTab !== 'letters' && (
+            <div role="group" aria-label="طريقة العرض" className="flex items-center p-0.5 rounded-control bg-surface-muted">
+              {(
+                [
+                  ['table', List, 'عرض كجدول'],
+                  ['cards', Grid, 'عرض كبطاقات'],
+                ] as const
+              ).map(([mode, Icon, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={viewMode === mode}
+                  aria-label={label}
+                  title={label}
+                  onClick={() => setViewMode(mode)}
+                  className={`h-9 w-9 flex items-center justify-center rounded-[calc(var(--radius-control)-2px)] transition-colors ${
+                    viewMode === mode ? 'bg-surface-card text-brand-primary shadow-card' : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="relative flex-1 min-w-0 sm:min-w-[250px] w-full sm:w-auto">
+            <Search className="absolute start-3 top-1/2 -translate-y-1/2 text-ink-muted w-4 h-4 pointer-events-none" aria-hidden="true" />
+            <Input
+              type="search"
+              aria-label="بحث في سجل الصادر"
+              placeholder="بحث بالمرجع، العميل، السائق، الفني، التخصص، الوجهة أو الموضوع..."
+              className="ps-9"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
           </div>
-        )}
 
-        <div className="relative flex-1 min-w-0 sm:min-w-[250px] w-full">
-          <Search className="absolute right-3 top-2.5 text-slate-400 w-5 h-5" />
-          <input
-            type="text"
-            placeholder="بحث بالمرجع، العميل، السائق، الفني، التخصص، الوجهة أو الموضوع..."
-            className="w-full pe-4 ps-10 py-2 bg-slate-50 border border-slate-200 rounded outline-none focus:border-blue-500"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-        </div>
-
-        {activeSubTab === 'general' && (
-          <select
-            className="border border-slate-200 rounded p-2 bg-slate-50 outline-none w-52 shrink-0 font-medium text-slate-700 text-sm"
-            value={generalCategoryFilter}
-            onChange={(e) => setGeneralCategoryFilter(e.target.value)}
-          >
-            <option value="الكل">جميع السجلات (الكل)</option>
-            <option value="invoices">فواتير المبيعات</option>
-            <option value="tech_invoices">فواتير الإنتاجية للفنيين</option>
-            <option value="shipping">أوامر النقل والتسليم</option>
-            <option value="letters">الرسائل والمخاطبات</option>
-          </select>
-        )}
-
-        {activeSubTab === 'invoices' && (
-          <>
-            <select
-              className="border border-slate-200 rounded p-2 bg-slate-50 outline-none w-48 shrink-0 font-medium text-sm"
-              value={filterType}
-              onChange={(e) => {
-                setFilterType(e.target.value);
-                if (e.target.value !== 'الكل' && e.target.value !== 'نهائية') setFilterPaymentStatus('الكل');
-                setFilterSpecialty('الكل');
-                setFilterTechnician('الكل');
-              }}
+          {activeSubTab === 'general' && (
+            <Select
+              aria-label="نوع السجل"
+              className="w-full sm:w-52 shrink-0"
+              value={generalCategoryFilter}
+              onChange={(e) => setGeneralCategoryFilter(e.target.value)}
             >
-              <option value="الكل">جميع الفواتير</option>
-              <option value="مبدئية">مبدئية</option>
-              <option value="نهائية">نهائية</option>
-              <option value="إنتاجية">إنتاجية (فنيين)</option>
-              <option value="محذوفة">سجل المحذوفات</option>
-            </select>
+              <option value="الكل">جميع السجلات (الكل)</option>
+              <option value="invoices">فواتير المبيعات</option>
+              <option value="tech_invoices">فواتير الإنتاجية للفنيين</option>
+              <option value="shipping">أوامر النقل والتسليم</option>
+              <option value="letters">الرسائل والمخاطبات</option>
+            </Select>
+          )}
 
-            {(filterType === 'الكل' || filterType === 'نهائية') && (
-              <select
-                className="border border-slate-200 rounded p-2 bg-slate-50 outline-none w-44 shrink-0 font-medium text-sm"
-                value={filterPaymentStatus}
-                onChange={(e) => setFilterPaymentStatus(e.target.value)}
-                aria-label="حالة السداد"
+          {activeSubTab === 'invoices' && (
+            <>
+              <Select
+                aria-label="نوع الفاتورة"
+                className="w-full sm:w-48 shrink-0"
+                value={filterType}
+                onChange={(e) => {
+                  setFilterType(e.target.value);
+                  if (e.target.value !== 'الكل' && e.target.value !== 'نهائية') setFilterPaymentStatus('الكل');
+                  setFilterSpecialty('الكل');
+                  setFilterTechnician('الكل');
+                }}
               >
-                <option value="الكل">كل حالات السداد</option>
-                <option value="unpaid">{PAYMENT_STATUS_LABELS_AR.unpaid}</option>
-                <option value="partial">{PAYMENT_STATUS_LABELS_AR.partial}</option>
-                <option value="paid">{PAYMENT_STATUS_LABELS_AR.paid}</option>
-              </select>
-            )}
+                <option value="الكل">جميع الفواتير</option>
+                <option value="مبدئية">مبدئية</option>
+                <option value="نهائية">نهائية</option>
+                <option value="إنتاجية">إنتاجية (فنيين)</option>
+                <option value="محذوفة">سجل المحذوفات</option>
+              </Select>
 
-            {filterType === 'إنتاجية' && (
-              <>
-                <select
-                  className="border border-amber-200 rounded p-2 bg-amber-50/60 outline-none w-44 shrink-0 text-slate-700 font-medium text-sm"
-                  value={filterSpecialty}
-                  onChange={(e) => setFilterSpecialty(e.target.value)}
+              {(filterType === 'الكل' || filterType === 'نهائية') && (
+                <Select
+                  aria-label="حالة السداد"
+                  className="w-full sm:w-44 shrink-0"
+                  value={filterPaymentStatus}
+                  onChange={(e) => setFilterPaymentStatus(e.target.value)}
                 >
-                  <option value="الكل">جميع التخصصات</option>
-                  {availableSpecialties.map((spec) => (
-                    <option key={spec} value={spec}>
-                      {spec}
-                    </option>
-                  ))}
-                </select>
+                  <option value="الكل">كل حالات السداد</option>
+                  <option value="unpaid">{PAYMENT_STATUS_LABELS_AR.unpaid}</option>
+                  <option value="partial">{PAYMENT_STATUS_LABELS_AR.partial}</option>
+                  <option value="paid">{PAYMENT_STATUS_LABELS_AR.paid}</option>
+                </Select>
+              )}
 
-                <select
-                  className="border border-amber-200 rounded p-2 bg-amber-50/60 outline-none w-44 shrink-0 text-slate-700 font-medium text-sm"
-                  value={filterTechnician}
-                  onChange={(e) => setFilterTechnician(e.target.value)}
-                >
-                  <option value="الكل">جميع الفنيين</option>
-                  {availableTechnicians.map((tech) => (
-                    <option key={tech} value={tech}>
-                      {tech}
-                    </option>
-                  ))}
-                </select>
-              </>
-            )}
-          </>
-        )}
+              {filterType === 'إنتاجية' && (
+                <>
+                  <Select
+                    aria-label="التخصص"
+                    className="w-full sm:w-44 shrink-0"
+                    value={filterSpecialty}
+                    onChange={(e) => setFilterSpecialty(e.target.value)}
+                  >
+                    <option value="الكل">جميع التخصصات</option>
+                    {availableSpecialties.map((spec) => (
+                      <option key={spec} value={spec}>
+                        {spec}
+                      </option>
+                    ))}
+                  </Select>
 
-        {filterCustomer && (
-          <span className="bg-indigo-50 text-indigo-700 px-3 py-1.5 rounded-full text-sm font-bold flex items-center gap-1.5 border border-indigo-200">
-            العميل: {filterCustomer.name}
-            <button onClick={() => setFilterCustomer(null)} title="إلغاء تصفية العميل" aria-label="إلغاء تصفية العميل">
-              <X className="w-3.5 h-3.5 hover:text-red-500" />
-            </button>
-          </span>
-        )}
-        {isFiltered && (
-          <button
-            onClick={clearAllFilters}
-            className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg flex items-center gap-2 font-bold transition-colors shrink-0"
-            title="تفريغ التصفية والترتيب"
-          >
-            <FilterX className="w-4 h-4" /> تصفية البحث
-          </button>
-        )}
-      </div>
+                  <Select
+                    aria-label="الفني"
+                    className="w-full sm:w-44 shrink-0"
+                    value={filterTechnician}
+                    onChange={(e) => setFilterTechnician(e.target.value)}
+                  >
+                    <option value="الكل">جميع الفنيين</option>
+                    {availableTechnicians.map((tech) => (
+                      <option key={tech} value={tech}>
+                        {tech}
+                      </option>
+                    ))}
+                  </Select>
+                </>
+              )}
+            </>
+          )}
+
+          {filterCustomer && (
+            <Badge tone="brand" className="!text-sm !py-1.5 gap-1.5">
+              العميل: {filterCustomer.name}
+              <button
+                type="button"
+                onClick={() => setFilterCustomer(null)}
+                title="إلغاء تصفية العميل"
+                aria-label="إلغاء تصفية العميل"
+                className="rounded-full hover:text-danger-ink"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </Badge>
+          )}
+          {isFiltered && (
+            <Button variant="ghost" icon={FilterX} onClick={clearAllFilters} title="تفريغ التصفية والترتيب" className="shrink-0">
+              مسح التصفية
+            </Button>
+          )}
+        </Card>
       )}
     </>
   );

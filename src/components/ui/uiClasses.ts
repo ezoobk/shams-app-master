@@ -80,9 +80,15 @@ export function badgeClasses(tone: BadgeTone = 'neutral', className = ''): strin
     .join(' ');
 }
 
+/** True when `className` sets its own width (w-48, md:w-56, w-auto…), so the control must not force w-full. */
+function setsWidth(className: string): boolean {
+  return /(^|\s)([a-z0-9-]+:)*!?w-/.test(className);
+}
+
 export function controlClasses({ invalid = false, className = '' }: { invalid?: boolean; className?: string } = {}): string {
   return [
-    'w-full min-h-10 rounded-control border bg-surface-card px-3 text-sm text-ink placeholder:text-slate-400',
+    setsWidth(className) ? '' : 'w-full',
+    'min-h-10 rounded-control border bg-surface-card px-3 text-sm text-ink placeholder:text-slate-400',
     'transition-colors focus:outline-none focus:ring-2',
     invalid
       ? 'border-danger-ink focus:ring-danger-soft'

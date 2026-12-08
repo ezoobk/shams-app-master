@@ -1,5 +1,10 @@
 import React, { useState } from 'react';
-import { Download, Printer, Receipt, FileEdit, Trash2, Wallet } from 'lucide-react';
+import { RefText } from '../../../components/ui/RefText';
+import { Printer, Receipt, FileEdit, Trash2, Wallet } from 'lucide-react';
+import { Button, IconButton } from '../../../components/ui/Button';
+import { Badge, type BadgeTone } from '../../../components/ui/Badge';
+import { Card } from '../../../components/ui/Card';
+import { OutboundTableFooter, RefChip, SortableTh } from './OutboundTableParts';
 import { formatCurrency } from '../../../utils/formatters';
 import { RECEIVABLE_INVOICE_TYPE, remainingAmount } from '../../../config/payments';
 import { PaymentStatusBadge, RecordPaymentModal, type PayableDocument } from '../../../components/payments';
@@ -49,242 +54,221 @@ export const InvoicesTable: React.FC<InvoicesTableProps> = ({
   const isReceivable = (inv: Invoice) => inv.type === RECEIVABLE_INVOICE_TYPE && filterType !== 'محذوفة';
   const openPayments = (inv: Invoice) =>
     setPaymentTarget({ id: inv.id, partyName: inv.customerName, netTotal: inv.netTotal, paidAmount: inv.paidAmount });
-  const paymentButton = (inv: Invoice, size: 'sm' | 'lg') =>
+  const paymentButton = (inv: Invoice) =>
     canSeePayments && isReceivable(inv) ? (
-      <button
+      <IconButton
+        icon={Wallet}
+        label="الدفعات والتحصيل"
+        variant="ghost"
+        size="sm"
+        className="text-success-ink hover:bg-success-soft hover:text-success-ink"
         onClick={() => openPayments(inv)}
-        className={`text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 rounded inline-flex items-center justify-center ${size === 'lg' ? 'min-h-[38px] min-w-[38px] rounded-lg' : 'p-2'}`}
-        title="الدفعات والتحصيل"
-      >
-        <Wallet className="w-4 h-4" />
-      </button>
+      />
     ) : null;
 
-  const getBadgeClass = (type: string) =>
-    type === 'نهائية'
-      ? 'bg-indigo-100 text-indigo-700'
-      : type === 'إنتاجية'
-      ? 'bg-amber-100 text-amber-800 border border-amber-300'
-      : 'bg-slate-100 text-slate-600';
+  const typeTone = (type: string): BadgeTone => (type === 'نهائية' ? 'brand' : type === 'إنتاجية' ? 'info' : 'neutral');
+  const typeLabel = (type: string) => (type === 'إنتاجية' ? 'إنتاجية فنيين' : type);
+  const openEditor = (inv: Invoice) => {
+    setEditingInvoice(inv);
+    setViewState('edit_invoice');
+    window.scrollTo(0, 0);
+  };
+  const deletedOn = (inv: Invoice) => (inv.deletedAt ? new Date(inv.deletedAt).toLocaleDateString('ar-LY') : 'غير معروف');
+
+  const specialties = (inv: Invoice) =>
+    inv.type === 'إنتاجية' ? (
+      <div className="flex flex-wrap gap-1 mt-1.5">
+        {Array.from(new Set((inv.items || []).map((it) => it.specialty).filter((s): s is string => Boolean(s)))).map((spec) => (
+          <Badge key={spec} tone="warning" className="!text-[10px] !px-1.5 !py-0">
+            {spec}
+          </Badge>
+        ))}
+        {(inv.items?.length || 0) > 0 && (
+          <span className="text-[11px] text-ink-muted self-center">
+            ({inv.items.length} {inv.items.length === 1 ? 'منتج' : 'منتجات'})
+          </span>
+        )}
+      </div>
+    ) : null;
+
+  const rowActions = (inv: Invoice) => (
+    <>
+      {paymentButton(inv)}
+      {hasPermission('invoices', 'print') && (
+        <>
+          <IconButton icon={Printer} label="طباعة A4" size="sm" onClick={() => setPrintData({ type: 'INVOICE', data: inv, printMode: 'a4' })} />
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={Receipt}
+            title="إيصال حراري (80mm)"
+            onClick={() => setPrintData({ type: 'INVOICE', data: inv, printMode: 'thermal_80mm' })}
+            className="!px-2"
+          >
+            80mm
+          </Button>
+        </>
+      )}
+    </>
+  );
+
+  const deleteButton = (inv: Invoice) =>
+    hasPermission('invoices', 'delete') ? (
+      <IconButton
+        icon={Trash2}
+        label="إلغاء وحذف الفاتورة"
+        size="sm"
+        className="text-danger-ink hover:bg-danger-soft hover:text-danger-ink"
+        onClick={() => deleteInvoice(inv)}
+      />
+    ) : null;
+
+  const isDeletedView = filterType === 'محذوفة';
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <Card flush>
       {viewMode === 'table' ? (
         <div className="overflow-x-auto w-full">
           <table className="w-full text-start text-sm">
-            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+            <thead className="bg-surface-muted text-ink-muted text-xs border-b border-border-subtle">
               <tr>
-                <th className="p-4 w-64 whitespace-nowrap cursor-pointer group select-none hover:bg-slate-100 transition-colors" onClick={() => handleSort('id')}>
-                  الرقم الإشاري {getSortIcon('id')}
-                </th>
-                <th className="p-4 text-center cursor-pointer group select-none hover:bg-slate-100 transition-colors" onClick={() => handleSort('type')}>
-                  النوع {getSortIcon('type')}
-                </th>
-                <th className="p-4 cursor-pointer group select-none hover:bg-slate-100 transition-colors" onClick={() => handleSort('customerName')}>
-                  {filterType === 'إنتاجية' ? 'الفني' : 'الزبون / الفني'} {getSortIcon('customerName')}
-                </th>
-                <th className="p-4 text-center w-32 whitespace-nowrap cursor-pointer group select-none hover:bg-slate-100 transition-colors" onClick={() => handleSort('date')}>
-                  التاريخ {getSortIcon('date')}
-                </th>
-                <th className="p-4 text-center cursor-pointer group select-none hover:bg-slate-100 transition-colors" onClick={() => handleSort('netTotal')}>
-                  المبلغ {getSortIcon('netTotal')}
-                </th>
-                <th className="p-4 text-center whitespace-nowrap">السداد</th>
-                <th className="p-4 text-center">الإجراءات</th>
+                <SortableTh label="الرقم الإشاري" sortKey="id" handleSort={handleSort} getSortIcon={getSortIcon} className="w-64 whitespace-nowrap text-start" />
+                <SortableTh label="النوع" sortKey="type" handleSort={handleSort} getSortIcon={getSortIcon} className="text-center" />
+                <SortableTh
+                  label={filterType === 'إنتاجية' ? 'الفني' : 'الزبون / الفني'}
+                  sortKey="customerName"
+                  handleSort={handleSort}
+                  getSortIcon={getSortIcon}
+                  className="text-start"
+                />
+                <SortableTh label="التاريخ" sortKey="date" handleSort={handleSort} getSortIcon={getSortIcon} className="w-32 whitespace-nowrap text-center" />
+                <SortableTh label="المبلغ" sortKey="netTotal" handleSort={handleSort} getSortIcon={getSortIcon} className="text-center" />
+                <th scope="col" className="px-4 py-3 font-semibold text-center whitespace-nowrap">السداد</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-center">الإجراءات</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-border-subtle">
               {paginatedInvoices.map((inv, idx) => (
-                <tr key={`inv-${inv.id}-${idx}`} className="border-b border-slate-100 hover:bg-slate-50">
-                  <td className="p-4 font-mono font-bold text-slate-700 break-words whitespace-normal leading-relaxed max-w-xs md:max-w-sm lg:max-w-md">{inv.id}</td>
-                  <td className="p-4 text-center">
-                    <span className={`px-3 py-1 rounded-full text-xs font-bold ${getBadgeClass(inv.type)}`}>
-                      {inv.type === 'إنتاجية' ? 'إنتاجية فنيين' : inv.type}
-                    </span>
+                <tr key={`inv-${inv.id}-${idx}`} className="hover:bg-surface-muted/60 transition-colors">
+                  <td className="px-4 py-3 font-mono font-semibold text-ink break-words whitespace-normal leading-relaxed max-w-xs md:max-w-sm lg:max-w-md"><RefText value={inv.id} /></td>
+                  <td className="px-4 py-3 text-center">
+                    <Badge tone={typeTone(inv.type)}>{typeLabel(inv.type)}</Badge>
                   </td>
-                  <td className="p-4 font-semibold text-slate-800">
+                  <td className="px-4 py-3 font-semibold text-ink">
                     <div>{inv.customerName}</div>
-                    {inv.type === 'إنتاجية' && (
-                      <div className="flex flex-wrap gap-1 mt-1">
-                        {Array.from(new Set((inv.items || []).map((it) => it.specialty).filter((s): s is string => Boolean(s)))).map((spec, sIdx) => (
-                          <span key={sIdx} className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">{spec}</span>
-                        ))}
-                        {(inv.items?.length || 0) > 0 && (
-                          <span className="text-[10px] text-slate-400 font-medium self-center">({inv.items.length} {inv.items.length === 1 ? 'منتج' : 'منتجات'})</span>
-                        )}
-                      </div>
-                    )}
+                    {specialties(inv)}
                   </td>
-                  <td className="p-4 text-center text-slate-500 whitespace-nowrap">{new Date(inv.date).toLocaleDateString('ar-LY')}</td>
-                  <td className="p-4 text-center font-bold text-blue-600 dir-ltr">{formatCurrency(inv.netTotal)}</td>
-                  <td className="p-4 text-center">
+                  <td className="px-4 py-3 text-center text-ink-muted whitespace-nowrap tabular-nums">{new Date(inv.date).toLocaleDateString('ar-LY')}</td>
+                  <td className="px-4 py-3 text-center font-bold text-ink tabular-nums" dir="ltr">{formatCurrency(inv.netTotal)}</td>
+                  <td className="px-4 py-3 text-center">
                     {isReceivable(inv) ? (
                       <div className="flex flex-col items-center gap-1">
                         <PaymentStatusBadge netTotal={inv.netTotal} paidAmount={inv.paidAmount} />
                         {remainingAmount(inv.netTotal, inv.paidAmount) > 0 && (
-                          <span className="text-[11px] font-bold text-red-600 tabular-nums" dir="ltr">
+                          <span className="text-[11px] font-semibold text-danger-ink tabular-nums" dir="ltr">
                             {formatCurrency(remainingAmount(inv.netTotal, inv.paidAmount))}
                           </span>
                         )}
                       </div>
                     ) : (
-                      <span className="text-slate-300">—</span>
+                      <span className="text-ink-muted/50">—</span>
                     )}
                   </td>
-                  <td className="p-4 text-center">
-                    {filterType === 'محذوفة' ? (
-                      <span className="text-xs text-red-500 font-bold bg-red-50 px-2 py-1 rounded">
-                        حُذفت في: {inv.deletedAt ? new Date(inv.deletedAt).toLocaleDateString('ar-LY') : 'غير معروف'}
-                      </span>
+                  <td className="px-4 py-3 text-center">
+                    {isDeletedView ? (
+                      <Badge tone="danger">حُذفت في: {deletedOn(inv)}</Badge>
                     ) : (
-                      <div className="flex gap-2 justify-center">
-                        {paymentButton(inv, 'sm')}
-                        {hasPermission('invoices', 'print') && (
-                          <>
-                            <button onClick={() => setPrintData({ type: 'INVOICE', data: inv, printMode: 'a4' })} className="text-slate-600 hover:text-blue-600 bg-slate-100 hover:bg-blue-50 p-2 rounded" title="طباعة A4">
-                              <Printer className="w-4 h-4" />
-                            </button>
-                            <button onClick={() => setPrintData({ type: 'INVOICE', data: inv, printMode: 'thermal_80mm' })} className="text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2 py-1.5 rounded inline-flex items-center gap-1 text-xs font-bold" title="إيصال حراري (80mm)">
-                              <Receipt className="w-3.5 h-3.5" />
-                              <span>80mm</span>
-                            </button>
-                          </>
-                        )}
-                        {hasPermission('invoices', 'edit') && (
-                          <button onClick={() => { setEditingInvoice(inv); setViewState('edit_invoice'); window.scrollTo(0, 0); }} className="text-slate-600 hover:text-orange-600 bg-slate-100 hover:bg-orange-50 p-2 rounded" title="تعديل">
-                            <FileEdit className="w-4 h-4" />
-                          </button>
-                        )}
-                        {hasPermission('invoices', 'delete') && (
-                          <button onClick={() => deleteInvoice(inv)} className="text-red-500 hover:text-red-600 bg-red-50 hover:bg-red-100 p-2 rounded" title="إلغاء وحذف الفاتورة">
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        )}
+                      <div className="flex gap-1 justify-center">
+                        {rowActions(inv)}
+                        {hasPermission('invoices', 'edit') && <IconButton icon={FileEdit} label="تعديل" size="sm" onClick={() => openEditor(inv)} />}
+                        {deleteButton(inv)}
                       </div>
                     )}
                   </td>
                 </tr>
               ))}
               {paginatedInvoices.length === 0 && (
-                <tr><td colSpan={7} className="p-8 text-center text-slate-400">لا توجد فواتير مطابقة.</td></tr>
+                <tr>
+                  <td colSpan={7} className="p-10 text-center text-ink-muted">
+                    لا توجد فواتير مطابقة.
+                  </td>
+                </tr>
               )}
             </tbody>
           </table>
         </div>
       ) : (
-        <div className="p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 bg-slate-50/50">
+        <div className="p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3 sm:gap-4 bg-surface-app">
           {paginatedInvoices.length === 0 ? (
-            <div className="col-span-full p-10 text-center text-slate-400">لا توجد فواتير مطابقة.</div>
+            <div className="col-span-full p-10 text-center text-ink-muted">لا توجد فواتير مطابقة.</div>
           ) : (
-            paginatedInvoices.map((inv) => {
-              const isDeleted = filterType === 'محذوفة';
-              return (
-                <div key={`inv-card-${inv.id}`} className={`bg-white p-4 rounded-xl shadow-sm border transition-shadow hover:shadow-md flex flex-col ${isDeleted ? 'border-red-200 bg-red-50/10' : 'border-slate-200'}`}>
-                  <div className="flex flex-wrap justify-between items-start gap-2 mb-3 border-b border-slate-100 pb-3">
-                    <div className="min-w-0 flex-1">
-                      <span className="font-mono tabular-nums text-xs font-bold text-slate-700 bg-slate-100 px-2 py-1 rounded inline-block mb-2 break-words whitespace-normal max-w-full leading-relaxed">{inv.id}</span>
-                      <div className="text-xs text-slate-500 flex items-center gap-1 font-bold tabular-nums">{new Date(inv.date).toLocaleDateString('ar-LY')}</div>
-                    </div>
-                    <span className={`px-3 py-1 rounded-full text-xs font-bold shrink-0 ${getBadgeClass(inv.type)}`}>
-                      {inv.type === 'إنتاجية' ? 'إنتاجية فنيين' : inv.type}
-                    </span>
+            paginatedInvoices.map((inv) => (
+              <div
+                key={`inv-card-${inv.id}`}
+                className={`bg-surface-card p-4 rounded-card shadow-card border flex flex-col ${isDeletedView ? 'border-danger-ink/30' : 'border-border-subtle'}`}
+              >
+                <div className="flex flex-wrap justify-between items-start gap-2 mb-3 border-b border-border-subtle pb-3">
+                  <div className="min-w-0 flex-1">
+                    <RefChip value={inv.id} className="mb-1.5" />
+                    <div className="text-xs text-ink-muted tabular-nums">{new Date(inv.date).toLocaleDateString('ar-LY')}</div>
                   </div>
-                  <div className="flex-1 mb-4">
-                    <div className="text-xs uppercase font-bold text-slate-400 mb-1">{inv.type === 'إنتاجية' ? 'الفني' : 'العميل'}</div>
-                    <div className="font-black text-slate-800 text-base break-words">{inv.customerName}</div>
-                    {inv.type === 'إنتاجية' && (
-                      <div className="flex flex-wrap gap-1 mt-1.5">
-                        {Array.from(new Set((inv.items || []).map((it) => it.specialty).filter((s): s is string => Boolean(s)))).map((spec, sIdx) => (
-                          <span key={sIdx} className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">{spec}</span>
-                        ))}
-                        {(inv.items?.length || 0) > 0 && (
-                          <span className="text-[10px] text-slate-400 font-medium self-center">({inv.items.length} {inv.items.length === 1 ? 'منتج' : 'منتجات'})</span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 bg-slate-50 p-2 rounded-lg mb-4 text-center">
-                    <div>
-                      <div className="text-[10px] uppercase font-bold text-slate-400">الإجمالي</div>
-                      <div className="font-bold text-emerald-600 text-sm tabular-nums" dir="ltr">{formatCurrency(inv.netTotal)}</div>
-                    </div>
-                    {isReceivable(inv) ? (
-                      <div>
-                        <div className="text-[10px] uppercase font-bold text-slate-400">المتبقي</div>
-                        <div className="font-bold text-red-600 text-sm tabular-nums" dir="ltr">{formatCurrency(remainingAmount(inv.netTotal, inv.paidAmount))}</div>
-                        <PaymentStatusBadge netTotal={inv.netTotal} paidAmount={inv.paidAmount} className="mt-1" />
-                      </div>
-                    ) : (
-                      <div>
-                        <div className="text-[10px] uppercase font-bold text-slate-400">السداد</div>
-                        <div className="text-slate-300 text-sm">—</div>
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap justify-between items-center gap-2 border-t border-slate-100 pt-3">
-                    <div className="flex flex-wrap gap-1.5">
-                      {paymentButton(inv, 'lg')}
-                      {hasPermission('invoices', 'print') && (
-                        <>
-                          <button onClick={() => setPrintData({ type: 'INVOICE', data: inv, printMode: 'a4' })} className="text-slate-600 hover:text-blue-600 bg-slate-100 hover:bg-blue-50 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg" title="طباعة A4">
-                            <Printer className="w-4 h-4" />
-                          </button>
-                          <button onClick={() => setPrintData({ type: 'INVOICE', data: inv, printMode: 'thermal_80mm' })} className="text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2.5 min-h-[38px] rounded-lg inline-flex items-center gap-1 text-xs font-bold" title="إيصال حراري (80mm)">
-                            <Receipt className="w-3.5 h-3.5" />
-                            <span>80mm</span>
-                          </button>
-                        </>
-                      )}
-                      {!isDeleted && hasPermission('invoices', 'delete') && (
-                        <button onClick={() => deleteInvoice(inv)} className="text-red-500 hover:text-red-600 bg-red-50 hover:bg-red-100 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg" title="إلغاء الفاتورة">
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                    {!isDeleted && (
-                      <button onClick={() => { setEditingInvoice(inv); setViewState('edit_invoice'); window.scrollTo(0, 0); }} className="text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-3 min-h-[38px] rounded-lg font-bold text-xs flex items-center gap-1">
-                        تعديل / عرض التفاصيل
-                      </button>
-                    )}
-                    {isDeleted && inv.deletedAt && (
-                      <div className="text-xs text-red-500 font-bold self-center">حُذفت في: {new Date(inv.deletedAt).toLocaleDateString('ar-LY')}</div>
-                    )}
-                  </div>
+                  <Badge tone={typeTone(inv.type)} className="shrink-0">
+                    {typeLabel(inv.type)}
+                  </Badge>
                 </div>
-              );
-            })
+                <div className="flex-1 mb-4">
+                  <div className="text-xs text-ink-muted mb-1">{inv.type === 'إنتاجية' ? 'الفني' : 'العميل'}</div>
+                  <div className="font-bold text-ink text-base break-words">{inv.customerName}</div>
+                  {specialties(inv)}
+                </div>
+                <div className="grid grid-cols-2 gap-2 bg-surface-muted p-2.5 rounded-control mb-4 text-center">
+                  <div>
+                    <div className="text-[11px] text-ink-muted">الإجمالي</div>
+                    <div className="font-bold text-ink text-sm tabular-nums" dir="ltr">{formatCurrency(inv.netTotal)}</div>
+                  </div>
+                  {isReceivable(inv) ? (
+                    <div>
+                      <div className="text-[11px] text-ink-muted">المتبقي</div>
+                      <div className="font-bold text-danger-ink text-sm tabular-nums" dir="ltr">
+                        {formatCurrency(remainingAmount(inv.netTotal, inv.paidAmount))}
+                      </div>
+                      <PaymentStatusBadge netTotal={inv.netTotal} paidAmount={inv.paidAmount} className="mt-1" />
+                    </div>
+                  ) : (
+                    <div>
+                      <div className="text-[11px] text-ink-muted">السداد</div>
+                      <div className="text-ink-muted/50 text-sm">—</div>
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-wrap justify-between items-center gap-2 border-t border-border-subtle pt-3">
+                  <div className="flex flex-wrap gap-1">
+                    {rowActions(inv)}
+                    {!isDeletedView && deleteButton(inv)}
+                  </div>
+                  {!isDeletedView && (
+                    <Button variant="soft" size="sm" onClick={() => openEditor(inv)}>
+                      تعديل / عرض
+                    </Button>
+                  )}
+                  {isDeletedView && inv.deletedAt && <Badge tone="danger">حُذفت في: {deletedOn(inv)}</Badge>}
+                </div>
+              </div>
+            ))
           )}
         </div>
       )}
 
-      {filteredInvoices.length > 0 && (
-        <div className="p-4 border-t border-slate-200 bg-slate-50 flex flex-col md:flex-row gap-4 items-center justify-between">
-          <div className="flex items-center gap-4">
-            <button onClick={() => setExportModalTarget('invoices')} className="flex items-center gap-2 bg-emerald-50 text-emerald-600 hover:bg-emerald-100 px-4 py-2 rounded-lg font-bold transition-colors">
-              <Download className="w-4 h-4" /> تصدير Excel
-            </button>
-            <span className="text-sm text-slate-500 font-medium">
-              عرض {(currentPage - 1) * rowsPerPage + 1} إلى {Math.min(currentPage * rowsPerPage, filteredInvoices.length)} من {filteredInvoices.length} فاتورة
-            </span>
-          </div>
-          {totalInvoicesPages > 1 && (
-            <div className="flex gap-2">
-              <button onClick={() => setCurrentPage((p) => Math.max(1, p - 1))} disabled={currentPage === 1} className="px-3 py-1.5 rounded bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium transition-colors">
-                السابق
-              </button>
-              <div className="flex gap-1 items-center px-4 font-mono text-sm text-slate-600 font-bold bg-white border border-slate-200 rounded">
-                {currentPage} / {totalInvoicesPages}
-              </div>
-              <button onClick={() => setCurrentPage((p) => Math.min(totalInvoicesPages, p + 1))} disabled={currentPage === totalInvoicesPages} className="px-3 py-1.5 rounded bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium transition-colors">
-                التالي
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-      {paymentTarget && (
-        <RecordPaymentModal partyType="customer" document={paymentTarget} onClose={() => setPaymentTarget(null)} />
-      )}
-    </div>
+      <OutboundTableFooter
+        onExport={() => setExportModalTarget('invoices')}
+        total={filteredInvoices.length}
+        noun="فاتورة"
+        currentPage={currentPage}
+        rowsPerPage={rowsPerPage}
+        totalPages={totalInvoicesPages}
+        setCurrentPage={setCurrentPage}
+      />
+      {paymentTarget && <RecordPaymentModal partyType="customer" document={paymentTarget} onClose={() => setPaymentTarget(null)} />}
+    </Card>
   );
 };

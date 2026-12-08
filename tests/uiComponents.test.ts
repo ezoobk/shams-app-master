@@ -46,3 +46,12 @@ describe('icon-only buttons', () => {
     expect(cls).not.toMatch(/\bpx-/);
   });
 });
+
+describe('form control width', () => {
+  it('is full width unless the caller sets a width', () => {
+    expect(controlClasses()).toMatch(/(^|\s)w-full(\s|$)/);
+    expect(controlClasses({ className: 'w-auto' })).not.toContain('w-full');
+    expect(controlClasses({ className: 'ps-9 w-48 md:w-56' })).not.toContain('w-full');
+    expect(controlClasses({ className: 'max-w-xs' })).toContain('w-full');
+  });
+});

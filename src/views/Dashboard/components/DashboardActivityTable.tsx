@@ -43,7 +43,7 @@ export const DashboardActivityTable: React.FC<DashboardActivityTableProps> = ({
               <tr
                 key={`${activity.id}-${idx}`}
                 onClick={() => onNavigate(activity)}
-                className="hover:bg-indigo-50/40 transition-colors duration-150 cursor-pointer group"
+                className="hover:bg-blue-50/40 transition-colors duration-150 cursor-pointer group"
               >
                 <td className="py-3.5 px-4 align-top">
                   <span
@@ -55,7 +55,7 @@ export const DashboardActivityTable: React.FC<DashboardActivityTableProps> = ({
                 </td>
 
                 <td className="py-3.5 px-4 align-top font-mono font-bold text-xs text-slate-900 break-words break-all [overflow-wrap:anywhere] leading-relaxed">
-                  <span className="group-hover:text-indigo-600 transition-colors">{activity.id}</span>
+                  <span className="group-hover:text-blue-600 transition-colors">{activity.id}</span>
                 </td>
 
                 <td className="py-3.5 px-4 align-top text-slate-700 break-words break-all [overflow-wrap:anywhere] leading-relaxed">
@@ -73,7 +73,7 @@ export const DashboardActivityTable: React.FC<DashboardActivityTableProps> = ({
                 </td>
 
                 <td className="py-3.5 px-4 align-middle text-center">
-                  <div className="w-7 h-7 mx-auto rounded-full bg-slate-100 text-slate-400 flex items-center justify-center group-hover:bg-indigo-600 group-hover:text-white transition-all shadow-sm">
+                  <div className="w-7 h-7 mx-auto rounded-full bg-slate-100 text-slate-400 flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white transition-all shadow-sm">
                     <ChevronLeft className="w-4 h-4 -translate-x-0 group-hover:-translate-x-0.5 transition-transform" />
                   </div>
                 </td>
@@ -89,7 +89,7 @@ export const DashboardActivityTable: React.FC<DashboardActivityTableProps> = ({
                 {searchQuery && (
                   <button
                     onClick={onResetFilters}
-                    className="mt-2 text-xs text-indigo-600 font-bold hover:underline"
+                    className="mt-2 text-xs text-blue-600 font-bold hover:underline"
                   >
                     إعادة ضبط التصفية
                   </button>
