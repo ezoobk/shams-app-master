@@ -16,6 +16,8 @@ const INVOICE_COLUMNS: readonly ColumnDef[] = [
   c('terms', 'terms', 'text', null),
   c('created_by', 'createdBy', 'jsonb', null),
   c('attachments', 'attachments', 'json_array', []),
+  c('source_proforma_id', 'sourceProformaId', 'text', null),
+  c('converted_to', 'convertedTo', 'json_array', []),
 ];
 
 export const CORE_TABLE_DEFINITIONS: Readonly<Record<string, TableDef>> = {

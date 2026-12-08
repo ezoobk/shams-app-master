@@ -4,6 +4,7 @@ import {
   calculateInvoiceTotalsLocal,
   filterAvailableEstimatesOrProducts,
   filterAvailableInvoiceMaterials,
+  copyableInvoiceItems,
 } from '../src/views/Invoices/InvoiceEditor/utils/invoiceEditorMath';
 import type {
   Estimate,
@@ -170,5 +171,15 @@ describe('InvoiceEditor pure math & filtering helpers', () => {
       shippingOrders,
     });
     expect(available.map((x) => x.serialNumber)).toEqual(['SN-AVAIL']);
+  });
+
+  it('save-as-new copies every line except serial-numbered products', () => {
+    const items: InvoiceItem[] = [
+      { desc: 'مقطورة', serialNumber: 'SN-1', requestedQty: 1, sellPrice: 9000 },
+      { isMaterial: true, materialId: 1, desc: 'صاج', requestedQty: 2, sellPrice: 100 },
+      { isCustom: true, desc: 'تركيب', serialNumber: 'X', requestedQty: 1, sellPrice: 50 },
+      { desc: 'تقدير بدون رقم', requestedQty: 1, sellPrice: 500 },
+    ];
+    expect(copyableInvoiceItems(items).map((i) => i.desc)).toEqual(['صاج', 'تركيب', 'تقدير بدون رقم']);
   });
 });

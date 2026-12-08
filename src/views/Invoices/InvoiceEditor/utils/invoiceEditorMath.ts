@@ -173,3 +173,11 @@ export function filterAvailableEstimatesOrProducts(params: {
       return !isShipped;
     });
 }
+
+/**
+ * Lines kept by "save as new": everything except serial-numbered factory products (a product with an
+ * S/N can be sold once). Material and free lines are always kept, even if they carry an S/N field.
+ */
+export function copyableInvoiceItems(items: ReadonlyArray<InvoiceItem>): InvoiceItem[] {
+  return items.filter((it) => it.isMaterial || it.isCustom || !String(it.serialNumber ?? '').trim());
+}

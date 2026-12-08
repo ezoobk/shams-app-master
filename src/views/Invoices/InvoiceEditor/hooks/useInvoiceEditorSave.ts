@@ -6,6 +6,7 @@ import { useSettings } from '../../../../context/SettingsContext';
 import { useToast } from '../../../../context/ToastContext';
 import { useWorkOrders } from '../../../../context/WorkOrdersContext';
 import type { Invoice } from '../../../../types';
+import { copyableInvoiceItems } from '../utils/invoiceEditorMath';
 import { formatCurrency } from '../../../../utils/formatters';
 
 export interface UseInvoiceEditorSaveParams {
@@ -24,6 +25,14 @@ export function useInvoiceEditorSave({ inv, editingInvoice, closeEditor }: UseIn
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const saveChanges = async (asNewBranch: boolean) => {
+    // "Save as new" copies the invoice except serial-numbered factory products: one product can only
+    // be sold once, and the original invoice keeps it.
+    const copyItems = asNewBranch ? copyableInvoiceItems(inv.items) : inv.items;
+    const droppedSerialItems = inv.items.length - copyItems.length;
+    if (asNewBranch && copyItems.length === 0) {
+      toast.warning('كل بنود هذه الفاتورة منتجات بأرقام تسلسلية، فلا يمكن نسخها في فاتورة جديدة.');
+      return;
+    }
     if (inv.items.length === 0) {
       toast.warning('لا يمكن حفظ فاتورة فارغة.');
       return;
@@ -36,7 +45,7 @@ export function useInvoiceEditorSave({ inv, editingInvoice, closeEditor }: UseIn
     setSaveError(null);
 
     try {
-      const mappedItems = (inv.items || []).map((item) => ({
+      const mappedItems = (copyItems || []).map((item) => ({
         sellPrice: Number(item.sellPrice) || 0,
         requestedQty: Number(item.requestedQty) || 1,
         desc: item.desc,
@@ -55,6 +64,7 @@ export function useInvoiceEditorSave({ inv, editingInvoice, closeEditor }: UseIn
 
       const finalInvoiceData: Invoice = {
         ...inv,
+        items: copyItems,
         total: calcRes.data.subtotal,
         discount: calcRes.data.discount,
         netTotal: calcRes.data.netTotal,
@@ -62,6 +72,10 @@ export function useInvoiceEditorSave({ inv, editingInvoice, closeEditor }: UseIn
 
       if (asNewBranch || inv.isDraft || !finalInvoiceData.id) {
         if (finalInvoiceData.isDraft) delete finalInvoiceData.isDraft;
+        // A new invoice starts unpaid; payment fields belong to the original.
+        delete finalInvoiceData.paidAmount;
+        delete finalInvoiceData.remainingAmount;
+        delete finalInvoiceData.deletedAt;
         const targetType = inv.type === 'مبدئية' ? 'invP' : inv.type === 'إنتاجية' ? 'invTech' : 'invF';
         finalInvoiceData.id = await generateIdAsync(targetType, inv.customerName);
         finalInvoiceData.date = new Date().toISOString();
@@ -98,7 +112,8 @@ export function useInvoiceEditorSave({ inv, editingInvoice, closeEditor }: UseIn
       }
 
       if (inv.type === 'نهائية') {
-        const originalSNs = (editingInvoice.isDraft ? [] : editingInvoice.items)
+        // A copy never touches the original invoice's products.
+        const originalSNs = (editingInvoice.isDraft || asNewBranch ? [] : editingInvoice.items)
           .map((i) => i.serialNumber)
           .filter((sn): sn is string => Boolean(sn));
         const currentSNs = finalInvoiceData.items
@@ -132,6 +147,13 @@ export function useInvoiceEditorSave({ inv, editingInvoice, closeEditor }: UseIn
         }
       }
 
+      if (asNewBranch) {
+        toast.success(
+          `تم حفظ نسخة جديدة برقم ${finalInvoiceData.id}${
+            droppedSerialItems > 0 ? `، دون ${droppedSerialItems} منتج برقم تسلسلي (يبقى في الفاتورة الأصلية)` : ''
+          }. الفاتورة الأصلية لم تتغير.`
+        );
+      }
       closeEditor();
     } catch (err: unknown) {
       console.error('[InvoiceEditorView] Save error:', err);

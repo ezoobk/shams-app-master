@@ -280,6 +280,8 @@ export interface InvoiceItem {
   lastUpdated?: string;
   materials?: EstimateMaterial[];
   attachments?: AttachmentItem[];
+  /** Proforma lines: quantity already moved to final invoices. */
+  convertedQty?: number;
 }
 
 export interface InvoiceCreator {
@@ -315,6 +317,10 @@ export interface Invoice {
   deletedAt?: string;
   createdBy?: InvoiceCreator;
   attachments?: AttachmentItem[];
+  /** Final invoice: the proforma it was converted from. */
+  sourceProformaId?: string | null;
+  /** Proforma: final invoices created from it. */
+  convertedTo?: string[];
 }
 
 export interface LetterTableContent {

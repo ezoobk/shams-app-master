@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, Copy, Loader2, Save } from 'lucide-react';
+import { AlertCircle, ArrowLeftRight, Copy, Loader2, Save } from 'lucide-react';
 import type { Invoice } from '../../../../types';
 import { formatCurrency } from '../../../../utils/formatters';
 
@@ -11,6 +11,8 @@ export interface InvoiceSummaryFooterProps {
   isSaving: boolean;
   onChangeDiscount: (discount: number) => void;
   onSave: (asNewBranch: boolean) => void;
+  /** Shown for a saved proforma that still has open lines. */
+  onConvertToFinal?: () => void;
 }
 
 export const InvoiceSummaryFooter: React.FC<InvoiceSummaryFooterProps> = ({
@@ -21,6 +23,7 @@ export const InvoiceSummaryFooter: React.FC<InvoiceSummaryFooterProps> = ({
   isSaving,
   onChangeDiscount,
   onSave,
+  onConvertToFinal,
 }) => {
   return (
     <>
@@ -99,14 +102,24 @@ export const InvoiceSummaryFooter: React.FC<InvoiceSummaryFooterProps> = ({
                 {isSaving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
                 {isSaving ? 'جاري الحفظ بالخادم...' : 'حفظ'}
               </button>
-              {inv.type === 'مبدئية' && (
+              <button
+                disabled={isSaving}
+                onClick={() => onSave(true)}
+                title="يحفظ نسخة جديدة برقم جديد وتاريخ اليوم (عدا المنتجات ذات الرقم التسلسلي)، وتبقى الفاتورة الأصلية كما هي"
+                className="bg-indigo-600 hover:bg-indigo-500 disabled:bg-indigo-800 disabled:opacity-75 text-white px-6 py-3 sm:py-2.5 rounded-lg font-bold shadow-lg flex items-center justify-center gap-2 text-sm sm:text-base transition-colors"
+              >
+                {isSaving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Copy className="w-5 h-5" />}
+                حفظ كجديد
+              </button>
+              {onConvertToFinal && (
                 <button
                   disabled={isSaving}
-                  onClick={() => onSave(true)}
-                  className="bg-indigo-600 hover:bg-indigo-500 disabled:bg-indigo-800 disabled:opacity-75 text-white px-6 py-3 sm:py-2.5 rounded-lg font-bold shadow-lg flex items-center justify-center gap-2 text-sm sm:text-base transition-colors"
+                  onClick={onConvertToFinal}
+                  title="إصدار فاتورة نهائية من هذه المبدئية (كاملة أو جزء منها)"
+                  className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-75 text-white px-6 py-3 sm:py-2.5 rounded-lg font-bold shadow-lg flex items-center justify-center gap-2 text-sm sm:text-base transition-colors"
                 >
-                  {isSaving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Copy className="w-5 h-5" />}
-                  حفظ كجديد
+                  <ArrowLeftRight className="w-5 h-5" />
+                  تحويل إلى نهائية
                 </button>
               )}
             </>

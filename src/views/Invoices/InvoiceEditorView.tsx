@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useInvoices } from '../../context/InvoicesContext';
 import { useMaterials } from '../../context/MaterialsContext';
 import { FileEdit, Package, X } from 'lucide-react';
 import { PageContainer } from '../../components/ui/PageContainer';
@@ -12,11 +13,13 @@ import { InvoiceCustomerSelector } from './InvoiceEditor/components/InvoiceCusto
 import { InvoiceItemsDesktopTable } from './InvoiceEditor/components/InvoiceItemsDesktopTable';
 import { InvoiceItemsMobileList } from './InvoiceEditor/components/InvoiceItemsMobileList';
 import { InvoiceItemsToolbar } from './InvoiceEditor/components/InvoiceItemsToolbar';
+import { ConvertToFinalModal } from './InvoiceEditor/components/ConvertToFinalModal';
 import { InvoiceSummaryFooter } from './InvoiceEditor/components/InvoiceSummaryFooter';
 import { NewCustomerModal } from './InvoiceEditor/components/NewCustomerModal';
 import { DEFAULT_INVOICE_NOTES, DEFAULT_INVOICE_TERMS } from './InvoiceEditor/constants';
 import { useInvoiceCustomerPicker } from './InvoiceEditor/hooks/useInvoiceCustomerPicker';
 import { useInvoiceEditorActions } from './InvoiceEditor/hooks/useInvoiceEditorActions';
+import { isFullyConverted } from './InvoiceEditor/utils/proformaConversion';
 import type { InvoiceEditorViewProps } from './InvoiceEditor/types';
 
 export type { InvoiceEditorViewProps } from './InvoiceEditor/types';
@@ -74,6 +77,12 @@ export const InvoiceEditorView: React.FC<InvoiceEditorViewProps> = ({
         ? `محرر فواتير بيع المواد (${inv.type})`
         : `محرر الفواتير الذكي (${inv.type})`;
   const headerSubtitle = inv.id ? `رقم الفاتورة: ${inv.id} (${inv.type})` : `إنشاء فاتورة ${inv.type} جديدة`;
+
+  const { invoices } = useInvoices();
+  const [convertOpen, setConvertOpen] = useState(false);
+  // Converts the saved proforma (not unsaved edits in the editor).
+  const savedProforma = invoices.find((i) => i.id === inv.id && i.type === 'مبدئية' && !i.isDraft);
+  const convertibleProforma = inv.type === 'مبدئية' && savedProforma && !isFullyConverted(savedProforma) ? savedProforma : null;
 
   return (
     <PageContainer
@@ -242,7 +251,19 @@ export const InvoiceEditorView: React.FC<InvoiceEditorViewProps> = ({
         isSaving={editor.isSaving}
         onChangeDiscount={(discount) => editor.setInv({ ...inv, discount })}
         onSave={editor.saveChanges}
+        onConvertToFinal={convertibleProforma ? () => setConvertOpen(true) : undefined}
       />
+
+      {convertOpen && convertibleProforma && (
+        <ConvertToFinalModal
+          proforma={convertibleProforma}
+          onClose={() => setConvertOpen(false)}
+          onConverted={() => {
+            setConvertOpen(false);
+            editor.closeEditor();
+          }}
+        />
+      )}
 
       {customerPicker.newCustomerModalOpen && (
         <NewCustomerModal
