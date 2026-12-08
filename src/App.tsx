@@ -8,6 +8,9 @@ import { PublicEntry } from './views/Landing/PublicEntry';
 import { markReturningUser } from './views/Landing/landingVisibility';
 import { AppHeader } from './components/layout/AppHeader';
 import { AppSidebar } from './components/layout/AppSidebar';
+import { AppTopbar } from './components/layout/AppTopbar';
+import { CommandPalette } from './components/layout/CommandPalette';
+import { useAppNav } from './components/layout/useAppNav';
 import { AppRouter } from './components/layout/AppRouter';
 import { TrialStatusBanner } from './components/layout/TrialStatusBanner';
 import { PrintPreviewModal } from './components/print';
@@ -31,6 +34,9 @@ export default function App() {
     setTabStates((prev) => ({ ...prev, [targetTab || activeTab]: state }));
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const refreshHr = useCallback(() => setHrRefreshKey((prev) => prev + 1), []);
+  const nav = useAppNav({ hasPermission, role: currentUser?.role, onRefreshHr: refreshHr });
   const [selectedWorkId, setSelectedWorkId] = useState<string | null>(null);
   const [editingInvoice, setEditingInvoice] = useState<import('./types').Invoice | null>(null);
 
@@ -45,6 +51,18 @@ export default function App() {
       }
     },
   });
+
+  useEffect(() => {
+    if (!currentUser) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsSearchOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [currentUser]);
 
   useEffect(() => {
     // Next time this browser is signed out it opens the login form instead of the landing page.
@@ -82,7 +100,7 @@ export default function App() {
   if (!currentUser) return <PublicEntry />;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans flex print:hidden">
+    <div className="min-h-screen bg-surface-app text-ink font-sans flex print:hidden">
       <AppHeader
         migrationToast={realtime.migrationToast}
         setMigrationToast={realtime.setMigrationToast}
@@ -91,6 +109,7 @@ export default function App() {
         serverOnline={realtime.serverOnline}
         onRetryConnection={realtime.retryConnection}
         onOpenSidebar={() => setIsSidebarOpen(true)}
+        onOpenSearch={() => setIsSearchOpen(true)}
       />
 
       <AppSidebar
@@ -98,13 +117,24 @@ export default function App() {
         setIsSidebarOpen={setIsSidebarOpen}
         currentUser={currentUser}
         logout={logout}
-        hasPermission={hasPermission}
         getNewCount={getNewCount}
-        onRefreshHr={() => setHrRefreshKey((prev) => prev + 1)}
+        nav={nav}
       />
 
-      <main className="flex-1 min-w-0 p-4 md:p-8 md:ms-64 min-h-screen pt-20 md:pt-8">
-        <div className="w-full xl:max-w-[1400px] 2xl:max-w-[1800px] mx-auto">
+      <CommandPalette
+        isOpen={isSearchOpen}
+        onClose={() => setIsSearchOpen(false)}
+        items={nav.commands}
+        onSelect={(item) => nav.openTab(item.id, item.params)}
+      />
+
+      <main className="flex-1 min-w-0 md:ms-64 min-h-screen pt-16 md:pt-0">
+        <AppTopbar
+          currentUser={currentUser}
+          serverOnline={realtime.serverOnline}
+          onOpenSearch={() => setIsSearchOpen(true)}
+        />
+        <div className="w-full xl:max-w-[1400px] 2xl:max-w-[1800px] mx-auto p-4 md:p-8">
           <TrialStatusBanner
             tenantProfile={tenantProfile}
             onOpenSettings={() => handleSetActiveTab('settings')}

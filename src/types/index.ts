@@ -339,7 +339,7 @@ export interface Letter {
   lastUpdated?: string;
 }
 
-export type BrandAccent = 'blue' | 'indigo' | 'emerald' | 'slate' | 'teal';
+export type BrandAccent = 'duha' | 'blue' | 'indigo' | 'emerald' | 'slate' | 'teal';
 
 export type PrintHeaderMode = 'standard' | 'compact' | 'hr';
 export type PrintHeaderItemType = 'text' | 'phone' | 'email' | 'link' | 'image';

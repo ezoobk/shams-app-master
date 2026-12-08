@@ -17,12 +17,23 @@ export interface AppearanceSettingsCardProps {
   isReadOnly?: boolean;
 }
 
-const ACCENT_META: Record<BrandAccent, { swatchClass: string; labelKey: 'appearance.accentBlue' | 'appearance.accentIndigo' | 'appearance.accentEmerald' | 'appearance.accentSlate' | 'appearance.accentTeal' }> = {
-  blue: { swatchClass: 'bg-blue-600', labelKey: 'appearance.accentBlue' },
-  indigo: { swatchClass: 'bg-indigo-600', labelKey: 'appearance.accentIndigo' },
-  emerald: { swatchClass: 'bg-emerald-600', labelKey: 'appearance.accentEmerald' },
-  slate: { swatchClass: 'bg-slate-700', labelKey: 'appearance.accentSlate' },
-  teal: { swatchClass: 'bg-teal-600', labelKey: 'appearance.accentTeal' },
+type AccentLabelKey =
+  | 'appearance.accentDuha'
+  | 'appearance.accentBlue'
+  | 'appearance.accentIndigo'
+  | 'appearance.accentEmerald'
+  | 'appearance.accentSlate'
+  | 'appearance.accentTeal';
+
+// Fixed hex swatches: `bg-blue-*` and `bg-slate-*` follow the active accent and warm neutrals,
+// so they cannot show what each choice looks like.
+const ACCENT_META: Record<BrandAccent, { swatch: string; labelKey: AccentLabelKey }> = {
+  duha: { swatch: '#b45309', labelKey: 'appearance.accentDuha' },
+  blue: { swatch: '#2563eb', labelKey: 'appearance.accentBlue' },
+  indigo: { swatch: '#4f46e5', labelKey: 'appearance.accentIndigo' },
+  emerald: { swatch: '#059669', labelKey: 'appearance.accentEmerald' },
+  slate: { swatch: '#334155', labelKey: 'appearance.accentSlate' },
+  teal: { swatch: '#0d9488', labelKey: 'appearance.accentTeal' },
 };
 
 export const AppearanceSettingsCard: React.FC<AppearanceSettingsCardProps> = ({
@@ -63,7 +74,10 @@ export const AppearanceSettingsCard: React.FC<AppearanceSettingsCardProps> = ({
                     : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                 }`}
               >
-                <span className={`w-4 h-4 rounded-full flex items-center justify-center text-white ${meta.swatchClass}`}>
+                <span
+                  className="w-4 h-4 rounded-full flex items-center justify-center text-white"
+                  style={{ backgroundColor: meta.swatch }}
+                >
                   {isSelected && <Check className="w-3 h-3" />}
                 </span>
                 <span>{t(meta.labelKey)}</span>

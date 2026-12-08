@@ -25,11 +25,12 @@ describe('UI Theme & Preferences (UI-2)', () => {
     expect(getCompanyInitial(null)).toBe('S');
   });
 
-  it('resolveBrandAccent validates allowed accents and falls back to blue', () => {
+  it('resolveBrandAccent validates allowed accents and falls back to the Duha amber', () => {
     expect(resolveBrandAccent('emerald')).toBe('emerald');
     expect(resolveBrandAccent('teal')).toBe('teal');
-    expect(resolveBrandAccent('purple')).toBe('blue');
-    expect(resolveBrandAccent(undefined)).toBe('blue');
+    expect(resolveBrandAccent('blue')).toBe('blue');
+    expect(resolveBrandAccent('purple')).toBe('duha');
+    expect(resolveBrandAccent(undefined)).toBe('duha');
   });
 
   it('80mm thermal receipt HTML is isolated from screen theme attributes', () => {

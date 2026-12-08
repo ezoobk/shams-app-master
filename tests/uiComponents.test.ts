@@ -1,0 +1,48 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { badgeClasses, buttonClasses, controlClasses } from '../src/components/ui/uiClasses';
+import { BRAND_ACCENTS, DEFAULT_BRAND_ACCENT } from '../src/hooks/useUIPreferences';
+
+describe('Duha shared UI components', () => {
+  it('buttonClasses maps variants and sizes to design tokens', () => {
+    expect(buttonClasses()).toContain('bg-brand-primary');
+    expect(buttonClasses()).toContain('h-10');
+    expect(buttonClasses({ variant: 'secondary', size: 'sm' })).toContain('border-border-subtle');
+    expect(buttonClasses({ variant: 'secondary', size: 'sm' })).toContain('h-8');
+    expect(buttonClasses({ variant: 'danger' })).toContain('bg-red-600');
+    expect(buttonClasses({ fullWidth: true, className: 'mt-2' })).toMatch(/w-full.*mt-2$/);
+  });
+
+  it('badgeClasses gives each tone its own soft background', () => {
+    expect(badgeClasses('success')).toContain('bg-success-soft');
+    expect(badgeClasses('danger')).toContain('text-danger-ink');
+    expect(badgeClasses()).toContain('bg-surface-muted');
+  });
+
+  it('controlClasses switches to the danger ring when invalid', () => {
+    expect(controlClasses()).toContain('focus:border-brand-primary');
+    expect(controlClasses({ invalid: true })).toContain('border-danger-ink');
+    expect(controlClasses({ invalid: true })).not.toContain('focus:border-brand-primary');
+  });
+
+  it('every brand accent has a full colour scale in index.css', () => {
+    const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+    expect(BRAND_ACCENTS).toContain(DEFAULT_BRAND_ACCENT);
+    for (const accent of BRAND_ACCENTS) {
+      const start = css.indexOf(`:root[data-accent="${accent}"]`);
+      expect(start, `missing scale for ${accent}`).toBeGreaterThan(-1);
+      const block = css.slice(start, css.indexOf('}', start));
+      for (const step of [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]) {
+        expect(block, `${accent} lacks --brand-${step}`).toContain(`--brand-${step}:`);
+      }
+    }
+  });
+});
+
+describe('icon-only buttons', () => {
+  it('are square with no horizontal padding, so the icon is never squeezed', () => {
+    const cls = buttonClasses({ size: 'md', iconOnly: true });
+    expect(cls).toContain('w-10');
+    expect(cls).not.toMatch(/\bpx-/);
+  });
+});

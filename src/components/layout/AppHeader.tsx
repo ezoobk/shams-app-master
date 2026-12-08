@@ -1,11 +1,12 @@
 import React from 'react';
-import { Database, RefreshCw, X, List, Globe } from 'lucide-react';
+import { Database, RefreshCw, X, List, Globe, Search } from 'lucide-react';
 import { API_BASE_URL } from '../../api/client';
 import { LANGUAGE_SWITCHER_ENABLED, useI18n } from '../../context/I18nContext';
 import { useSettings } from '../../context/SettingsContext';
 import { useAuth } from '../../context/AuthContext';
 import { resolveHeaderBrandName } from '../../context/authSessionHelpers';
 import { TenantBrandBadge } from '../ui/TenantBrandBadge';
+import { IconButton } from '../ui/Button';
 
 export interface AppHeaderProps {
   migrationToast: boolean;
@@ -15,6 +16,7 @@ export interface AppHeaderProps {
   serverOnline: boolean | null;
   onRetryConnection: () => void;
   onOpenSidebar: () => void;
+  onOpenSearch: () => void;
 }
 
 export const AppHeader: React.FC<AppHeaderProps> = ({
@@ -25,6 +27,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   serverOnline,
   onRetryConnection,
   onOpenSidebar,
+  onOpenSearch,
 }) => {
   const { language, toggleLanguage, t } = useI18n();
   const { appSettings } = useSettings();
@@ -85,31 +88,25 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
       )}
 
       {/* Mobile Top Bar */}
-      <div className="md:hidden fixed top-0 left-0 right-0 h-16 bg-slate-900 text-white z-30 flex items-center justify-between gap-2 px-3 shadow-lg">
-        <h1 className="flex-1 min-w-0 text-sm sm:text-base font-black flex items-center gap-2">
+      <div className="md:hidden fixed top-0 left-0 right-0 h-16 bg-surface-card/95 backdrop-blur border-b border-border-subtle text-ink z-30 flex items-center justify-between gap-2 px-3">
+        <div className="flex-1 min-w-0 flex items-center gap-2">
+          <IconButton icon={List} label={t('header.openMenu')} variant="secondary" onClick={onOpenSidebar} />
           <TenantBrandBadge logoPath={brandLogo} companyName={brandName} size="sm" />
-          <span className="truncate">{brandName}</span>
-        </h1>
+          <span className="truncate text-sm font-bold">{brandName}</span>
+        </div>
         <div className="flex items-center gap-1.5 shrink-0">
           {LANGUAGE_SWITCHER_ENABLED && (
             <button
               type="button"
               onClick={toggleLanguage}
-              className="px-2.5 min-h-[38px] bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs font-bold flex items-center gap-1 shrink-0 whitespace-nowrap"
+              className="px-2.5 h-10 rounded-control border border-border-subtle bg-surface-card text-xs font-bold flex items-center gap-1"
               aria-label={t('app.switchLangAria')}
             >
-              <Globe className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+              <Globe className="w-3.5 h-3.5 text-brand-primary shrink-0" aria-hidden="true" />
               <span>{language === 'ar' ? 'EN' : 'AR'}</span>
             </button>
           )}
-          <button
-            onClick={onOpenSidebar}
-            className="p-2 min-h-[38px] min-w-[38px] flex items-center justify-center bg-slate-800 hover:bg-slate-700 rounded-lg text-white shrink-0"
-            title={t('header.openMenu')}
-            aria-label={t('header.openMenu')}
-          >
-            <List className="w-5 h-5" />
-          </button>
+          <IconButton icon={Search} label={t('search.open')} variant="secondary" onClick={onOpenSearch} />
         </div>
       </div>
     </>

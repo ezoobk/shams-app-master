@@ -16,13 +16,16 @@ export const DEFAULT_UI_PREFERENCES: UIPreferences = {
   fontScale: 'normal',
 };
 
-export const BRAND_ACCENTS: readonly BrandAccent[] = ['blue', 'indigo', 'emerald', 'slate', 'teal'] as const;
+export const BRAND_ACCENTS: readonly BrandAccent[] = ['duha', 'blue', 'indigo', 'emerald', 'slate', 'teal'] as const;
+
+/** Accent used when a company has not picked one: the ضُحى amber. */
+export const DEFAULT_BRAND_ACCENT: BrandAccent = 'duha';
 
 export function resolveBrandAccent(value: unknown): BrandAccent {
   if (typeof value === 'string' && (BRAND_ACCENTS as readonly string[]).includes(value)) {
     return value as BrandAccent;
   }
-  return 'blue';
+  return DEFAULT_BRAND_ACCENT;
 }
 
 export function getCompanyInitial(companyName: string | null | undefined): string {

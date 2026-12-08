@@ -32,7 +32,7 @@ export const TenantBrandBadge: React.FC<TenantBrandBadgeProps> = ({
         src={resolvedUrl}
         alt={companyName || 'Company Logo'}
         onError={() => setImgFailed(true)}
-        className={`${boxClass} object-contain bg-white/95 p-0.5 shrink-0 border border-slate-700/60`}
+        className={`${boxClass} object-contain bg-white p-0.5 shrink-0 border border-border-subtle`}
       />
     );
   }
