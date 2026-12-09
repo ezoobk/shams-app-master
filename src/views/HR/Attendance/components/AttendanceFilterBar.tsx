@@ -2,6 +2,8 @@ import React from 'react';
 import { LayoutGrid, Search, Table2 } from 'lucide-react';
 import type { ResponsiveViewMode } from '../../../../hooks/useResponsiveViewMode';
 import type { AttendanceStats } from '../types';
+import { Card } from '../../../../components/ui/Card';
+import { Input, Select } from '../../../../components/ui/Field';
 
 interface AttendanceFilterBarProps {
   searchQuery: string;
@@ -19,7 +21,7 @@ interface AttendanceFilterBarProps {
   onViewModeChange: (mode: ResponsiveViewMode) => void;
 }
 
-/** Search, department/status/biometric filters, and persistent responsive Table/Cards toggle. */
+/** Search, department/status/attendance-mode filters, and the table/cards toggle. */
 export const AttendanceFilterBar: React.FC<AttendanceFilterBarProps> = ({
   searchQuery,
   onSearchChange,
@@ -35,90 +37,62 @@ export const AttendanceFilterBar: React.FC<AttendanceFilterBarProps> = ({
   viewMode,
   onViewModeChange,
 }) => (
-  <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col lg:flex-row gap-3 items-stretch lg:items-center">
-    {/* Search */}
+  <Card className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center">
     <div className="relative flex-1 min-w-0">
-      <Search className="w-4 h-4 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-      <input
-        type="text"
-        placeholder="بحث بالاسم أو رقم البصمة..."
+      <Search className="w-4 h-4 text-ink-muted absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+      <Input
+        type="search"
+        placeholder="بحث بالاسم أو رقم البصمة…"
+        aria-label="بحث بالاسم أو رقم البصمة"
         value={searchQuery}
-        onChange={e => onSearchChange(e.target.value)}
-        className="w-full min-h-[38px] ps-9 pe-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 outline-none focus:bg-white focus:border-blue-500 transition-colors"
+        onChange={(e) => onSearchChange(e.target.value)}
+        className="ps-9"
       />
     </div>
 
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 lg:flex lg:items-center">
-      {/* Department Filter */}
-      <select
-        value={selectedDept}
-        onChange={e => onDeptChange(e.target.value)}
-        className="w-full lg:w-48 min-h-[38px] p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs sm:text-sm font-medium text-slate-700 outline-none focus:bg-white"
-      >
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 lg:flex lg:items-center">
+      <Select value={selectedDept} onChange={(e) => onDeptChange(e.target.value)} aria-label="القسم" className="w-full lg:w-44">
         <option value="all">كل الأقسام ({departments.length})</option>
-        {departments.map(d => (
-          <option key={d} value={d}>{d}</option>
+        {departments.map((d) => (
+          <option key={d} value={d}>
+            {d}
+          </option>
         ))}
-      </select>
-
-      {/* Status Filter */}
-      <select
-        value={statusFilter}
-        onChange={e => onStatusChange(e.target.value)}
-        className="w-full lg:w-48 min-h-[38px] p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs sm:text-sm font-medium text-slate-700 outline-none focus:bg-white"
-      >
+      </Select>
+      <Select value={statusFilter} onChange={(e) => onStatusChange(e.target.value)} aria-label="الحالة" className="w-full lg:w-44">
         <option value="all">كل الحالات ({totalAnalysisCount})</option>
         <option value="present">الحاضرون فقط ({stats.present})</option>
         <option value="late">المتأخرون فقط ({stats.late})</option>
         <option value="absent">الغائبون فقط ({stats.absent})</option>
         <option value="single_punch">بصمة مفردة ({stats.singlePunch})</option>
         <option value="leave">في إجازة ({stats.leave})</option>
-      </select>
-
-      {/* Attendance Mode / ZK Filter */}
-      <select
-        value={selectedZkFilter}
-        onChange={e => onZkFilterChange(e.target.value)}
-        className="w-full lg:w-48 min-h-[38px] p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs sm:text-sm font-medium text-slate-700 outline-none focus:bg-white"
-      >
+      </Select>
+      <Select value={selectedZkFilter} onChange={(e) => onZkFilterChange(e.target.value)} aria-label="طريقة التحضير" className="w-full lg:w-48">
         <option value="all">كل طرق التحضير</option>
         <option value="zk">مربوط بجهاز البصمة فقط</option>
         <option value="manual">غير مربوط (دوام معتمد / يدوي)</option>
-      </select>
+      </Select>
     </div>
 
-    {/* View Switcher (Table / Cards) */}
-    <div
-      className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 p-1 self-end lg:self-auto shrink-0 print:hidden"
-      role="group"
-      aria-label="وضع عرض الحضور"
-    >
-      <button
-        type="button"
-        onClick={() => onViewModeChange('table')}
-        aria-pressed={viewMode === 'table'}
-        className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
-          viewMode === 'table'
-            ? 'bg-white text-blue-700 shadow-xs'
-            : 'text-slate-600 hover:text-slate-900'
-        }`}
-      >
-        <Table2 className="w-3.5 h-3.5" />
-        <span>جدول</span>
-      </button>
-      <button
-        type="button"
-        onClick={() => onViewModeChange('cards')}
-        aria-pressed={viewMode === 'cards'}
-        className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
-          viewMode === 'cards'
-            ? 'bg-white text-blue-700 shadow-xs'
-            : 'text-slate-600 hover:text-slate-900'
-        }`}
-      >
-        <LayoutGrid className="w-3.5 h-3.5" />
-        <span>بطاقات</span>
-      </button>
+    <div role="group" aria-label="طريقة العرض" className="flex p-0.5 rounded-control bg-surface-muted self-end lg:self-auto shrink-0 print:hidden">
+      {([
+        { mode: 'table', icon: Table2, label: 'عرض كجدول' },
+        { mode: 'cards', icon: LayoutGrid, label: 'عرض كبطاقات' },
+      ] as const).map(({ mode, icon: Icon, label }) => (
+        <button
+          key={mode}
+          type="button"
+          onClick={() => onViewModeChange(mode)}
+          aria-pressed={viewMode === mode}
+          aria-label={label}
+          title={label}
+          className={`h-9 w-9 flex items-center justify-center rounded-control transition-colors ${
+            viewMode === mode ? 'bg-surface-card shadow-card text-brand-primary' : 'text-ink-muted hover:text-ink'
+          }`}
+        >
+          <Icon className="w-4 h-4" aria-hidden="true" />
+        </button>
+      ))}
     </div>
-  </div>
+  </Card>
 );

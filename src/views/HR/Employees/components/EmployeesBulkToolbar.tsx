@@ -1,5 +1,7 @@
 import React from 'react';
-import { Clock, Trash2 } from 'lucide-react';
+import { Clock, Trash2, X } from 'lucide-react';
+import { Badge } from '../../../../components/ui/Badge';
+import { Button } from '../../../../components/ui/Button';
 
 interface EmployeesBulkToolbarProps {
   selectedCount: number;
@@ -22,45 +24,39 @@ export const EmployeesBulkToolbar: React.FC<EmployeesBulkToolbarProps> = ({
   if (selectedCount === 0) return null;
 
   return (
-    <div className="bg-blue-50 border border-blue-200 p-3.5 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs animate-in fade-in duration-150">
-      <div className="flex items-center gap-3 flex-wrap">
-        <span className="text-xs font-black text-blue-900 bg-blue-100 px-3 py-1 rounded-lg tabular-nums">
-          تم تحديد {selectedCount} موظف
-        </span>
-        <span className="text-xs text-blue-700 hidden sm:inline">
+    <div
+      role="region"
+      aria-label="إجراءات الموظفين المحددين"
+      className="flex flex-col justify-between gap-3 rounded-card bg-brand-soft p-3 sm:flex-row sm:items-center"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge tone="brand">
+          <span className="tabular-nums">تم تحديد {selectedCount} موظف</span>
+        </Badge>
+        <span className="hidden text-xs text-brand-ink sm:inline">
           يمكنك حذف الموظفين المحددين دفعة واحدة أو إلغاء التحديد
         </span>
       </div>
 
-      <div className="flex items-center flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {canEdit && (
-          <button
-            type="button"
+          <Button
+            size="sm"
+            icon={Clock}
             onClick={onOpenBulkShift}
-            className="min-h-[36px] px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
             title="تعيين جدول عمل أو وردية مخصصة للموظفين المحددين"
           >
-            <Clock className="w-3.5 h-3.5" />
-            <span>تعيين جدول عمل ({selectedCount})</span>
-          </button>
+            تعيين جدول عمل ({selectedCount})
+          </Button>
         )}
         {canDelete && (
-          <button
-            type="button"
-            onClick={onBulkDelete}
-            className="min-h-[36px] px-3.5 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>حذف ({selectedCount}) موظف</span>
-          </button>
+          <Button size="sm" variant="danger" icon={Trash2} onClick={onBulkDelete}>
+            حذف ({selectedCount}) موظف
+          </Button>
         )}
-        <button
-          type="button"
-          onClick={onClearSelection}
-          className="min-h-[36px] px-3 py-1.5 bg-white border border-slate-200 text-slate-700 rounded-lg text-xs font-bold hover:bg-slate-50 transition-colors cursor-pointer"
-        >
+        <Button size="sm" variant="ghost" icon={X} onClick={onClearSelection}>
           إلغاء التحديد
-        </button>
+        </Button>
       </div>
     </div>
   );

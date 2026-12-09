@@ -1,6 +1,7 @@
 import React from 'react';
 import { Eye, RotateCcw, UserCheck, UserX } from 'lucide-react';
 import type { HRDayAttendanceAnalysis, HREmployee } from '../../../../types';
+import { Button, IconButton } from '../../../../components/ui/Button';
 
 interface AttendanceRowActionsProps {
   row: HRDayAttendanceAnalysis;
@@ -12,7 +13,10 @@ interface AttendanceRowActionsProps {
   variant?: 'table' | 'card';
 }
 
-/** Shared permission-gated quick attendance actions rendered consistently across Table and Cards views. */
+const DANGER = 'text-danger-ink hover:bg-danger-soft hover:text-danger-ink';
+const SUCCESS = 'text-success-ink hover:bg-success-soft hover:text-success-ink';
+
+/** Permission-gated quick attendance actions, shared by the table (icons) and cards (labelled buttons). */
 export const AttendanceRowActions: React.FC<AttendanceRowActionsProps> = ({
   row,
   canCreate,
@@ -23,63 +27,42 @@ export const AttendanceRowActions: React.FC<AttendanceRowActionsProps> = ({
   variant = 'table',
 }) => {
   const emp = row.employee;
-  const isCard = variant === 'card';
+  const absent = row.status === 'absent';
+  const toggle = {
+    icon: absent ? UserCheck : UserX,
+    label: absent ? 'حضور يدوي' : 'تسجيل غياب',
+    a11y: absent ? `تسجيل حضور ${emp.name} اليوم (يدوي)` : `تسجيل غياب ${emp.name} اليوم (يدوي)`,
+    tone: absent ? SUCCESS : DANGER,
+    onClick: () => onQuickToggle(emp, absent ? 'absent' : 'present'),
+  };
+  const resetA11y = `إعادة ضبط يوم ${emp.name} إلى الوضع الافتراضي (إلغاء التعديل اليدوي)`;
+  const detailsA11y = `سجل بصمات ${emp.name} وتعبئة الأوقات المطلوبة`;
+
+  if (variant === 'card') {
+    return (
+      <div className="flex items-center flex-wrap gap-2">
+        {canCreate && (
+          <Button variant="secondary" size="sm" icon={toggle.icon} onClick={toggle.onClick} aria-label={toggle.a11y} className={toggle.tone}>
+            {toggle.label}
+          </Button>
+        )}
+        {canCreate && hasManualLogs && (
+          <Button variant="ghost" size="sm" icon={RotateCcw} onClick={() => onResetManualDay(emp)} aria-label={resetA11y}>
+            إعادة ضبط
+          </Button>
+        )}
+        <Button variant="soft" size="sm" icon={Eye} onClick={() => onViewDetails(emp.id)} aria-label={detailsA11y} className="ms-auto">
+          البصمات
+        </Button>
+      </div>
+    );
+  }
 
   return (
-    <div className={`flex items-center ${isCard ? 'justify-end flex-wrap gap-2' : 'justify-center gap-1'}`}>
-      {canCreate && (
-        <>
-          {row.status === 'absent' ? (
-            <button
-              type="button"
-              onClick={() => onQuickToggle(emp, 'absent')}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-lg transition-colors border border-emerald-200 text-emerald-600 hover:bg-emerald-50 cursor-pointer ${
-                isCard ? 'min-h-[38px] px-3 py-1.5 text-xs font-bold bg-emerald-50/40' : 'p-1.5'
-              }`}
-              title="تسجيل حضور اليوم (يدوي)"
-            >
-              <UserCheck className="w-4 h-4 shrink-0" />
-              {isCard && <span>حضور يدوي</span>}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => onQuickToggle(emp, 'present')}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-lg transition-colors border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer ${
-                isCard ? 'min-h-[38px] px-3 py-1.5 text-xs font-bold bg-red-50/40' : 'p-1.5'
-              }`}
-              title="تسجيل غياب اليوم (يدوي)"
-            >
-              <UserX className="w-4 h-4 shrink-0" />
-              {isCard && <span>تسجيل غياب</span>}
-            </button>
-          )}
-          {hasManualLogs && (
-            <button
-              type="button"
-              onClick={() => onResetManualDay(emp)}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-lg transition-colors text-slate-500 hover:text-slate-800 hover:bg-slate-100 cursor-pointer ${
-                isCard ? 'min-h-[38px] px-2.5 py-1.5 text-xs font-bold border border-slate-200 bg-white' : 'p-1.5'
-              }`}
-              title="إعادة ضبط إلى الوضع الافتراضي لليوم (إلغاء التعديل اليدوي)"
-            >
-              <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-              {isCard && <span>إعادة ضبط</span>}
-            </button>
-          )}
-        </>
-      )}
-      <button
-        type="button"
-        onClick={() => onViewDetails(emp.id)}
-        className={`inline-flex items-center justify-center gap-1.5 rounded-lg transition-colors text-slate-600 hover:text-blue-600 hover:bg-slate-100 cursor-pointer ${
-          isCard ? 'min-h-[38px] px-3 py-1.5 text-xs font-bold border border-slate-200 bg-white' : 'p-1.5 text-slate-500'
-        }`}
-        title="عرض سجل البصمات وتعبئة الأوقات المطلوبة"
-      >
-        <Eye className="w-4 h-4 shrink-0" />
-        {isCard && <span>البصمات</span>}
-      </button>
+    <div className="flex items-center justify-center gap-1">
+      {canCreate && <IconButton icon={toggle.icon} size="sm" label={toggle.a11y} onClick={toggle.onClick} className={toggle.tone} />}
+      {canCreate && hasManualLogs && <IconButton icon={RotateCcw} size="sm" label={resetA11y} onClick={() => onResetManualDay(emp)} />}
+      <IconButton icon={Eye} size="sm" variant="soft" label={detailsA11y} onClick={() => onViewDetails(emp.id)} />
     </div>
   );
 };

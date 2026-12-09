@@ -65,7 +65,7 @@ export const PayrollView: React.FC = () => {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PayrollHeader
         selectedMonth={data.selectedMonth}
         currentYearMonth={data.currentYearMonth}
@@ -119,7 +119,7 @@ export const PayrollView: React.FC = () => {
       )}
 
       {data.selectedMonth && (
-        <div className="space-y-6">
+        <div className="space-y-4">
           <PayrollPeriodBar
             selectedMonth={data.selectedMonth}
             startDate={data.startDate}
@@ -157,8 +157,11 @@ export const PayrollView: React.FC = () => {
           />
 
           {data.isLoadingPayroll && (
-            <div className="bg-blue-50/80 border border-blue-200 rounded-xl px-4 py-2.5 flex items-center gap-2.5 text-xs font-bold text-blue-800">
-              <RefreshCw className="w-4 h-4 text-blue-600 animate-spin" />
+            <div
+              role="status"
+              className="flex items-center gap-2.5 rounded-control bg-info-soft px-4 py-2.5 text-xs font-bold text-info-ink"
+            >
+              <RefreshCw className="h-4 w-4 animate-spin" aria-hidden />
               <span>جاري احتساب مسير الرواتب عبر الخادم...</span>
             </div>
           )}

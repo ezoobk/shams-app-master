@@ -17,7 +17,7 @@ export const EmployeesView: React.FC = () => {
   const canDelete = c.hasPermission('hr', 'delete');
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <EmployeesHeader
         canSync={canSync}
         canCreate={canCreate}

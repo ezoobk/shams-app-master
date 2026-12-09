@@ -1,6 +1,7 @@
 import React from 'react';
 import { formatCurrency, numberToArabicWords } from '../../../../utils/formatters';
 import type { SettlementPreviewData } from '../types';
+import { controlClasses } from '../../../../components/ui/uiClasses';
 
 export interface SettlementFinancialBreakdownProps {
   settlementPreview: SettlementPreviewData;
@@ -15,6 +16,39 @@ export interface SettlementFinancialBreakdownProps {
   onOtherDeductionsChange: (val: number) => void;
 }
 
+const Line: React.FC<{ label: React.ReactNode; value: string; className?: string }> = ({
+  label,
+  value,
+  className = 'text-ink',
+}) => (
+  <div className="flex items-center justify-between gap-2 text-[11px]">
+    <span className="text-ink-muted">{label}</span>
+    <span dir="ltr" className={`font-mono font-bold ${className}`}>
+      {value}
+    </span>
+  </div>
+);
+
+const AmountInput: React.FC<{ label: string; value: number; onChange: (v: number) => void }> = ({
+  label,
+  value,
+  onChange,
+}) => (
+  <label className="flex items-center justify-between gap-2 text-[11px] font-bold text-ink">
+    {label}
+    <input
+      type="number"
+      min={0}
+      step="any"
+      inputMode="decimal"
+      value={value || ''}
+      onChange={e => onChange(parseFloat(e.target.value) || 0)}
+      placeholder="0.00"
+      className={controlClasses({ className: 'w-28 text-end font-mono font-bold placeholder:font-sans' })}
+    />
+  </label>
+);
+
 export const SettlementFinancialBreakdown: React.FC<SettlementFinancialBreakdownProps> = ({
   settlementPreview,
   settlementStartDate,
@@ -27,133 +61,95 @@ export const SettlementFinancialBreakdown: React.FC<SettlementFinancialBreakdown
   onGratuityChange,
   onOtherDeductionsChange,
 }) => {
+  const dash = (n: number) => (n > 0 ? `-${formatCurrency(n)} د.ل` : '-');
   return (
-    <div className="space-y-3">
-      <div className="font-bold text-slate-900 flex items-center justify-between text-xs">
-        <span>جدول احتساب المستحقات والاستقطاعات الفعلية:</span>
-        <span className="text-[11px] text-blue-700 font-mono">
-          الفترة: {settlementStartDate || `${settlementDate.slice(0, 7)}-01`} إلى{' '}
-          {settlementEndDate || settlementDate}
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-ink">
+        <h4>جدول احتساب المستحقات والاستقطاعات الفعلية:</h4>
+        <span className="text-[11px] font-normal text-ink-muted">
+          الفترة:{' '}
+          <span dir="ltr" className="font-mono">
+            {settlementStartDate || `${settlementDate.slice(0, 7)}-01`}
+          </span>{' '}
+          إلى{' '}
+          <span dir="ltr" className="font-mono">
+            {settlementEndDate || settlementDate}
+          </span>
         </span>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 text-xs">
-        {/* Additions Box */}
-        <div className="p-3 bg-emerald-50/70 border border-emerald-300 rounded-xl space-y-2">
-          <div className="font-bold text-emerald-900 border-b border-emerald-200 pb-1 flex justify-between">
+      <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+        <div className="space-y-2 rounded-control border border-border-subtle bg-surface-muted p-3">
+          <div className="flex justify-between gap-2 border-b border-border-subtle pb-1.5 font-bold text-success-ink">
             <span>المستحقات والإضافات (+)</span>
-            <span className="font-mono dir-ltr font-black">
+            <span dir="ltr" className="font-mono font-black">
               +{formatCurrency(settlementPreview.totalAdditions)} د.ل
             </span>
           </div>
-          <div className="flex justify-between text-[11px]">
-            <span>أيام العمل الفعلية ({settlementPreview.monthAttendance?.actualWorkDays || 0} يوم):</span>
-            <span className="font-mono font-bold text-slate-900 dir-ltr">
-              {formatCurrency(settlementPreview.earnedSalary)} د.ل
-            </span>
-          </div>
-          <div className="flex justify-between text-[11px]">
-            <span>ساعات الإضافي ({settlementPreview.overtimeHours}س):</span>
-            <span className="font-mono font-bold text-emerald-700 dir-ltr">
-              +{formatCurrency(settlementPreview.overtimeAmount)} د.ل
-            </span>
-          </div>
-          <div className="flex justify-between text-[11px]">
-            <span>المكافآت والبدلات المسجلة:</span>
-            <span className="font-mono font-bold text-emerald-700 dir-ltr">
-              +{formatCurrency(settlementPreview.bonuses + settlementPreview.allowances)} د.ل
-            </span>
-          </div>
-          <div className="flex justify-between items-center text-[11px] pt-1 border-t border-emerald-200">
-            <label className="text-emerald-950 font-bold">تعويض رصيد الإجازات:</label>
-            <input
-              type="number"
-              min={0}
-              step="any"
-              value={settlementLeavePayout || ''}
-              onChange={(e) => onLeavePayoutChange(parseFloat(e.target.value) || 0)}
-              placeholder="0.00"
-              className="w-24 p-1 bg-white border border-emerald-300 rounded text-end font-mono font-bold text-xs"
-            />
-          </div>
-          <div className="flex justify-between items-center text-[11px]">
-            <label className="text-emerald-950 font-bold">مكافأة نهاية الخدمة:</label>
-            <input
-              type="number"
-              min={0}
-              step="any"
-              value={settlementGratuity || ''}
-              onChange={(e) => onGratuityChange(parseFloat(e.target.value) || 0)}
-              placeholder="0.00"
-              className="w-24 p-1 bg-white border border-emerald-300 rounded text-end font-mono font-bold text-xs"
-            />
+          <Line
+            label={`أيام العمل الفعلية (${settlementPreview.monthAttendance?.actualWorkDays || 0} يوم):`}
+            value={`${formatCurrency(settlementPreview.earnedSalary)} د.ل`}
+          />
+          <Line
+            label={`ساعات الإضافي (${settlementPreview.overtimeHours}س):`}
+            value={`+${formatCurrency(settlementPreview.overtimeAmount)} د.ل`}
+            className="text-success-ink"
+          />
+          <Line
+            label="المكافآت والبدلات المسجلة:"
+            value={`+${formatCurrency(settlementPreview.bonuses + settlementPreview.allowances)} د.ل`}
+            className="text-success-ink"
+          />
+          <div className="space-y-2 border-t border-border-subtle pt-2">
+            <AmountInput label="تعويض رصيد الإجازات:" value={settlementLeavePayout} onChange={onLeavePayoutChange} />
+            <AmountInput label="مكافأة نهاية الخدمة:" value={settlementGratuity} onChange={onGratuityChange} />
           </div>
         </div>
 
-        {/* Deductions Box */}
-        <div className="p-3 bg-red-50/70 border border-red-300 rounded-xl space-y-2">
-          <div className="font-bold text-red-900 border-b border-red-200 pb-1 flex justify-between">
+        <div className="space-y-2 rounded-control border border-border-subtle bg-surface-muted p-3">
+          <div className="flex justify-between gap-2 border-b border-border-subtle pb-1.5 font-bold text-danger-ink">
             <span>الاستقطاعات والخصومات (-)</span>
-            <span className="font-mono dir-ltr font-black">
+            <span dir="ltr" className="font-mono font-black">
               -{formatCurrency(settlementPreview.totalDeductions)} د.ل
             </span>
           </div>
-          <div className="flex justify-between text-[11px]">
-            <span>
-              خصم التأخير والخروج (
-              {settlementPreview.lateMinutes + settlementPreview.earlyMinutes}د):
-            </span>
-            <span className="font-mono font-bold text-red-700 dir-ltr">
-              {settlementPreview.delayDeduction > 0
-                ? `-${formatCurrency(settlementPreview.delayDeduction)} د.ل`
-                : '-'}
-            </span>
-          </div>
-          <div className="flex justify-between text-[11px]">
-            <span>السلفيات المستحقة للشهر:</span>
-            <span className="font-mono font-bold text-red-700 dir-ltr">
-              {settlementPreview.advances > 0
-                ? `-${formatCurrency(settlementPreview.advances)} د.ل`
-                : '-'}
-            </span>
-          </div>
-          <div className="flex justify-between text-[11px]">
-            <span>جزاءات وخصومات أخرى:</span>
-            <span className="font-mono font-bold text-red-700 dir-ltr">
-              {settlementPreview.deductions > 0
-                ? `-${formatCurrency(settlementPreview.deductions)} د.ل`
-                : '-'}
-            </span>
-          </div>
-          <div className="flex justify-between items-center text-[11px] pt-1 border-t border-red-200">
-            <label className="text-red-950 font-bold">استقطاع تسوية عهدة / أخرى:</label>
-            <input
-              type="number"
-              min={0}
-              step="any"
-              value={settlementOtherDeductions || ''}
-              onChange={(e) => onOtherDeductionsChange(parseFloat(e.target.value) || 0)}
-              placeholder="0.00"
-              className="w-24 p-1 bg-white border border-red-300 rounded text-end font-mono font-bold text-xs"
+          <Line
+            label={`خصم التأخير والخروج (${settlementPreview.lateMinutes + settlementPreview.earlyMinutes}د):`}
+            value={dash(settlementPreview.delayDeduction)}
+            className="text-danger-ink"
+          />
+          <Line
+            label="السلفيات المستحقة للشهر:"
+            value={dash(settlementPreview.advances)}
+            className="text-danger-ink"
+          />
+          <Line
+            label="جزاءات وخصومات أخرى:"
+            value={dash(settlementPreview.deductions)}
+            className="text-danger-ink"
+          />
+          <div className="border-t border-border-subtle pt-2">
+            <AmountInput
+              label="استقطاع تسوية عهدة / أخرى:"
+              value={settlementOtherDeductions}
+              onChange={onOtherDeductionsChange}
             />
           </div>
         </div>
       </div>
 
-      {/* Net Payout Banner with Tafqeet */}
-      <div className="p-4 bg-gradient-to-r from-amber-50 to-amber-100/60 border-2 border-amber-400 rounded-xl flex items-center justify-between shadow-xs">
+      <div className="flex flex-col justify-between gap-3 rounded-card border border-warning-ink/30 bg-warning-soft p-4 text-warning-ink sm:flex-row sm:items-center">
         <div>
-          <div className="text-xs font-bold text-amber-950">
-            صافي المستحق النهائي للصرف بموجب المخالصة:
-          </div>
-          <div className="text-[11px] text-amber-800 font-bold mt-0.5">
-            {numberToArabicWords(settlementPreview.netPayable)}
-          </div>
+          <div className="text-xs font-bold">صافي المستحق النهائي للصرف بموجب المخالصة:</div>
+          <div className="mt-0.5 text-[11px] font-bold">{numberToArabicWords(settlementPreview.netPayable)}</div>
         </div>
-        <div className="text-2xl font-black font-mono text-amber-950 dir-ltr bg-white px-4 py-1.5 rounded-xl border border-amber-300 shadow-2xs">
+        <div
+          dir="ltr"
+          className="self-start rounded-control bg-surface-card px-4 py-1.5 font-mono text-2xl font-black text-ink shadow-card sm:self-auto"
+        >
           {formatCurrency(settlementPreview.netPayable)} د.ل
         </div>
       </div>
-    </div>
+    </section>
   );
 };

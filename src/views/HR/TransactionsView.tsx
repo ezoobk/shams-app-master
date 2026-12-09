@@ -13,7 +13,7 @@ export const TransactionsView: React.FC = () => {
   const canDelete = c.hasPermission('hr', 'delete');
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <TransactionsHeaderAndStats
         selectedMonth={c.selectedMonth}
         onMonthChange={c.setSelectedMonth}

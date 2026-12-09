@@ -1,6 +1,8 @@
 import React from 'react';
 import { Search } from 'lucide-react';
 import type { EmployeesStats, ZkLinkFilter } from '../types';
+import { Card } from '../../../../components/ui/Card';
+import { Input, Select } from '../../../../components/ui/Field';
 
 interface EmployeesFilterBarProps {
   searchQuery: string;
@@ -15,7 +17,7 @@ interface EmployeesFilterBarProps {
   onSalaryTypeChange: (val: string) => void;
 }
 
-/** Search and multi-criteria filter bar adapted cleanly for 360px-430px mobile viewports. */
+/** Search and multi-criteria filter bar. */
 export const EmployeesFilterBar: React.FC<EmployeesFilterBarProps> = ({
   searchQuery,
   onSearchChange,
@@ -28,49 +30,48 @@ export const EmployeesFilterBar: React.FC<EmployeesFilterBarProps> = ({
   selectedSalaryType,
   onSalaryTypeChange,
 }) => (
-  <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col lg:flex-row gap-3 items-stretch lg:items-center">
-    <div className="relative flex-1 min-w-0">
-      <Search className="w-4 h-4 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-      <input
-        type="text"
+  <Card className="flex flex-col items-stretch gap-3 lg:flex-row lg:items-center">
+    <div className="relative min-w-0 flex-1">
+      <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" aria-hidden />
+      <Input
+        type="search"
         placeholder="بحث باسم الموظف، المسمى الوظيفي، أو كود البصمة..."
+        aria-label="بحث في الموظفين"
         value={searchQuery}
         onChange={e => onSearchChange(e.target.value)}
-        className="w-full min-h-[38px] ps-9 pe-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 outline-none focus:bg-white focus:border-blue-500 transition-colors"
+        className="ps-9"
       />
     </div>
 
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 lg:flex lg:items-center">
-      <select
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:flex lg:items-center">
+      <Select
+        aria-label="الربط بجهاز البصمة"
         value={selectedZkLink}
         onChange={e => onZkLinkChange(e.target.value as ZkLinkFilter)}
-        className="w-full lg:w-52 min-h-[38px] p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs sm:text-sm font-medium text-slate-700 outline-none focus:bg-white"
+        className="lg:w-56"
       >
         <option value="all">كل الموظفين (بصمة + يدوي)</option>
         <option value="zk">مربوطين بجهاز البصمة ({stats.zkCount})</option>
         <option value="manual">غير مربوطين بالبصمة ({stats.manualCount})</option>
-      </select>
-
-      <select
-        value={selectedDept}
-        onChange={e => onDeptChange(e.target.value)}
-        className="w-full lg:w-48 min-h-[38px] p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs sm:text-sm font-medium text-slate-700 outline-none focus:bg-white"
-      >
+      </Select>
+      <Select aria-label="القسم" value={selectedDept} onChange={e => onDeptChange(e.target.value)} className="lg:w-44">
         <option value="all">كل الأقسام ({departments.length})</option>
         {departments.map(d => (
-          <option key={d} value={d}>{d}</option>
+          <option key={d} value={d}>
+            {d}
+          </option>
         ))}
-      </select>
-
-      <select
+      </Select>
+      <Select
+        aria-label="نظام الأجر"
         value={selectedSalaryType}
         onChange={e => onSalaryTypeChange(e.target.value)}
-        className="w-full lg:w-48 min-h-[38px] p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs sm:text-sm font-medium text-slate-700 outline-none focus:bg-white"
+        className="lg:w-44"
       >
         <option value="all">كل أنظمة الأجور</option>
         <option value="monthly">راتب شهري ثابت</option>
         <option value="daily">يومية عمل</option>
-      </select>
+      </Select>
     </div>
-  </div>
+  </Card>
 );

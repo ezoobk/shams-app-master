@@ -1,6 +1,9 @@
 import React from 'react';
-import { Plus, X } from 'lucide-react';
+import { LogIn, LogOut, Save } from 'lucide-react';
 import type { HREmployee } from '../../../../types';
+import { Modal } from '../../../../components/ui/Modal';
+import { Button } from '../../../../components/ui/Button';
+import { Field, Input, Select } from '../../../../components/ui/Field';
 
 interface ManualPunchModalProps {
   isOpen: boolean;
@@ -19,6 +22,11 @@ interface ManualPunchModalProps {
   onSave: () => void;
 }
 
+const PUNCH_TYPES = [
+  { value: 'I', label: 'حضور (دخول)', icon: LogIn, active: 'border-success-ink/40 bg-success-soft text-success-ink' },
+  { value: 'O', label: 'انصراف (خروج)', icon: LogOut, active: 'border-info-ink/40 bg-info-soft text-info-ink' },
+] as const;
+
 /** Modal for adding an isolated manual attendance check-in/check-out punch. */
 export const ManualPunchModal: React.FC<ManualPunchModalProps> = ({
   isOpen,
@@ -35,117 +43,108 @@ export const ManualPunchModal: React.FC<ManualPunchModalProps> = ({
   manualNotes,
   onNotesChange,
   onSave,
-}) => {
-  if (!isOpen) return null;
+}) => (
+  <Modal
+    isOpen={isOpen}
+    onClose={onClose}
+    title="إضافة بصمة يدوية"
+    closeOnBackdrop={false}
+    footer={
+      <>
+        <Button variant="secondary" onClick={onClose}>
+          إلغاء
+        </Button>
+        <Button icon={Save} onClick={onSave}>
+          حفظ البصمة
+        </Button>
+      </>
+    }
+  >
+    <form
+      className="space-y-4"
+      onSubmit={e => {
+        e.preventDefault();
+        onSave();
+      }}
+    >
+      <Field label="الموظف" required>
+        {({ id }) => (
+          <Select id={id} data-autofocus value={manualEmpId} onChange={e => onEmpChange(e.target.value)}>
+            <option value="">-- اختر الموظف --</option>
+            {employees.map(e => (
+              <option key={e.id} value={e.id}>
+                {e.name} {e.isZkLinked === false ? '(بدون بصمة - يدوي)' : `(بصمة: #${e.badgeNumber || e.id})`}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
 
-  return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-3 sm:p-4 backdrop-blur-xs">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90dvh] flex flex-col overflow-hidden animate-in zoom-in-95">
-        <div className="p-4 bg-slate-900 text-white flex justify-between items-center shrink-0">
-          <h3 className="font-bold text-base flex items-center gap-2">
-            <Plus className="w-5 h-5 text-emerald-400" />
-            <span>إضافة بصمة يدوية</span>
-          </h3>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="p-4 sm:p-5 space-y-4 overflow-y-auto">
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">الموظف</label>
-            <select
-              value={manualEmpId}
-              onChange={e => onEmpChange(e.target.value)}
-              className="w-full min-h-[38px] p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium outline-none"
-            >
-              <option value="">-- اختر الموظف --</option>
-              {employees.map(e => (
-                <option key={e.id} value={e.id}>
-                  {e.name} {e.isZkLinked === false ? '(بدون بصمة - يدوي)' : `(بصمة: #${e.badgeNumber || e.id})`}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">التاريخ</label>
-              <input
-                type="date"
-                value={selectedDate}
-                onChange={e => onDateChange(e.target.value)}
-                className="w-full min-h-[38px] p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono tabular-nums outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">الوقت (ساعة:دقيقة)</label>
-              <input
-                type="time"
-                value={manualTime}
-                onChange={e => onTimeChange(e.target.value)}
-                className="w-full min-h-[38px] p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono tabular-nums outline-none"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">نوع الحركة</label>
-            <div className="flex gap-3">
-              <label className="flex-1 min-h-[38px] flex items-center gap-2 p-2.5 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer">
-                <input
-                  type="radio"
-                  name="punchType"
-                  checked={manualType === 'I'}
-                  onChange={() => onTypeChange('I')}
-                />
-                <span className="text-xs font-bold text-slate-800">حضور (دخول)</span>
-              </label>
-              <label className="flex-1 min-h-[38px] flex items-center gap-2 p-2.5 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer">
-                <input
-                  type="radio"
-                  name="punchType"
-                  checked={manualType === 'O'}
-                  onChange={() => onTypeChange('O')}
-                />
-                <span className="text-xs font-bold text-slate-800">انصراف (خروج)</span>
-              </label>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">سبب التعديل / ملاحظات</label>
-            <input
-              type="text"
-              placeholder="مثال: نسيان بصمة، إذن عمل ميداني..."
-              value={manualNotes}
-              onChange={e => onNotesChange(e.target.value)}
-              className="w-full min-h-[38px] p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none"
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Field label="التاريخ" required>
+          {({ id }) => (
+            <Input
+              id={id}
+              type="date"
+              value={selectedDate}
+              onChange={e => onDateChange(e.target.value)}
+              className="font-mono tabular-nums"
             />
-          </div>
-
-          <div className="pt-3 flex gap-2 justify-end">
-            <button
-              type="button"
-              onClick={onClose}
-              className="min-h-[38px] px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-xl cursor-pointer"
-            >
-              إلغاء
-            </button>
-            <button
-              type="button"
-              onClick={onSave}
-              className="min-h-[38px] px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl shadow-xs cursor-pointer"
-            >
-              حفظ البصمة
-            </button>
-          </div>
-        </div>
+          )}
+        </Field>
+        <Field label="الوقت (ساعة:دقيقة)" required>
+          {({ id }) => (
+            <Input
+              id={id}
+              type="time"
+              value={manualTime}
+              onChange={e => onTimeChange(e.target.value)}
+              className="font-mono tabular-nums"
+            />
+          )}
+        </Field>
       </div>
-    </div>
-  );
-};
+
+      <fieldset>
+        <legend className="mb-1.5 text-xs font-bold text-ink">نوع الحركة</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {PUNCH_TYPES.map(t => {
+            const checked = manualType === t.value;
+            const Icon = t.icon;
+            return (
+              <label
+                key={t.value}
+                className={`flex min-h-10 cursor-pointer items-center gap-2 rounded-control border px-3 py-2 text-xs font-bold transition-colors focus-within:ring-2 focus-within:ring-brand-primary/40 ${
+                  checked ? t.active : 'border-border-subtle bg-surface-card text-ink hover:bg-surface-muted'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="punchType"
+                  className="sr-only"
+                  checked={checked}
+                  onChange={() => onTypeChange(t.value)}
+                />
+                <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                <span>{t.label}</span>
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      <Field label="سبب التعديل / ملاحظات">
+        {({ id }) => (
+          <Input
+            id={id}
+            type="text"
+            placeholder="مثال: نسيان بصمة، إذن عمل ميداني..."
+            value={manualNotes}
+            onChange={e => onNotesChange(e.target.value)}
+          />
+        )}
+      </Field>
+      <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
+    </form>
+  </Modal>
+);

@@ -1,5 +1,6 @@
 import type { HRPayrollRecord, HRTransaction, HRTransactionType } from '../../../../types';
 import type { TransactionsFilterState, TransactionsStats } from '../types';
+import type { BadgeTone } from '../../../../components/ui/uiClasses';
 
 /** Formats a YYYY-MM string to localized Arabic month + year label. */
 export function formatMonthArabic(ym: string): string {
@@ -151,20 +152,24 @@ export function validateTransactionForm(
   return { valid: true, targetMonth };
 }
 
-/** Returns localized label and badge styling classes for a transaction type. */
+/** Returns localized label and badge tone for a transaction type. */
 export function getTransactionTypeMeta(type: HRTransactionType | string): {
   label: string;
-  badgeClass: string;
+  tone: BadgeTone;
 } {
   switch (type) {
     case 'advance':
-      return { label: 'سلفة مالية', badgeClass: 'bg-red-100 text-red-800' };
+      return { label: 'سلفة مالية', tone: 'danger' };
     case 'deduction':
-      return { label: 'خصم جزائي', badgeClass: 'bg-amber-100 text-amber-800' };
+      return { label: 'خصم جزائي', tone: 'warning' };
     case 'bonus':
-      return { label: 'مكافأة تشجيعية', badgeClass: 'bg-emerald-100 text-emerald-800' };
+      return { label: 'مكافأة تشجيعية', tone: 'success' };
     case 'allowance':
     default:
-      return { label: 'بدل إضافي', badgeClass: 'bg-blue-100 text-blue-800' };
+      return { label: 'بدل إضافي', tone: 'info' };
   }
 }
+
+/** Tooltip shown on a transaction whose payroll month is closed. */
+export const lockedTitle = (month: string) =>
+  `مغلق: مسير شهر (${month}) معتمد ومسير رسمياً أو من الأشهر الماضية، لا يمكن التعديل عليه أو الحذف منه`;

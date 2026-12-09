@@ -2,6 +2,8 @@ import React from 'react';
 import { LayoutGrid, Search, Table2 } from 'lucide-react';
 import type { ResponsiveViewMode } from '../../../../hooks/useResponsiveViewMode';
 import type { HREmployee } from '../../../../types';
+import { Card } from '../../../../components/ui/Card';
+import { Input, Select } from '../../../../components/ui/Field';
 
 interface TransactionsFilterBarProps {
   searchQuery: string;
@@ -15,6 +17,11 @@ interface TransactionsFilterBarProps {
   onViewModeChange: (mode: ResponsiveViewMode) => void;
 }
 
+const VIEW_MODES = [
+  { id: 'table', label: 'عرض كجدول', icon: Table2 },
+  { id: 'cards', label: 'عرض كبطاقات', icon: LayoutGrid },
+] as const;
+
 /** Search, type/employee filter bar, and persistent Table/Cards toggle for HR transactions. */
 export const TransactionsFilterBar: React.FC<TransactionsFilterBarProps> = ({
   searchQuery,
@@ -27,35 +34,32 @@ export const TransactionsFilterBar: React.FC<TransactionsFilterBarProps> = ({
   viewMode,
   onViewModeChange,
 }) => (
-  <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col lg:flex-row gap-3 items-stretch lg:items-center">
-    <div className="relative flex-1 min-w-0">
-      <Search className="w-4 h-4 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-      <input
-        type="text"
+  <Card className="flex flex-col items-stretch gap-3 lg:flex-row lg:items-center">
+    <div className="relative min-w-0 flex-1">
+      <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" aria-hidden />
+      <Input
+        type="search"
         placeholder="بحث باسم الموظف أو سبب الحركة..."
+        aria-label="بحث في الحركات"
         value={searchQuery}
         onChange={e => onSearchChange(e.target.value)}
-        className="w-full min-h-[38px] ps-9 pe-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 outline-none focus:bg-white focus:border-blue-500 transition-colors"
+        className="ps-9"
       />
     </div>
 
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 lg:flex lg:items-center">
-      <select
-        value={filterType}
-        onChange={e => onFilterTypeChange(e.target.value)}
-        className="w-full lg:w-52 min-h-[38px] p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs sm:text-sm font-medium text-slate-700 outline-none focus:bg-white"
-      >
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:items-center">
+      <Select aria-label="نوع الحركة" value={filterType} onChange={e => onFilterTypeChange(e.target.value)} className="lg:w-48">
         <option value="all">كل أنواع الحركات</option>
         <option value="advance">سلفيات فقط</option>
         <option value="deduction">خصومات فقط</option>
         <option value="bonus">مكافآت فقط</option>
         <option value="allowance">بدلات فقط</option>
-      </select>
-
-      <select
+      </Select>
+      <Select
+        aria-label="الموظف"
         value={filterEmployeeId}
         onChange={e => onFilterEmployeeChange(e.target.value)}
-        className="w-full lg:w-60 min-h-[38px] p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs sm:text-sm font-medium text-slate-700 outline-none focus:bg-white"
+        className="lg:w-56"
       >
         <option value="all">كل الموظفين</option>
         {employees.map(e => (
@@ -63,40 +67,33 @@ export const TransactionsFilterBar: React.FC<TransactionsFilterBarProps> = ({
             {e.name}
           </option>
         ))}
-      </select>
+      </Select>
     </div>
 
     <div
-      className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 p-1 self-end lg:self-auto shrink-0 print:hidden"
       role="group"
       aria-label="وضع عرض الحركات"
+      className="flex shrink-0 items-center gap-0.5 self-end rounded-control bg-surface-muted p-0.5 print:hidden lg:self-auto"
     >
-      <button
-        type="button"
-        onClick={() => onViewModeChange('table')}
-        aria-pressed={viewMode === 'table'}
-        className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
-          viewMode === 'table'
-            ? 'bg-white text-blue-700 shadow-xs'
-            : 'text-slate-600 hover:text-slate-900'
-        }`}
-      >
-        <Table2 className="w-3.5 h-3.5" />
-        <span>جدول</span>
-      </button>
-      <button
-        type="button"
-        onClick={() => onViewModeChange('cards')}
-        aria-pressed={viewMode === 'cards'}
-        className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
-          viewMode === 'cards'
-            ? 'bg-white text-blue-700 shadow-xs'
-            : 'text-slate-600 hover:text-slate-900'
-        }`}
-      >
-        <LayoutGrid className="w-3.5 h-3.5" />
-        <span>بطاقات</span>
-      </button>
+      {VIEW_MODES.map(m => {
+        const Icon = m.icon;
+        const active = viewMode === m.id;
+        return (
+          <button
+            key={m.id}
+            type="button"
+            aria-pressed={active}
+            aria-label={m.label}
+            title={m.label}
+            onClick={() => onViewModeChange(m.id)}
+            className={`flex h-9 w-9 items-center justify-center rounded-control transition-colors ${
+              active ? 'bg-surface-card text-brand-primary shadow-card' : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            <Icon className="h-4 w-4" aria-hidden />
+          </button>
+        );
+      })}
     </div>
-  </div>
+  </Card>
 );

@@ -1,3 +1,4 @@
+import { formatCurrency } from '../../../../utils/formatters';
 import type { HREmployee, HRShift } from '../../../../types';
 import type { EmployeesFilterState, EmployeesStats } from '../types';
 
@@ -149,3 +150,15 @@ export function findDualShiftIds(shifts: HRShift[] | null | undefined): string[]
   if (eShift && (!mShift || eShift.id !== mShift.id)) targetIds.push(eShift.id);
   return targetIds;
 }
+
+export const salaryText = (emp: HREmployee) =>
+  emp.salaryType === 'daily'
+    ? `${formatCurrency(emp.dailyRate || 0)} د.ل / يوم`
+    : `${formatCurrency(emp.basicSalary || 0)} د.ل`;
+
+export const overtimeText = (emp: HREmployee) =>
+  emp.overtimeMode === 'fixed'
+    ? `${formatCurrency(emp.overtimeFixedAmount)} د.ل/ساعة`
+    : emp.overtimeMode === 'percent'
+      ? `${emp.overtimePercent}%`
+      : null;

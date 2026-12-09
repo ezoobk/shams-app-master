@@ -1,8 +1,9 @@
 import React from 'react';
-import {
-  AlertCircle, ArrowDownLeft, ArrowUpRight, Fingerprint, Plus, RotateCcw,
-} from 'lucide-react';
+import { AlertCircle, ArrowDownLeft, ArrowUpRight, Fingerprint, Plus, RotateCcw } from 'lucide-react';
 import type { ViewingSlot } from '../types';
+import { Badge } from '../../../../components/ui/Badge';
+import { Button } from '../../../../components/ui/Button';
+import { controlClasses } from '../../../../components/ui/uiClasses';
 
 interface AttendanceSlotCardProps {
   slot: ViewingSlot;
@@ -26,105 +27,91 @@ export const AttendanceSlotCard: React.FC<AttendanceSlotCardProps> = ({
 
   return (
     <div
-      className={`p-3 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+      className={`flex flex-col justify-between gap-3 rounded-control border p-3 sm:flex-row sm:items-center ${
         isRecorded
           ? isManual
-            ? 'bg-amber-50/70 border-amber-300/80 shadow-xs'
-            : isAuto
-              ? 'bg-purple-50/60 border-purple-200'
-              : 'bg-white border-slate-200 shadow-2xs'
-          : 'bg-white/80 border-dashed border-red-200'
+            ? 'border-warning-ink/30 bg-warning-soft/60'
+            : 'border-border-subtle bg-surface-card'
+          : 'border-dashed border-danger-ink/30 bg-surface-card'
       }`}
     >
-      {/* Slot Info */}
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="flex min-w-0 items-center gap-3">
         <span
-          className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-            slot.type === 'I'
-              ? 'bg-emerald-100 text-emerald-700'
-              : 'bg-blue-100 text-blue-700'
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-control ${
+            slot.type === 'I' ? 'bg-success-soft text-success-ink' : 'bg-info-soft text-info-ink'
           }`}
         >
           {slot.type === 'I' ? (
-            <ArrowDownLeft className="w-4 h-4" />
+            <ArrowDownLeft className="h-4 w-4" aria-hidden />
           ) : (
-            <ArrowUpRight className="w-4 h-4" />
+            <ArrowUpRight className="h-4 w-4" aria-hidden />
           )}
         </span>
         <div className="min-w-0">
-          <div className="font-bold text-slate-900 text-xs sm:text-sm flex items-center gap-1.5 flex-wrap">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-ink sm:text-sm">
             <span>{slot.label}</span>
-            <span className="text-[10px] font-mono tabular-nums font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
-              المقرر: {slot.scheduledTime}
-            </span>
+            <Badge tone="neutral">
+              <span className="font-mono tabular-nums">المقرر: {slot.scheduledTime}</span>
+            </Badge>
           </div>
-          <div className="text-[11px] text-slate-400 mt-0.5">{slot.periodName}</div>
+          <div className="mt-0.5 text-[11px] text-ink-muted">{slot.periodName}</div>
         </div>
       </div>
 
-      {/* Punch Status & Controls */}
-      <div className="flex items-center gap-2 flex-wrap self-end sm:self-auto">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 self-end sm:flex-nowrap sm:self-auto">
         {isRecorded ? (
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-base font-black font-mono tabular-nums px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-900 shadow-2xs">
+          <>
+            <span className="rounded-control border border-border-subtle bg-surface-card px-2.5 py-1 font-mono text-base font-black tabular-nums text-ink">
               {slot.recordedTime}
             </span>
-
             {isManual && (
-              <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300 flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+              <Badge tone="warning" dot>
                 مضافة يدوياً
-              </span>
+              </Badge>
             )}
             {!isManual && !isAuto && (
-              <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1">
-                <Fingerprint className="w-3.5 h-3.5 text-blue-600" />
+              <Badge tone="info">
+                <Fingerprint className="h-3.5 w-3.5" aria-hidden />
                 بصمة جهاز ZK
-              </span>
+              </Badge>
             )}
-            {isAuto && (
-              <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
-                معتمد تلقائياً
-              </span>
-            )}
-
+            {isAuto && <Badge tone="brand">معتمد تلقائياً</Badge>}
             {isManual && slot.matchedLog && (
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={RotateCcw}
+                className="text-danger-ink hover:bg-danger-soft hover:text-danger-ink"
                 onClick={() => onUndoPunch(slot.matchedLog!.id)}
-                className="min-h-[34px] p-1.5 hover:bg-red-50 text-red-600 hover:text-red-700 rounded-lg border border-red-200 transition-colors flex items-center gap-1 text-xs font-bold shadow-2xs cursor-pointer"
                 title="التراجع عن هذه البصمة اليدوية وحذفها"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">تراجع</span>
-              </button>
+                تراجع
+              </Button>
             )}
-          </div>
+          </>
         ) : (
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-red-50 text-red-600 border border-red-200 flex items-center gap-1">
-              <AlertCircle className="w-3.5 h-3.5" />
+          <>
+            <Badge tone="danger">
+              <AlertCircle className="h-3.5 w-3.5" aria-hidden />
               غير مسجلة
-            </span>
-
+            </Badge>
             <input
               type="time"
               value={inputTime !== undefined ? inputTime : slot.scheduledTime}
               onChange={e => onInputTimeChange(slot.id, e.target.value)}
-              className="min-h-[34px] px-2 py-1 bg-white border border-slate-300 rounded-lg text-xs font-mono tabular-nums font-bold text-slate-800 outline-none focus:border-blue-500 w-24 text-center shadow-2xs"
+              className={controlClasses({ className: 'w-28 text-center font-mono font-bold tabular-nums' })}
+              aria-label={`وقت ${slot.label}`}
               title="تعديل وقت البصمة قبل التعبئة إن رغبت"
             />
-
-            <button
-              type="button"
+            <Button
+              size="sm"
+              icon={Plus}
               onClick={() => onQuickFill(slot, inputTime || slot.scheduledTime)}
-              className="min-h-[34px] px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg transition-all shadow-2xs flex items-center gap-1 cursor-pointer"
               title="تعبئة هذه البصمة الآن بالوقت المحدد"
             >
-              <Plus className="w-3.5 h-3.5" />
-              <span>تعبئة سريعة</span>
-            </button>
-          </div>
+              تعبئة سريعة
+            </Button>
+          </>
         )}
       </div>
     </div>

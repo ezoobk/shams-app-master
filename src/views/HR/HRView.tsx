@@ -3,6 +3,8 @@ import { useHR } from '../../context/HRContext';
 import { useNavigation } from '../../context/NavigationContext';
 import { SubTabNav } from '../../components/ui/SubTabNav';
 import { PageContainer } from '../../components/ui/PageContainer';
+import { Badge } from '../../components/ui/Badge';
+import { Button, IconButton } from '../../components/ui/Button';
 import {
   Clock, Users, Calendar, DollarSign, FileText, Settings, ArrowRightLeft, TrendingUp,
   RefreshCw, CheckCircle2, AlertCircle, X, ShieldCheck
@@ -114,26 +116,21 @@ export const HRView: React.FC<HRViewProps> = ({ refreshKey }) => {
       {/* Auto-Sync Status Notification Banner */}
       {showStatusBanner && autoSyncState.status !== 'idle' && (
         <div
-          className={`flex items-center justify-between px-4 py-2.5 rounded-2xl border text-xs font-medium transition-all shadow-xs ${
+          role="status"
+          className={`flex flex-col gap-2 rounded-card px-4 py-2.5 text-xs font-medium sm:flex-row sm:items-center sm:justify-between ${
             autoSyncState.status === 'syncing'
-              ? 'bg-blue-50/90 border-blue-200 text-blue-900'
+              ? 'bg-info-soft text-info-ink'
               : autoSyncState.status === 'success'
-              ? 'bg-emerald-50/90 border-emerald-200 text-emerald-900'
-              : 'bg-amber-50/90 border-amber-200 text-amber-900'
+              ? 'bg-success-soft text-success-ink'
+              : 'bg-warning-soft text-warning-ink'
           }`}
         >
-          <div className="flex items-center gap-2.5 min-w-0">
-            {autoSyncState.status === 'syncing' && (
-              <RefreshCw className="w-4 h-4 text-blue-600 animate-spin flex-shrink-0" />
-            )}
-            {autoSyncState.status === 'success' && (
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-            )}
-            {autoSyncState.status === 'error' && (
-              <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0" />
-            )}
+          <div className="flex min-w-0 items-start gap-2.5 sm:items-center">
+            {autoSyncState.status === 'syncing' && <RefreshCw className="h-4 w-4 shrink-0 animate-spin" aria-hidden />}
+            {autoSyncState.status === 'success' && <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />}
+            {autoSyncState.status === 'error' && <AlertCircle className="h-4 w-4 shrink-0" aria-hidden />}
 
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="font-bold">
                 {autoSyncState.status === 'syncing' && 'جاري سحب وتحديث البصمات آلياً من الجهاز...'}
                 {autoSyncState.status === 'success' && autoSyncState.message}
@@ -141,50 +138,39 @@ export const HRView: React.FC<HRViewProps> = ({ refreshKey }) => {
               </span>
 
               {autoSyncState.time && (
-                <span className="text-slate-500 font-mono text-[11px] bg-white/70 px-2 py-0.5 rounded-md border border-slate-200/60">
-                  آخر سحب: {autoSyncState.time}
-                </span>
+                <Badge tone="neutral">
+                  آخر سحب: <span className="font-mono tabular-nums">{autoSyncState.time}</span>
+                </Badge>
               )}
 
               {autoSyncState.status === 'success' && (
-                <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700 bg-emerald-100/60 px-2 py-0.5 rounded-md font-bold">
-                  <ShieldCheck className="w-3.5 h-3.5" />
+                <Badge tone="success">
+                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
                   حركات البصمة فقط (دون المساس بالموظفين)
-                </span>
+                </Badge>
               )}
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-shrink-0 ms-3">
+          <div className="flex shrink-0 items-center gap-2 self-end sm:self-auto">
             {autoSyncState.status === 'error' && (
-              <button
-                type="button"
-                onClick={() => setActiveTab('zk_settings')}
-                className="px-2.5 py-1 bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-lg text-xs font-bold transition-all shadow-2xs"
-              >
+              <Button variant="secondary" size="sm" icon={Settings} onClick={() => setActiveTab('zk_settings')}>
                 إعدادات البصمة
-              </button>
+              </Button>
             )}
 
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={RefreshCw}
+              loading={isSyncing}
               onClick={() => void executeSync(false)}
-              disabled={isSyncing}
-              className="flex items-center gap-1.5 px-3 py-1 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-bold shadow-2xs transition-all disabled:opacity-50"
               title="إعادة سحب البصمات يدوياً الآن"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin text-blue-600' : 'text-slate-600'}`} />
-              <span>{isSyncing ? 'جاري السحب...' : 'سحب الآن'}</span>
-            </button>
+              {isSyncing ? 'جاري السحب...' : 'سحب الآن'}
+            </Button>
 
-            <button
-              type="button"
-              onClick={() => setShowStatusBanner(false)}
-              className="p-1 hover:bg-black/5 rounded-lg text-slate-400 hover:text-slate-600 transition-colors"
-              title="إغلاق هذا الشريط"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <IconButton icon={X} size="sm" label="إغلاق هذا الشريط" onClick={() => setShowStatusBanner(false)} />
           </div>
         </div>
       )}

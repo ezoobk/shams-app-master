@@ -1,7 +1,10 @@
 import React from 'react';
-import { AlertCircle, DollarSign, X } from 'lucide-react';
+import { AlertCircle, Save } from 'lucide-react';
 import type { HREmployee, HRTransaction, HRTransactionType } from '../../../../types';
 import { formatMonthArabic } from '../utils/transactionsHelpers';
+import { Modal } from '../../../../components/ui/Modal';
+import { Button } from '../../../../components/ui/Button';
+import { Field, Input, Select } from '../../../../components/ui/Field';
 
 interface TransactionFormModalProps {
   editingTrans: HRTransaction | null;
@@ -17,7 +20,14 @@ interface TransactionFormModalProps {
   onSave: () => void;
 }
 
-/** Add/Edit Transaction modal wrapped cleanly in max-h-[90dvh] with open-month validation. */
+const TYPES: { id: HRTransactionType; label: string }[] = [
+  { id: 'advance', label: 'سلفة مالية' },
+  { id: 'deduction', label: 'خصم جزائي' },
+  { id: 'bonus', label: 'مكافأة تشجيعية' },
+  { id: 'allowance', label: 'بدل إضافي' },
+];
+
+/** Add/Edit Transaction modal with open-month validation. */
 export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
   editingTrans,
   isNewTrans,
@@ -35,159 +45,154 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
 
   const targetMonth = editingTrans.month || currentYearMonth;
   const targetLocked = isMonthLockedFn(targetMonth);
+  const canSubmit = !isSaving && !targetLocked;
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-2.5 sm:p-4 backdrop-blur-xs">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90dvh] flex flex-col overflow-hidden animate-in zoom-in-95">
-        <div className="p-4 bg-slate-900 text-white flex justify-between items-center shrink-0">
-          <h3 className="font-bold text-base flex items-center gap-2">
-            <DollarSign className="w-5 h-5 text-emerald-400 shrink-0" />
-            <span>{isNewTrans ? 'تسجيل حركة مالية جديدة' : 'تعديل الحركة المالية'}</span>
-          </h3>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">الموظف *</label>
-            <select
+    <Modal
+      isOpen
+      onClose={onClose}
+      title={isNewTrans ? 'تسجيل حركة مالية جديدة' : 'تعديل الحركة المالية'}
+      closeOnBackdrop={false}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={isSaving}>
+            إلغاء
+          </Button>
+          <Button icon={Save} loading={isSaving} disabled={targetLocked} onClick={onSave}>
+            {isSaving ? 'جاري الحفظ...' : isNewTrans ? 'حفظ الحركة' : 'تحديث الحركة'}
+          </Button>
+        </>
+      }
+    >
+      <form
+        className="space-y-4"
+        onSubmit={e => {
+          e.preventDefault();
+          if (canSubmit) onSave();
+        }}
+      >
+        <Field label="الموظف" required>
+          {({ id }) => (
+            <Select
+              id={id}
+              data-autofocus
               value={editingTrans.employeeId}
               onChange={e => onChange({ ...editingTrans, employeeId: e.target.value })}
-              className="w-full min-h-[38px] p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:bg-white focus:border-blue-500"
             >
               {employees.map(e => (
                 <option key={e.id} value={e.id}>
                   {e.name} {e.badgeNumber ? `(#${e.badgeNumber})` : ''} - {e.jobTitle || 'موظف'}
                 </option>
               ))}
-            </select>
-          </div>
+            </Select>
+          )}
+        </Field>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">نوع الحركة *</label>
-            <div className="grid grid-cols-2 gap-2">
-              {[
-                { id: 'advance', label: 'سلفة مالية' },
-                { id: 'deduction', label: 'خصم جزائي' },
-                { id: 'bonus', label: 'مكافأة تشجيعية' },
-                { id: 'allowance', label: 'بدل إضافي' },
-              ].map(item => (
+        <fieldset>
+          <legend className="mb-1.5 text-xs font-bold text-ink">
+            نوع الحركة <span className="text-danger-ink">*</span>
+          </legend>
+          <div className="grid grid-cols-2 gap-2">
+            {TYPES.map(item => {
+              const checked = editingTrans.type === item.id;
+              return (
                 <label
                   key={item.id}
-                  className={`min-h-[38px] flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition-all ${
-                    editingTrans.type === item.id
-                      ? 'bg-blue-50 border-blue-500 font-bold'
-                      : 'bg-slate-50 border-slate-200'
+                  className={`flex min-h-10 cursor-pointer items-center gap-2 rounded-control border px-3 py-2 text-xs transition-colors focus-within:ring-2 focus-within:ring-brand-soft-strong ${
+                    checked
+                      ? 'border-brand-primary bg-brand-soft font-bold text-ink'
+                      : 'border-border-subtle bg-surface-card text-ink hover:bg-surface-muted'
                   }`}
                 >
                   <input
                     type="radio"
                     name="transType"
-                    checked={editingTrans.type === item.id}
-                    onChange={() => onChange({ ...editingTrans, type: item.id as HRTransactionType })}
+                    checked={checked}
+                    onChange={() => onChange({ ...editingTrans, type: item.id })}
+                    className="accent-brand-primary"
                   />
-                  <span className="text-xs text-slate-800">{item.label}</span>
+                  <span>{item.label}</span>
                 </label>
-              ))}
-            </div>
+              );
+            })}
           </div>
+        </fieldset>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">المبلغ (دينار ليبي) *</label>
-            <input
+        <Field label="المبلغ (دينار ليبي)" required>
+          {({ id }) => (
+            <Input
+              id={id}
               type="number"
               min="0.5"
               step="0.5"
+              dir="ltr"
               value={editingTrans.amount || ''}
               onChange={e => onChange({ ...editingTrans, amount: Number(e.target.value) })}
               placeholder="0.00"
-              className="w-full min-h-[38px] p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-lg font-black font-mono tabular-nums text-slate-900 outline-none"
+              className="text-start font-mono text-lg font-bold tabular-nums"
             />
-          </div>
+          )}
+        </Field>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">تاريخ صرف / قيد السلفة</label>
-              <input
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field label="تاريخ صرف / قيد السلفة">
+            {({ id }) => (
+              <Input
+                id={id}
                 type="date"
                 value={editingTrans.date}
                 onChange={e => onChange({ ...editingTrans, date: e.target.value })}
-                className="w-full min-h-[38px] p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono tabular-nums outline-none"
+                className="font-mono tabular-nums"
               />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">شهر الاستحقاق في الراتب *</label>
-              <select
+            )}
+          </Field>
+          <Field label="شهر الاستحقاق في الراتب" required>
+            {({ id }) => (
+              <Select
+                id={id}
+                invalid={targetLocked}
                 value={targetMonth}
                 onChange={e => onChange({ ...editingTrans, month: e.target.value })}
-                className={`w-full min-h-[38px] p-2.5 bg-slate-50 border rounded-xl text-xs font-bold font-mono outline-none ${
-                  targetLocked
-                    ? 'border-red-400 bg-red-50/50 text-red-800'
-                    : 'border-slate-200 text-slate-800'
-                }`}
+                className="font-bold tabular-nums"
               >
                 {selectableMonths.map(m => {
                   const locked = isMonthLockedFn(m);
                   return (
                     <option key={m} value={m} disabled={locked}>
                       {m === currentYearMonth
-                        ? `★ ${formatMonthArabic(m)} (${m}) - الحالي`
-                        : `${formatMonthArabic(m)} (${m})`}
+                        ? `★ ${formatMonthArabic(m)} - الحالي`
+                        : formatMonthArabic(m)}
                       {locked ? ' 🔒 (مغلق)' : ''}
                     </option>
                   );
                 })}
-              </select>
-            </div>
+              </Select>
+            )}
+          </Field>
+        </div>
+
+        {targetLocked && (
+          <div role="alert" className="flex items-start gap-2 rounded-control bg-danger-soft p-3 text-xs text-danger-ink">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+            <span>
+              تنبيه: شهر الاستحقاق ({targetMonth}) مغلق ({getMonthLockReasonFn(targetMonth)}). لا يمكن ترحيل حركات عليه.
+            </span>
           </div>
+        )}
 
-          {targetLocked && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-xl flex items-center gap-2 text-xs text-red-800">
-              <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
-              <span>
-                تنبيه: شهر الاستحقاق ({targetMonth}) مغلق ({getMonthLockReasonFn(targetMonth)}). لا يمكن ترحيل حركات عليه.
-              </span>
-            </div>
-          )}
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">السبب / الملاحظات</label>
-            <input
+        <Field label="السبب / الملاحظات">
+          {({ id }) => (
+            <Input
+              id={id}
               type="text"
               placeholder="مثال: سلفة نقدية على الحساب، مكافأة إنجاز مشروع..."
               value={editingTrans.reason || ''}
               onChange={e => onChange({ ...editingTrans, reason: e.target.value })}
-              className="w-full min-h-[38px] p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none"
             />
-          </div>
-
-          <div className="pt-3 flex gap-2 justify-end">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSaving}
-              className="min-h-[38px] px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl cursor-pointer"
-            >
-              إلغاء
-            </button>
-            <button
-              type="button"
-              onClick={onSave}
-              disabled={isSaving || targetLocked}
-              className="min-h-[38px] px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-xs rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer"
-            >
-              <span>{isSaving ? 'جاري الحفظ...' : isNewTrans ? 'حفظ الحركة' : 'تحديث الحركة'}</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+          )}
+        </Field>
+        <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
+      </form>
+    </Modal>
   );
 };

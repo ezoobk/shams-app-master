@@ -1,6 +1,8 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight, Clock, Download, Plus, RefreshCw } from 'lucide-react';
 import type { HRSyncStats } from '../../../../types';
+import { PageHeader } from '../../../../components/ui/PageHeader';
+import { Button, IconButton } from '../../../../components/ui/Button';
 
 interface AttendanceHeaderProps {
   selectedDate: string;
@@ -18,7 +20,7 @@ interface AttendanceHeaderProps {
   isLoadingAttendance: boolean;
 }
 
-/** Attendance top control bar with responsive date navigation, ZKTeco sync, Excel export, and sync banner. */
+/** Attendance header: day navigation, fingerprint sync, Excel export, manual punch, and the device status line. */
 export const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({
   selectedDate,
   onDateChange,
@@ -35,105 +37,64 @@ export const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({
   isLoadingAttendance,
 }) => (
   <>
-    <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-      <div className="min-w-0">
-        <h2 className="text-lg sm:text-xl font-black text-slate-800 flex items-center gap-2.5">
-          <Clock className="w-6 h-6 text-blue-600 shrink-0" />
-          <span>سجل الحضور والانصراف اليومي</span>
-        </h2>
-        <p className="text-xs text-slate-500 mt-1">
-          مزامنة مباشرة مع جهاز البصمة ZKTeco وتحليل أوقات الحضور والانصراف والتأخير
-        </p>
+    <PageHeader
+      title="سجل الحضور والانصراف اليومي"
+      subtitle="مزامنة مباشرة مع جهاز البصمة ZKTeco وتحليل أوقات الحضور والانصراف والتأخير"
+      icon={Clock}
+    />
+
+    <div className="flex flex-wrap items-center gap-2">
+      <div role="group" aria-label="اختيار اليوم" className="flex items-center gap-1 p-0.5 rounded-control bg-surface-muted w-full sm:w-auto">
+        <IconButton icon={ChevronRight} size="sm" label="اليوم التالي" onClick={onNextDay} />
+        <input
+          type="date"
+          value={selectedDate}
+          onChange={(e) => onDateChange(e.target.value)}
+          aria-label="التاريخ"
+          className="flex-1 sm:flex-none h-8 bg-surface-card rounded-control border border-border-subtle px-2 text-sm font-bold text-ink text-center tabular-nums min-w-[8.5rem] focus:outline-none focus:ring-2 focus:ring-brand-soft-strong"
+        />
+        <IconButton icon={ChevronLeft} size="sm" label="اليوم السابق" onClick={onPrevDay} />
+        <Button variant="ghost" size="sm" onClick={onSetToday}>
+          اليوم
+        </Button>
       </div>
 
-      <div className="flex items-center flex-wrap gap-2 w-full lg:w-auto">
-        {/* Date Selector Navigation */}
-        <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 w-full sm:w-auto justify-between sm:justify-start">
-          <button
-            type="button"
-            onClick={onNextDay}
-            className="min-h-[38px] min-w-[38px] flex items-center justify-center p-1.5 hover:bg-white rounded-lg text-slate-600 transition-colors cursor-pointer"
-            title="اليوم التالي"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-          <input
-            type="date"
-            value={selectedDate}
-            onChange={e => onDateChange(e.target.value)}
-            className="bg-transparent text-xs sm:text-sm font-bold text-slate-800 px-2 py-1 outline-none text-center tabular-nums min-w-[120px]"
-          />
-          <button
-            type="button"
-            onClick={onPrevDay}
-            className="min-h-[38px] min-w-[38px] flex items-center justify-center p-1.5 hover:bg-white rounded-lg text-slate-600 transition-colors cursor-pointer"
-            title="اليوم السابق"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={onSetToday}
-            className="min-h-[34px] text-xs px-2.5 py-1 bg-white text-blue-600 font-bold rounded-lg shadow-xs hover:bg-blue-50 transition-colors ms-1 cursor-pointer"
-          >
-            اليوم
-          </button>
-        </div>
-
-        {/* Sync Button */}
-        {canSync && (
-          <button
-            type="button"
-            onClick={onSync}
-            disabled={isSyncing}
-            className="inline-flex min-h-[38px] items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm rounded-xl transition-all shadow-sm disabled:opacity-50 flex-1 sm:flex-initial cursor-pointer"
-            title="سحب حركات البصمة فقط من جهاز البصمة دون المساس ببيانات الموظفين"
-          >
-            <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
-            <span>{isSyncing ? 'جاري المزامنة...' : 'سحب البصمات الآن'}</span>
-          </button>
-        )}
-
-        {/* Export to Excel */}
-        <button
-          type="button"
-          onClick={onExportExcel}
-          className="inline-flex min-h-[38px] items-center justify-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold rounded-xl transition-colors cursor-pointer"
-          title="تصدير الكشف إلى Excel"
-        >
-          <Download className="w-4 h-4 text-emerald-600" />
-          <span>Excel</span>
-        </button>
-
-        {/* Manual punch button */}
+      <div className="flex flex-wrap items-center gap-2 sm:ms-auto w-full sm:w-auto">
+        <Button variant="secondary" icon={Download} onClick={onExportExcel} title="تصدير الكشف إلى Excel">
+          Excel
+        </Button>
         {canCreate && (
-          <button
-            type="button"
-            onClick={onOpenManualPunch}
-            className="inline-flex min-h-[38px] items-center justify-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold rounded-xl transition-colors shadow-xs flex-1 sm:flex-initial cursor-pointer"
-            title="إضافة بصمة أو حركة حضور يدوية لموظف"
+          <Button variant="secondary" icon={Plus} onClick={onOpenManualPunch} title="إضافة بصمة أو حركة حضور يدوية لموظف" className="flex-1 sm:flex-none">
+            بصمة يدوية
+          </Button>
+        )}
+        {canSync && (
+          <Button
+            icon={RefreshCw}
+            loading={isSyncing}
+            onClick={onSync}
+            title="سحب حركات البصمة فقط من جهاز البصمة دون المساس ببيانات الموظفين"
+            className="flex-1 sm:flex-none"
           >
-            <Plus className="w-4 h-4" />
-            <span>بصمة يدوية</span>
-          </button>
+            {isSyncing ? 'جاري المزامنة…' : 'سحب البصمات الآن'}
+          </Button>
         )}
       </div>
     </div>
 
-    {/* Sync Status Banner */}
     {syncStats && (
-      <div className="bg-blue-50/70 border border-blue-200/80 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-blue-900">
+      <div className="bg-info-soft text-info-ink rounded-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+          <span className="w-2 h-2 rounded-full bg-success-ink animate-pulse shrink-0" aria-hidden="true" />
           <span className="break-all">
             قاعدة بيانات ZKTeco متصلة:{' '}
-            <code className="bg-blue-100/80 px-1 py-0.5 rounded font-mono break-all">
+            <code dir="ltr" className="bg-surface-card/70 px-1 py-0.5 rounded font-mono break-all">
               {syncStats.path || 'K:\\shams\\55\\ZKTeco\\att2000.mdb'}
             </code>
           </span>
           {isLoadingAttendance && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-600 text-white rounded-full text-[10px] font-bold">
-              <RefreshCw className="w-3 h-3 animate-spin" /> جاري التحليل...
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-brand-primary text-white rounded-full text-[11px] font-bold">
+              <RefreshCw className="w-3 h-3 animate-spin" aria-hidden="true" /> جاري التحليل…
             </span>
           )}
         </div>

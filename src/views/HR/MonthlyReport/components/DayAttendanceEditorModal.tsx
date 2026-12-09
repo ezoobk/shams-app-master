@@ -1,5 +1,7 @@
-import React, { useEffect } from 'react';
-import { DayAttendanceModalHeader } from './DayAttendanceModalHeader';
+import React from 'react';
+import { DayAttendanceMeta, DayAttendanceTitle } from './DayAttendanceModalHeader';
+import { Modal } from '../../../../components/ui/Modal';
+import { Button } from '../../../../components/ui/Button';
 import { DayAttendanceBanners } from './DayAttendanceBanners';
 import { DayAttendanceSlotsTable } from './DayAttendanceSlotsTable';
 import { DayAttendanceRawLogsSection } from './DayAttendanceRawLogsSection';
@@ -90,35 +92,33 @@ export const DayAttendanceEditorModal: React.FC<DayAttendanceEditorModalProps> =
   onDeleteOrUndoPunch,
   onCustomAddPunch,
 }) => {
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (!editingDayDate) return;
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [editingDayDate, onClose]);
-
   if (!editingDayDate || !selectedEmployee || !editingDayAnalysis) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-2.5 sm:p-4 backdrop-blur-xs">
-      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden animate-in zoom-in-95 border border-slate-200">
-        {/* Modal Header with Day Switcher */}
-        <DayAttendanceModalHeader
+    <Modal
+      isOpen
+      onClose={onClose}
+      size="lg"
+      title={
+        <DayAttendanceTitle
           editingDayDate={editingDayDate}
           currentDayIndex={currentDayIndex}
           employeeTimecardData={employeeTimecardData}
-          selectedEmployee={selectedEmployee}
           onPrevDay={onPrevDay}
           onNextDay={onNextDay}
-          onClose={onClose}
         />
-
-        {/* Modal Body (Scrollable) */}
-        <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
+      }
+      description={<DayAttendanceMeta selectedEmployee={selectedEmployee} />}
+      footer={
+        <>
+          <p className="me-auto hidden text-xs text-ink-muted sm:block">
+            يتم احتساب ساعات العمل والغياب والتأخير فوراً وبشكل تلقائي بمجرد التعديل.
+          </p>
+          <Button onClick={onClose}>تم / إغلاق</Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
           {/* Top KPI Summary Chips & Banners */}
           <DayAttendanceBanners
             editingDayDate={editingDayDate}
@@ -170,21 +170,7 @@ export const DayAttendanceEditorModal: React.FC<DayAttendanceEditorModalProps> =
             onEditExistingPunch={onEditExistingPunch}
             onDeletePunch={onDeleteOrUndoPunch}
           />
-        </div>
-
-        {/* Modal Footer */}
-        <div className="p-3 sm:p-4 bg-slate-50 border-t border-slate-200 flex justify-between items-center text-xs">
-          <div className="text-slate-500">
-            يتم احتساب ساعات العمل والغياب والتأخير فوراً وبشكل تلقائي بمجرد التعديل.
-          </div>
-          <button
-            onClick={onClose}
-            className="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl transition-colors shadow-xs"
-          >
-            تم / إغلاق
-          </button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 };

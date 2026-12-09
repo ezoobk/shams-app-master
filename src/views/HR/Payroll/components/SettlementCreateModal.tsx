@@ -1,9 +1,14 @@
 import React from 'react';
-import { UserX, X, ShieldCheck, Check } from 'lucide-react';
+import { Check, ShieldCheck, UserX } from 'lucide-react';
 import type { HREmployee } from '../../../../types';
 import { formatCurrency } from '../../../../utils/formatters';
 import type { SettlementPreviewData } from '../types';
 import { SettlementFinancialBreakdown } from './SettlementFinancialBreakdown';
+import { Modal } from '../../../../components/ui/Modal';
+import { Button } from '../../../../components/ui/Button';
+import { Field, Input, Select } from '../../../../components/ui/Field';
+
+type SettlementReason = 'resignation' | 'termination' | 'contract_end' | 'mutual_agreement' | 'other';
 
 export interface SettlementCreateModalProps {
   employees: HREmployee[];
@@ -11,7 +16,7 @@ export interface SettlementCreateModalProps {
   settlementDate: string;
   settlementStartDate: string;
   settlementEndDate: string;
-  settlementReason: 'resignation' | 'termination' | 'contract_end' | 'mutual_agreement' | 'other';
+  settlementReason: SettlementReason;
   settlementReasonDetails: string;
   settlementLeavePayout: number;
   settlementGratuity: number;
@@ -23,9 +28,7 @@ export interface SettlementCreateModalProps {
   onDateChange: (date: string) => void;
   onStartDateChange: (date: string) => void;
   onEndDateChange: (date: string) => void;
-  onReasonChange: (
-    reason: 'resignation' | 'termination' | 'contract_end' | 'mutual_agreement' | 'other'
-  ) => void;
+  onReasonChange: (reason: SettlementReason) => void;
   onReasonDetailsChange: (details: string) => void;
   onLeavePayoutChange: (val: number) => void;
   onGratuityChange: (val: number) => void;
@@ -35,6 +38,13 @@ export interface SettlementCreateModalProps {
   onClose: () => void;
   onConfirm: () => void;
 }
+
+const InfoPair: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
+  <div>
+    <dt className="text-ink-muted">{label}</dt>
+    <dd className="mt-0.5 font-bold text-ink">{children}</dd>
+  </div>
+);
 
 export const SettlementCreateModal: React.FC<SettlementCreateModalProps> = ({
   employees,
@@ -63,39 +73,39 @@ export const SettlementCreateModal: React.FC<SettlementCreateModalProps> = ({
   onNotesChange,
   onClose,
   onConfirm,
-}) => {
-  return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-2.5 sm:p-4 backdrop-blur-xs">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden animate-in zoom-in-95 flex flex-col max-h-[90dvh]">
-        <div className="p-4 bg-slate-900 text-white flex justify-between items-center shrink-0">
-          <div className="flex items-center gap-2">
-            <div className="p-2 bg-amber-500/20 text-amber-400 rounded-xl">
-              <UserX className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="font-bold text-base">مخالصة وتصفية مستحقات نهاية خدمة (إبراء ذمة)</h3>
-              <p className="text-[11px] text-slate-400">
-                تسوية مستحقات الموظف المنقطع أو المنتهية خدماته بشكل فردي وفوري دون تضارب مع المسير الشهري العام
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1 text-slate-400 hover:text-white rounded-lg transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="p-5 space-y-4 overflow-y-auto flex-1 text-xs">
-          {/* Employee Picker */}
-          <div className="bg-slate-50 p-3.5 border border-slate-200 rounded-xl space-y-2">
-            <label className="block text-xs font-bold text-slate-800">
-              اختيار الموظف المراد تصفية مستحقاته <span className="text-red-500">*</span>
-            </label>
-            <select
+}) => (
+  <Modal
+    isOpen
+    onClose={onClose}
+    closeOnBackdrop={false}
+    size="xl"
+    title={
+      <span className="flex items-center gap-2">
+        <UserX className="h-5 w-5 text-warning-ink" aria-hidden />
+        مخالصة وتصفية مستحقات نهاية خدمة (إبراء ذمة)
+      </span>
+    }
+    description="تسوية مستحقات الموظف المنقطع أو المنتهية خدماته بشكل فردي وفوري دون تضارب مع المسير الشهري العام"
+    footer={
+      <>
+        <Button variant="ghost" onClick={onClose}>
+          إلغاء
+        </Button>
+        <Button icon={Check} onClick={onConfirm} disabled={!settlementPreview}>
+          تأكيد واعتماد المخالصة رسمياً
+        </Button>
+      </>
+    }
+  >
+    <div className="space-y-4 text-xs">
+      <section className="space-y-3">
+        <Field label="اختيار الموظف المراد تصفية مستحقاته" required>
+          {({ id }) => (
+            <Select
+              id={id}
+              data-autofocus
               value={settlementEmpId}
-              onChange={(e) => {
+              onChange={e => {
                 const empId = e.target.value;
                 onEmpIdChange(empId);
                 if (empId) {
@@ -105,195 +115,162 @@ export const SettlementCreateModal: React.FC<SettlementCreateModalProps> = ({
                   onEndDateChange(curDate);
                 }
               }}
-              className="w-full p-2.5 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-amber-500"
+              className="font-bold"
             >
               <option value="">-- اختر الموظف من القائمة --</option>
-              {employees.map((emp) => (
+              {employees.map(emp => (
                 <option key={emp.id} value={emp.id}>
                   {emp.name} ({emp.deptName || 'عام'} - {emp.jobTitle || 'موظف'})
                   {emp.isActive === false ? ' [غير نشط حالياً]' : ''}
                 </option>
               ))}
-            </select>
+            </Select>
+          )}
+        </Field>
 
-            {settlementPreview?.emp && (
-              <div className="grid grid-cols-4 gap-2 pt-2 border-t border-slate-200 text-[11px]">
-                <div>
-                  <span className="text-slate-400 block">نظام الراتب:</span>
-                  <strong className="text-slate-800">
-                    {settlementPreview.emp.salaryType === 'daily' ? 'يومية' : 'شهري'}
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-slate-400 block">الأساسي / اليومية:</span>
-                  <strong className="text-slate-800 font-mono dir-ltr">
-                    {formatCurrency(settlementPreview.baseSalaryOrRate)} د.ل
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-slate-400 block">كود البصمة:</span>
-                  <strong className="text-slate-800 font-mono">
-                    #{settlementPreview.emp.badgeNumber || 'بدون بصمة'}
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-slate-400 block">تاريخ التعيين:</span>
-                  <strong className="text-slate-800 font-mono">
-                    {settlementPreview.emp.hireDate || '-'}
-                  </strong>
-                </div>
-              </div>
-            )}
-          </div>
+        {settlementPreview?.emp && (
+          <dl className="grid grid-cols-2 gap-3 rounded-control bg-surface-muted p-3 text-[11px] sm:grid-cols-4">
+            <InfoPair label="نظام الراتب">{settlementPreview.emp.salaryType === 'daily' ? 'يومية' : 'شهري'}</InfoPair>
+            <InfoPair label="الأساسي / اليومية">
+              <span dir="ltr" className="font-mono">
+                {formatCurrency(settlementPreview.baseSalaryOrRate)} د.ل
+              </span>
+            </InfoPair>
+            <InfoPair label="كود البصمة">
+              {settlementPreview.emp.badgeNumber ? (
+                <span dir="ltr" className="font-mono">
+                  #{settlementPreview.emp.badgeNumber}
+                </span>
+              ) : (
+                'بدون بصمة'
+              )}
+            </InfoPair>
+            <InfoPair label="تاريخ التعيين">
+              <span dir="ltr" className="font-mono">
+                {settlementPreview.emp.hireDate || '-'}
+              </span>
+            </InfoPair>
+          </dl>
+        )}
+      </section>
 
-          {/* Separation & Period Controls */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3.5 border border-slate-200 rounded-xl">
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">تاريخ المخالصة / التصفية</label>
-              <input
-                type="date"
-                value={settlementDate}
-                onChange={(e) => {
-                  const d = e.target.value;
-                  onDateChange(d);
-                  if (d) {
-                    onEndDateChange(d);
-                    if (!settlementStartDate) onStartDateChange(`${d.slice(0, 7)}-01`);
-                  }
-                }}
-                className="w-full p-2 bg-white border border-slate-300 rounded-lg text-xs font-mono outline-none"
-              />
-            </div>
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">سبب ترك العمل</label>
-              <select
-                value={settlementReason}
-                onChange={(e) =>
-                  onReasonChange(
-                    e.target.value as
-                      | 'resignation'
-                      | 'termination'
-                      | 'contract_end'
-                      | 'mutual_agreement'
-                      | 'other'
-                  )
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Field label="تاريخ المخالصة / التصفية">
+          {({ id }) => (
+            <Input
+              id={id}
+              type="date"
+              value={settlementDate}
+              onChange={e => {
+                const d = e.target.value;
+                onDateChange(d);
+                if (d) {
+                  onEndDateChange(d);
+                  if (!settlementStartDate) onStartDateChange(`${d.slice(0, 7)}-01`);
                 }
-                className="w-full p-2 bg-white border border-slate-300 rounded-lg text-xs font-bold outline-none"
-              >
-                <option value="resignation">استقالة</option>
-                <option value="termination">فصل / إنهاء خدمة</option>
-                <option value="contract_end">انتهاء مدة العقد</option>
-                <option value="mutual_agreement">تسوية ودية وتراضي</option>
-                <option value="other">أخرى</option>
-              </select>
-            </div>
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">بداية فترة الاحتساب</label>
-              <input
-                type="date"
-                value={settlementStartDate}
-                onChange={(e) => onStartDateChange(e.target.value)}
-                className="w-full p-2 bg-white border border-slate-300 rounded-lg text-xs font-mono outline-none"
-              />
-            </div>
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">نهاية فترة الاحتساب</label>
-              <input
-                type="date"
-                value={settlementEndDate}
-                onChange={(e) => onEndDateChange(e.target.value)}
-                className="w-full p-2 bg-white border border-slate-300 rounded-lg text-xs font-mono outline-none"
-              />
-            </div>
-            <div className="col-span-2 sm:col-span-4">
-              <label className="block font-bold text-slate-700 mb-1">
-                تفاصيل أو بيان سبب إنهاء العمل (اختياري)
-              </label>
-              <input
-                type="text"
-                placeholder="مثال: بناء على طلب الموظف لظروف خاصة / انتهاء المشروع المكلف به..."
-                value={settlementReasonDetails}
-                onChange={(e) => onReasonDetailsChange(e.target.value)}
-                className="w-full p-2 bg-white border border-slate-300 rounded-lg text-xs outline-none"
-              />
-            </div>
-          </div>
-
-          {/* Financial Calculation Breakdown */}
-          {settlementPreview && (
-            <SettlementFinancialBreakdown
-              settlementPreview={settlementPreview}
-              settlementStartDate={settlementStartDate}
-              settlementEndDate={settlementEndDate}
-              settlementDate={settlementDate}
-              settlementLeavePayout={settlementLeavePayout}
-              settlementGratuity={settlementGratuity}
-              settlementOtherDeductions={settlementOtherDeductions}
-              onLeavePayoutChange={onLeavePayoutChange}
-              onGratuityChange={onGratuityChange}
-              onOtherDeductionsChange={onOtherDeductionsChange}
+              }}
+              className="font-mono"
             />
           )}
+        </Field>
+        <Field label="سبب ترك العمل">
+          {({ id }) => (
+            <Select
+              id={id}
+              value={settlementReason}
+              onChange={e => onReasonChange(e.target.value as SettlementReason)}
+            >
+              <option value="resignation">استقالة</option>
+              <option value="termination">فصل / إنهاء خدمة</option>
+              <option value="contract_end">انتهاء مدة العقد</option>
+              <option value="mutual_agreement">تسوية ودية وتراضي</option>
+              <option value="other">أخرى</option>
+            </Select>
+          )}
+        </Field>
+        <Field label="بداية فترة الاحتساب">
+          {({ id }) => (
+            <Input
+              id={id}
+              type="date"
+              value={settlementStartDate}
+              onChange={e => onStartDateChange(e.target.value)}
+              className="font-mono"
+            />
+          )}
+        </Field>
+        <Field label="نهاية فترة الاحتساب">
+          {({ id }) => (
+            <Input
+              id={id}
+              type="date"
+              value={settlementEndDate}
+              onChange={e => onEndDateChange(e.target.value)}
+              className="font-mono"
+            />
+          )}
+        </Field>
+        <Field label="تفاصيل أو بيان سبب إنهاء العمل (اختياري)" className="sm:col-span-2 lg:col-span-4">
+          {({ id }) => (
+            <Input
+              id={id}
+              placeholder="مثال: بناء على طلب الموظف لظروف خاصة / انتهاء المشروع المكلف به..."
+              value={settlementReasonDetails}
+              onChange={e => onReasonDetailsChange(e.target.value)}
+            />
+          )}
+        </Field>
+      </section>
 
-          {/* Payment Method & Notes */}
-          <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">طريقة الصرف</label>
-              <select
-                value={settlementPaymentMethod}
-                onChange={(e) => onPaymentMethodChange(e.target.value)}
-                className="w-full p-2 bg-white border border-slate-300 rounded-lg text-xs outline-none"
-              >
-                <option value="نقداً">نقداً (خزينة)</option>
-                <option value="تحويل مصرفي">تحويل مصرفي</option>
-                <option value="صك مصدق">صك مصدق</option>
-              </select>
-            </div>
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">ملاحظات المخالصة</label>
-              <input
-                type="text"
-                placeholder="ملاحظات إضافية على المخالصة..."
-                value={settlementNotes}
-                onChange={(e) => onNotesChange(e.target.value)}
-                className="w-full p-2 bg-white border border-slate-300 rounded-lg text-xs outline-none"
-              />
-            </div>
-          </div>
+      {settlementPreview && (
+        <SettlementFinancialBreakdown
+          settlementPreview={settlementPreview}
+          settlementStartDate={settlementStartDate}
+          settlementEndDate={settlementEndDate}
+          settlementDate={settlementDate}
+          settlementLeavePayout={settlementLeavePayout}
+          settlementGratuity={settlementGratuity}
+          settlementOtherDeductions={settlementOtherDeductions}
+          onLeavePayoutChange={onLeavePayoutChange}
+          onGratuityChange={onGratuityChange}
+          onOtherDeductionsChange={onOtherDeductionsChange}
+        />
+      )}
 
-          {/* Reassurance Notice */}
-          <div className="p-3 bg-blue-50/80 border border-blue-200 rounded-xl text-[11px] text-blue-900 space-y-1">
-            <div className="font-bold flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-blue-600" />
-              <span>تأكيد النظام لعدم حدوث أي تضارب مع كشف المسير العام:</span>
-            </div>
-            <p className="text-blue-800 leading-relaxed">
-              عند اعتماد هذه المخالصة، سيتم حفظ تصفية الموظف بمبلغ{' '}
-              <strong>{formatCurrency(settlementPreview?.netPayable || 0)} د.ل</strong> وإلغاء تنشيطه مع
-              إغلاق سلفياته لهذا الشهر. وفي كشف المسير الشهري العام، سيظهر الموظف كمرجع إحصائي مع إشارة{' '}
-              <strong>(مُصفى بمخالصة)</strong> وصافي مستحق <strong>0.00 د.ل</strong> لمنع أي تكرار أو
-              ازدواجية في الصرف المالي.
-            </p>
-          </div>
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Field label="طريقة الصرف">
+          {({ id }) => (
+            <Select id={id} value={settlementPaymentMethod} onChange={e => onPaymentMethodChange(e.target.value)}>
+              <option value="نقداً">نقداً (خزينة)</option>
+              <option value="تحويل مصرفي">تحويل مصرفي</option>
+              <option value="صك مصدق">صك مصدق</option>
+            </Select>
+          )}
+        </Field>
+        <Field label="ملاحظات المخالصة">
+          {({ id }) => (
+            <Input
+              id={id}
+              placeholder="ملاحظات إضافية على المخالصة..."
+              value={settlementNotes}
+              onChange={e => onNotesChange(e.target.value)}
+            />
+          )}
+        </Field>
+      </section>
+
+      <div className="space-y-1 rounded-control bg-info-soft p-3 text-[11px] text-info-ink">
+        <div className="flex items-center gap-1.5 font-bold">
+          <ShieldCheck className="h-4 w-4" aria-hidden />
+          تأكيد النظام لعدم حدوث أي تضارب مع كشف المسير العام:
         </div>
-
-        <div className="p-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-2 shrink-0">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 text-slate-600 hover:bg-slate-200 rounded-xl text-xs font-bold transition-colors"
-          >
-            إلغاء
-          </button>
-          <button
-            onClick={onConfirm}
-            disabled={!settlementPreview}
-            className="px-5 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-1.5"
-          >
-            <Check className="w-4 h-4" />
-            <span>تأكيد واعتماد المخالصة رسمياً</span>
-          </button>
-        </div>
+        <p className="leading-relaxed">
+          عند اعتماد هذه المخالصة، سيتم حفظ تصفية الموظف بمبلغ{' '}
+          <strong>{formatCurrency(settlementPreview?.netPayable || 0)} د.ل</strong> وإلغاء تنشيطه مع إغلاق سلفياته لهذا
+          الشهر. وفي كشف المسير الشهري العام، سيظهر الموظف كمرجع إحصائي مع إشارة <strong>(مُصفى بمخالصة)</strong> وصافي
+          مستحق <strong>0.00 د.ل</strong> لمنع أي تكرار أو ازدواجية في الصرف المالي.
+        </p>
       </div>
     </div>
-  );
-};
+  </Modal>
+);

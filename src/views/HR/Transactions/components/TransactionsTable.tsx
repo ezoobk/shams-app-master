@@ -2,7 +2,11 @@ import React from 'react';
 import { Edit2, Lock, Trash2 } from 'lucide-react';
 import type { HRTransaction } from '../../../../types';
 import { formatCurrency } from '../../../../utils/formatters';
-import { getTransactionTypeMeta } from '../utils/transactionsHelpers';
+import { getTransactionTypeMeta, lockedTitle } from '../utils/transactionsHelpers';
+import { Card } from '../../../../components/ui/Card';
+import { Badge } from '../../../../components/ui/Badge';
+import { IconButton } from '../../../../components/ui/Button';
+import { TransactionLockBadge } from './TransactionLockBadge';
 
 interface TransactionsTableProps {
   transactions: HRTransaction[];
@@ -22,87 +26,73 @@ export const TransactionsTable: React.FC<TransactionsTableProps> = ({
   onEdit,
   onDelete,
 }) => (
-  <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-    <div className="overflow-x-auto w-full">
+  <Card flush className="overflow-hidden">
+    <div className="w-full overflow-x-auto">
       <table className="w-full text-start text-sm">
-        <thead className="bg-slate-50/80 text-slate-600 border-b border-slate-200 text-xs font-bold uppercase tracking-wider">
+        <thead className="border-b border-border-subtle bg-surface-muted text-xs font-bold text-ink-muted">
           <tr>
-            <th className="p-3.5 w-12 text-center">#</th>
-            <th className="p-3.5">الموظف</th>
-            <th className="p-3.5 text-center">النوع</th>
-            <th className="p-3.5 text-center">المبلغ</th>
-            <th className="p-3.5 text-center">تاريخ الحركة</th>
-            <th className="p-3.5 text-center">شهر الاستحقاق في الراتب</th>
-            <th className="p-3.5">السبب / البيان</th>
-            <th className="p-3.5 text-center">حالة المسير</th>
-            <th className="p-3.5 w-24 text-center">الإجراءات</th>
+            <th className="w-12 p-3 text-center">#</th>
+            <th className="p-3 text-start">الموظف</th>
+            <th className="p-3 text-center">النوع</th>
+            <th className="p-3 text-center">المبلغ</th>
+            <th className="p-3 text-center">تاريخ الحركة</th>
+            <th className="p-3 text-center">شهر الاستحقاق في الراتب</th>
+            <th className="p-3 text-start">السبب / البيان</th>
+            <th className="p-3 text-center">حالة المسير</th>
+            <th className="w-24 p-3 text-center">الإجراءات</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-border-subtle">
           {transactions.map((t, idx) => {
             const tMonth = t.month || (t.date ? t.date.slice(0, 7) : '');
             const isLocked = isMonthLockedFn(tMonth) || t.status === 'settled';
             const typeMeta = getTransactionTypeMeta(t.type);
 
             return (
-              <tr key={t.id} className="hover:bg-slate-50/80 transition-colors">
-                <td className="p-3 text-center text-slate-400 font-mono tabular-nums text-xs">{idx + 1}</td>
-                <td className="p-3 font-bold text-slate-900">{t.employeeName || 'موظف'}</td>
+              <tr key={t.id} className="transition-colors hover:bg-surface-muted/60">
+                <td className="p-3 text-center font-mono text-xs tabular-nums text-ink-muted">{idx + 1}</td>
+                <td className="p-3 font-bold text-ink">{t.employeeName || 'موظف'}</td>
                 <td className="p-3 text-center">
-                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${typeMeta.badgeClass}`}>
-                    {typeMeta.label}
-                  </span>
+                  <Badge tone={typeMeta.tone}>{typeMeta.label}</Badge>
                 </td>
-                <td className="p-3 text-center font-black font-mono tabular-nums text-slate-900 dir-ltr text-base">
+                <td className="whitespace-nowrap p-3 text-center font-mono text-base font-bold tabular-nums text-ink">
                   {formatCurrency(t.amount)} د.ل
                 </td>
-                <td className="p-3 text-center text-xs font-mono tabular-nums text-slate-600">{t.date}</td>
-                <td className="p-3 text-center text-xs font-mono tabular-nums font-bold text-blue-700 bg-blue-50/40">
-                  {tMonth || '-'}
-                </td>
-                <td className="p-3 text-xs text-slate-700">{t.reason || '-'}</td>
+                <td className="p-3 text-center font-mono text-xs tabular-nums text-ink-muted">{t.date}</td>
+                <td className="p-3 text-center font-mono text-xs font-bold tabular-nums text-ink">{tMonth || '-'}</td>
+                <td className="p-3 text-xs text-ink">{t.reason || '-'}</td>
                 <td className="p-3 text-center">
-                  {isLocked ? (
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-300 inline-flex items-center gap-1">
-                      <Lock className="w-3 h-3 text-slate-500" />
-                      معتمد ومغلق
-                    </span>
-                  ) : (
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                      قيد الاستحقاق (مسودة)
-                    </span>
-                  )}
+                  <TransactionLockBadge locked={isLocked} />
                 </td>
                 <td className="p-3 text-center">
                   <div className="flex items-center justify-center gap-1">
                     {isLocked ? (
                       <span
-                        className="p-1.5 text-slate-400 bg-slate-100 rounded-lg cursor-not-allowed"
-                        title={`مغلق: مسير شهر (${tMonth}) معتمد ومسير رسمياً أو من الأشهر الماضية، لا يمكن التعديل عليه أو الحذف منه`}
+                        className="flex h-8 w-8 items-center justify-center text-ink-muted"
+                        title={lockedTitle(tMonth)}
+                        aria-label={lockedTitle(tMonth)}
+                        role="img"
                       >
-                        <Lock className="w-4 h-4 text-slate-400" />
+                        <Lock className="h-4 w-4" aria-hidden />
                       </span>
                     ) : (
                       <>
                         {canEdit && (
-                          <button
-                            type="button"
+                          <IconButton
+                            icon={Edit2}
+                            size="sm"
+                            label={`تعديل حركة ${t.employeeName || 'موظف'}`}
                             onClick={() => onEdit(t)}
-                            className="p-1.5 hover:bg-blue-50 text-slate-500 hover:text-blue-600 rounded-lg transition-colors cursor-pointer"
-                            title="تعديل الحركة"
-                          >
-                            <Edit2 className="w-4 h-4" />
-                          </button>
+                          />
                         )}
                         {canDelete && (
-                          <button
-                            type="button"
+                          <IconButton
+                            icon={Trash2}
+                            size="sm"
+                            label={`حذف حركة ${t.employeeName || 'موظف'}`}
+                            className="text-danger-ink hover:bg-danger-soft hover:text-danger-ink"
                             onClick={() => onDelete(t)}
-                            className="p-1.5 hover:bg-red-50 text-slate-500 hover:text-red-600 rounded-lg transition-colors cursor-pointer"
-                            title="حذف الحركة"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          />
                         )}
                       </>
                     )}
@@ -114,7 +104,7 @@ export const TransactionsTable: React.FC<TransactionsTableProps> = ({
 
           {transactions.length === 0 && (
             <tr>
-              <td colSpan={9} className="p-8 text-center text-slate-400">
+              <td colSpan={9} className="p-8 text-center text-sm text-ink-muted">
                 لا توجد حركات مالية مسجلة لهذا الشهر أو البحث.
               </td>
             </tr>
@@ -122,5 +112,5 @@ export const TransactionsTable: React.FC<TransactionsTableProps> = ({
         </tbody>
       </table>
     </div>
-  </div>
+  </Card>
 );

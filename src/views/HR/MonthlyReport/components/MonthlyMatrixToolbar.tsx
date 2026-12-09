@@ -2,6 +2,9 @@ import React from 'react';
 import { Download, Search } from 'lucide-react';
 import type { ResponsiveViewMode } from '../../../../hooks/useResponsiveViewMode';
 import { MonthlyReportViewModeToggle } from './MonthlyReportViewModeToggle';
+import { Card } from '../../../../components/ui/Card';
+import { Input } from '../../../../components/ui/Field';
+import { Button } from '../../../../components/ui/Button';
 
 interface MonthlyMatrixToolbarProps {
   searchQuery: string;
@@ -19,27 +22,26 @@ export const MonthlyMatrixToolbar: React.FC<MonthlyMatrixToolbarProps> = ({
   viewMode,
   onViewModeChange,
 }) => (
-  <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
-    <div className="relative flex-1 min-w-0">
-      <Search className="w-4 h-4 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-      <input
-        type="text"
+  <Card className="flex flex-wrap items-center gap-2 !p-3">
+    <div className="relative min-w-0 basis-full sm:basis-0 sm:flex-1">
+      <Search
+        className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
+        aria-hidden
+      />
+      <Input
+        type="search"
+        aria-label="بحث في الكشف الشهري"
         placeholder="بحث باسم الموظف أو القسم..."
         value={searchQuery}
-        onChange={(e) => setSearchQuery(e.target.value)}
-        className="w-full min-h-[38px] ps-9 pe-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 outline-none focus:bg-white focus:border-blue-500 transition-colors"
+        onChange={e => setSearchQuery(e.target.value)}
+        className="ps-9"
       />
     </div>
-    <div className="flex items-center justify-end gap-2 flex-wrap">
-      <button
-        type="button"
-        onClick={onExportExcel}
-        className="min-h-[38px] flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold rounded-xl transition-colors cursor-pointer"
-      >
-        <Download className="w-4 h-4 text-emerald-600" />
-        <span>تصدير Excel</span>
-      </button>
+    <Button variant="secondary" icon={Download} onClick={onExportExcel} title="تصدير الكشف الشهري إلى Excel">
+      <span className="hidden sm:inline">تصدير </span>Excel
+    </Button>
+    <div className="ms-auto sm:ms-0">
       <MonthlyReportViewModeToggle viewMode={viewMode} onChange={onViewModeChange} />
     </div>
-  </div>
+  </Card>
 );

@@ -1,6 +1,8 @@
 import React from 'react';
 import { CheckCircle2, LayoutGrid, Plus, RefreshCw, Table2, Users } from 'lucide-react';
 import type { ResponsiveViewMode } from '../../../../hooks/useResponsiveViewMode';
+import { PageHeader } from '../../../../components/ui/PageHeader';
+import { Button } from '../../../../components/ui/Button';
 
 interface EmployeesHeaderProps {
   canSync: boolean;
@@ -13,7 +15,12 @@ interface EmployeesHeaderProps {
   onViewModeChange: (mode: ResponsiveViewMode) => void;
 }
 
-/** Header banner with ZKTeco sync controls, create button, and Table/Cards view switcher. */
+const VIEW_MODES = [
+  { id: 'table', label: 'عرض كجدول', icon: Table2 },
+  { id: 'cards', label: 'عرض كبطاقات', icon: LayoutGrid },
+] as const;
+
+/** Page header with ZKTeco sync controls, create button, and Table/Cards view switcher. */
 export const EmployeesHeader: React.FC<EmployeesHeaderProps> = ({
   canSync,
   canCreate,
@@ -24,88 +31,67 @@ export const EmployeesHeader: React.FC<EmployeesHeaderProps> = ({
   viewMode,
   onViewModeChange,
 }) => (
-  <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-    <div className="min-w-0">
-      <h2 className="text-lg sm:text-xl font-black text-slate-800 flex items-center gap-2.5">
-        <Users className="w-6 h-6 text-blue-600 shrink-0" />
-        <span>دليل وسجلات الموظفين</span>
-      </h2>
-      <p className="text-xs text-slate-500 mt-1">
-        إدارة بيانات الموظفين، ربط الورديات، وتحديد أنظمة الرواتب وسعر ساعات العمل الإضافي
-      </p>
-    </div>
-
-    <div className="flex items-center flex-wrap gap-2 w-full lg:w-auto">
+  <>
+    <PageHeader
+      title="دليل وسجلات الموظفين"
+      subtitle="إدارة بيانات الموظفين، ربط الورديات، وتحديد أنظمة الرواتب وسعر ساعات العمل الإضافي"
+      icon={Users}
+    />
+    <div className="flex w-full flex-wrap items-center gap-2">
       {canSync && (
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          icon={CheckCircle2}
+          className="flex-1 sm:flex-none"
           onClick={onMatchActive}
           disabled={isSyncing}
-          className="inline-flex min-h-[38px] items-center justify-center gap-2 px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-xs rounded-xl transition-all disabled:opacity-50 shadow-2xs flex-1 sm:flex-initial cursor-pointer"
           title="مطابقة الموظفين مع جهاز البصمة وحذف الموظفين القدامى غير المسجلين"
         >
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>مطابقة مع الجهاز (الموظفين النشطين)</span>
-        </button>
+          مطابقة مع الجهاز
+        </Button>
       )}
-
       {canSync && (
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          icon={RefreshCw}
+          loading={isSyncing}
+          className="flex-1 sm:flex-none"
           onClick={onSyncEmployees}
-          disabled={isSyncing}
-          className="inline-flex min-h-[38px] items-center justify-center gap-2 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all disabled:opacity-50 flex-1 sm:flex-initial cursor-pointer"
           title="سحب وتحديث بيانات الموظفين المسجلين في جهاز البصمة"
         >
-          <RefreshCw className={`w-3.5 h-3.5 text-blue-600 shrink-0 ${isSyncing ? 'animate-spin' : ''}`} />
-          <span>{isSyncing ? 'جاري السحب...' : 'سحب الموظفين من الجهاز'}</span>
-        </button>
+          {isSyncing ? 'جاري السحب...' : 'سحب الموظفين من الجهاز'}
+        </Button>
       )}
-
       {canCreate && (
-        <button
-          type="button"
-          onClick={onCreateNew}
-          className="inline-flex min-h-[38px] items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl transition-all shadow-xs flex-1 sm:flex-initial cursor-pointer"
-        >
-          <Plus className="w-4 h-4 shrink-0" />
-          <span>إضافة موظف جديد</span>
-        </button>
+        <Button icon={Plus} className="flex-1 sm:flex-none" onClick={onCreateNew}>
+          إضافة موظف جديد
+        </Button>
       )}
-
-      {/* View mode toggle */}
       <div
-        className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 p-1 shrink-0 print:hidden"
         role="group"
         aria-label="وضع عرض الموظفين"
+        className="ms-auto flex shrink-0 items-center gap-0.5 rounded-control bg-surface-muted p-0.5 print:hidden"
       >
-        <button
-          type="button"
-          onClick={() => onViewModeChange('table')}
-          aria-pressed={viewMode === 'table'}
-          className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
-            viewMode === 'table'
-              ? 'bg-white text-blue-600 shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          <Table2 className="w-3.5 h-3.5" />
-          <span>جدول</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => onViewModeChange('cards')}
-          aria-pressed={viewMode === 'cards'}
-          className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
-            viewMode === 'cards'
-              ? 'bg-white text-blue-600 shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          <LayoutGrid className="w-3.5 h-3.5" />
-          <span>بطاقات</span>
-        </button>
+        {VIEW_MODES.map(m => {
+          const Icon = m.icon;
+          const active = viewMode === m.id;
+          return (
+            <button
+              key={m.id}
+              type="button"
+              aria-pressed={active}
+              aria-label={m.label}
+              title={m.label}
+              onClick={() => onViewModeChange(m.id)}
+              className={`flex h-9 w-9 items-center justify-center rounded-control transition-colors ${
+                active ? 'bg-surface-card text-brand-primary shadow-card' : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              <Icon className="h-4 w-4" aria-hidden />
+            </button>
+          );
+        })}
       </div>
     </div>
-  </div>
+  </>
 );

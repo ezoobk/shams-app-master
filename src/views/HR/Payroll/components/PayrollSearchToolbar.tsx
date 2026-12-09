@@ -1,6 +1,8 @@
 import React from 'react';
 import { LayoutGrid, Search, Table2 } from 'lucide-react';
 import type { ResponsiveViewMode } from '../../../../hooks/useResponsiveViewMode';
+import { Card } from '../../../../components/ui/Card';
+import { Input } from '../../../../components/ui/Field';
 
 interface PayrollSearchToolbarProps {
   searchQuery: string;
@@ -9,6 +11,11 @@ interface PayrollSearchToolbarProps {
   onViewModeChange: (mode: ResponsiveViewMode) => void;
 }
 
+const VIEW_OPTIONS: { mode: ResponsiveViewMode; label: string; icon: typeof Table2 }[] = [
+  { mode: 'table', label: 'عرض جدول', icon: Table2 },
+  { mode: 'cards', label: 'عرض بطاقات', icon: LayoutGrid },
+];
+
 /** Shared search bar and Table/Cards view switcher for the Payroll view. */
 export const PayrollSearchToolbar: React.FC<PayrollSearchToolbarProps> = ({
   searchQuery,
@@ -16,49 +23,42 @@ export const PayrollSearchToolbar: React.FC<PayrollSearchToolbarProps> = ({
   viewMode,
   onViewModeChange,
 }) => (
-  <div className="bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-    <div className="relative flex-1 min-w-0">
-      <Search className="w-4 h-4 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-      <input
-        type="text"
-        placeholder="بحث في كشف المسير باسم الموظف، القسم، أو كود البصمة..."
+  <Card className="flex items-center gap-3 !p-3">
+    <div className="relative min-w-0 flex-1">
+      <Search
+        className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
+        aria-hidden
+      />
+      <Input
+        type="search"
+        aria-label="بحث في كشف المسير"
+        placeholder="بحث باسم الموظف، القسم، أو كود البصمة..."
         value={searchQuery}
-        onChange={(e) => onSearchChange(e.target.value)}
-        className="w-full min-h-[38px] ps-9 pe-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 outline-none focus:bg-white focus:border-blue-500 transition-colors"
+        onChange={e => onSearchChange(e.target.value)}
+        className="ps-9"
       />
     </div>
 
     <div
-      className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 p-1 self-end sm:self-auto shrink-0 print:hidden"
+      className="flex shrink-0 items-center gap-0.5 rounded-control bg-surface-muted p-0.5 print:hidden"
       role="group"
       aria-label="وضع عرض مسير الرواتب"
     >
-      <button
-        type="button"
-        onClick={() => onViewModeChange('table')}
-        aria-pressed={viewMode === 'table'}
-        className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
-          viewMode === 'table'
-            ? 'bg-white text-blue-700 shadow-xs'
-            : 'text-slate-600 hover:text-slate-900'
-        }`}
-      >
-        <Table2 className="w-3.5 h-3.5" />
-        <span>جدول</span>
-      </button>
-      <button
-        type="button"
-        onClick={() => onViewModeChange('cards')}
-        aria-pressed={viewMode === 'cards'}
-        className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
-          viewMode === 'cards'
-            ? 'bg-white text-blue-700 shadow-xs'
-            : 'text-slate-600 hover:text-slate-900'
-        }`}
-      >
-        <LayoutGrid className="w-3.5 h-3.5" />
-        <span>بطاقات</span>
-      </button>
+      {VIEW_OPTIONS.map(({ mode, label, icon: Icon }) => (
+        <button
+          key={mode}
+          type="button"
+          onClick={() => onViewModeChange(mode)}
+          aria-pressed={viewMode === mode}
+          aria-label={label}
+          title={label}
+          className={`flex h-9 w-9 items-center justify-center rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft-strong ${
+            viewMode === mode ? 'bg-surface-card text-brand-ink shadow-card' : 'text-ink-muted hover:text-ink'
+          }`}
+        >
+          <Icon className="h-4 w-4" aria-hidden />
+        </button>
+      ))}
     </div>
-  </div>
+  </Card>
 );
