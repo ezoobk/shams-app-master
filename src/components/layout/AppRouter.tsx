@@ -1,15 +1,5 @@
 import React, { Suspense, lazy } from 'react';
-import {
-  FileText,
-  Tags,
-  Building2,
-  Users,
-  BookOpen,
-  LayoutDashboard,
-  Package,
-  Layers,
-  ShieldOff,
-} from 'lucide-react';
+import { FileText, Tags, Building2, Users, BookOpen, LayoutDashboard, Package, Layers, ShieldOff } from 'lucide-react';
 import { ErrorBoundary } from '../common/ErrorBoundary';
 import { SubTabNav } from '../ui/SubTabNav';
 import { LoadingSkeleton } from '../ui/LoadingSkeleton';
@@ -39,7 +29,7 @@ import { SubscriptionBillingView } from '../../views/Billing/SubscriptionBilling
 const HRView = lazy(() => import('../../views/HR/HRView').then((m) => ({ default: m.HRView })));
 const ReportsView = lazy(() => import('../../views/Reports/ReportsView').then((m) => ({ default: m.ReportsView })));
 const SuperAdminDashboardView = lazy(() =>
-  import('../../views/SuperAdmin/SuperAdminDashboardView').then((m) => ({ default: m.SuperAdminDashboardView }))
+  import('../../views/SuperAdmin/SuperAdminDashboardView').then((m) => ({ default: m.SuperAdminDashboardView })),
 );
 
 import { useCustomers } from '../../context/CustomersContext';
@@ -95,11 +85,11 @@ export const AppRouter: React.FC<AppRouterProps> = ({
   if (!isPermitted) {
     return (
       <div className="flex flex-col items-center justify-center h-[60vh] text-center animate-in fade-in zoom-in-95 duration-300">
-        <div className="bg-red-50 p-6 rounded-full mb-6">
-          <ShieldOff className="w-16 h-16 text-red-500" />
+        <div className="bg-danger-soft p-6 rounded-full mb-6">
+          <ShieldOff className="w-16 h-16 text-danger-ink" aria-hidden="true" />
         </div>
-        <h2 className="text-3xl font-black text-slate-800 mb-3">عذراً، غير مصرح بالدخول</h2>
-        <p className="text-slate-500 text-lg max-w-md">
+        <h2 className="text-3xl font-bold text-ink mb-3">عذراً، غير مصرح بالدخول</h2>
+        <p className="text-ink-muted text-lg max-w-md">
           ليس لديك الصلاحيات الكافية لعرض هذه الصفحة. تواصل مع مدير النظام لتعديل صلاحياتك.
         </p>
       </div>

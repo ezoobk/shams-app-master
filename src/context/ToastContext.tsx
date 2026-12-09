@@ -54,7 +54,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       return id;
     },
-    [dismissToast]
+    [dismissToast],
   );
 
   const success = useCallback((m: string, d?: number) => showToast(m, 'success', d), [showToast]);
@@ -64,7 +64,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const value = useMemo<ToastContextValue>(
     () => ({ toasts, showToast, success, error, warning, info, dismissToast }),
-    [toasts, showToast, success, error, warning, info, dismissToast]
+    [toasts, showToast, success, error, warning, info, dismissToast],
   );
 
   return (
@@ -80,20 +80,20 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           {toasts.map((toast) => {
             const styleMap: Record<ToastType, { bg: string; icon: React.ReactNode }> = {
               success: {
-                bg: 'bg-emerald-600 text-white border-emerald-500',
-                icon: <CheckCircle2 className="w-5 h-5 shrink-0" />,
+                bg: 'border-s-success-ink',
+                icon: <CheckCircle2 className="w-5 h-5 shrink-0 text-success-ink" aria-hidden="true" />,
               },
               error: {
-                bg: 'bg-red-600 text-white border-red-500',
-                icon: <AlertCircle className="w-5 h-5 shrink-0" />,
+                bg: 'border-s-danger-ink',
+                icon: <AlertCircle className="w-5 h-5 shrink-0 text-danger-ink" aria-hidden="true" />,
               },
               warning: {
-                bg: 'bg-amber-600 text-white border-amber-500',
-                icon: <AlertTriangle className="w-5 h-5 shrink-0" />,
+                bg: 'border-s-warning-ink',
+                icon: <AlertTriangle className="w-5 h-5 shrink-0 text-warning-ink" aria-hidden="true" />,
               },
               info: {
-                bg: 'bg-slate-800 text-white border-slate-700',
-                icon: <Info className="w-5 h-5 shrink-0" />,
+                bg: 'border-s-info-ink',
+                icon: <Info className="w-5 h-5 shrink-0 text-info-ink" aria-hidden="true" />,
               },
             };
             const current = styleMap[toast.type];
@@ -101,7 +101,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               <div
                 key={toast.id}
                 role="status"
-                className={`pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-2xl border text-sm font-bold animate-in fade-in slide-in-from-top-2 duration-150 ${current.bg}`}
+                className={`pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-card shadow-overlay bg-surface-card text-ink border border-border-subtle border-s-4 text-sm font-bold animate-in fade-in slide-in-from-top-2 duration-150 ${current.bg}`}
               >
                 {current.icon}
                 <span className="flex-1">{toast.message}</span>
@@ -109,9 +109,9 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                   type="button"
                   onClick={() => dismissToast(toast.id)}
                   aria-label={t('ui.closeBtn')}
-                  className="p-1 rounded-lg hover:bg-black/15 transition-colors shrink-0"
+                  className="p-1.5 rounded-control text-ink-muted hover:bg-surface-muted hover:text-ink transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-brand-primary"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
             );

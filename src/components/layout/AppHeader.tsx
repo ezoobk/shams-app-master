@@ -43,44 +43,57 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
     <>
       {/* Migration Success Toast */}
       {migrationToast && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 bg-emerald-600 text-white px-6 py-3 rounded-lg shadow-2xl z-50 flex items-center gap-3 w-11/12 md:w-auto">
-          <Database className="w-5 h-5 flex-shrink-0" />
-          <div className="font-bold text-sm md:text-base">تم ترحيل البيانات بنجاح إلى قاعدة بيانات SQLite!</div>
-          <button
+        <div
+          role="status"
+          className="fixed top-4 left-1/2 -translate-x-1/2 bg-surface-card text-ink border border-border-subtle border-s-4 border-s-success-ink px-4 py-3 rounded-card shadow-overlay z-50 flex items-center gap-3 w-11/12 md:w-auto"
+        >
+          <Database className="w-5 h-5 shrink-0 text-success-ink" aria-hidden="true" />
+          <div className="font-bold text-sm">تم ترحيل البيانات بنجاح إلى قاعدة بيانات SQLite!</div>
+          <IconButton
+            icon={X}
+            label="إغلاق"
+            size="sm"
+            variant="ghost"
+            className="ms-auto"
             onClick={() => setMigrationToast(false)}
-            className="ms-auto hover:bg-emerald-700 p-1 rounded-full"
-            title="إغلاق"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          />
         </div>
       )}
 
       {/* Sync Failure Toast */}
       {syncErrorMessage && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 bg-amber-600 text-white px-6 py-3 rounded-lg shadow-2xl z-[110] flex items-center gap-3 w-11/12 md:w-auto border border-amber-400">
-          <RefreshCw className="w-5 h-5 flex-shrink-0 animate-spin" />
-          <div className="font-bold text-sm md:text-base">{syncErrorMessage}</div>
-          <button
+        <div
+          role="alert"
+          className="fixed top-4 left-1/2 -translate-x-1/2 bg-surface-card text-ink border border-border-subtle border-s-4 border-s-warning-ink px-4 py-3 rounded-card shadow-overlay z-[110] flex items-center gap-3 w-11/12 md:w-auto"
+        >
+          <RefreshCw className="w-5 h-5 shrink-0 animate-spin text-warning-ink" aria-hidden="true" />
+          <div className="font-bold text-sm">{syncErrorMessage}</div>
+          <IconButton
+            icon={X}
+            label="إغلاق"
+            size="sm"
+            variant="ghost"
+            className="ms-auto"
             onClick={() => setSyncErrorMessage(null)}
-            className="ms-auto hover:bg-amber-700 p-1 rounded-full"
-            title="إغلاق"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          />
         </div>
       )}
 
       {/* Server Offline Banner */}
       {serverOnline === false && (
-        <div className="fixed top-0 left-0 right-0 bg-red-600 text-white text-center py-2.5 px-4 text-xs md:text-sm font-bold z-[100] flex flex-wrap items-center justify-center gap-3 shadow-lg">
-          <RefreshCw className="w-4 h-4 animate-spin" />
+        <div
+          role="alert"
+          className="fixed top-0 left-0 right-0 bg-danger-ink text-white text-center py-2.5 px-4 text-xs md:text-sm font-bold z-[100] flex flex-wrap items-center justify-center gap-3 shadow-overlay"
+        >
+          <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />
           <span>
-            انقطع الاتصال بالخادم الرئيسي ({API_BASE_URL})! لحماية الأرقام والبيانات، تم إيقاف إصدار أرقام جديدة مؤقتاً لحين عودة الاتصال.
+            انقطع الاتصال بالخادم الرئيسي ({API_BASE_URL})! لحماية الأرقام والبيانات، تم إيقاف إصدار أرقام جديدة مؤقتاً
+            لحين عودة الاتصال.
           </span>
           <button
+            type="button"
             onClick={onRetryConnection}
-            className="bg-white text-red-700 px-3 py-1 rounded text-xs font-bold hover:bg-red-50 transition-colors shadow-sm"
+            className="bg-surface-card text-danger-ink px-3 py-1 rounded-control text-xs font-bold hover:bg-danger-soft transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             {t('header.retryNow')}
           </button>

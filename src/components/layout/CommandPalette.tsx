@@ -100,14 +100,20 @@ const PaletteBody: React.FC<Omit<CommandPaletteProps, 'isOpen'>> = ({ onClose, i
               setActive(0);
             }}
             placeholder={t('search.placeholder')}
-            className="flex-1 min-w-0 h-full bg-transparent text-base text-ink placeholder:text-slate-400 outline-none"
+            className="flex-1 min-w-0 h-full bg-transparent text-base text-ink placeholder:text-ink-muted outline-none"
           />
           <kbd className="hidden sm:inline-block font-sans text-[11px] text-ink-muted border border-border-subtle rounded-md px-1.5 py-0.5">
             Esc
           </kbd>
         </div>
 
-        <ul ref={listRef} id={listId} role="listbox" aria-label={t('search.open')} className="max-h-[50vh] overflow-y-auto p-2">
+        <ul
+          ref={listRef}
+          id={listId}
+          role="listbox"
+          aria-label={t('search.open')}
+          className="max-h-[50vh] overflow-y-auto p-2"
+        >
           {results.map((item, i) => {
             const Icon = item.icon;
             const selected = i === activeIndex;
@@ -123,7 +129,10 @@ const PaletteBody: React.FC<Omit<CommandPaletteProps, 'isOpen'>> = ({ onClose, i
                   selected ? 'bg-brand-soft text-brand-ink' : 'text-ink'
                 }`}
               >
-                <Icon className={`w-[18px] h-[18px] shrink-0 ${selected ? 'text-brand-primary' : 'text-ink-muted'}`} aria-hidden="true" />
+                <Icon
+                  className={`w-[18px] h-[18px] shrink-0 ${selected ? 'text-brand-primary' : 'text-ink-muted'}`}
+                  aria-hidden="true"
+                />
                 <span className="flex-1 min-w-0 truncate text-sm font-medium">{item.label}</span>
                 {item.parentLabel && <span className="text-xs text-ink-muted truncate">{item.parentLabel}</span>}
                 {selected && <CornerDownLeft className="w-4 h-4 text-brand-primary shrink-0" aria-hidden="true" />}
@@ -131,9 +140,13 @@ const PaletteBody: React.FC<Omit<CommandPaletteProps, 'isOpen'>> = ({ onClose, i
             );
           })}
         </ul>
-        {results.length === 0 && <p className="px-4 pb-6 pt-2 text-center text-sm text-ink-muted">{t('search.noResults')}</p>}
+        {results.length === 0 && (
+          <p className="px-4 pb-6 pt-2 text-center text-sm text-ink-muted">{t('search.noResults')}</p>
+        )}
 
-        <div className="px-4 py-2 border-t border-border-subtle bg-surface-app text-[11px] text-ink-muted">{t('search.footerHint')}</div>
+        <div className="px-4 py-2 border-t border-border-subtle bg-surface-app text-[11px] text-ink-muted">
+          {t('search.footerHint')}
+        </div>
       </div>
     </div>
   );

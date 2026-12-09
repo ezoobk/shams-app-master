@@ -38,9 +38,7 @@ const AuthenticatedProviders: React.FC<{ children: React.ReactNode }> = ({ child
                             <EstimatesProvider>
                               <WorkOrdersProvider>
                                 <InvoicesProvider>
-                                  <HRProvider>
-                                    {children}
-                                  </HRProvider>
+                                  <HRProvider>{children}</HRProvider>
                                 </InvoicesProvider>
                               </WorkOrdersProvider>
                             </EstimatesProvider>
@@ -64,10 +62,13 @@ const AuthGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
   if (isInitializing) {
     return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4" dir="rtl">
-        <div className="text-center text-white">
-          <div className="animate-spin inline-block w-8 h-8 border-4 border-white border-t-transparent rounded-full mb-4" />
-          <p className="text-slate-300 text-sm font-bold">جارٍ التحقق من الجلسة...</p>
+      <div className="min-h-screen bg-surface-app flex items-center justify-center p-4" dir="rtl">
+        <div role="status" className="text-center">
+          <div
+            className="animate-spin inline-block w-8 h-8 border-4 border-brand-soft border-t-brand-primary rounded-full mb-4"
+            aria-hidden="true"
+          />
+          <p className="text-ink-muted text-sm font-bold">جارٍ التحقق من الجلسة...</p>
         </div>
       </div>
     );
@@ -86,9 +87,7 @@ export const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children
       <ToastProvider>
         <ConfirmProvider>
           <AuthProvider>
-            <AuthGate>
-              {children}
-            </AuthGate>
+            <AuthGate>{children}</AuthGate>
           </AuthProvider>
         </ConfirmProvider>
       </ToastProvider>
