@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { UNITS, UNIT_DIMENSION_LABELS_AR, normalizeUnitPair, type UnitDimension } from '../../config/units';
+import { controlClasses } from './uiClasses';
 
 export interface UnitValue {
   unit: string;
@@ -32,7 +33,7 @@ export function UnitSelect({ unit, unitCode, onChange, className = '', label = '
     <div className={`flex gap-1.5 min-w-0 ${className}`}>
       <select
         aria-label={label}
-        className="min-w-0 flex-1 p-2 border border-slate-300 rounded outline-none bg-white text-sm"
+        className={controlClasses({ className: 'min-w-0 flex-1 pe-8' })}
         value={selectValue}
         onChange={(e) => {
           const v = e.target.value;
@@ -62,7 +63,7 @@ export function UnitSelect({ unit, unitCode, onChange, className = '', label = '
           type="text"
           aria-label={`${label} (نص حر)`}
           placeholder="اكتب الوحدة"
-          className="min-w-0 w-24 p-2 border border-slate-300 rounded outline-none text-sm"
+          className={controlClasses({ className: 'min-w-0 w-24' })}
           value={resolved.unit}
           onChange={(e) => onChange({ unit: e.target.value, unitCode: null })}
           onBlur={() => {

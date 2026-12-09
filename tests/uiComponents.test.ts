@@ -55,3 +55,18 @@ describe('form control width', () => {
     expect(controlClasses({ className: 'max-w-xs' })).toContain('w-full');
   });
 });
+
+describe('numbered pagination window', () => {
+  it('lists every page up to seven', async () => {
+    const { pageWindow } = await import('../src/components/ui/pageWindow');
+    expect(pageWindow(3, 5)).toEqual([1, 2, 3, 4, 5]);
+    expect(pageWindow(1, 7)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  });
+  it('keeps first, last and neighbours with gaps for longer ranges', async () => {
+    const { pageWindow } = await import('../src/components/ui/pageWindow');
+    expect(pageWindow(5, 10)).toEqual([1, '...', 4, 5, 6, '...', 10]);
+    expect(pageWindow(1, 10)).toEqual([1, 2, '...', 10]);
+    expect(pageWindow(10, 10)).toEqual([1, '...', 9, 10]);
+    expect(pageWindow(3, 10)).toEqual([1, 2, 3, 4, '...', 10]);
+  });
+});

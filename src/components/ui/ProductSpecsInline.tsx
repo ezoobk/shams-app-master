@@ -27,7 +27,7 @@ export interface ProductSpecsInlineProps {
 export const ProductSpecsInline: React.FC<ProductSpecsInlineProps> = ({
   item,
   className,
-  valueClassName = 'font-semibold text-slate-700',
+  valueClassName = 'font-semibold text-ink',
   separator = ' | ',
   fallback = null,
   exclude,
@@ -45,8 +45,7 @@ export const ProductSpecsInline: React.FC<ProductSpecsInlineProps> = ({
         <React.Fragment key={e.key}>
           {idx > 0 && separator}
           <span title={e.title}>
-            {e.label}:{' '}
-            {/* Grouped dimensions are isolated LTR so "11×3×2.4" keeps its order inside RTL text. */}
+            {e.label}: {/* Grouped dimensions are isolated LTR so "11×3×2.4" keeps its order inside RTL text. */}
             <span className={valueClassName} dir={e.title ? 'ltr' : undefined}>
               {e.value}
             </span>

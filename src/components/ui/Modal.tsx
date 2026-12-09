@@ -35,6 +35,9 @@ export interface ModalProps {
  * Shared dialog: portal to <body>, Escape to close, focus moved in and restored on close,
  * Tab kept inside, page scroll locked while open.
  */
+/** Open modals, oldest first. */
+const openModalStack: symbol[] = [];
+
 export const Modal: React.FC<ModalProps> = ({
   isOpen,
   onClose,
@@ -55,15 +58,21 @@ export const Modal: React.FC<ModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
+    // Only the top-most open modal reacts to Escape/Tab, so a dialog opened over another
+    // (a confirm, a quick-add form) doesn't close the one underneath with it.
+    const token = Symbol('modal');
+    openModalStack.push(token);
     const previouslyFocused = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
-    const first = panel?.querySelector<HTMLElement>(`[data-autofocus], ${FOCUSABLE}`);
+    // An element marked data-autofocus wins over the header's close button.
+    const first = panel?.querySelector<HTMLElement>('[data-autofocus]') ?? panel?.querySelector<HTMLElement>(FOCUSABLE);
     (first ?? panel)?.focus();
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (openModalStack[openModalStack.length - 1] !== token) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         onCloseRef.current();
@@ -85,6 +94,7 @@ export const Modal: React.FC<ModalProps> = ({
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
+      openModalStack.splice(openModalStack.indexOf(token), 1);
       document.body.style.overflow = previousOverflow;
       previouslyFocused?.focus?.();
     };
@@ -130,6 +140,6 @@ export const Modal: React.FC<ModalProps> = ({
         )}
       </div>
     </div>,
-    document.body
+    document.body,
   );
 };
