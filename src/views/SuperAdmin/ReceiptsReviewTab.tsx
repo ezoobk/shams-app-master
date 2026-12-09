@@ -1,14 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Eye, FileText, XCircle } from 'lucide-react';
-import {
-  approveAdminReceipt,
-  rejectAdminReceipt,
-  type AdminReceiptView,
-} from '../../api/superAdminApi';
+import { approveAdminReceipt, rejectAdminReceipt, type AdminReceiptView } from '../../api/superAdminApi';
 import { fetchPdfBlobUrl, isPdfAttachment } from '../../api/storageApi';
 import type { ResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import { SuperAdminViewModeToggle } from './components/SuperAdminViewModeToggle';
-import { ReceiptsReviewCardsGrid } from './components/ReceiptsReviewCardsGrid';
+import {
+  ReceiptDecisionButtons,
+  ReceiptPreviewButton,
+  ReceiptsReviewCardsGrid,
+  ReceiptStatusBadge,
+} from './components/ReceiptsReviewCardsGrid';
+import { Card } from '../../components/ui/Card';
+import { Select } from '../../components/ui/Field';
 import { ReceiptsReviewModals } from './components/ReceiptsReviewModals';
 
 interface ReceiptsReviewTabProps {
@@ -112,140 +114,120 @@ export const ReceiptsReviewTab: React.FC<ReceiptsReviewTabProps> = ({
     await onRefresh();
   };
 
+  const openReject = (r: AdminReceiptView) => {
+    setRejectTarget(r);
+    setRejectReason('');
+  };
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-between gap-3 bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-sm">
+      <Card className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-between gap-3">
         <div>
-          <h3 className="font-black text-slate-800 text-base">مراجعة إشعارات التحويل البنكي</h3>
-          <p className="text-xs text-slate-500">اعتماد الطلبات يُمدّد الاشتراك ويُصدر فاتورة رسمية تلقائياً</p>
+          <h2 className="font-bold text-ink text-base">مراجعة إشعارات التحويل البنكي</h2>
+          <p className="text-xs text-ink-muted">اعتماد الطلبات يُمدّد الاشتراك ويُصدر فاتورة رسمية تلقائياً</p>
         </div>
         <div className="flex items-center justify-between sm:justify-end gap-2.5 flex-wrap">
-          <select
+          <Select
+            aria-label="تصفية حسب الحالة"
             value={statusFilter}
             onChange={(e) => onStatusFilterChange(e.target.value)}
-            className="min-h-[38px] px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white font-bold text-slate-700 flex-1 sm:flex-initial"
+            className="flex-1 sm:flex-initial sm:w-48"
           >
             <option value="all">جميع الإيصالات</option>
             <option value="pending_review">بانتظار المراجعة</option>
             <option value="approved">معتمدة</option>
             <option value="rejected">مرفوضة</option>
-          </select>
+          </Select>
           <SuperAdminViewModeToggle viewMode={viewMode} onChange={onViewModeChange} />
         </div>
-      </div>
+      </Card>
 
       {viewMode === 'table' ? (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
-          <table className="w-full text-start text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600">
-                <th className="py-3 px-4">الشركة</th>
-                <th className="py-3 px-3">الباقة / المبلغ</th>
-                <th className="py-3 px-3">المصرف والمرجع</th>
-                <th className="py-3 px-3">الحالة</th>
-                <th className="py-3 px-3">المستند</th>
-                <th className="py-3 px-4 text-center">القرار</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {receipts.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-10 text-center text-slate-500 text-sm">
-                    لا توجد إشعارات ضمن هذا التصنيف.
-                  </td>
+        <Card flush>
+          <div className="relative overflow-x-auto">
+            <table className="w-full text-start text-sm min-w-[56rem]">
+              <thead>
+                <tr className="border-b border-border-subtle bg-surface-muted text-xs text-ink-muted">
+                  <th className="py-3 px-4 text-start">الشركة</th>
+                  <th className="py-3 px-3 text-start">الباقة / المبلغ</th>
+                  <th className="py-3 px-3 text-start">المصرف والمرجع</th>
+                  <th className="py-3 px-3 text-start">الحالة</th>
+                  <th className="py-3 px-3 text-start">المستند</th>
+                  <th className="py-3 px-4 text-center">القرار</th>
                 </tr>
-              ) : (
-                receipts.map((r) => {
-                  const isPdf = isPdfAttachment({ data: r.receiptStorageKey || r.receiptUrl || '', name: r.receiptStorageKey || '' });
-                  return (
-                    <tr key={r.id} className="hover:bg-slate-50/70">
+              </thead>
+              <tbody className="divide-y divide-border-subtle">
+                {receipts.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-10 text-center text-ink-muted text-sm">
+                      لا توجد إشعارات ضمن هذا التصنيف.
+                    </td>
+                  </tr>
+                ) : (
+                  receipts.map((r) => (
+                    <tr key={r.id} className="hover:bg-surface-muted/50">
                       <td className="py-3 px-4">
-                        <div className="font-bold text-slate-800">{r.tenantName || r.tenantId}</div>
-                        <div className="text-xs text-slate-500 font-mono">{r.tenantSlug || '—'}</div>
-                        <div className="text-[11px] text-slate-400 tabular-nums">{new Date(r.createdAt).toLocaleString('ar-LY')}</div>
+                        <p className="font-bold text-ink">{r.tenantName || r.tenantId}</p>
+                        <p className="text-xs text-ink-muted font-mono">
+                          <bdi>{r.tenantSlug || '—'}</bdi>
+                        </p>
+                        <p className="text-xs text-ink-muted tabular-nums">
+                          {new Date(r.createdAt).toLocaleString('ar-LY')}
+                        </p>
                       </td>
                       <td className="py-3 px-3 whitespace-nowrap">
-                        <div className="font-bold uppercase text-slate-800">{r.planCode} ({r.billingCycle})</div>
-                        <div className="text-xs font-black font-mono tabular-nums text-emerald-700">{r.amount.toFixed(0)} {r.currency}</div>
+                        <p className="font-bold uppercase text-ink">
+                          {r.planCode} ({r.billingCycle})
+                        </p>
+                        <p className="text-xs font-bold tabular-nums text-success-ink">
+                          {r.amount.toFixed(0)} {r.currency}
+                        </p>
                       </td>
-                      <td className="py-3 px-3 text-xs text-slate-600">
-                        <div className="font-bold text-slate-700">{r.bankName || r.paymentMethod}</div>
-                        {r.bankReference && <div className="font-mono mt-0.5">{r.bankReference}</div>}
-                      </td>
-                      <td className="py-3 px-3">
-                        {r.status === 'pending_review' && (
-                          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">معلق للمراجعة</span>
-                        )}
-                        {r.status === 'approved' && (
-                          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">معتمد</span>
-                        )}
-                        {r.status === 'rejected' && (
-                          <div>
-                            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-50 text-red-700 border border-red-200">مرفوض</span>
-                            {r.rejectionReason && <div className="text-[11px] text-red-600 mt-1">{r.rejectionReason}</div>}
-                          </div>
+                      <td className="py-3 px-3 text-xs text-ink-muted">
+                        <p className="font-bold text-ink">{r.bankName || r.paymentMethod}</p>
+                        {r.bankReference && (
+                          <p className="font-mono mt-0.5">
+                            <bdi>{r.bankReference}</bdi>
+                          </p>
                         )}
                       </td>
                       <td className="py-3 px-3">
-                        {r.receiptUrl ? (
-                          <button
-                            type="button"
-                            onClick={() => setPreviewReceipt(r)}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer"
-                          >
-                            {isPdf ? <FileText className="w-3.5 h-3.5 text-red-600" /> : <Eye className="w-3.5 h-3.5 text-blue-600" />}
-                            معاينة
-                          </button>
-                        ) : (
-                          <span className="text-xs text-slate-400">بدون مرفق</span>
+                        <ReceiptStatusBadge status={r.status} />
+                        {r.status === 'rejected' && r.rejectionReason && (
+                          <p className="text-xs text-danger-ink mt-1">{r.rejectionReason}</p>
                         )}
+                      </td>
+                      <td className="py-3 px-3">
+                        <ReceiptPreviewButton receipt={r} onPreview={setPreviewReceipt} />
                       </td>
                       <td className="py-3 px-4">
                         {r.status === 'pending_review' ? (
-                          <div className="flex items-center justify-center gap-2">
-                            <button
-                              type="button"
-                              disabled={busyId === r.id}
-                              onClick={() => setApproveTarget(r)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
-                            >
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              اعتماد
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busyId === r.id}
-                              onClick={() => {
-                                setRejectTarget(r);
-                                setRejectReason('');
-                              }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold cursor-pointer"
-                            >
-                              <XCircle className="w-3.5 h-3.5" />
-                              رفض
-                            </button>
+                          <div className="flex justify-center">
+                            <ReceiptDecisionButtons
+                              receipt={r}
+                              busyId={busyId}
+                              onApprove={setApproveTarget}
+                              onReject={openReject}
+                            />
                           </div>
                         ) : (
-                          <div className="text-center text-xs text-slate-400">{r.reviewedBy || '—'}</div>
+                          <p className="text-center text-xs text-ink-muted">{r.reviewedBy || '—'}</p>
                         )}
                       </td>
                     </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </Card>
       ) : (
         <ReceiptsReviewCardsGrid
           receipts={receipts}
           busyId={busyId}
           onPreview={setPreviewReceipt}
           onApprove={setApproveTarget}
-          onReject={(r) => {
-            setRejectTarget(r);
-            setRejectReason('');
-          }}
+          onReject={openReject}
         />
       )}
 

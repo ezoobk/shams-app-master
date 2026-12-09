@@ -1,5 +1,9 @@
 import React, { useState } from 'react';
+import { Save } from 'lucide-react';
 import type { AdminTenantSummary } from '../../../api/superAdminApi';
+import { Modal } from '../../../components/ui/Modal';
+import { Button } from '../../../components/ui/Button';
+import { Field, Input, Select } from '../../../components/ui/Field';
 import {
   applyFeatureOverrides,
   FEATURE_LABELS_AR,
@@ -47,39 +51,49 @@ export const TenantFeaturesModal: React.FC<TenantFeaturesModalProps> = ({ tenant
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-3 sm:p-4">
-      <form
-        onSubmit={handleSubmit}
-        className="bg-white rounded-2xl max-w-lg w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-xl"
-        data-testid="tenant-features-modal"
-      >
-        <div>
-          <h3 className="text-lg font-black text-slate-800">الوحدات المفعّلة: {tenant.name}</h3>
-          <p className="text-xs text-slate-500 mt-1">
-            الباقة الحالية <span className="font-bold uppercase">{tenant.planCode}</span>. التعديلات هنا تبقى
-            سارية حتى عند تغيير الباقة.
-          </p>
-        </div>
-        <ul className="divide-y divide-slate-100 border border-slate-200 rounded-xl">
+    <Modal
+      isOpen
+      onClose={onClose}
+      size="lg"
+      title={`الوحدات المفعّلة: ${tenant.name}`}
+      description={
+        <>
+          الباقة الحالية <span className="font-bold uppercase">{tenant.planCode}</span>. التعديلات هنا تبقى سارية حتى
+          عند تغيير الباقة.
+        </>
+      }
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            إلغاء
+          </Button>
+          <Button type="submit" form="tenant-features-form" icon={Save} loading={busy}>
+            حفظ الوحدات
+          </Button>
+        </>
+      }
+    >
+      <form id="tenant-features-form" onSubmit={handleSubmit} className="space-y-4" data-testid="tenant-features-modal">
+        <ul className="divide-y divide-border-subtle border border-border-subtle rounded-control">
           {SELLABLE_FEATURES.map((key) => {
             const inPlan = planFeatures.includes(key);
             const on = effective.includes(key);
             return (
               <li key={key} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2.5">
                 <div className="min-w-0">
-                  <div className="text-sm font-bold text-slate-800">{FEATURE_LABELS_AR[key]}</div>
-                  <div className="text-[11px] text-slate-500">
+                  <p className="text-sm font-bold text-ink">{FEATURE_LABELS_AR[key]}</p>
+                  <p className="text-xs text-ink-muted">
                     {inPlan ? 'ضمن الباقة' : 'خارج الباقة'} ·{' '}
-                    <span className={on ? 'text-emerald-700 font-bold' : 'text-slate-400 font-bold'}>
+                    <span className={on ? 'text-success-ink font-bold' : 'text-ink-muted font-bold'}>
                       {on ? 'مفعّلة' : 'غير مفعّلة'}
                     </span>
-                  </div>
+                  </p>
                 </div>
-                <select
+                <Select
                   value={modes[key]}
                   aria-label={FEATURE_LABELS_AR[key]}
                   onChange={(e) => setModes((prev) => ({ ...prev, [key]: e.target.value as OverrideMode }))}
-                  className="min-h-[36px] border border-slate-300 rounded-xl px-2 py-1.5 text-xs bg-white sm:w-44"
+                  className="sm:w-52"
                 >
                   <option value="plan">حسب الباقة</option>
                   {inPlan ? (
@@ -87,35 +101,23 @@ export const TenantFeaturesModal: React.FC<TenantFeaturesModalProps> = ({ tenant
                   ) : (
                     <option value="add">تفعيل إضافي (خارج الباقة)</option>
                   )}
-                </select>
+                </Select>
               </li>
             );
           })}
         </ul>
-        <input
-          type="text"
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          placeholder="سبب التعديل (يُسجّل في سجل التدقيق - اختياري)"
-          className="w-full min-h-[38px] border border-slate-300 rounded-xl p-2.5 text-sm"
-        />
-        <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-[38px] px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold cursor-pointer"
-          >
-            إلغاء
-          </button>
-          <button
-            type="submit"
-            disabled={busy}
-            className="min-h-[38px] px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold cursor-pointer disabled:opacity-60"
-          >
-            حفظ الوحدات
-          </button>
-        </div>
+        <Field label="سبب التعديل (اختياري)" hint="يُسجّل في سجل التدقيق.">
+          {({ id, describedBy }) => (
+            <Input
+              id={id}
+              aria-describedby={describedBy}
+              type="text"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          )}
+        </Field>
       </form>
-    </div>
+    </Modal>
   );
 };

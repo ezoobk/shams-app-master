@@ -1,12 +1,11 @@
 import React from 'react';
-import { Server, Database, HardDrive, Activity, Cpu, Wifi, WifiOff } from 'lucide-react';
-import type {
-  AdminAgentDeviceView,
-  PlatformSystemHealthView,
-} from '../../api/superAdminApi';
+import { Server, Database, HardDrive, Activity, Cpu } from 'lucide-react';
+import type { AdminAgentDeviceView, PlatformSystemHealthView } from '../../api/superAdminApi';
 import type { ResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import { SuperAdminViewModeToggle } from './components/SuperAdminViewModeToggle';
-import { AgentsCardsGrid } from './components/AgentsCardsGrid';
+import { AgentsCardsGrid, AgentStatusBadge } from './components/AgentsCardsGrid';
+import { Badge } from '../../components/ui/Badge';
+import { Card } from '../../components/ui/Card';
 
 interface AgentsAndHealthTabProps {
   health: PlatformSystemHealthView | null;
@@ -30,123 +29,116 @@ export const AgentsAndHealthTab: React.FC<AgentsAndHealthTabProps> = ({
   viewMode,
   onViewModeChange,
 }) => {
+  const stat = (label: string, Icon: typeof Database, value: React.ReactNode, detail: React.ReactNode) => (
+    <Card as="article">
+      <div className="flex items-center justify-between text-xs font-bold text-ink-muted mb-2">
+        <h3>{label}</h3>
+        <Icon className="w-4 h-4 text-brand-ink" aria-hidden="true" />
+      </div>
+      <p className="text-2xl font-bold text-ink tabular-nums">{value}</p>
+      <p className="text-xs text-ink-muted mt-1">{detail}</p>
+    </Card>
+  );
+
   return (
     <div className="space-y-5">
       {health && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-            <div className="flex items-center justify-between text-xs font-bold text-slate-500 mb-2">
-              <span>زمن استجابة القاعدة</span>
-              <Database className="w-4 h-4 text-blue-600" />
-            </div>
-            <div className="text-2xl font-black text-slate-800">{health.dbLatencyMs} ms</div>
-            <div className="text-[11px] text-slate-500 mt-1">
+          {stat(
+            'زمن استجابة القاعدة',
+            Database,
+            <bdi>{health.dbLatencyMs} ms</bdi>,
+            <>
               Pool: {health.pool.totalCount} إجمالي • {health.pool.idleCount} خامل • {health.pool.waitingCount} انتظار
-            </div>
-          </div>
-
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-            <div className="flex items-center justify-between text-xs font-bold text-slate-500 mb-2">
-              <span>التخزين الكائني والتشغيل</span>
-              <HardDrive className="w-4 h-4 text-emerald-600" />
-            </div>
-            <div className="text-2xl font-black text-slate-800 uppercase">{health.storageDriver}</div>
-            <div className="text-[11px] text-slate-500 mt-1">
-              مدة التشغيل: {formatUptime(health.uptimeSeconds)}
-            </div>
-          </div>
-
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-            <div className="flex items-center justify-between text-xs font-bold text-slate-500 mb-2">
-              <span>ذاكرة الخادم (Node.js)</span>
-              <Server className="w-4 h-4 text-indigo-600" />
-            </div>
-            <div className="text-2xl font-black text-slate-800">{health.memoryMb.heapUsed} MB</div>
-            <div className="text-[11px] text-slate-500 mt-1">
+            </>,
+          )}
+          {stat(
+            'التخزين الكائني والتشغيل',
+            HardDrive,
+            <span className="uppercase">{health.storageDriver}</span>,
+            <>مدة التشغيل: {formatUptime(health.uptimeSeconds)}</>,
+          )}
+          {stat(
+            'ذاكرة الخادم (Node.js)',
+            Server,
+            <bdi>{health.memoryMb.heapUsed} MB</bdi>,
+            <>
               Heap: {health.memoryMb.heapUsed}/{health.memoryMb.heapTotal} MB • RSS: {health.memoryMb.rss} MB
-            </div>
-          </div>
-
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-            <div className="flex items-center justify-between text-xs font-bold text-slate-500 mb-2">
-              <span>ملخص وكلاء البصمة والشركات</span>
-              <Activity className="w-4 h-4 text-amber-600" />
-            </div>
-            <div className="text-2xl font-black text-slate-800">
+            </>,
+          )}
+          {stat(
+            'ملخص وكلاء البصمة والشركات',
+            Activity,
+            <>
               {health.agentsSummary.connected} / {health.agentsSummary.active} متصل
-            </div>
-            <div className="text-[11px] text-slate-500 mt-1">
-              شركات: {health.totalTenants} (نشطة {health.tenantsByStatus.active || 0}، تجريبية {health.tenantsByStatus.trial || 0})
-            </div>
-          </div>
+            </>,
+            <>
+              شركات: {health.totalTenants} (نشطة {health.tenantsByStatus.active || 0}، تجريبية{' '}
+              {health.tenantsByStatus.trial || 0})
+            </>,
+          )}
         </div>
       )}
 
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="px-4 sm:px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
+      <Card flush>
+        <div className="px-4 sm:px-5 py-4 border-b border-border-subtle flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2">
-            <Cpu className="w-5 h-5 text-slate-700 shrink-0" />
-            <h3 className="font-black text-slate-800 text-base">مراقبة وكلاء البصمة السحابيين عبر المنصة</h3>
+            <Cpu className="w-5 h-5 text-ink-muted shrink-0" aria-hidden="true" />
+            <h2 className="font-bold text-ink text-base">مراقبة وكلاء البصمة السحابيين عبر المنصة</h2>
           </div>
           <div className="flex items-center gap-2.5 flex-wrap">
-            <span className="text-xs font-bold bg-slate-100 text-slate-700 px-3 py-1 rounded-full tabular-nums">
-              {agents.length} جهاز مسجل
-            </span>
+            <Badge>{agents.length} جهاز مسجل</Badge>
             <SuperAdminViewModeToggle viewMode={viewMode} onChange={onViewModeChange} />
           </div>
         </div>
 
         {viewMode === 'table' ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-start text-sm">
+          <div className="relative overflow-x-auto">
+            <table className="w-full text-start text-sm min-w-[52rem]">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600">
-                  <th className="py-3 px-4">الشركة</th>
-                  <th className="py-3 px-3">الجهاز / IP</th>
-                  <th className="py-3 px-3">بادئة المفتاح</th>
-                  <th className="py-3 px-3">حالة الاتصال</th>
-                  <th className="py-3 px-3">آخر نبضة</th>
-                  <th className="py-3 px-4">آخر مزامنة</th>
+                <tr className="border-b border-border-subtle bg-surface-muted text-xs text-ink-muted">
+                  <th className="py-3 px-4 text-start">الشركة</th>
+                  <th className="py-3 px-3 text-start">الجهاز / IP</th>
+                  <th className="py-3 px-3 text-start">بادئة المفتاح</th>
+                  <th className="py-3 px-3 text-start">حالة الاتصال</th>
+                  <th className="py-3 px-3 text-start">آخر نبضة</th>
+                  <th className="py-3 px-4 text-start">آخر مزامنة</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-border-subtle">
                 {agents.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-10 text-center text-slate-500 text-sm">
+                    <td colSpan={6} className="py-10 text-center text-ink-muted text-sm">
                       لا توجد أجهزة بصمة مسجلة حالياً في المنصة.
                     </td>
                   </tr>
                 ) : (
                   agents.map((a) => (
-                    <tr key={a.id} className="hover:bg-slate-50/70">
+                    <tr key={a.id} className="hover:bg-surface-muted/50">
                       <td className="py-3 px-4">
-                        <div className="font-bold text-slate-800">{a.tenantName}</div>
-                        <div className="text-xs text-slate-500 font-mono">{a.tenantSlug}</div>
+                        <p className="font-bold text-ink">{a.tenantName}</p>
+                        <p className="text-xs text-ink-muted font-mono">
+                          <bdi>{a.tenantSlug}</bdi>
+                        </p>
                       </td>
                       <td className="py-3 px-3">
-                        <div className="font-bold text-slate-800">{a.name}</div>
-                        <div className="text-xs text-slate-500 font-mono tabular-nums">
-                          {a.deviceIp || '—'} {a.serialNumber ? `• ${a.serialNumber}` : ''}
-                        </div>
+                        <p className="font-bold text-ink">{a.name}</p>
+                        <p className="text-xs text-ink-muted font-mono tabular-nums">
+                          <bdi>
+                            {a.deviceIp || '—'} {a.serialNumber ? `• ${a.serialNumber}` : ''}
+                          </bdi>
+                        </p>
                       </td>
-                      <td className="py-3 px-3 font-mono text-xs text-slate-700">{a.apiKeyPrefix}•••</td>
+                      <td className="py-3 px-3 font-mono text-xs text-ink">
+                        <bdi>{a.apiKeyPrefix}•••</bdi>
+                      </td>
                       <td className="py-3 px-3">
-                        {a.status === 'revoked' ? (
-                          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-50 text-red-700 border border-red-200">ملغى</span>
-                        ) : a.isConnected ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            <Wifi className="w-3 h-3" /> متصل
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                            <WifiOff className="w-3 h-3" /> منقطع
-                          </span>
-                        )}
+                        <AgentStatusBadge agent={a} />
                       </td>
-                      <td className="py-3 px-3 text-xs text-slate-600 tabular-nums">
+                      <td className="py-3 px-3 text-xs text-ink-muted tabular-nums">
                         {a.lastHeartbeatAt ? new Date(a.lastHeartbeatAt).toLocaleString('ar-LY') : 'لم يتصل بعد'}
                       </td>
-                      <td className="py-3 px-4 text-xs text-slate-600 tabular-nums">
+                      <td className="py-3 px-4 text-xs text-ink-muted tabular-nums">
                         {a.lastSyncAt
                           ? `${new Date(a.lastSyncAt).toLocaleString('ar-LY')} (${a.lastSyncCount} حركة)`
                           : '—'}
@@ -160,7 +152,7 @@ export const AgentsAndHealthTab: React.FC<AgentsAndHealthTabProps> = ({
         ) : (
           <AgentsCardsGrid agents={agents} />
         )}
-      </div>
+      </Card>
     </div>
   );
 };

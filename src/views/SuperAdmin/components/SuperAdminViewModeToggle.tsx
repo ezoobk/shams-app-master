@@ -8,12 +8,9 @@ interface SuperAdminViewModeToggleProps {
 }
 
 /** Shared touch-friendly Table / Cards toggle across all SuperAdmin dashboard tabs. */
-export const SuperAdminViewModeToggle: React.FC<SuperAdminViewModeToggleProps> = ({
-  viewMode,
-  onChange,
-}) => (
+export const SuperAdminViewModeToggle: React.FC<SuperAdminViewModeToggleProps> = ({ viewMode, onChange }) => (
   <div
-    className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 p-1 shrink-0 print:hidden"
+    className="inline-flex items-center rounded-control bg-surface-muted p-0.5 shrink-0 print:hidden"
     role="group"
     aria-label="وضع عرض الإدارة العليا"
   >
@@ -21,26 +18,22 @@ export const SuperAdminViewModeToggle: React.FC<SuperAdminViewModeToggleProps> =
       type="button"
       onClick={() => onChange('table')}
       aria-pressed={viewMode === 'table'}
-      className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
-        viewMode === 'table'
-          ? 'bg-white text-indigo-700 shadow-xs'
-          : 'text-slate-600 hover:text-slate-900'
+      className={`inline-flex h-9 items-center gap-1.5 rounded-control px-3 text-xs font-bold transition-colors cursor-pointer ${
+        viewMode === 'table' ? 'bg-surface-card text-brand-ink shadow-card' : 'text-ink-muted hover:text-ink'
       }`}
     >
-      <Table2 className="w-3.5 h-3.5" />
+      <Table2 className="w-3.5 h-3.5" aria-hidden="true" />
       <span>جدول</span>
     </button>
     <button
       type="button"
       onClick={() => onChange('cards')}
       aria-pressed={viewMode === 'cards'}
-      className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
-        viewMode === 'cards'
-          ? 'bg-white text-indigo-700 shadow-xs'
-          : 'text-slate-600 hover:text-slate-900'
+      className={`inline-flex h-9 items-center gap-1.5 rounded-control px-3 text-xs font-bold transition-colors cursor-pointer ${
+        viewMode === 'cards' ? 'bg-surface-card text-brand-ink shadow-card' : 'text-ink-muted hover:text-ink'
       }`}
     >
-      <LayoutGrid className="w-3.5 h-3.5" />
+      <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
       <span>بطاقات</span>
     </button>
   </div>

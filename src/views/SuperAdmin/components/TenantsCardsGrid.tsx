@@ -1,7 +1,10 @@
 import React from 'react';
 import { ArrowUpCircle, Ban, Blocks, Building2, Cpu, PlayCircle, Users } from 'lucide-react';
 import type { AdminTenantSummary } from '../../../api/superAdminApi';
-import { TENANT_STATUS_BADGE } from '../constants';
+import { isPlatformTenant, TENANT_STATUS_BADGE } from '../constants';
+import { Badge } from '../../../components/ui/Badge';
+import { Button } from '../../../components/ui/Button';
+import { Card } from '../../../components/ui/Card';
 
 interface TenantsCardsGridProps {
   tenants: AdminTenantSummary[];
@@ -13,141 +16,133 @@ interface TenantsCardsGridProps {
   onOpenFreezeModal: (tenant: AdminTenantSummary) => void;
 }
 
-/** Mobile-first tenant cards view preserving every table column, status badge, and admin action. */
-export const TenantsCardsGrid: React.FC<TenantsCardsGridProps> = ({
-  tenants,
+export const TenantStatusBadge: React.FC<{ tenant: AdminTenantSummary; className?: string }> = ({
+  tenant,
+  className,
+}) => {
+  const badge = TENANT_STATUS_BADGE[tenant.status] || TENANT_STATUS_BADGE.trial;
+  return (
+    <Badge tone={badge.tone} className={className}>
+      {badge.label}
+    </Badge>
+  );
+};
+
+/** Plan, modules and activate/freeze buttons for one tenant. */
+export const TenantActionButtons: React.FC<
+  Omit<TenantsCardsGridProps, 'tenants'> & { tenant: AdminTenantSummary; className?: string }
+> = ({
+  tenant: t,
   currentTenantId,
   busyId,
   onOpenPlanModal,
   onOpenFeaturesModal,
   onActivate,
   onOpenFreezeModal,
+  className = '',
 }) => {
+  const isSelfPlatform = isPlatformTenant(t, currentTenantId);
+  const busy = busyId === t.id;
+  return (
+    <div className={`flex items-center gap-2 flex-wrap ${className}`}>
+      <Button size="sm" variant="secondary" icon={ArrowUpCircle} disabled={busy} onClick={() => onOpenPlanModal(t)}>
+        الباقة
+      </Button>
+      <Button size="sm" variant="secondary" icon={Blocks} disabled={busy} onClick={() => onOpenFeaturesModal(t)}>
+        الوحدات
+      </Button>
+      {t.status === 'suspended' || t.status === 'cancelled' ? (
+        <Button size="sm" variant="soft" icon={PlayCircle} disabled={busy} onClick={() => onActivate(t)}>
+          تفعيل
+        </Button>
+      ) : (
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={Ban}
+          className={isSelfPlatform ? undefined : 'text-danger-ink'}
+          disabled={busy || isSelfPlatform}
+          title={isSelfPlatform ? 'محمي: لا يمكن تجميد شركة مدير المنصة' : 'تجميد حساب الشركة'}
+          onClick={() => onOpenFreezeModal(t)}
+        >
+          تجميد
+        </Button>
+      )}
+    </div>
+  );
+};
+
+/** Mobile-first tenant cards view preserving every table column, status badge, and admin action. */
+export const TenantsCardsGrid: React.FC<TenantsCardsGridProps> = ({ tenants, ...actions }) => {
   if (tenants.length === 0) {
-    return (
-      <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-500 text-sm shadow-sm">
-        لا توجد شركات مطابقة للبحث أو التصفية.
-      </div>
-    );
+    return <Card className="text-center text-ink-muted text-sm">لا توجد شركات مطابقة للبحث أو التصفية.</Card>;
   }
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
+    <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
       {tenants.map((t) => {
-        const badge = TENANT_STATUS_BADGE[t.status] || TENANT_STATUS_BADGE.trial;
-        const isSelfPlatform = Boolean(
-          currentTenantId && t.id.toLowerCase() === currentTenantId.toLowerCase(),
-        );
         const expiry = t.status === 'trial' ? t.trialEndsAt : t.currentPeriodEnd;
-
         return (
-          <div
-            key={t.id}
-            className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between space-y-3"
-          >
-            <div className="space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 font-bold text-slate-800 flex-wrap">
-                    <Building2 className="w-4 h-4 text-slate-400 shrink-0" />
-                    <span className="break-words">{t.name}</span>
-                    {isSelfPlatform && (
-                      <span className="text-[10px] bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded-full">
-                        شركة المنصة
-                      </span>
-                    )}
+          <li key={t.id}>
+            <Card as="article" className="h-full flex flex-col justify-between gap-3">
+              <div className="space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h3 className="flex items-center gap-1.5 font-bold text-ink flex-wrap">
+                      <Building2 className="w-4 h-4 text-ink-muted shrink-0" aria-hidden="true" />
+                      <span className="break-words">{t.name}</span>
+                      {isPlatformTenant(t, actions.currentTenantId) && <Badge tone="brand">شركة المنصة</Badge>}
+                    </h3>
+                    <p className="text-xs text-ink-muted font-mono mt-0.5 break-all">
+                      <bdi>{t.slug}</bdi>
+                    </p>
                   </div>
-                  <div className="text-xs text-slate-500 font-mono mt-0.5 break-all">{t.slug}</div>
+                  <TenantStatusBadge tenant={t} className="shrink-0" />
                 </div>
 
-                <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold border shrink-0 ${badge.cls}`}>
-                  {badge.label}
-                </span>
-              </div>
+                {t.pendingReceiptsCount > 0 && (
+                  <p className="text-xs text-warning-ink bg-warning-soft rounded-control px-2.5 py-1 font-bold tabular-nums">
+                    {t.pendingReceiptsCount} إيصال معلق للمراجعة
+                  </p>
+                )}
 
-              {t.pendingReceiptsCount > 0 && (
-                <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1 font-bold tabular-nums">
-                  {t.pendingReceiptsCount} إيصال معلق للمراجعة
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 rounded-xl p-2.5 border border-slate-100">
-                <div>
-                  <div className="text-[10px] text-slate-500">الباقة</div>
-                  <div className="font-bold uppercase text-slate-800 mt-0.5">{t.planCode}</div>
-                  <div className="text-[11px] text-slate-500">{t.planNameAr}</div>
-                </div>
-                <div>
-                  <div className="text-[10px] text-slate-500">نهاية الفترة</div>
-                  <div className="font-mono tabular-nums font-bold text-slate-700 mt-0.5">
-                    {expiry ? new Date(expiry).toLocaleDateString('ar-LY') : 'مفتوح'}
+                <dl className="grid grid-cols-2 gap-2 text-xs bg-surface-muted rounded-control p-2.5">
+                  <div>
+                    <dt className="text-xs text-ink-muted">الباقة</dt>
+                    <dd className="font-bold uppercase text-ink mt-0.5">{t.planCode}</dd>
+                    <dd className="text-xs text-ink-muted">{t.planNameAr}</dd>
                   </div>
-                </div>
+                  <div>
+                    <dt className="text-xs text-ink-muted">نهاية الفترة</dt>
+                    <dd className="tabular-nums font-bold text-ink mt-0.5">
+                      {expiry ? new Date(expiry).toLocaleDateString('ar-LY') : 'مفتوح'}
+                    </dd>
+                  </div>
+                </dl>
+
+                <dl className="grid grid-cols-2 gap-2 text-xs font-bold text-ink">
+                  <div className="flex items-center gap-1.5 bg-surface-muted rounded-control px-2.5 py-2 tabular-nums">
+                    <Users className="w-3.5 h-3.5 text-ink-muted shrink-0" aria-hidden="true" />
+                    <dt>المقاعد:</dt>
+                    <dd>
+                      {t.activeUsersCount} / {t.maxUsers === null ? '∞' : t.maxUsers}
+                    </dd>
+                  </div>
+                  <div className="flex items-center gap-1.5 bg-surface-muted rounded-control px-2.5 py-2 tabular-nums">
+                    <Cpu className="w-3.5 h-3.5 text-ink-muted shrink-0" aria-hidden="true" />
+                    <dt>الوكلاء:</dt>
+                    <dd>
+                      {t.connectedAgentsCount}/{t.agentsCount}
+                    </dd>
+                  </div>
+                </dl>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 text-xs font-bold text-slate-700">
-                <div className="flex items-center gap-1.5 bg-slate-50 rounded-xl px-2.5 py-2 border border-slate-100 tabular-nums">
-                  <Users className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  <span>المقاعد:</span>
-                  <span className="font-mono">{t.activeUsersCount} / {t.maxUsers === null ? '∞' : t.maxUsers}</span>
-                </div>
-                <div className="flex items-center gap-1.5 bg-slate-50 rounded-xl px-2.5 py-2 border border-slate-100 tabular-nums">
-                  <Cpu className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  <span>الوكلاء:</span>
-                  <span className="font-mono">{t.connectedAgentsCount}/{t.agentsCount}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2 flex-wrap">
-              <button
-                type="button"
-                disabled={busyId === t.id}
-                onClick={() => onOpenPlanModal(t)}
-                className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold cursor-pointer"
-              >
-                <ArrowUpCircle className="w-3.5 h-3.5" />
-                <span>الباقة</span>
-              </button>
-              <button
-                type="button"
-                disabled={busyId === t.id}
-                onClick={() => onOpenFeaturesModal(t)}
-                className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 text-xs font-bold cursor-pointer"
-              >
-                <Blocks className="w-3.5 h-3.5" />
-                <span>الوحدات</span>
-              </button>
-              {t.status === 'suspended' || t.status === 'cancelled' ? (
-                <button
-                  type="button"
-                  disabled={busyId === t.id}
-                  onClick={() => onActivate(t)}
-                  className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold cursor-pointer"
-                >
-                  <PlayCircle className="w-3.5 h-3.5" />
-                  <span>تفعيل</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={busyId === t.id || isSelfPlatform}
-                  title={isSelfPlatform ? 'محمي: لا يمكن تجميد شركة مدير المنصة' : 'تجميد حساب الشركة'}
-                  onClick={() => onOpenFreezeModal(t)}
-                  className={`min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold ${
-                    isSelfPlatform
-                      ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                      : 'bg-red-50 hover:bg-red-100 text-red-700 cursor-pointer'
-                  }`}
-                >
-                  <Ban className="w-3.5 h-3.5" />
-                  <span>تجميد</span>
-                </button>
-              )}
-            </div>
-          </div>
+              <TenantActionButtons tenant={t} {...actions} className="pt-2 border-t border-border-subtle justify-end" />
+            </Card>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 };

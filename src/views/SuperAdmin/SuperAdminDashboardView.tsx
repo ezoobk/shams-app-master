@@ -1,14 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  Crown,
-  Building2,
-  Receipt,
-  Ticket,
-  Activity,
-  ShieldCheck,
-  RefreshCw,
-} from 'lucide-react';
+import { Crown, Building2, Receipt, Ticket, Activity, ShieldCheck, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { Button } from '../../components/ui/Button';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { SubTabNav, type SubTabItem } from '../../components/ui/SubTabNav';
 import { useResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import {
   fetchAdminAgents,
@@ -78,10 +73,12 @@ export const SuperAdminDashboardView: React.FC = () => {
     }
   }, [currentUser?.role, refreshAll]);
 
-  const pendingReceiptsCount = health?.pendingReceiptsCount ?? receipts.filter((r) => r.status === 'pending_review').length;
-  const tabs: Array<{ id: AdminSubTab; label: string; icon: React.ComponentType<{ className?: string }>; badge?: number }> = [
-    { id: 'tenants', label: 'إدارة الشركات', icon: Building2, badge: tenants.length },
-    { id: 'receipts', label: 'مراجعة الإيصالات', icon: Receipt, badge: pendingReceiptsCount },
+  const pendingReceiptsCount =
+    health?.pendingReceiptsCount ?? receipts.filter((r) => r.status === 'pending_review').length;
+  const positive = (n: number) => (n > 0 ? n : undefined);
+  const tabs: SubTabItem[] = [
+    { id: 'tenants', label: 'إدارة الشركات', icon: Building2, count: positive(tenants.length) },
+    { id: 'receipts', label: 'مراجعة الإيصالات', icon: Receipt, count: positive(pendingReceiptsCount) },
     { id: 'vouchers', label: 'أكواد القسائم', icon: Ticket },
     { id: 'health', label: 'الخادم والوكلاء', icon: Activity },
     { id: 'audit', label: 'سجل التدقيق', icon: ShieldCheck },
@@ -89,67 +86,34 @@ export const SuperAdminDashboardView: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="bg-gradient-to-l from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-4 sm:p-6 shadow-lg flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5 min-w-0">
-          <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center shrink-0">
-            <Crown className="w-6 h-6 text-amber-400" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-lg sm:text-xl font-black">لوحة الإدارة العليا للمنصة (Super Admin)</h1>
-            <p className="text-xs text-slate-300 mt-0.5">
-              التحكم المركزي بالشركات المشتركة، مراجعة التحويلات البنكية، القسائم المشفرة، وحالة الوكلاء والخادم
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => void refreshAll()}
-          disabled={loading}
-          className="min-h-[38px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/15 cursor-pointer"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          تحديث البيانات
-        </button>
-      </div>
+      <PageHeader
+        title="لوحة الإدارة العليا للمنصة (Super Admin)"
+        subtitle="التحكم المركزي بالشركات المشتركة، مراجعة التحويلات البنكية، القسائم المشفرة، وحالة الوكلاء والخادم"
+        icon={Crown}
+        actions={
+          <Button variant="secondary" icon={RefreshCw} loading={loading} onClick={() => void refreshAll()}>
+            تحديث البيانات
+          </Button>
+        }
+      />
 
       {notice && (
-        <div
-          className={`rounded-xl px-4 py-3 text-sm font-bold border ${
-            notice.isError
-              ? 'bg-red-50 text-red-800 border-red-200'
-              : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+        <p
+          role={notice.isError ? 'alert' : 'status'}
+          className={`rounded-control px-4 py-3 text-sm font-medium ${
+            notice.isError ? 'bg-danger-soft text-danger-ink' : 'bg-success-soft text-success-ink'
           }`}
         >
           {notice.msg}
-        </div>
+        </p>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const active = subTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setSubTab(tab.id)}
-              className={`min-h-[38px] inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all cursor-pointer ${
-                active
-                  ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
-                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-              }`}
-            >
-              <Icon className="w-4 h-4 shrink-0" />
-              <span>{tab.label}</span>
-              {typeof tab.badge === 'number' && tab.badge > 0 && (
-                <span className={`px-2 py-0.5 rounded-full text-[11px] tabular-nums ${active ? 'bg-amber-400 text-slate-900' : 'bg-slate-100 text-slate-700'}`}>
-                  {tab.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+      <SubTabNav
+        tabs={tabs}
+        activeTab={subTab}
+        onChange={(id) => setSubTab(id as AdminSubTab)}
+        ariaLabel="أقسام الإدارة العليا"
+      />
 
       {subTab === 'tenants' && (
         <TenantsManagerTab
@@ -182,12 +146,7 @@ export const SuperAdminDashboardView: React.FC = () => {
         />
       )}
       {subTab === 'health' && (
-        <AgentsAndHealthTab
-          health={health}
-          agents={agents}
-          viewMode={viewMode}
-          onViewModeChange={setViewMode}
-        />
+        <AgentsAndHealthTab health={health} agents={agents} viewMode={viewMode} onViewModeChange={setViewMode} />
       )}
       {subTab === 'audit' && (
         <AdminAuditLogTab

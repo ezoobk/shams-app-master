@@ -2,6 +2,9 @@ import React from 'react';
 import { CheckCircle2, Eye, FileText, XCircle } from 'lucide-react';
 import type { AdminReceiptView } from '../../../api/superAdminApi';
 import { isPdfAttachment } from '../../../api/storageApi';
+import { Badge } from '../../../components/ui/Badge';
+import { Button } from '../../../components/ui/Button';
+import { Card } from '../../../components/ui/Card';
 
 interface ReceiptsReviewCardsGridProps {
   receipts: AdminReceiptView[];
@@ -10,6 +13,57 @@ interface ReceiptsReviewCardsGridProps {
   onApprove: (receipt: AdminReceiptView) => void;
   onReject: (receipt: AdminReceiptView) => void;
 }
+
+/** Review state of a bank-transfer receipt. */
+export const ReceiptStatusBadge: React.FC<{ status: AdminReceiptView['status'] }> = ({ status }) =>
+  status === 'pending_review' ? (
+    <Badge tone="warning">معلق للمراجعة</Badge>
+  ) : status === 'approved' ? (
+    <Badge tone="success">معتمد</Badge>
+  ) : status === 'rejected' ? (
+    <Badge tone="danger">مرفوض</Badge>
+  ) : null;
+
+/** Preview button for a receipt attachment (PDF or image), or a "no attachment" note. */
+export const ReceiptPreviewButton: React.FC<{
+  receipt: AdminReceiptView;
+  onPreview: (r: AdminReceiptView) => void;
+}> = ({ receipt, onPreview }) => {
+  if (!receipt.receiptUrl) return <span className="text-xs text-ink-muted">بدون مرفق</span>;
+  const isPdf = isPdfAttachment({
+    data: receipt.receiptStorageKey || receipt.receiptUrl || '',
+    name: receipt.receiptStorageKey || '',
+  });
+  return (
+    <Button size="sm" variant="secondary" icon={isPdf ? FileText : Eye} onClick={() => onPreview(receipt)}>
+      معاينة
+    </Button>
+  );
+};
+
+/** Approve / reject buttons for a pending receipt. */
+export const ReceiptDecisionButtons: React.FC<{
+  receipt: AdminReceiptView;
+  busyId: string | null;
+  onApprove: (r: AdminReceiptView) => void;
+  onReject: (r: AdminReceiptView) => void;
+}> = ({ receipt, busyId, onApprove, onReject }) => (
+  <div className="flex items-center gap-2">
+    <Button size="sm" icon={CheckCircle2} disabled={busyId === receipt.id} onClick={() => onApprove(receipt)}>
+      اعتماد
+    </Button>
+    <Button
+      size="sm"
+      variant="ghost"
+      icon={XCircle}
+      className="text-danger-ink"
+      disabled={busyId === receipt.id}
+      onClick={() => onReject(receipt)}
+    >
+      رفض
+    </Button>
+  </div>
+);
 
 /** Mobile-first receipts review cards view preserving attachment preview, rejection reason, and approve/reject actions. */
 export const ReceiptsReviewCardsGrid: React.FC<ReceiptsReviewCardsGridProps> = ({
@@ -20,125 +74,69 @@ export const ReceiptsReviewCardsGrid: React.FC<ReceiptsReviewCardsGridProps> = (
   onReject,
 }) => {
   if (receipts.length === 0) {
-    return (
-      <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-500 text-sm shadow-sm">
-        لا توجد إشعارات ضمن هذا التصنيف.
-      </div>
-    );
+    return <Card className="text-center text-ink-muted text-sm">لا توجد إشعارات ضمن هذا التصنيف.</Card>;
   }
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
-      {receipts.map((r) => {
-        const isPdf = isPdfAttachment({
-          data: r.receiptStorageKey || r.receiptUrl || '',
-          name: r.receiptStorageKey || '',
-        });
-
-        return (
-          <div
-            key={r.id}
-            className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between space-y-3"
-          >
+    <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
+      {receipts.map((r) => (
+        <li key={r.id}>
+          <Card as="article" className="h-full flex flex-col justify-between gap-3">
             <div className="space-y-2.5">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="font-bold text-slate-800 break-words">{r.tenantName || r.tenantId}</div>
-                  <div className="text-xs text-slate-500 font-mono break-all">{r.tenantSlug || '—'}</div>
-                  <div className="text-[11px] text-slate-400 tabular-nums mt-0.5">
+                  <p className="font-bold text-ink break-words">{r.tenantName || r.tenantId}</p>
+                  <p className="text-xs text-ink-muted font-mono break-all">
+                    <bdi>{r.tenantSlug || '—'}</bdi>
+                  </p>
+                  <p className="text-xs text-ink-muted tabular-nums mt-0.5">
                     {new Date(r.createdAt).toLocaleString('ar-LY')}
-                  </div>
+                  </p>
                 </div>
-
                 <div className="shrink-0">
-                  {r.status === 'pending_review' && (
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                      معلق للمراجعة
-                    </span>
-                  )}
-                  {r.status === 'approved' && (
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      معتمد
-                    </span>
-                  )}
-                  {r.status === 'rejected' && (
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-50 text-red-700 border border-red-200">
-                      مرفوض
-                    </span>
-                  )}
+                  <ReceiptStatusBadge status={r.status} />
                 </div>
               </div>
 
               {r.status === 'rejected' && r.rejectionReason && (
-                <div className="text-[11px] text-red-700 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5 break-words">
+                <p className="text-xs text-danger-ink bg-danger-soft rounded-control px-2.5 py-1.5 break-words">
                   سبب الرفض: {r.rejectionReason}
-                </div>
+                </p>
               )}
 
-              <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+              <dl className="grid grid-cols-2 gap-2 text-xs bg-surface-muted rounded-control p-2.5">
                 <div>
-                  <div className="text-[10px] text-slate-500">الباقة / المبلغ</div>
-                  <div className="font-bold uppercase text-slate-800 mt-0.5">
+                  <dt className="text-xs text-ink-muted">الباقة / المبلغ</dt>
+                  <dd className="font-bold uppercase text-ink mt-0.5">
                     {r.planCode} ({r.billingCycle})
-                  </div>
-                  <div className="text-xs font-black font-mono tabular-nums text-emerald-700 mt-0.5">
+                  </dd>
+                  <dd className="text-xs font-bold tabular-nums text-success-ink mt-0.5">
                     {r.amount.toFixed(0)} {r.currency}
-                  </div>
+                  </dd>
                 </div>
                 <div>
-                  <div className="text-[10px] text-slate-500">المصرف والمرجع</div>
-                  <div className="font-bold text-slate-700 mt-0.5">{r.bankName || r.paymentMethod}</div>
+                  <dt className="text-xs text-ink-muted">المصرف والمرجع</dt>
+                  <dd className="font-bold text-ink mt-0.5">{r.bankName || r.paymentMethod}</dd>
                   {r.bankReference && (
-                    <div className="font-mono text-[11px] text-slate-500 mt-0.5 break-all">{r.bankReference}</div>
+                    <dd className="font-mono text-xs text-ink-muted mt-0.5 break-all">
+                      <bdi>{r.bankReference}</bdi>
+                    </dd>
                   )}
                 </div>
-              </div>
+              </dl>
             </div>
 
-            <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
-              <div>
-                {r.receiptUrl ? (
-                  <button
-                    type="button"
-                    onClick={() => onPreview(r)}
-                    className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer"
-                  >
-                    {isPdf ? <FileText className="w-3.5 h-3.5 text-red-600" /> : <Eye className="w-3.5 h-3.5 text-blue-600" />}
-                    <span>معاينة</span>
-                  </button>
-                ) : (
-                  <span className="text-xs text-slate-400">بدون مرفق</span>
-                )}
-              </div>
-
+            <div className="pt-2 border-t border-border-subtle flex items-center justify-between gap-2 flex-wrap">
+              <ReceiptPreviewButton receipt={r} onPreview={onPreview} />
               {r.status === 'pending_review' ? (
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={busyId === r.id}
-                    onClick={() => onApprove(r)}
-                    className="min-h-[38px] inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>اعتماد</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busyId === r.id}
-                    onClick={() => onReject(r)}
-                    className="min-h-[38px] inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold cursor-pointer"
-                  >
-                    <XCircle className="w-3.5 h-3.5" />
-                    <span>رفض</span>
-                  </button>
-                </div>
+                <ReceiptDecisionButtons receipt={r} busyId={busyId} onApprove={onApprove} onReject={onReject} />
               ) : (
-                <div className="text-xs text-slate-400">المراجع: {r.reviewedBy || '—'}</div>
+                <span className="text-xs text-ink-muted">المراجع: {r.reviewedBy || '—'}</span>
               )}
             </div>
-          </div>
-        );
-      })}
-    </div>
+          </Card>
+        </li>
+      ))}
+    </ul>
   );
 };
