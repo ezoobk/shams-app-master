@@ -174,6 +174,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
         onPrint={actions.handlePrintInvoice}
         onOpenAttachment={actions.handleOpenAttachments}
         hasPrintPermission={hasPrintPermission}
+        isAttachmentViewerOpen={Boolean(actions.viewingAttachmentsFor)}
       />
 
       <PurchaseAttachmentsLightboxModal

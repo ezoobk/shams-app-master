@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { Users, Trash2, Edit, Save, X, Phone, Grid, List, FileText, Search, Archive } from 'lucide-react';
+import { Users, Trash2, Edit, Save, X, Phone, Grid, List, FileText, Search, Archive, Plus } from 'lucide-react';
 import { useNavigation } from '../../context/NavigationContext';
 import { useCustomers } from '../../context/CustomersContext';
 import { useInvoices } from '../../context/InvoicesContext';
@@ -11,6 +11,12 @@ import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import { PageContainer } from '../../components/ui/PageContainer';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { Button, IconButton } from '../../components/ui/Button';
+import { Badge } from '../../components/ui/Badge';
+import { Card } from '../../components/ui/Card';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { Field, Input, Select } from '../../components/ui/Field';
+import { Modal } from '../../components/ui/Modal';
 import type { Customer } from '../../types';
 import { StatementModal, usePartyBalances } from '../../components/payments';
 import { formatCurrency } from '../../utils/formatters';
@@ -18,7 +24,7 @@ import { formatCurrency } from '../../utils/formatters';
 type BalanceFilter = 'all' | 'debit' | 'settled' | 'credit';
 type SortKey = 'name' | 'balance_desc' | 'balance_asc';
 
-const balanceClass = (b: number) => (b > 0.0005 ? 'text-red-600' : b < -0.0005 ? 'text-emerald-700' : 'text-slate-400');
+const balanceClass = (b: number) => (b > 0.0005 ? 'text-danger-ink' : b < -0.0005 ? 'text-success-ink' : 'text-ink-muted');
 
 export const CustomersView = () => {
   const { customers, setCustomers } = useCustomers();
@@ -61,19 +67,20 @@ export const CustomersView = () => {
   const invoicesButton = (c: Customer, wide = false) => {
     const count = invoiceCountOf(c);
     return (
-      <button
+      <Button
+        variant="secondary"
+        size="sm"
+        icon={Archive}
         onClick={() => openCustomerInvoices(c)}
-        className={`${
-          wide ? 'flex-1 min-h-[38px] px-3 py-1.5 rounded-lg text-xs justify-center' : 'px-2.5 py-1.5 rounded-lg text-xs'
-        } inline-flex items-center gap-1.5 bg-slate-50 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 font-bold transition-colors`}
+        className={wide ? 'flex-1 min-w-0' : ''}
         title={`عرض فواتير ${c.name}`}
+        aria-label={`عرض فواتير ${c.name} (${count})`}
       >
-        <Archive className="w-4 h-4" />
-        {wide && <span>فواتير العميل</span>}
-        <span className={`text-[10px] font-bold tabular-nums px-1.5 rounded-full ${count > 0 ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-600'}`}>
+        {wide && <span>الفواتير</span>}
+        <span className={`text-[11px] font-bold tabular-nums px-1.5 rounded-full ${count > 0 ? 'bg-brand-primary text-white' : 'bg-surface-muted text-ink-muted'}`}>
           {count}
         </span>
-      </button>
+      </Button>
     );
   };
   const { balances } = usePartyBalances('customer', canViewBalances, `${customers.length}:${invoices.length}`);
@@ -168,184 +175,161 @@ export const CustomersView = () => {
   const canDelete = hasPermission('customers', 'delete');
   const canViewStatement = hasPermission('payments', 'view');
 
+  const filtersActive = Boolean(search || balanceFilter !== 'all' || minBalance);
+  const emptyText = customers.length === 0 ? 'لا يوجد عملاء مضافون.' : 'لا توجد نتائج مطابقة.';
+
   return (
     <PageContainer className="relative">
       <PageHeader
         title="إدارة العملاء"
+        subtitle="بيانات العملاء وأرصدتهم وفواتيرهم وكشوف حساباتهم"
         icon={Users}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex bg-slate-200 p-1 rounded-lg">
-              <button
-                type="button"
-                onClick={() => setViewMode('table')}
-                className={`p-1.5 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-md transition-colors ${
-                  viewMode === 'table' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'
-                }`}
-                title="عرض كجدول"
-              >
-                <List className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('cards')}
-                className={`p-1.5 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-md transition-colors ${
-                  viewMode === 'cards' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'
-                }`}
-                title="عرض كبطاقات"
-              >
-                <Grid className="w-4 h-4" />
-              </button>
-            </div>
-            <span className="bg-blue-50 text-blue-700 px-3 py-1.5 rounded-full text-xs font-bold border border-blue-200 tabular-nums">
-              إجمالي العملاء: {customers.length}
-            </span>
+          <>
+            <Badge tone="brand" className="tabular-nums">إجمالي العملاء: {customers.length}</Badge>
             {canViewBalances && (
-              <span className="bg-red-50 text-red-700 px-3 py-1.5 rounded-full text-xs font-bold border border-red-200 tabular-nums">
+              <Badge tone="danger" className="tabular-nums">
                 إجمالي المستحق: <span dir="ltr">{formatCurrency(totalReceivable)}</span>
-              </span>
+              </Badge>
             )}
-          </div>
+            <div role="group" aria-label="طريقة العرض" className="flex p-0.5 rounded-control bg-surface-muted ms-auto sm:ms-0">
+              {([
+                { mode: 'table', icon: List, label: 'عرض كجدول' },
+                { mode: 'cards', icon: Grid, label: 'عرض كبطاقات' },
+              ] as const).map(({ mode, icon: Icon, label }) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setViewMode(mode)}
+                  aria-pressed={viewMode === mode}
+                  aria-label={label}
+                  title={label}
+                  className={`h-9 w-9 flex items-center justify-center rounded-control transition-colors ${
+                    viewMode === mode ? 'bg-surface-card shadow-card text-brand-primary' : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          </>
         }
       />
 
       {hasPermission('customers', 'create') && (
-        <div className="bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-sm mb-8 flex flex-col md:flex-row gap-4 items-end">
-          <div className="flex-1 w-full">
-            <label className="block text-sm font-medium text-slate-700 mb-1">اسم العميل / الشركة</label>
-            <input
-              type="text"
-              className="w-full p-2 border border-slate-300 rounded outline-none text-start"
-              value={cName}
-              onChange={(e) => setCName(e.target.value)}
-            />
-          </div>
-          <div className="flex-1 w-full">
-            <label className="block text-sm font-medium text-slate-700 mb-1">رقم الهاتف</label>
-            <input
-              type="text"
-              className="w-full p-2 border border-slate-300 rounded outline-none text-start"
-              value={cPhone}
-              onChange={(e) => setCPhone(e.target.value)}
-            />
-          </div>
-          <button
-            onClick={() => void addCustomer()}
-            className="bg-blue-600 text-white px-6 py-2 rounded font-bold hover:bg-blue-700 w-full md:w-auto min-h-[42px]"
+        <Card>
+          <form
+            className="flex flex-col md:flex-row gap-3 md:items-end"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void addCustomer();
+            }}
           >
-            إضافة عميل
-          </button>
-        </div>
+            <Field label="اسم العميل / الشركة" className="flex-1">
+              {({ id }) => <Input id={id} type="text" value={cName} onChange={(e) => setCName(e.target.value)} />}
+            </Field>
+            <Field label="رقم الهاتف" className="flex-1">
+              {({ id }) => <Input id={id} type="tel" dir="ltr" className="text-start" value={cPhone} onChange={(e) => setCPhone(e.target.value)} />}
+            </Field>
+            <Button type="submit" icon={Plus} disabled={!cName.trim()} className="w-full md:w-auto">
+              إضافة عميل
+            </Button>
+          </form>
+        </Card>
       )}
 
-      <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-sm mb-4 flex flex-wrap items-end gap-3">
+      <Card className="flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[220px]">
-          <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3" />
-          <input
+          <Search className="w-4 h-4 text-ink-muted absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" aria-hidden="true" />
+          <Input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="بحث بالاسم أو رقم الهاتف…"
-            className="w-full p-2 ps-9 border border-slate-300 rounded-lg outline-none focus:border-blue-500 text-sm"
+            aria-label="بحث بالاسم أو رقم الهاتف"
+            className="ps-9"
           />
         </div>
         {canViewBalances && (
           <>
-            <select
-              value={balanceFilter}
-              onChange={(e) => setBalanceFilter(e.target.value as BalanceFilter)}
-              className="p-2 border border-slate-300 rounded-lg outline-none text-sm bg-white"
-              aria-label="حالة الرصيد"
-            >
+            <Select value={balanceFilter} onChange={(e) => setBalanceFilter(e.target.value as BalanceFilter)} aria-label="حالة الرصيد" className="w-full sm:w-44">
               <option value="all">كل الأرصدة</option>
               <option value="debit">عليه رصيد مستحق</option>
               <option value="settled">رصيد صفري</option>
               <option value="credit">له رصيد دائن</option>
-            </select>
-            <input
+            </Select>
+            <Input
               type="number"
               step="0.001"
               value={minBalance}
               onChange={(e) => setMinBalance(e.target.value)}
               placeholder="رصيد لا يقل عن…"
-              className="w-40 p-2 border border-slate-300 rounded-lg outline-none text-sm"
+              className="w-full sm:w-40"
               dir="ltr"
               aria-label="الحد الأدنى للرصيد"
             />
           </>
         )}
-        <select
-          value={sortKey}
-          onChange={(e) => setSortKey(e.target.value as SortKey)}
-          className="p-2 border border-slate-300 rounded-lg outline-none text-sm bg-white"
-          aria-label="الترتيب"
-        >
+        <Select value={sortKey} onChange={(e) => setSortKey(e.target.value as SortKey)} aria-label="الترتيب" className="w-full sm:w-44">
           <option value="name">ترتيب بالاسم</option>
           {canViewBalances && <option value="balance_desc">الأعلى رصيداً أولاً</option>}
           {canViewBalances && <option value="balance_asc">الأقل رصيداً أولاً</option>}
-        </select>
-        {(search || balanceFilter !== 'all' || minBalance) && (
-          <button
-            onClick={() => { setSearch(''); setBalanceFilter('all'); setMinBalance(''); }}
-            className="min-h-[38px] px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm"
+        </Select>
+        {filtersActive && (
+          <Button
+            variant="ghost"
+            icon={X}
+            onClick={() => {
+              setSearch('');
+              setBalanceFilter('all');
+              setMinBalance('');
+            }}
           >
-            مسح الفلاتر
-          </button>
+            مسح التصفية
+          </Button>
         )}
-        <span className="text-xs text-slate-500 font-bold self-center">{visibleCustomers.length} نتيجة</span>
-      </div>
+        <span className="text-sm text-ink-muted font-bold tabular-nums" aria-live="polite">{visibleCustomers.length} نتيجة</span>
+      </Card>
 
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        {viewMode === 'table' ? (
+      {viewMode === 'table' ? (
+        <Card flush>
           <div className="overflow-x-auto w-full">
             <table className="w-full text-start text-sm">
-              <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <thead className="bg-surface-muted text-ink-muted border-b border-border-subtle">
                 <tr>
-                  <th className="p-4">اسم العميل</th>
-                  <th className="p-4">رقم الهاتف</th>
-                  {canViewBalances && <th className="p-4 text-center whitespace-nowrap">الرصيد الحالي</th>}
-                  <th className="p-4 w-44 text-center">الإجراءات</th>
+                  <th className="px-4 py-3 font-bold">اسم العميل</th>
+                  <th className="px-4 py-3 font-bold">رقم الهاتف</th>
+                  {canViewBalances && <th className="px-4 py-3 font-bold text-center whitespace-nowrap">الرصيد الحالي</th>}
+                  <th className="px-4 py-3 font-bold w-48 text-center">الإجراءات</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-border-subtle">
                 {visibleCustomers.map((c) => (
-                  <tr key={c.id} className="border-b border-slate-100 hover:bg-slate-50">
-                    <td className="p-4 font-bold">{c.name}</td>
-                    <td className="p-4 font-mono tabular-nums">{c.phone}</td>
+                  <tr key={c.id} className="hover:bg-surface-muted/60">
+                    <td className="px-4 py-3 font-bold text-ink">{c.name}</td>
+                    <td className="px-4 py-3 font-mono tabular-nums text-ink-muted">
+                      <span dir="ltr">{c.phone || '—'}</span>
+                    </td>
                     {canViewBalances && (
-                      <td className={`p-4 text-center font-bold tabular-nums ${balanceClass(balanceOf(c))}`} dir="ltr">
+                      <td className={`px-4 py-3 text-center font-bold tabular-nums ${balanceClass(balanceOf(c))}`} dir="ltr">
                         {formatCurrency(balanceOf(c))}
                       </td>
                     )}
-                    <td className="p-4 text-center">
+                    <td className="px-4 py-3">
                       <div className="flex justify-center items-center gap-1">
                         {canViewInvoices && invoicesButton(c)}
                         {canViewStatement && (
-                          <button
-                            onClick={() => setStatementFor(c)}
-                            className="text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 p-2 rounded transition-colors"
-                            title="كشف حساب"
-                          >
-                            <FileText className="w-4 h-4" />
-                          </button>
+                          <IconButton icon={FileText} size="sm" variant="soft" label={`كشف حساب ${c.name}`} onClick={() => setStatementFor(c)} />
                         )}
-                        {canEdit && (
-                          <button
-                            onClick={() => setEditingCustomer(c)}
-                            className="text-orange-500 hover:text-orange-700 hover:bg-orange-50 p-2 rounded transition-colors"
-                            title="تعديل"
-                          >
-                            <Edit className="w-4 h-4" />
-                          </button>
-                        )}
+                        {canEdit && <IconButton icon={Edit} size="sm" label={`تعديل ${c.name}`} onClick={() => setEditingCustomer(c)} />}
                         {canDelete && (
-                          <button
+                          <IconButton
+                            icon={Trash2}
+                            size="sm"
+                            label={`حذف ${c.name}`}
                             onClick={() => void handleDeleteCustomer(c)}
-                            className="text-red-500 hover:text-red-700 hover:bg-red-50 p-2 rounded transition-colors"
-                            title="حذف"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                            className="text-danger-ink hover:bg-danger-soft hover:text-danger-ink"
+                          />
                         )}
                       </div>
                     </td>
@@ -353,153 +337,118 @@ export const CustomersView = () => {
                 ))}
                 {visibleCustomers.length === 0 && (
                   <tr>
-                    <td colSpan={canViewBalances ? 4 : 3} className="p-8 text-center text-slate-500">
-                      {customers.length === 0 ? 'لا يوجد عملاء مضافون.' : 'لا توجد نتائج مطابقة.'}
+                    <td colSpan={canViewBalances ? 4 : 3} className="p-10 text-center text-ink-muted">
+                      {emptyText}
                     </td>
                   </tr>
                 )}
               </tbody>
             </table>
           </div>
-        ) : (
-          <div className="p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 bg-slate-50/50">
-            {visibleCustomers.length === 0 ? (
-              <div className="col-span-full p-8 text-center text-slate-500">
-                {customers.length === 0 ? 'لا يوجد عملاء مضافون.' : 'لا توجد نتائج مطابقة.'}
-              </div>
-            ) : (
-              visibleCustomers.map((c, idx) => (
-                <div
-                  key={c.id}
-                  className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-start justify-between gap-2 mb-2">
-                      <h3 className="font-bold text-slate-800 text-base break-words min-w-0">{c.name}</h3>
-                      <span className="text-[11px] font-mono tabular-nums text-slate-400 shrink-0">#{idx + 1}</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-100">
-                      <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span className="font-mono font-semibold tabular-nums dir-ltr break-all">
-                        {c.phone || '—'}
-                      </span>
-                    </div>
-                    {canViewBalances && (
-                      <div className="flex items-center justify-between mt-2 text-xs bg-slate-50 p-2.5 rounded-lg border border-slate-100">
-                        <span className="font-bold text-slate-500">الرصيد الحالي</span>
-                        <span className={`font-black tabular-nums ${balanceClass(balanceOf(c))}`} dir="ltr">
-                          {formatCurrency(balanceOf(c))}
-                        </span>
-                      </div>
-                    )}
+        </Card>
+      ) : visibleCustomers.length === 0 ? (
+        <EmptyState icon={Users} title={emptyText} />
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {visibleCustomers.map((c, idx) => (
+            <Card as="article" key={c.id} className="flex flex-col justify-between gap-3">
+              <div className="min-w-0 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="font-bold text-ink text-base break-words min-w-0">{c.name}</h3>
+                  <span className="text-xs font-mono tabular-nums text-ink-muted shrink-0">#{idx + 1}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-ink-muted bg-surface-muted px-3 py-2 rounded-control">
+                  <Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span className="font-mono tabular-nums break-all" dir="ltr">{c.phone || '—'}</span>
+                </div>
+                {canViewBalances && (
+                  <div className="flex items-center justify-between text-sm bg-surface-muted px-3 py-2 rounded-control">
+                    <span className="font-bold text-ink-muted">الرصيد الحالي</span>
+                    <span className={`font-bold tabular-nums ${balanceClass(balanceOf(c))}`} dir="ltr">
+                      {formatCurrency(balanceOf(c))}
+                    </span>
                   </div>
-                  {(canEdit || canDelete || canViewStatement || canViewInvoices) && (
-                    <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
-                      {canViewInvoices && invoicesButton(c, true)}
-                      {canViewStatement && (
-                        <button
-                          onClick={() => setStatementFor(c)}
-                          className="flex-1 min-h-[38px] text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
-                          title="كشف حساب"
-                        >
-                          <FileText className="w-4 h-4" /> كشف حساب
-                        </button>
-                      )}
-                      {canEdit && (
-                        <button
-                          onClick={() => setEditingCustomer(c)}
-                          className="flex-1 min-h-[38px] text-orange-600 hover:text-orange-700 bg-orange-50 hover:bg-orange-100 px-3 py-1.5 rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
-                          title="تعديل"
-                        >
-                          <Edit className="w-4 h-4" /> تعديل
-                        </button>
-                      )}
-                      {canDelete && (
-                        <button
-                          onClick={() => void handleDeleteCustomer(c)}
-                          className="min-h-[38px] min-w-[38px] flex items-center justify-center text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 rounded-lg transition-colors"
-                          title="حذف"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
+                )}
+              </div>
+              {(canEdit || canDelete || canViewStatement || canViewInvoices) && (
+                <div className="flex items-center gap-2 pt-3 border-t border-border-subtle">
+                  {canViewInvoices && invoicesButton(c, true)}
+                  {canViewStatement && (
+                    <Button variant="soft" size="sm" icon={FileText} onClick={() => setStatementFor(c)} className="flex-1 min-w-0">
+                      كشف حساب
+                    </Button>
+                  )}
+                  {canEdit && <IconButton icon={Edit} size="sm" variant="secondary" label={`تعديل ${c.name}`} onClick={() => setEditingCustomer(c)} />}
+                  {canDelete && (
+                    <IconButton
+                      icon={Trash2}
+                      size="sm"
+                      label={`حذف ${c.name}`}
+                      onClick={() => void handleDeleteCustomer(c)}
+                      className="text-danger-ink hover:bg-danger-soft hover:text-danger-ink"
+                    />
                   )}
                 </div>
-              ))
-            )}
-          </div>
-        )}
-      </div>
-
-      {editingCustomer && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-md max-h-[90dvh] overflow-y-auto flex flex-col">
-            <div className="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50 shrink-0">
-              <h3 className="font-bold text-slate-800 text-lg">تعديل بيانات العميل</h3>
-              <button
-                onClick={() => setEditingCustomer(null)}
-                className="p-1.5 hover:bg-slate-200 rounded-lg transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="p-4 sm:p-6 space-y-4 text-start overflow-y-auto">
-              <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">اسم العميل / الشركة</label>
-                <input
-                  type="text"
-                  value={editingCustomer.name || ''}
-                  onChange={(e) => setEditingCustomer({ ...editingCustomer, name: e.target.value })}
-                  className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:border-blue-500 text-start"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">رقم الهاتف</label>
-                <input
-                  type="text"
-                  value={editingCustomer.phone || ''}
-                  onChange={(e) => setEditingCustomer({ ...editingCustomer, phone: e.target.value })}
-                  className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:border-blue-500 text-start font-mono"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">رصيد افتتاحي (دين سابق على العميل)</label>
-                <input
-                  type="number"
-                  step="0.001"
-                  value={editingCustomer.openingBalance ?? 0}
-                  onChange={(e) => setEditingCustomer({ ...editingCustomer, openingBalance: Number(e.target.value) || 0 })}
-                  className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:border-blue-500 text-start font-mono"
-                  dir="ltr"
-                />
-                <p className="text-xs text-slate-500 mt-1">يظهر في كشف الحساب كرصيد مرحّل قبل أول فاتورة.</p>
-              </div>
-            </div>
-            <div className="p-4 border-t border-slate-200 bg-slate-50 flex flex-wrap gap-2 justify-end shrink-0">
-              <button
-                onClick={() => setEditingCustomer(null)}
-                className="px-4 py-2 min-h-[38px] rounded font-bold text-slate-600 bg-white border border-slate-300 hover:bg-slate-100"
-              >
-                إلغاء
-              </button>
-              <button
-                onClick={() => void saveEditedCustomer()}
-                className="px-6 py-2 min-h-[38px] rounded font-bold text-white bg-blue-600 hover:bg-blue-700 shadow flex items-center gap-2"
-              >
-                <Save className="w-4 h-4" /> حفظ التعديلات
-              </button>
-            </div>
-          </div>
+              )}
+            </Card>
+          ))}
         </div>
       )}
+
+      <Modal
+        isOpen={Boolean(editingCustomer)}
+        onClose={() => setEditingCustomer(null)}
+        title="تعديل بيانات العميل"
+        closeOnBackdrop={false}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setEditingCustomer(null)}>
+              إلغاء
+            </Button>
+            <Button icon={Save} onClick={() => void saveEditedCustomer()}>
+              حفظ التعديلات
+            </Button>
+          </>
+        }
+      >
+        {editingCustomer && (
+          <div className="space-y-4">
+            <Field label="اسم العميل / الشركة" required>
+              {({ id }) => (
+                <Input id={id} type="text" value={editingCustomer.name || ''} onChange={(e) => setEditingCustomer({ ...editingCustomer, name: e.target.value })} />
+              )}
+            </Field>
+            <Field label="رقم الهاتف">
+              {({ id }) => (
+                <Input
+                  id={id}
+                  type="tel"
+                  dir="ltr"
+                  className="text-start font-mono"
+                  value={editingCustomer.phone || ''}
+                  onChange={(e) => setEditingCustomer({ ...editingCustomer, phone: e.target.value })}
+                />
+              )}
+            </Field>
+            <Field label="رصيد افتتاحي (دين سابق على العميل)" hint="يظهر في كشف الحساب كرصيد مرحّل قبل أول فاتورة.">
+              {({ id, describedBy }) => (
+                <Input
+                  id={id}
+                  aria-describedby={describedBy}
+                  type="number"
+                  step="0.001"
+                  dir="ltr"
+                  className="text-start font-mono"
+                  value={editingCustomer.openingBalance ?? 0}
+                  onChange={(e) => setEditingCustomer({ ...editingCustomer, openingBalance: Number(e.target.value) || 0 })}
+                />
+              )}
+            </Field>
+          </div>
+        )}
+      </Modal>
       {statementFor && (
-        <StatementModal
-          partyType="customer"
-          partyId={statementFor.id}
-          partyName={statementFor.name}
-          onClose={() => setStatementFor(null)}
-        />
+        <StatementModal partyType="customer" partyId={statementFor.id} partyName={statementFor.name} onClose={() => setStatementFor(null)} />
       )}
     </PageContainer>
   );

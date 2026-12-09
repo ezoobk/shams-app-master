@@ -1,5 +1,7 @@
 import React from 'react';
-import { Calendar, Building2, FileText } from 'lucide-react';
+import { Plus } from 'lucide-react';
+import { Field, Input, Select } from '../../../components/ui/Field';
+import { Button } from '../../../components/ui/Button';
 import type { Supplier } from '../../../types';
 
 export interface PurchaseInvoiceGeneralFormProps {
@@ -39,41 +41,41 @@ export const PurchaseInvoiceGeneralForm: React.FC<PurchaseInvoiceGeneralFormProp
   setQuickSupplierPhone,
   onQuickAddSupplier,
 }) => {
+  const missingSupplier = !supplierName;
+
   return (
     <>
-      {/* General Info Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3 sm:p-4 rounded-xl border border-slate-200">
-        <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1">
-            <Calendar className="w-3.5 h-3.5 text-indigo-600" />
-            تاريخ الفاتورة *
-          </label>
-          <input
-            type="date"
-            className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:border-indigo-500 text-sm bg-white"
-            value={invoiceDate}
-            onChange={(e) => setInvoiceDate(e.target.value)}
-          />
-        </div>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-surface-muted p-3 sm:p-4 rounded-control">
+        <Field label="تاريخ الفاتورة" required>
+          {({ id }) => (
+            <Input id={id} type="date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} />
+          )}
+        </Field>
 
-        <div>
-          <div className="flex justify-between items-center mb-1">
-            <label className="block text-xs font-bold text-slate-700 flex items-center gap-1">
-              <Building2 className="w-3.5 h-3.5 text-indigo-600" />
-              المورد *
+        <div className="flex flex-col gap-1.5">
+          <div className="flex justify-between items-center gap-2">
+            <label htmlFor="purchase-supplier" className="text-sm font-medium text-ink">
+              المورد
+              <span className="text-danger-ink ms-0.5" aria-hidden="true">
+                *
+              </span>
             </label>
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={Plus}
+              aria-expanded={showQuickAddSupplier}
               onClick={() => setShowQuickAddSupplier(!showQuickAddSupplier)}
-              className="text-xs text-indigo-600 hover:text-indigo-800 font-bold"
+              className="min-h-0! py-0.5!"
             >
-              + مورد جديد
-            </button>
+              مورد جديد
+            </Button>
           </div>
-          <select
-            className={`w-full p-2.5 border rounded-lg outline-none focus:border-indigo-500 text-sm font-bold bg-white transition-colors ${
-              !supplierName ? 'border-amber-400 bg-amber-50/20' : 'border-slate-300'
-            }`}
+          <Select
+            id="purchase-supplier"
+            invalid={missingSupplier}
+            aria-describedby={missingSupplier ? 'purchase-supplier-msg' : undefined}
+            className="font-semibold"
             value={selectedSupplierId}
             onChange={(e) => onSupplierSelect(e.target.value)}
           >
@@ -83,78 +85,78 @@ export const PurchaseInvoiceGeneralForm: React.FC<PurchaseInvoiceGeneralFormProp
                 {s.name} {s.phone ? `(${s.phone})` : ''}
               </option>
             ))}
-            <option value="__manual__">✏️ إدخال اسم مورد آخر يدوياً...</option>
-          </select>
+            <option value="__manual__">إدخال اسم مورد آخر يدوياً...</option>
+          </Select>
 
           {selectedSupplierId === '__manual__' && (
-            <input
+            <Input
               type="text"
+              aria-label="اسم المورد"
               placeholder="اكتب اسم المورد هنا *"
-              className="w-full mt-2 p-2 border border-indigo-400 rounded-lg text-sm font-bold bg-indigo-50/30 outline-none focus:border-indigo-600"
+              className="font-semibold"
               value={supplierName}
               onChange={(e) => setSupplierName(e.target.value)}
               autoFocus
             />
           )}
-          {!supplierName && (
-            <div className="text-[11px] text-amber-600 mt-1 font-semibold">
-              * يرجى تحديد المورد الذي تم الشراء منه.
-            </div>
+          {missingSupplier && (
+            <p id="purchase-supplier-msg" className="text-xs text-warning-ink">
+              يرجى تحديد المورد الذي تم الشراء منه.
+            </p>
           )}
         </div>
 
-        <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1">
-            <FileText className="w-3.5 h-3.5 text-indigo-600" />
-            رقم فاتورة المورد (اختياري)
-          </label>
-          <input
-            type="text"
-            placeholder="رقم الفاتورة الورقية"
-            className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:border-indigo-500 text-sm font-mono bg-white"
-            value={supplierInvoiceNumber}
-            onChange={(e) => setSupplierInvoiceNumber(e.target.value)}
-          />
-        </div>
+        <Field label="رقم فاتورة المورد (اختياري)">
+          {({ id }) => (
+            <Input
+              id={id}
+              type="text"
+              placeholder="رقم الفاتورة الورقية"
+              className="font-mono"
+              value={supplierInvoiceNumber}
+              onChange={(e) => setSupplierInvoiceNumber(e.target.value)}
+            />
+          )}
+        </Field>
       </div>
 
-      {/* Quick Add Supplier Drawer */}
       {showQuickAddSupplier && (
-        <div className="bg-indigo-50/60 p-4 rounded-xl border border-indigo-200 animate-in fade-in duration-200">
-          <div className="text-xs font-bold text-indigo-800 mb-2">إضافة مورد جديد سريعة:</div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-            <input
-              type="text"
-              placeholder="اسم المورد أو الشركة *"
-              className="p-2 border border-indigo-200 rounded-lg text-sm bg-white"
-              value={quickSupplierName}
-              onChange={(e) => setQuickSupplierName(e.target.value)}
-            />
-            <input
-              type="text"
-              placeholder="رقم الهاتف"
-              className="p-2 border border-indigo-200 rounded-lg text-sm bg-white font-mono text-start"
-              value={quickSupplierPhone}
-              onChange={(e) => setQuickSupplierPhone(e.target.value)}
-            />
+        <section className="bg-brand-soft/50 p-4 rounded-control border border-brand-soft-strong space-y-3">
+          <h3 className="text-sm font-bold text-ink">إضافة مورد جديد سريعة</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label="اسم المورد أو الشركة" required>
+              {({ id }) => (
+                <Input
+                  id={id}
+                  type="text"
+                  autoFocus
+                  value={quickSupplierName}
+                  onChange={(e) => setQuickSupplierName(e.target.value)}
+                />
+              )}
+            </Field>
+            <Field label="رقم الهاتف">
+              {({ id }) => (
+                <Input
+                  id={id}
+                  type="tel"
+                  dir="ltr"
+                  className="font-mono text-end"
+                  value={quickSupplierPhone}
+                  onChange={(e) => setQuickSupplierPhone(e.target.value)}
+                />
+              )}
+            </Field>
           </div>
           <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setShowQuickAddSupplier(false)}
-              className="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50"
-            >
+            <Button variant="secondary" size="sm" onClick={() => setShowQuickAddSupplier(false)}>
               إلغاء
-            </button>
-            <button
-              type="button"
-              onClick={onQuickAddSupplier}
-              className="px-4 py-1.5 rounded-lg text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700"
-            >
+            </Button>
+            <Button size="sm" onClick={onQuickAddSupplier}>
               حفظ واختيار
-            </button>
+            </Button>
           </div>
-        </div>
+        </section>
       )}
     </>
   );

@@ -1,5 +1,7 @@
 import React from 'react';
 import { Paperclip, Plus, Minimize2, Maximize2, FileText, X, Loader2 } from 'lucide-react';
+import { Button, IconButton } from '../../../components/ui/Button';
+import { buttonClasses } from '../../../components/ui/uiClasses';
 import { isImageAttachment, resolveAttachmentSource } from '../../../api/storageApi';
 import type { AttachmentFile } from '../types';
 
@@ -28,58 +30,61 @@ export const PurchaseInvoiceAttachmentsSection: React.FC<PurchaseInvoiceAttachme
   onRemoveAttachment,
   isUploadingAttachments = false,
 }) => {
+  const openInViewer = (idx: number) => {
+    setActiveSideAttachmentIdx(idx);
+    setIsSideViewerOpen(true);
+    setSideViewerZoom(1);
+    setSideViewerRotation(0);
+  };
+
   return (
-    <div className="border border-slate-200 rounded-xl p-3 sm:p-4 bg-slate-50/60">
-      <div className="flex justify-between items-center mb-3 flex-wrap gap-2">
+    <section className="rounded-control p-3 sm:p-4 bg-surface-muted space-y-3">
+      <div className="flex justify-between items-start flex-wrap gap-2">
         <div>
-          <h4 className="font-bold text-sm text-slate-800 flex items-center gap-1.5">
-            <Paperclip className="w-4 h-4 text-indigo-600" />
+          <h3 className="font-bold text-sm text-ink flex items-center gap-1.5">
+            <Paperclip className="w-4 h-4 text-brand-ink" aria-hidden="true" />
             صورة الفاتورة والمرفقات
-          </h4>
-          <p className="text-[11px] text-slate-500">
+          </h3>
+          <p className="text-xs text-ink-muted">
             إذا قمت بإرفاق صورة الفاتورة، يمكنك حفظها فوراً كمسودة دون إدراج البنود الآن.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {attachments.length > 0 && (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={isSideViewerOpen ? Minimize2 : Maximize2}
+              aria-pressed={isSideViewerOpen}
               onClick={() => {
                 setIsSideViewerOpen(!isSideViewerOpen);
                 setSideViewerZoom(1);
                 setSideViewerRotation(0);
               }}
-              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all shadow-sm inline-flex items-center gap-1.5 ${
-                isSideViewerOpen
-                  ? 'bg-amber-100 text-amber-800 border border-amber-300 hover:bg-amber-200'
-                  : 'bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100'
-              }`}
               title={isSideViewerOpen ? 'إغلاق العرض الجانبي' : 'تكبير المرفقات وعرضها في جانب الحقول'}
             >
-              {isSideViewerOpen ? (
-                <>
-                  <Minimize2 className="w-4 h-4" />
-                  <span>تصغير المرفقات</span>
-                </>
-              ) : (
-                <>
-                  <Maximize2 className="w-4 h-4" />
-                  <span>تكبير المرفقات</span>
-                </>
-              )}
-            </button>
+              {isSideViewerOpen ? 'تصغير المرفقات' : 'تكبير المرفقات'}
+            </Button>
           )}
 
-          <label className={`bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold transition-colors shadow-sm inline-flex items-center gap-1.5 flex-shrink-0 ${isUploadingAttachments ? 'opacity-60 cursor-wait pointer-events-none' : 'cursor-pointer'}`}>
-            {isUploadingAttachments ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+          <label
+            className={`${buttonClasses({ variant: 'soft', size: 'sm' })} focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-primary ${
+              isUploadingAttachments ? 'opacity-60 cursor-wait pointer-events-none' : 'cursor-pointer'
+            }`}
+          >
+            {isUploadingAttachments ? (
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <Plus className="w-4 h-4" aria-hidden="true" />
+            )}
             {isUploadingAttachments ? 'جاري رفع المرفقات...' : 'إرفاق صورة الفاتورة'}
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp,application/pdf"
               multiple
               disabled={isUploadingAttachments}
-              className="hidden"
+              className="sr-only"
               onChange={onFileUpload}
             />
           </label>
@@ -87,54 +92,56 @@ export const PurchaseInvoiceAttachmentsSection: React.FC<PurchaseInvoiceAttachme
       </div>
 
       {attachments.length > 0 ? (
-        <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3">
-          {attachments.map((att, attIdx) => (
-            <div
-              key={attIdx}
-              onClick={() => {
-                setActiveSideAttachmentIdx(attIdx);
-                setIsSideViewerOpen(true);
-                setSideViewerZoom(1);
-                setSideViewerRotation(0);
-              }}
-              className={`relative group rounded-xl border overflow-hidden bg-white shadow-sm aspect-square flex flex-col items-center justify-center p-1 cursor-pointer transition-all ${
-                isSideViewerOpen && activeSideAttachmentIdx === attIdx
-                  ? 'border-indigo-500 ring-2 ring-indigo-200'
-                  : 'border-slate-200 hover:border-indigo-300'
-              }`}
-              title="انقر لتكبير وعرض المرفق في الجانب"
-            >
-              {isImageAttachment(att) ? (
-                <img src={resolveAttachmentSource(att)} crossOrigin="anonymous" alt={att.name} className="w-full h-full object-cover rounded-lg" />
-              ) : (
-                <div className="flex flex-col items-center justify-center text-slate-500">
-                  <FileText className="w-8 h-8 text-indigo-500 mb-1" />
-                  <span className="text-[10px] truncate max-w-[80px]">{att.name}</span>
-                </div>
-              )}
-              <button
-                type="button"
-                disabled={isUploadingAttachments}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onRemoveAttachment(attIdx);
-                }}
-                className="absolute top-1 left-1 bg-red-600 text-white p-1 rounded-full shadow hover:bg-red-700 disabled:opacity-40 transition-colors z-10"
-                title="حذف المرفق"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-              <div className="absolute inset-0 bg-indigo-900/10 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
-                <Maximize2 className="w-5 h-5 text-indigo-600 drop-shadow" />
-              </div>
-            </div>
-          ))}
-        </div>
+        <ul className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3">
+          {attachments.map((att, attIdx) => {
+            const isActive = isSideViewerOpen && activeSideAttachmentIdx === attIdx;
+            return (
+              <li key={attIdx} className="relative">
+                <button
+                  type="button"
+                  onClick={() => openInViewer(attIdx)}
+                  aria-label={`عرض ${att.name} بجانب الحقول`}
+                  aria-current={isActive || undefined}
+                  title="انقر لتكبير وعرض المرفق في الجانب"
+                  className={`w-full aspect-square rounded-control border overflow-hidden bg-surface-card flex flex-col items-center justify-center p-1 transition-colors focus-visible:outline-2 focus-visible:outline-brand-primary ${
+                    isActive
+                      ? 'border-brand-primary ring-2 ring-brand-soft-strong'
+                      : 'border-border-subtle hover:border-border-strong'
+                  }`}
+                >
+                  {isImageAttachment(att) ? (
+                    <img
+                      src={resolveAttachmentSource(att)}
+                      crossOrigin="anonymous"
+                      alt=""
+                      className="w-full h-full object-cover rounded"
+                    />
+                  ) : (
+                    <span className="flex flex-col items-center justify-center text-ink-muted">
+                      <FileText className="w-8 h-8 text-brand-ink mb-1" aria-hidden="true" />
+                      <span className="text-xs truncate max-w-[80px]">{att.name}</span>
+                    </span>
+                  )}
+                </button>
+                <IconButton
+                  icon={X}
+                  label={`حذف المرفق ${att.name}`}
+                  title="حذف المرفق"
+                  size="sm"
+                  variant="danger"
+                  disabled={isUploadingAttachments}
+                  onClick={() => onRemoveAttachment(attIdx)}
+                  className="absolute top-1 left-1"
+                />
+              </li>
+            );
+          })}
+        </ul>
       ) : (
-        <div className="text-center py-3 text-xs text-slate-400 border border-dashed border-slate-300 rounded-xl bg-white/70">
+        <p className="text-center py-3 text-xs text-ink-muted border border-dashed border-border-strong rounded-control bg-surface-card">
           لا توجد صورة فاتورة مرفقة حالياً.
-        </div>
+        </p>
       )}
-    </div>
+    </section>
   );
 };

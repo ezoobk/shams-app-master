@@ -11,14 +11,16 @@ import {
   Search,
   Users,
   Wallet,
+  type LucideIcon,
 } from 'lucide-react';
 import { PageContainer } from '../../components/ui/PageContainer';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { Button, IconButton } from '../../components/ui/Button';
+import { Badge, type BadgeTone } from '../../components/ui/Badge';
+import { Card, StatCard } from '../../components/ui/Card';
+import { Input, Select } from '../../components/ui/Field';
 import { StatementModal } from '../../components/payments';
-import {
-  listGeneralAccounts,
-  listPartyBalances,
-  type AgingBuckets,
-} from '../../api/paymentsApi';
+import { listGeneralAccounts, listPartyBalances, type AgingBuckets } from '../../api/paymentsApi';
 import { normalizeArabicLetters } from '../../config/partyNames';
 import { GENERAL_ACCOUNT_KIND_LABELS_AR, roundMoney, type PartyType } from '../../config/payments';
 import type { AccountsSubTab } from '../../context/navigationHelpers';
@@ -40,20 +42,22 @@ interface OverviewRow {
 
 const EPS = 0.0005;
 const TYPE_LABEL: Record<PartyType, string> = { customer: 'عميل', supplier: 'مورد', account: 'حساب عام' };
-const TYPE_BADGE: Record<PartyType, string> = {
-  customer: 'bg-blue-50 text-blue-700 border-blue-200',
-  supplier: 'bg-violet-50 text-violet-700 border-violet-200',
-  account: 'bg-amber-50 text-amber-700 border-amber-200',
+const TYPE_TONE: Record<PartyType, BadgeTone> = { customer: 'brand', supplier: 'info', account: 'neutral' };
+const TYPE_TAB: Record<PartyType, AccountsSubTab> = {
+  customer: 'customers',
+  supplier: 'suppliers',
+  account: 'accounts',
 };
-const TYPE_TAB: Record<PartyType, AccountsSubTab> = { customer: 'customers', supplier: 'suppliers', account: 'accounts' };
 
 /** Plain-language side of a balance for each party type. */
 function balanceSide(row: OverviewRow): { text: string; tone: string } {
   const b = row.balance;
-  if (Math.abs(b) <= EPS) return { text: 'مسدد', tone: 'text-slate-400' };
-  if (row.type === 'customer') return b > 0 ? { text: 'مستحق لنا', tone: 'text-red-600' } : { text: 'رصيد دائن له', tone: 'text-emerald-700' };
-  if (row.type === 'supplier') return b > 0 ? { text: 'مستحق له', tone: 'text-red-600' } : { text: 'دفعة مقدمة', tone: 'text-emerald-700' };
-  return b > 0 ? { text: 'مدين', tone: 'text-red-600' } : { text: 'دائن', tone: 'text-emerald-700' };
+  if (Math.abs(b) <= EPS) return { text: 'مسدد', tone: 'text-ink-muted' };
+  if (row.type === 'customer')
+    return b > 0 ? { text: 'مستحق لنا', tone: 'text-danger-ink' } : { text: 'رصيد دائن له', tone: 'text-success-ink' };
+  if (row.type === 'supplier')
+    return b > 0 ? { text: 'مستحق له', tone: 'text-danger-ink' } : { text: 'دفعة مقدمة', tone: 'text-success-ink' };
+  return b > 0 ? { text: 'مدين', tone: 'text-danger-ink' } : { text: 'دائن', tone: 'text-success-ink' };
 }
 
 const overdueOf = (row: OverviewRow) => (row.aging ? roundMoney(row.aging.over90) : 0);
@@ -93,14 +97,38 @@ export const AccountsOverview: React.FC<AccountsOverviewProps> = ({ canSeeCustom
     setError(null);
     const next: OverviewRow[] = [];
     for (const b of cust?.data ?? []) {
-      next.push({ key: `c:${b.partyId}`, type: 'customer', id: b.partyId, name: b.partyName, balance: b.balance, aging: b.aging, subLabel: '' });
+      next.push({
+        key: `c:${b.partyId}`,
+        type: 'customer',
+        id: b.partyId,
+        name: b.partyName,
+        balance: b.balance,
+        aging: b.aging,
+        subLabel: '',
+      });
     }
     for (const b of sup?.data ?? []) {
-      next.push({ key: `s:${b.partyId}`, type: 'supplier', id: b.partyId, name: b.partyName, balance: b.balance, aging: b.aging, subLabel: '' });
+      next.push({
+        key: `s:${b.partyId}`,
+        type: 'supplier',
+        id: b.partyId,
+        name: b.partyName,
+        balance: b.balance,
+        aging: b.aging,
+        subLabel: '',
+      });
     }
     for (const a of acc.data ?? []) {
       if (a.vouchersCount === 0 && Math.abs(a.openingBalance) <= EPS) continue;
-      next.push({ key: `a:${a.id}`, type: 'account', id: a.id, name: a.name, balance: a.balance, aging: null, subLabel: GENERAL_ACCOUNT_KIND_LABELS_AR[a.kind] });
+      next.push({
+        key: `a:${a.id}`,
+        type: 'account',
+        id: a.id,
+        name: a.name,
+        balance: a.balance,
+        aging: null,
+        subLabel: GENERAL_ACCOUNT_KIND_LABELS_AR[a.kind],
+      });
     }
     setRows(next);
   }, [canSeeCustomers, canSeeSuppliers]);
@@ -130,7 +158,7 @@ export const AccountsOverview: React.FC<AccountsOverviewProps> = ({ canSeeCustom
         acc.over90 += r.aging.over90;
         return acc;
       },
-      { current: 0, days31to60: 0, days61to90: 0, over90: 0 }
+      { current: 0, days31to60: 0, days61to90: 0, over90: 0 },
     );
     return {
       receivable: { count: receivable.length, total: sum(receivable) },
@@ -170,7 +198,9 @@ export const AccountsOverview: React.FC<AccountsOverviewProps> = ({ canSeeCustom
 
   const visible = useMemo(() => {
     const term = normalizeArabicLetters(search.trim());
-    const list = rows.filter((r) => matchesFilter(r, filter) && (!term || normalizeArabicLetters(r.name).includes(term)));
+    const list = rows.filter(
+      (r) => matchesFilter(r, filter) && (!term || normalizeArabicLetters(r.name).includes(term)),
+    );
     const sorted = [...list];
     if (sortKey === 'name') sorted.sort((a, b) => a.name.localeCompare(b.name, 'ar'));
     else if (sortKey === 'overdue') sorted.sort((a, b) => overdueOf(b) - overdueOf(a) || b.balance - a.balance);
@@ -184,7 +214,12 @@ export const AccountsOverview: React.FC<AccountsOverviewProps> = ({ canSeeCustom
     { id: 'receivable', label: 'مستحق لنا', count: stats.receivable.count, show: canSeeCustomers },
     { id: 'overdue', label: 'متأخر +90 يوماً', count: stats.overdue.count, show: canSeeCustomers },
     { id: 'payable', label: 'مستحق للموردين', count: stats.payable.count, show: canSeeSuppliers },
-    { id: 'credits', label: 'أرصدة دائنة ومقدمة', count: stats.credits.count, show: canSeeCustomers || canSeeSuppliers },
+    {
+      id: 'credits',
+      label: 'أرصدة دائنة ومقدمة',
+      count: stats.credits.count,
+      show: canSeeCustomers || canSeeSuppliers,
+    },
     { id: 'accounts', label: 'الحسابات العامة', count: stats.accounts.count, show: true },
     { id: 'settled', label: 'مسددة', count: stats.settled, show: true },
   ];
@@ -194,247 +229,320 @@ export const AccountsOverview: React.FC<AccountsOverviewProps> = ({ canSeeCustom
     label: string;
     value: number;
     hint: string;
-    icon: React.ComponentType<{ className?: string }>;
-    tone: string;
+    icon: LucideIcon;
     show: boolean;
   }> = [
-    { id: 'receivable', label: 'مستحق لنا على العملاء', value: stats.receivable.total, hint: `${stats.receivable.count} عميل`, icon: ArrowDownLeft, tone: 'text-blue-700 bg-blue-50', show: canSeeCustomers },
-    { id: 'overdue', label: 'متأخر أكثر من 90 يوماً', value: stats.overdue.total, hint: `${stats.overdue.count} عميل`, icon: AlertTriangle, tone: 'text-red-700 bg-red-50', show: canSeeCustomers },
-    { id: 'payable', label: 'مستحق للموردين', value: stats.payable.total, hint: `${stats.payable.count} مورد`, icon: ArrowUpRight, tone: 'text-violet-700 bg-violet-50', show: canSeeSuppliers },
-    { id: 'credits', label: 'أرصدة دائنة ومقدمة', value: stats.credits.total, hint: `${stats.credits.count} حساب`, icon: Wallet, tone: 'text-emerald-700 bg-emerald-50', show: canSeeCustomers || canSeeSuppliers },
-    { id: 'accounts', label: 'الحسابات العامة (مدين)', value: stats.accounts.total, hint: `${stats.accounts.count} حساب`, icon: BookOpen, tone: 'text-amber-700 bg-amber-50', show: true },
-    { id: null, label: 'صافي المركز (لنا − علينا)', value: stats.net, hint: stats.net >= 0 ? 'لصالحنا' : 'علينا', icon: Scale, tone: 'text-slate-700 bg-slate-100', show: canSeeCustomers && canSeeSuppliers },
+    {
+      id: 'receivable',
+      label: 'مستحق لنا على العملاء',
+      value: stats.receivable.total,
+      hint: `${stats.receivable.count} عميل`,
+      icon: ArrowDownLeft,
+      show: canSeeCustomers,
+    },
+    {
+      id: 'overdue',
+      label: 'متأخر أكثر من 90 يوماً',
+      value: stats.overdue.total,
+      hint: `${stats.overdue.count} عميل`,
+      icon: AlertTriangle,
+      show: canSeeCustomers,
+    },
+    {
+      id: 'payable',
+      label: 'مستحق للموردين',
+      value: stats.payable.total,
+      hint: `${stats.payable.count} مورد`,
+      icon: ArrowUpRight,
+      show: canSeeSuppliers,
+    },
+    {
+      id: 'credits',
+      label: 'أرصدة دائنة ومقدمة',
+      value: stats.credits.total,
+      hint: `${stats.credits.count} حساب`,
+      icon: Wallet,
+      show: canSeeCustomers || canSeeSuppliers,
+    },
+    {
+      id: 'accounts',
+      label: 'الحسابات العامة (مدين)',
+      value: stats.accounts.total,
+      hint: `${stats.accounts.count} حساب`,
+      icon: BookOpen,
+      show: true,
+    },
+    {
+      id: null,
+      label: 'صافي المركز (لنا − علينا)',
+      value: stats.net,
+      hint: stats.net >= 0 ? 'لصالحنا' : 'علينا',
+      icon: Scale,
+      show: canSeeCustomers && canSeeSuppliers,
+    },
   ];
 
   const agingTotal = stats.aging.current + stats.aging.days31to60 + stats.aging.days61to90 + stats.aging.over90;
   const agingParts = [
-    { label: 'حتى 30 يوماً', value: stats.aging.current, color: 'bg-emerald-500' },
-    { label: '31–60 يوماً', value: stats.aging.days31to60, color: 'bg-yellow-400' },
-    { label: '61–90 يوماً', value: stats.aging.days61to90, color: 'bg-orange-500' },
-    { label: 'أكثر من 90', value: stats.aging.over90, color: 'bg-red-600' },
+    { label: 'حتى 30 يوماً', value: stats.aging.current, color: 'bg-success-ink' },
+    { label: '31–60 يوماً', value: stats.aging.days31to60, color: 'bg-warning-ink/60' },
+    { label: '61–90 يوماً', value: stats.aging.days61to90, color: 'bg-warning-ink' },
+    { label: 'أكثر من 90', value: stats.aging.over90, color: 'bg-danger-ink' },
   ];
 
   return (
     <PageContainer className="relative pb-20">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-black text-slate-800">نظرة عامة على الحسابات</h1>
-          <p className="text-sm text-slate-500 mt-1">الأرصدة المستحقة لنا وعلينا، والأرصدة الدائنة، وأعمار الديون</p>
-        </div>
-        <button
-          onClick={() => void load()}
-          className="min-h-[38px] px-4 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-sm flex items-center gap-2 w-fit"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> تحديث
-        </button>
-      </div>
+      <PageHeader
+        title="نظرة عامة على الحسابات"
+        subtitle="الأرصدة المستحقة لنا وعلينا، والأرصدة الدائنة، وأعمار الديون"
+        icon={Scale}
+        actions={
+          <Button variant="secondary" icon={RefreshCw} loading={loading} onClick={() => void load()}>
+            تحديث
+          </Button>
+        }
+      />
 
-      {error && <div className="bg-red-50 border border-red-200 text-red-700 font-bold rounded-xl p-4">{error}</div>}
+      {error && (
+        <div role="alert" className="bg-danger-soft text-danger-ink font-bold rounded-card p-4 flex items-center gap-2">
+          <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" />
+          {error}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
         {kpis
           .filter((k) => k.show)
           .map((k) => {
-            const Icon = k.icon;
             const active = k.id !== null && filter === k.id;
-            const content = (
-              <>
-                <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${k.tone}`}>
-                  <Icon className="w-5 h-5" />
-                </div>
-                <div className="min-w-0 text-start">
-                  <div className="text-xs font-bold text-slate-500">{k.label}</div>
-                  <div className="text-xl font-black text-slate-800 tabular-nums" dir="ltr">{formatCurrency(Math.abs(k.value))}</div>
-                  <div className="text-[11px] text-slate-400 font-bold">{k.hint}</div>
-                </div>
-              </>
-            );
-            const base = `bg-white p-4 rounded-xl border shadow-sm flex items-center gap-3 transition-all ${
-              active ? 'border-indigo-500 ring-2 ring-indigo-100' : 'border-slate-200'
-            }`;
-            return k.id ? (
-              <button key={k.label} onClick={() => setFilter(active ? 'all' : (k.id as QuickFilter))} className={`${base} hover:border-indigo-300`} title="اعرض هذه الحسابات">
-                {content}
-              </button>
-            ) : (
-              <div key={k.label} className={base}>
-                {content}
-              </div>
+            return (
+              <StatCard
+                key={k.label}
+                label={k.label}
+                icon={k.icon}
+                value={<span dir="ltr">{formatCurrency(Math.abs(k.value))}</span>}
+                note={k.hint}
+                noteTone={k.id === 'overdue' && k.value > EPS ? 'danger' : 'muted'}
+                active={active}
+                onClick={k.id ? () => setFilter(active ? 'all' : (k.id as QuickFilter)) : undefined}
+              />
             );
           })}
       </div>
 
       {canSeeCustomers && agingTotal > EPS && (
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <Card>
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-bold text-slate-700">أعمار ديون العملاء</h2>
-            <span className="text-xs text-slate-500 font-bold tabular-nums" dir="ltr">{formatCurrency(agingTotal)}</span>
+            <h2 className="text-sm font-bold text-ink">أعمار ديون العملاء</h2>
+            <span className="text-sm text-ink-muted font-bold tabular-nums" dir="ltr">
+              {formatCurrency(agingTotal)}
+            </span>
           </div>
-          <div className="flex h-3 rounded-full overflow-hidden bg-slate-100" role="img" aria-label="توزيع أعمار الديون">
+          <div
+            className="flex h-3 rounded-full overflow-hidden bg-surface-muted"
+            role="img"
+            aria-label="توزيع أعمار الديون"
+          >
             {agingParts
               .filter((p) => p.value > EPS)
               .map((p) => (
-                <div key={p.label} className={p.color} style={{ width: `${(p.value / agingTotal) * 100}%` }} title={`${p.label}: ${formatCurrency(p.value)}`} />
+                <div
+                  key={p.label}
+                  className={p.color}
+                  style={{ width: `${(p.value / agingTotal) * 100}%` }}
+                  title={`${p.label}: ${formatCurrency(p.value)}`}
+                />
               ))}
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-2 mt-3 text-xs">
             {agingParts.map((p) => (
               <div key={p.label} className="flex items-center gap-2">
-                <span className={`w-2.5 h-2.5 rounded-full ${p.color}`} />
-                <span className="text-slate-500 font-bold">{p.label}</span>
-                <span className="ms-auto font-bold tabular-nums text-slate-700" dir="ltr">{formatCurrency(p.value)}</span>
+                <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${p.color}`} aria-hidden="true" />
+                <span className="text-ink-muted font-bold">{p.label}</span>
+                <span className="ms-auto font-bold tabular-nums text-ink" dir="ltr">
+                  {formatCurrency(p.value)}
+                </span>
               </div>
             ))}
           </div>
-        </div>
+        </Card>
       )}
 
-      <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-sm space-y-3">
+      <Card className="space-y-3">
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="تصفية سريعة">
           {chips
             .filter((c) => c.show)
-            .map((c) => (
-              <button
-                key={c.id}
-                role="tab"
-                aria-selected={filter === c.id}
-                onClick={() => setFilter(c.id)}
-                className={`min-h-[36px] px-3 rounded-full text-sm font-bold border flex items-center gap-2 transition-colors ${
-                  filter === c.id ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                }`}
-              >
-                {c.label}
-                <span className={`text-[11px] tabular-nums px-1.5 rounded-full ${filter === c.id ? 'bg-white/20' : 'bg-slate-100 text-slate-500'}`}>
-                  {c.count}
-                </span>
-              </button>
-            ))}
+            .map((c) => {
+              const on = filter === c.id;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => setFilter(c.id)}
+                  className={`h-9 px-3 rounded-full text-sm font-bold border flex items-center gap-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary ${
+                    on
+                      ? 'bg-brand-primary text-white border-brand-primary'
+                      : 'bg-surface-card text-ink-muted border-border-subtle hover:bg-surface-muted hover:text-ink'
+                  }`}
+                >
+                  {c.label}
+                  <span
+                    className={`text-[11px] tabular-nums px-1.5 rounded-full ${on ? 'bg-white/20' : 'bg-surface-muted text-ink-muted'}`}
+                  >
+                    {c.count}
+                  </span>
+                </button>
+              );
+            })}
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative flex-1 min-w-[200px]">
-            <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3" />
-            <input
+            <Search
+              className="w-4 h-4 text-ink-muted absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none"
+              aria-hidden="true"
+            />
+            <Input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="بحث بالاسم…"
-              className="w-full p-2 ps-9 border border-slate-300 rounded-lg outline-none focus:border-blue-500 text-sm"
+              aria-label="بحث بالاسم"
+              className="ps-9"
             />
           </div>
-          <select
+          <Select
             value={sortKey}
             onChange={(e) => setSortKey(e.target.value as SortKey)}
-            className="p-2 border border-slate-300 rounded-lg outline-none text-sm bg-white"
             aria-label="الترتيب"
+            className="w-full sm:w-44"
           >
             <option value="balance_desc">الأعلى رصيداً</option>
             <option value="balance_asc">الأقل رصيداً</option>
             <option value="overdue">الأكثر تأخراً</option>
             <option value="name">بالاسم</option>
-          </select>
-          <span className="text-xs text-slate-500 font-bold">{visible.length} حساب</span>
+          </Select>
+          <span className="text-sm text-ink-muted font-bold tabular-nums">{visible.length} حساب</span>
         </div>
-      </div>
+      </Card>
 
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <Card flush>
         {loading && rows.length === 0 ? (
-          <div className="p-10 text-center text-slate-400">جارٍ التحميل…</div>
+          <div className="p-10 text-center text-ink-muted">جارٍ التحميل…</div>
         ) : visible.length === 0 ? (
-          <div className="p-10 text-center text-slate-400 font-medium">لا توجد حسابات ضمن هذا التصنيف.</div>
+          <div className="p-10 text-center text-ink-muted font-medium">لا توجد حسابات ضمن هذا التصنيف.</div>
         ) : (
           <>
-          <ul className="md:hidden divide-y divide-slate-100">
-            {visible.map((r) => {
-              const side = balanceSide(r);
-              const overdue = overdueOf(r);
-              return (
-                <li key={r.key} className="p-4 flex items-start justify-between gap-3">
-                  <button type="button" onClick={() => setStatementFor(r)} className="min-w-0 flex-1 text-start">
-                    <div className="font-bold text-slate-800 truncate">{r.name}</div>
-                    <span className={`mt-1 inline-block text-[11px] font-bold px-2 py-0.5 rounded-full border ${TYPE_BADGE[r.type]}`}>
-                      {TYPE_LABEL[r.type]}
-                      {r.subLabel ? ` · ${r.subLabel}` : ''}
-                    </span>
-                    {overdue > EPS && (
-                      <div className="mt-1 text-[11px] font-bold text-red-600">
-                        متأخر +90 يوماً: <span dir="ltr">{formatCurrency(overdue)}</span>
-                      </div>
-                    )}
-                  </button>
-                  <div className="text-end flex-shrink-0">
-                    <div className={`font-bold tabular-nums ${side.tone}`} dir="ltr">{formatCurrency(Math.abs(r.balance))}</div>
-                    <div className={`text-[11px] font-bold ${side.tone}`}>{side.text}</div>
+            <ul className="md:hidden divide-y divide-border-subtle">
+              {visible.map((r) => {
+                const side = balanceSide(r);
+                const overdue = overdueOf(r);
+                return (
+                  <li key={r.key} className="p-4 flex items-start justify-between gap-3">
                     <button
                       type="button"
                       onClick={() => setStatementFor(r)}
-                      className="mt-2 inline-flex items-center gap-1 rounded-lg border border-indigo-200 px-2.5 py-1 text-xs font-bold text-indigo-700 hover:bg-indigo-50"
+                      className="min-w-0 flex-1 text-start rounded-control focus-visible:outline-2 focus-visible:outline-brand-primary"
                     >
-                      <FileText className="w-3.5 h-3.5" />
-                      كشف حساب
-                    </button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-          <div className="hidden md:block overflow-x-auto w-full">
-            <table className="w-full text-start text-sm">
-              <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                <tr>
-                  <th className="p-3">الاسم</th>
-                  <th className="p-3">النوع</th>
-                  <th className="p-3 text-center">الرصيد</th>
-                  <th className="p-3 text-center whitespace-nowrap">متأخر +90 يوماً</th>
-                  <th className="p-3 text-center">الإجراءات</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((r) => {
-                  const side = balanceSide(r);
-                  const overdue = overdueOf(r);
-                  return (
-                    <tr key={r.key} className="border-b border-slate-100 hover:bg-slate-50">
-                      <td className="p-3 font-bold text-slate-800">{r.name}</td>
-                      <td className="p-3">
-                        <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap ${TYPE_BADGE[r.type]}`}>
-                          {TYPE_LABEL[r.type]}
-                          {r.subLabel ? ` · ${r.subLabel}` : ''}
-                        </span>
-                      </td>
-                      <td className="p-3 text-center">
-                        <span className={`font-bold tabular-nums ${side.tone}`} dir="ltr">{formatCurrency(Math.abs(r.balance))}</span>
-                        <div className={`text-[11px] font-bold ${side.tone}`}>{side.text}</div>
-                      </td>
-                      <td className="p-3 text-center tabular-nums">
-                        {overdue > EPS ? (
-                          <span className="font-bold text-red-600" dir="ltr">{formatCurrency(overdue)}</span>
-                        ) : (
-                          <span className="text-slate-300">—</span>
-                        )}
-                      </td>
-                      <td className="p-3">
-                        <div className="flex items-center justify-center gap-1">
-                          <button onClick={() => setStatementFor(r)} className="p-2 rounded-lg text-indigo-600 hover:bg-indigo-50" title="كشف حساب" aria-label={`كشف حساب ${r.name}`}>
-                            <FileText className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => onOpenTab(TYPE_TAB[r.type])}
-                            className="p-2 rounded-lg text-slate-500 hover:bg-slate-100"
-                            title={`فتح تبويب ${r.type === 'customer' ? 'العملاء' : r.type === 'supplier' ? 'الموردين' : 'الحسابات العامة'}`}
-                          >
-                            {r.type === 'customer' ? <Users className="w-4 h-4" /> : r.type === 'supplier' ? <Building2 className="w-4 h-4" /> : <BookOpen className="w-4 h-4" />}
-                          </button>
+                      <div className="font-bold text-ink truncate">{r.name}</div>
+                      <Badge tone={TYPE_TONE[r.type]} className="mt-1">
+                        {TYPE_LABEL[r.type]}
+                        {r.subLabel ? ` · ${r.subLabel}` : ''}
+                      </Badge>
+                      {overdue > EPS && (
+                        <div className="mt-1 text-xs font-bold text-danger-ink">
+                          متأخر +90 يوماً: <span dir="ltr">{formatCurrency(overdue)}</span>
                         </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      )}
+                    </button>
+                    <div className="text-end shrink-0">
+                      <div className={`font-bold tabular-nums ${side.tone}`} dir="ltr">
+                        {formatCurrency(Math.abs(r.balance))}
+                      </div>
+                      <div className={`text-xs font-bold ${side.tone}`}>{side.text}</div>
+                      <Button
+                        variant="soft"
+                        size="sm"
+                        icon={FileText}
+                        onClick={() => setStatementFor(r)}
+                        className="mt-2"
+                        aria-label={`كشف حساب ${r.name}`}
+                      >
+                        كشف حساب
+                      </Button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="hidden md:block overflow-x-auto w-full">
+              <table className="w-full text-start text-sm">
+                <thead className="bg-surface-muted text-ink-muted border-b border-border-subtle">
+                  <tr>
+                    <th className="px-4 py-3 font-bold">الاسم</th>
+                    <th className="px-4 py-3 font-bold">النوع</th>
+                    <th className="px-4 py-3 font-bold text-center">الرصيد</th>
+                    <th className="px-4 py-3 font-bold text-center whitespace-nowrap">متأخر +90 يوماً</th>
+                    <th className="px-4 py-3 font-bold text-center">الإجراءات</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-subtle">
+                  {visible.map((r) => {
+                    const side = balanceSide(r);
+                    const overdue = overdueOf(r);
+                    const tabName =
+                      r.type === 'customer' ? 'العملاء' : r.type === 'supplier' ? 'الموردين' : 'الحسابات العامة';
+                    return (
+                      <tr key={r.key} className="hover:bg-surface-muted/60">
+                        <td className="px-4 py-3 font-bold text-ink">{r.name}</td>
+                        <td className="px-4 py-3">
+                          <Badge tone={TYPE_TONE[r.type]} className="whitespace-nowrap">
+                            {TYPE_LABEL[r.type]}
+                            {r.subLabel ? ` · ${r.subLabel}` : ''}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3 text-center">
+                          <span className={`font-bold tabular-nums ${side.tone}`} dir="ltr">
+                            {formatCurrency(Math.abs(r.balance))}
+                          </span>
+                          <div className={`text-xs font-bold ${side.tone}`}>{side.text}</div>
+                        </td>
+                        <td className="px-4 py-3 text-center tabular-nums">
+                          {overdue > EPS ? (
+                            <span className="font-bold text-danger-ink" dir="ltr">
+                              {formatCurrency(overdue)}
+                            </span>
+                          ) : (
+                            <span className="text-ink-muted">—</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center justify-center gap-1">
+                            <IconButton
+                              icon={FileText}
+                              size="sm"
+                              variant="soft"
+                              label={`كشف حساب ${r.name}`}
+                              onClick={() => setStatementFor(r)}
+                            />
+                            <IconButton
+                              icon={r.type === 'customer' ? Users : r.type === 'supplier' ? Building2 : BookOpen}
+                              size="sm"
+                              label={`فتح تبويب ${tabName}`}
+                              onClick={() => onOpenTab(TYPE_TAB[r.type])}
+                            />
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </>
         )}
-      </div>
+      </Card>
 
       {statementFor && (
         <StatementModal
