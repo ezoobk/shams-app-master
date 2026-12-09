@@ -1,34 +1,22 @@
 import React, { useState, useMemo } from 'react';
-import {
-  X,
-  Wrench,
-  AlertTriangle,
-  CheckCircle2,
-  Plus,
-  Trash2,
-  DollarSign,
-  Layers,
-  User,
-  ArrowRight
-} from 'lucide-react';
+import { X, Wrench, AlertTriangle, CheckCircle2, Plus, Trash2, ArrowLeft } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatters';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
 import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import type { WorkOrderItem, Invoice, InvoiceItem } from '../../types';
 import { ProductSpecsInline } from '../../components/ui/ProductSpecsInline';
+import { Modal } from '../../components/ui/Modal';
+import { Button, IconButton } from '../../components/ui/Button';
+import { Badge } from '../../components/ui/Badge';
+import { Field, Input, Select, Textarea } from '../../components/ui/Field';
 
 interface TechnicianInvoiceModalProps {
   isOpen: boolean;
   onClose: () => void;
   selectedItems: WorkOrderItem[];
   allInvoices: Invoice[];
-  onConfirm: (invoiceData: {
-    technicianName: string;
-    specialty: string;
-    items: InvoiceItem[];
-    notes?: string;
-  }) => void;
+  onConfirm: (invoiceData: { technicianName: string; specialty: string; items: InvoiceItem[]; notes?: string }) => void;
 }
 
 const DEFAULT_SPECIALTIES = [
@@ -37,7 +25,7 @@ const DEFAULT_SPECIALTIES = [
   'أعمال حدادة وتصنيع',
   'أعمال نجارة وتشطيب',
   'أعمال دهان وديكور',
-  'أعمال تكييف وتهوية'
+  'أعمال تكييف وتهوية',
 ];
 
 export const TechnicianInvoiceModal: React.FC<TechnicianInvoiceModalProps> = ({
@@ -45,14 +33,11 @@ export const TechnicianInvoiceModal: React.FC<TechnicianInvoiceModalProps> = ({
   onClose,
   selectedItems,
   allInvoices,
-  onConfirm
+  onConfirm,
 }) => {
   const toast = useToast();
   const confirm = useConfirm();
-  const [specialties, setSpecialties] = useLocalStorage<string[]>(
-    'shams_technician_specialties',
-    DEFAULT_SPECIALTIES
-  );
+  const [specialties, setSpecialties] = useLocalStorage<string[]>('shams_technician_specialties', DEFAULT_SPECIALTIES);
 
   const [technicianName, setTechnicianName] = useState('');
   const [selectedSpecialty, setSelectedSpecialty] = useState(specialties[0] || 'أعمال كهرباء');
@@ -65,17 +50,20 @@ export const TechnicianInvoiceModal: React.FC<TechnicianInvoiceModalProps> = ({
 
   // Extract all existing productivity invoice items
   const productivityHistory = useMemo(() => {
-    const map = new Map<string, Array<{
-      invoiceId: string;
-      date: string;
-      technicianName: string;
-      specialty: string;
-      price: number;
-    }>>();
+    const map = new Map<
+      string,
+      Array<{
+        invoiceId: string;
+        date: string;
+        technicianName: string;
+        specialty: string;
+        price: number;
+      }>
+    >();
 
     (allInvoices || [])
-      .filter(inv => inv.type === 'إنتاجية' && Array.isArray(inv.items))
-      .forEach(inv => {
+      .filter((inv) => inv.type === 'إنتاجية' && Array.isArray(inv.items))
+      .forEach((inv) => {
         inv.items.forEach((item: InvoiceItem) => {
           if (item.serialNumber) {
             const list = map.get(item.serialNumber) || [];
@@ -84,7 +72,7 @@ export const TechnicianInvoiceModal: React.FC<TechnicianInvoiceModalProps> = ({
               date: inv.date,
               technicianName: item.technicianName || inv.customerName || 'غير محدد',
               specialty: item.specialty || 'إنتاجية',
-              price: Number(item.sellPrice || 0)
+              price: Number(item.sellPrice || 0),
             });
             map.set(item.serialNumber, list);
           }
@@ -96,34 +84,40 @@ export const TechnicianInvoiceModal: React.FC<TechnicianInvoiceModalProps> = ({
 
   // Active items (not excluded)
   const activeItems = useMemo(() => {
-    return selectedItems.filter(item => !excludedSNs.has(item.serialNumber));
+    return selectedItems.filter((item) => !excludedSNs.has(item.serialNumber));
   }, [selectedItems, excludedSNs]);
 
   // Check conflicts for each item based on current technician and specialty
   const itemConflictStatus = useMemo(() => {
-    const statusMap = new Map<string, {
-      hasExactConflict: boolean;
-      exactConflictDetails?: { invoiceId: string; technicianName: string; date: string; specialty: string };
-      otherSpecialties: string[];
-      historyCount: number;
-    }>();
+    const statusMap = new Map<
+      string,
+      {
+        hasExactConflict: boolean;
+        exactConflictDetails?: { invoiceId: string; technicianName: string; date: string; specialty: string };
+        otherSpecialties: string[];
+        historyCount: number;
+      }
+    >();
 
-    selectedItems.forEach(item => {
+    selectedItems.forEach((item) => {
       const history = productivityHistory.get(item.serialNumber) || [];
-      const exactMatch = history.find(h => 
-        h.specialty.trim().toLowerCase() === selectedSpecialty.trim().toLowerCase()
+      const exactMatch = history.find(
+        (h) => h.specialty.trim().toLowerCase() === selectedSpecialty.trim().toLowerCase(),
       );
 
-      const otherSpecs = Array.from(new Set(
-        history.filter(h => h.specialty.trim().toLowerCase() !== selectedSpecialty.trim().toLowerCase())
-          .map(h => `${h.specialty} (${h.technicianName})`)
-      ));
+      const otherSpecs = Array.from(
+        new Set(
+          history
+            .filter((h) => h.specialty.trim().toLowerCase() !== selectedSpecialty.trim().toLowerCase())
+            .map((h) => `${h.specialty} (${h.technicianName})`),
+        ),
+      );
 
       statusMap.set(item.serialNumber, {
         hasExactConflict: !!exactMatch,
         exactConflictDetails: exactMatch,
         otherSpecialties: otherSpecs,
-        historyCount: history.length
+        historyCount: history.length,
       });
     });
 
@@ -131,7 +125,7 @@ export const TechnicianInvoiceModal: React.FC<TechnicianInvoiceModalProps> = ({
   }, [selectedItems, productivityHistory, selectedSpecialty]);
 
   const hasAnyExactConflictInActive = useMemo(() => {
-    return activeItems.some(item => {
+    return activeItems.some((item) => {
       const st = itemConflictStatus.get(item.serialNumber);
       return st?.hasExactConflict;
     });
@@ -143,7 +137,7 @@ export const TechnicianInvoiceModal: React.FC<TechnicianInvoiceModalProps> = ({
     if (defaultPrice === '' || isNaN(Number(defaultPrice))) return;
     const num = Number(defaultPrice);
     const updated: Record<string, number> = {};
-    selectedItems.forEach(item => {
+    selectedItems.forEach((item) => {
       updated[item.serialNumber] = num;
     });
     setItemPrices(updated);
@@ -151,11 +145,11 @@ export const TechnicianInvoiceModal: React.FC<TechnicianInvoiceModalProps> = ({
 
   const handlePriceChange = (serialNumber: string, val: string) => {
     const num = val === '' ? 0 : Number(val);
-    setItemPrices(prev => ({ ...prev, [serialNumber]: num }));
+    setItemPrices((prev) => ({ ...prev, [serialNumber]: num }));
   };
 
   const toggleExcludeSN = (serialNumber: string) => {
-    setExcludedSNs(prev => {
+    setExcludedSNs((prev) => {
       const next = new Set(prev);
       if (next.has(serialNumber)) next.delete(serialNumber);
       else next.add(serialNumber);
@@ -200,14 +194,15 @@ export const TechnicianInvoiceModal: React.FC<TechnicianInvoiceModalProps> = ({
     if (hasAnyExactConflictInActive) {
       const confirmForce = await confirm({
         title: 'تنبيه تعارض فاتورة إنتاجية',
-        message: 'تنبيه: هناك منتجات تم إصدار فاتورة إنتاجية سابقة لها في نفس هذا المجال بالتحديد!\nهل أنت متأكد من المتابعة والاستمرار؟',
+        message:
+          'تنبيه: هناك منتجات تم إصدار فاتورة إنتاجية سابقة لها في نفس هذا المجال بالتحديد!\nهل أنت متأكد من المتابعة والاستمرار؟',
         confirmLabel: 'متابعة',
         variant: 'danger',
       });
       if (!confirmForce) return;
     }
 
-    const itemsForInvoice = activeItems.map(item => {
+    const itemsForInvoice = activeItems.map((item) => {
       const unitPrice = itemPrices[item.serialNumber] ?? (defaultPrice !== '' ? Number(defaultPrice) : 0);
       return {
         desc: item.desc || 'منتج تصنيع',
@@ -223,7 +218,7 @@ export const TechnicianInvoiceModal: React.FC<TechnicianInvoiceModalProps> = ({
         requestedQty: 1,
         sellPrice: unitPrice,
         notes: `إنتاجية (${selectedSpecialty}) - رقم التصنيع: ${item.serialNumber}`,
-        materials: item.materials || []
+        materials: item.materials || [],
       };
     });
 
@@ -231,341 +226,281 @@ export const TechnicianInvoiceModal: React.FC<TechnicianInvoiceModalProps> = ({
       technicianName: technicianName.trim(),
       specialty: selectedSpecialty,
       items: itemsForInvoice,
-      notes: invoiceNotes.trim()
+      notes: invoiceNotes.trim(),
     });
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div 
-        className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
-        onClick={e => e.stopPropagation()}
-      >
-        {/* Modal Header */}
-        <div className="p-4 sm:p-5 border-b border-slate-200 bg-amber-50/50 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-amber-100 text-amber-700 shadow-xs">
-              <Wrench className="w-5 h-5" />
+    <Modal
+      isOpen
+      onClose={onClose}
+      size="xl"
+      closeOnBackdrop={false}
+      title={
+        <span className="flex flex-wrap items-center gap-2">
+          <Wrench className="w-5 h-5 text-brand-ink" aria-hidden="true" />
+          إصدار فاتورة إنتاجية للفنيين
+          <Badge tone="brand">{selectedItems.length} منتج محدد</Badge>
+        </span>
+      }
+      description="تصدير المنتجات المختارة إلى محرر الفواتير بأرقام تصنيعهم وحالتهم وتسعيرة الإنتاجية"
+      footer={
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
+          <dl className="flex items-center gap-6">
+            <div>
+              <dt className="text-xs text-ink-muted">إجمالي المنتجات المفوترة</dt>
+              <dd className="font-bold text-ink">{activeItems.length} بند</dd>
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-black text-slate-800 flex items-center gap-2">
-                إصدار فاتورة إنتاجية للفنيين
-                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-200/80 text-amber-900">
-                  {selectedItems.length} منتج محدد
-                </span>
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                تصدير المنتجات المختارة إلى محرر الفواتير بأرقام تصنيعهم وحالتهم وتسعيرة الإنتاجية
-              </p>
+              <dt className="text-xs text-ink-muted">إجمالي المستحقات</dt>
+              <dd className="font-bold text-brand-ink text-lg">{formatCurrency(calculateTotal())} د.ل</dd>
             </div>
+          </dl>
+          <div className="flex items-center gap-2 justify-end">
+            <Button variant="ghost" onClick={onClose}>
+              إلغاء
+            </Button>
+            <Button iconEnd={ArrowLeft} onClick={handleSubmit}>
+              تأكيد والتحويل لمحرر الفواتير
+            </Button>
           </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 p-2 rounded-xl hover:bg-slate-200/60 transition-colors"
-            title="إغلاق"
-          >
-            <X className="w-5 h-5" />
-          </button>
         </div>
-
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
-          {/* Technician & Specialty Selector */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
-            {/* Technician Name */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-blue-600" />
-                اسم الفني / المستفيد <span className="text-red-500">*</span>
-              </label>
-              <input
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-surface-muted p-4 rounded-control">
+          <Field label="اسم الفني / المستفيد" required>
+            {({ id }) => (
+              <Input
+                id={id}
+                data-autofocus
                 type="text"
                 required
                 value={technicianName}
-                onChange={e => setTechnicianName(e.target.value)}
+                onChange={(e) => setTechnicianName(e.target.value)}
                 placeholder="مثال: فني الكهرباء أحمد سالم..."
-                className="w-full text-sm p-2.5 bg-white border border-slate-300 rounded-lg outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 font-bold text-slate-800"
               />
-            </div>
+            )}
+          </Field>
 
-            {/* Specialty / Field */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                  <Layers className="w-3.5 h-3.5 text-amber-600" />
-                  المجال / التخصص <span className="text-red-500">*</span>
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setShowAddSpecialty(!showAddSpecialty)}
-                  className="text-[11px] font-bold text-amber-700 hover:text-amber-800 flex items-center gap-1"
-                >
-                  <Plus className="w-3 h-3" />
-                  إضافة مجال جديد
-                </button>
-              </div>
-
-              {showAddSpecialty ? (
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={newSpecialtyInput}
-                    onChange={e => setNewSpecialtyInput(e.target.value)}
-                    placeholder="اكتب التخصص الجديد..."
-                    className="flex-1 text-xs p-2 bg-white border border-amber-300 rounded-lg outline-none focus:border-amber-500 font-bold"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddNewSpecialty}
-                    className="px-3 py-2 bg-amber-600 text-white rounded-lg text-xs font-bold hover:bg-amber-700"
-                  >
-                    إضافة
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowAddSpecialty(false)}
-                    className="p-2 text-slate-400 hover:text-slate-600"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              ) : (
-                <select
-                  value={selectedSpecialty}
-                  onChange={e => setSelectedSpecialty(e.target.value)}
-                  className="w-full text-sm p-2.5 bg-white border border-slate-300 rounded-lg outline-none focus:border-amber-500 font-bold text-slate-800 cursor-pointer"
-                >
-                  {specialties.map(spec => (
-                    <option key={spec} value={spec}>
-                      {spec}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-
-            {/* Quick Price Setter */}
-            <div className="sm:col-span-2 pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-slate-600 flex items-center gap-1">
-                  <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
-                  تسعيرة الوحدة الافتراضية (د.ل):
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="tech-invoice-specialty" className="text-sm font-medium text-ink">
+                المجال / التخصص
+                <span className="text-danger-ink ms-0.5" aria-hidden="true">
+                  *
                 </span>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  value={defaultPrice}
-                  onChange={e => setDefaultPrice(e.target.value === '' ? '' : Number(e.target.value))}
-                  placeholder="0"
-                  className="w-28 text-sm p-1.5 bg-white border border-slate-300 rounded-lg outline-none focus:border-amber-500 text-center font-mono font-bold"
+              </label>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={Plus}
+                aria-expanded={showAddSpecialty}
+                onClick={() => setShowAddSpecialty(!showAddSpecialty)}
+                className="min-h-0! py-0.5!"
+              >
+                إضافة مجال جديد
+              </Button>
+            </div>
+            {showAddSpecialty ? (
+              <div className="flex items-center gap-2">
+                <Input
+                  id="tech-invoice-specialty"
+                  type="text"
+                  autoFocus
+                  value={newSpecialtyInput}
+                  onChange={(e) => setNewSpecialtyInput(e.target.value)}
+                  placeholder="اكتب التخصص الجديد..."
+                  className="flex-1"
                 />
-                <button
-                  type="button"
-                  onClick={handleApplyDefaultPriceToAll}
-                  className="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded-lg transition-colors"
-                >
-                  تطبيق السعر على جميع المنتجات
-                </button>
+                <Button variant="soft" onClick={handleAddNewSpecialty}>
+                  إضافة
+                </Button>
+                <IconButton
+                  icon={X}
+                  label="إلغاء إضافة المجال"
+                  variant="ghost"
+                  onClick={() => setShowAddSpecialty(false)}
+                />
               </div>
-
-              <div className="text-xs text-slate-500">
-                يمكنك أيضاً تعديل سعر كل منتج على حدة في الجدول أدناه
-              </div>
-            </div>
+            ) : (
+              <Select
+                id="tech-invoice-specialty"
+                value={selectedSpecialty}
+                onChange={(e) => setSelectedSpecialty(e.target.value)}
+              >
+                {specialties.map((spec) => (
+                  <option key={spec} value={spec}>
+                    {spec}
+                  </option>
+                ))}
+              </Select>
+            )}
           </div>
 
-          {/* Conflict Alert Banner if any duplicate exists */}
-          {hasAnyExactConflictInActive && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-xl flex items-start gap-3 text-red-800 text-xs">
-              <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
-              <div>
-                <div className="font-bold text-sm mb-0.5">تنبيه تعارض في الفوترة!</div>
-                <div>
-                  بعض المنتجات المحددة صُرفت لها فاتورة سابقة لنفس التخصص (<strong>{selectedSpecialty}</strong>).
-                  يُنصح باستبعادها لتجنب ازدواجية الصرف، أو تغيير التخصص/المجال.
-                </div>
-              </div>
+          <div className="sm:col-span-2 pt-3 border-t border-border-subtle flex flex-wrap items-end justify-between gap-3">
+            <div className="flex flex-wrap items-end gap-2">
+              <Field label="تسعيرة الوحدة الافتراضية (د.ل)">
+                {({ id }) => (
+                  <Input
+                    id={id}
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={defaultPrice}
+                    onChange={(e) => setDefaultPrice(e.target.value === '' ? '' : Number(e.target.value))}
+                    placeholder="0"
+                    className="w-32 text-center font-mono"
+                  />
+                )}
+              </Field>
+              <Button variant="secondary" onClick={handleApplyDefaultPriceToAll}>
+                تطبيق السعر على جميع المنتجات
+              </Button>
             </div>
-          )}
-
-          {/* Products List & Verification */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
-                المنتجات المحددة للفاتورة ({activeItems.length} من {selectedItems.length})
-              </h3>
-              <div className="text-xs text-slate-500">
-                اضغط على زر الاستبعاد لاستثناء أي منتج من هذه الفاتورة
-              </div>
-            </div>
-
-            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-              <table className="w-full text-start text-xs">
-                <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 font-bold">
-                  <tr>
-                    <th className="p-3 text-center w-10">#</th>
-                    <th className="p-3 w-40">رقم التصنيع S/N</th>
-                    <th className="p-3">البيان والمواصفات</th>
-                    <th className="p-3 text-center w-28">حالة التصنيع</th>
-                    <th className="p-3 text-center w-32">تسعيرة الإنتاجية (د.ل)</th>
-                    <th className="p-3 w-64">سجل الفواتير السابقة</th>
-                    <th className="p-3 text-center w-12">استبعاد</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {selectedItems.map((item, idx) => {
-                    const isExcluded = excludedSNs.has(item.serialNumber);
-                    const conflict = itemConflictStatus.get(item.serialNumber);
-                    const price = itemPrices[item.serialNumber] ?? (defaultPrice !== '' ? Number(defaultPrice) : 0);
-
-                    return (
-                      <tr
-                        key={item.serialNumber}
-                        className={`transition-colors ${
-                          isExcluded
-                            ? 'bg-slate-100/60 opacity-50'
-                            : conflict?.hasExactConflict
-                            ? 'bg-red-50/50'
-                            : 'hover:bg-slate-50'
-                        }`}
-                      >
-                        <td className="p-3 text-center font-bold text-slate-400">
-                          {idx + 1}
-                        </td>
-
-                        <td className="p-3 font-mono font-black text-slate-800">
-                          <span className="bg-slate-100 border border-slate-200 px-2 py-1 rounded text-xs inline-block">
-                            {item.serialNumber}
-                          </span>
-                        </td>
-
-                        <td className="p-3">
-                          <div className="font-bold text-slate-800 text-xs">
-                            {item.desc}
-                          </div>
-                          <div className="text-[11px] text-slate-500 mt-0.5">
-                            <ProductSpecsInline item={item} separator=" • " valueClassName="" />
-                          </div>
-                        </td>
-
-                        <td className="p-3 text-center">
-                          <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold border ${
-                            item.mfgStatus === 'جاهز' || item.status === 'جاهز'
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : 'bg-amber-50 text-amber-700 border-amber-200'
-                          }`}>
-                            {item.mfgStatus || item.status || 'جاهز'}
-                          </span>
-                        </td>
-
-                        <td className="p-3 text-center">
-                          <input
-                            type="number"
-                            min="0"
-                            step="any"
-                            disabled={isExcluded}
-                            value={price}
-                            onChange={e => handlePriceChange(item.serialNumber, e.target.value)}
-                            className="w-24 text-center p-1.5 border border-slate-300 rounded font-mono font-bold text-slate-800 outline-none focus:border-amber-500 disabled:bg-slate-100"
-                          />
-                        </td>
-
-                        <td className="p-3">
-                          {conflict?.hasExactConflict ? (
-                            <div className="bg-red-100 text-red-800 border border-red-200 p-1.5 rounded text-[11px] font-bold">
-                              <div>❌ تكرار لمجال ({selectedSpecialty})</div>
-                              <div className="font-normal text-[10px] mt-0.5">
-                                فاتورة: {conflict.exactConflictDetails?.invoiceId} للفني ({conflict.exactConflictDetails?.technicianName})
-                              </div>
-                            </div>
-                          ) : conflict && conflict.otherSpecialties.length > 0 ? (
-                            <div className="bg-blue-50 text-blue-700 border border-blue-200 p-1.5 rounded text-[11px]">
-                              <span className="font-bold">✓ سبق صرف:</span>{' '}
-                              {conflict.otherSpecialties.join('، ')}
-                            </div>
-                          ) : (
-                            <span className="text-slate-400 text-[11px] flex items-center gap-1">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                              لا توجد فواتير إنتاجية سابقة
-                            </span>
-                          )}
-                        </td>
-
-                        <td className="p-3 text-center">
-                          <button
-                            type="button"
-                            onClick={() => toggleExcludeSN(item.serialNumber)}
-                            className={`p-1.5 rounded transition-colors ${
-                              isExcluded
-                                ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'
-                                : 'bg-slate-100 text-slate-400 hover:text-red-600 hover:bg-red-50'
-                            }`}
-                            title={isExcluded ? 'إعادة التضمين' : 'استبعاد من الفاتورة'}
-                          >
-                            {isExcluded ? <Plus className="w-4 h-4" /> : <Trash2 className="w-4 h-4" />}
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Optional Notes */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              ملاحظات الفاتورة (اختياري)
-            </label>
-            <textarea
-              rows={2}
-              value={invoiceNotes}
-              onChange={e => setInvoiceNotes(e.target.value)}
-              placeholder="أي ملاحظات إضافية على أمر العمل أو مستحقات الفني..."
-              className="w-full text-xs p-2.5 border border-slate-300 rounded-lg outline-none focus:border-amber-500"
-            />
-          </div>
-        </form>
-
-        {/* Modal Footer */}
-        <div className="p-4 sm:p-5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-4">
-            <div>
-              <span className="text-xs text-slate-500 block">إجمالي المنتجات المفوترة:</span>
-              <span className="font-bold text-slate-800 text-base">{activeItems.length} بند</span>
-            </div>
-            <div className="h-8 w-px bg-slate-200" />
-            <div>
-              <span className="text-xs text-slate-500 block">إجمالي المستحقات:</span>
-              <span className="font-black text-amber-700 text-lg dir-ltr">
-                {formatCurrency(calculateTotal())} د.ل
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs sm:text-sm font-bold transition-colors"
-            >
-              إلغاء
-            </button>
-            <button
-              type="button"
-              onClick={handleSubmit}
-              className="px-6 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-md transition-all"
-            >
-              <span>تأكيد والتحويل لمحرر الفواتير</span>
-              <ArrowRight className="w-4 h-4 rtl:rotate-180" />
-            </button>
+            <p className="text-xs text-ink-muted">يمكنك أيضاً تعديل سعر كل منتج على حدة في الجدول أدناه</p>
           </div>
         </div>
-      </div>
-    </div>
+
+        {hasAnyExactConflictInActive && (
+          <div
+            role="alert"
+            className="p-3 bg-danger-soft text-danger-ink rounded-control flex items-start gap-3 text-xs"
+          >
+            <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+            <div>
+              <p className="font-bold text-sm mb-0.5">تنبيه تعارض في الفوترة!</p>
+              <p>
+                بعض المنتجات المحددة صُرفت لها فاتورة سابقة لنفس التخصص (<strong>{selectedSpecialty}</strong>). يُنصح
+                باستبعادها لتجنب ازدواجية الصرف، أو تغيير التخصص/المجال.
+              </p>
+            </div>
+          </div>
+        )}
+
+        <section className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-bold text-ink text-sm">
+              المنتجات المحددة للفاتورة ({activeItems.length} من {selectedItems.length})
+            </h3>
+            <p className="text-xs text-ink-muted">اضغط على زر الاستبعاد لاستثناء أي منتج من هذه الفاتورة</p>
+          </div>
+
+          <div className="relative overflow-x-auto rounded-control border border-border-subtle">
+            <table className="w-full min-w-[52rem] text-start text-xs">
+              <thead className="bg-surface-muted text-ink-muted border-b border-border-subtle">
+                <tr>
+                  <th className="p-2.5 text-center w-10">#</th>
+                  <th className="p-2.5 w-36 text-start">رقم التصنيع S/N</th>
+                  <th className="p-2.5 text-start">البيان والمواصفات</th>
+                  <th className="p-2.5 text-center w-28">حالة التصنيع</th>
+                  <th className="p-2.5 text-center w-32">تسعيرة الإنتاجية (د.ل)</th>
+                  <th className="p-2.5 w-60 text-start">سجل الفواتير السابقة</th>
+                  <th className="p-2.5 text-center w-14">استبعاد</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-subtle">
+                {selectedItems.map((item, idx) => {
+                  const isExcluded = excludedSNs.has(item.serialNumber);
+                  const conflict = itemConflictStatus.get(item.serialNumber);
+                  const price = itemPrices[item.serialNumber] ?? (defaultPrice !== '' ? Number(defaultPrice) : 0);
+                  const status = item.mfgStatus || item.status || 'جاهز';
+                  const isReady = item.mfgStatus === 'جاهز' || item.status === 'جاهز';
+
+                  return (
+                    <tr
+                      key={item.serialNumber}
+                      className={`transition-colors ${
+                        isExcluded
+                          ? 'bg-surface-muted opacity-60'
+                          : conflict?.hasExactConflict
+                            ? 'bg-danger-soft/40'
+                            : 'hover:bg-surface-muted/50'
+                      }`}
+                    >
+                      <td className="p-2.5 text-center text-ink-muted">{idx + 1}</td>
+                      <td className="p-2.5">
+                        <Badge tone="neutral" className="font-mono">
+                          <bdi>{item.serialNumber}</bdi>
+                        </Badge>
+                      </td>
+                      <td className="p-2.5">
+                        <p className={`font-bold text-ink ${isExcluded ? 'line-through' : ''}`}>{item.desc}</p>
+                        <p className="text-ink-muted mt-0.5">
+                          <ProductSpecsInline item={item} separator=" • " valueClassName="" />
+                        </p>
+                      </td>
+                      <td className="p-2.5 text-center">
+                        <Badge tone={isReady ? 'success' : 'warning'}>{status}</Badge>
+                      </td>
+                      <td className="p-2.5 text-center">
+                        <Input
+                          type="number"
+                          min="0"
+                          step="any"
+                          aria-label={`تسعيرة الإنتاجية لـ ${item.serialNumber}`}
+                          disabled={isExcluded}
+                          value={price}
+                          onChange={(e) => handlePriceChange(item.serialNumber, e.target.value)}
+                          className="w-24 mx-auto text-center font-mono px-1!"
+                        />
+                      </td>
+                      <td className="p-2.5">
+                        {conflict?.hasExactConflict ? (
+                          <div className="bg-danger-soft text-danger-ink p-1.5 rounded-control">
+                            <p className="font-bold flex items-center gap-1">
+                              <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              تكرار لمجال ({selectedSpecialty})
+                            </p>
+                            <p className="mt-0.5">
+                              فاتورة: <bdi>{conflict.exactConflictDetails?.invoiceId}</bdi> للفني (
+                              {conflict.exactConflictDetails?.technicianName})
+                            </p>
+                          </div>
+                        ) : conflict && conflict.otherSpecialties.length > 0 ? (
+                          <div className="bg-info-soft text-info-ink p-1.5 rounded-control">
+                            <span className="font-bold">سبق صرف:</span> {conflict.otherSpecialties.join('، ')}
+                          </div>
+                        ) : (
+                          <span className="text-ink-muted flex items-center gap-1">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-success-ink" aria-hidden="true" />
+                            لا توجد فواتير إنتاجية سابقة
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-2.5 text-center">
+                        <IconButton
+                          icon={isExcluded ? Plus : Trash2}
+                          label={
+                            isExcluded ? `إعادة تضمين ${item.serialNumber}` : `استبعاد ${item.serialNumber} من الفاتورة`
+                          }
+                          title={isExcluded ? 'إعادة التضمين' : 'استبعاد من الفاتورة'}
+                          size="sm"
+                          variant={isExcluded ? 'soft' : 'ghost'}
+                          className={isExcluded ? '' : 'text-danger-ink'}
+                          onClick={() => toggleExcludeSN(item.serialNumber)}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <Field label="ملاحظات الفاتورة (اختياري)">
+          {({ id }) => (
+            <Textarea
+              id={id}
+              rows={2}
+              value={invoiceNotes}
+              onChange={(e) => setInvoiceNotes(e.target.value)}
+              placeholder="أي ملاحظات إضافية على أمر العمل أو مستحقات الفني..."
+            />
+          )}
+        </Field>
+      </form>
+    </Modal>
   );
 };

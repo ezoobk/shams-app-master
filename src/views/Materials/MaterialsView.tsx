@@ -5,7 +5,14 @@ import { useMaterials } from '../../context/MaterialsContext';
 import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import { PageContainer } from '../../components/ui/PageContainer';
-import { Package, Plus, List, Grid, ArrowUp, ArrowDown, Settings, Check, FileText, FileCheck, Layers } from 'lucide-react';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { Button } from '../../components/ui/Button';
+import { Badge } from '../../components/ui/Badge';
+import { Card } from '../../components/ui/Card';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { Field, Input } from '../../components/ui/Field';
+import { WorkTagChips } from './components/WorkTagChips';
+import { Package, Plus, List, Grid, ChevronDown, ChevronsDownUp, ChevronsUpDown, FileText, FileCheck, Layers } from 'lucide-react';
 import type { Invoice, MasterMaterial } from '../../types';
 import { MaterialsCardsGrid } from './components/MaterialsCardsGrid';
 import { MaterialsTable, type MaterialSortKey } from './components/MaterialsTable';
@@ -179,7 +186,7 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
     };
 
     const renderMaterialsBlock = (mats: MasterMaterial[]) => {
-      if (mats.length === 0) return <div className="p-8 text-center text-slate-500 font-bold bg-white">لا توجد مواد مضافة في هذا القسم.</div>;
+      if (mats.length === 0) return <div className="p-8 text-center text-ink-muted">لا توجد مواد مضافة في هذا القسم.</div>;
 
       return viewMode === 'table' ? (
         <MaterialsTable
@@ -250,126 +257,160 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
       ...worksOf.map(w => ({ id: w.id, name: w.name, materials: sortedAndFilteredMaterials.filter(m => m.worksOfIds?.includes(w.id)) })),
       { id: 'uncategorized', name: 'مواد غير مصنفة', materials: sortedAndFilteredMaterials.filter(m => !m.worksOfIds || m.worksOfIds.length === 0) }
     ].filter(cat => cat.materials.length > 0);
+    const canCreateMaterial = hasPermission('materials', 'create');
+    const canCreateInvoice = hasPermission('invoices', 'create');
+    const allExpanded = categoriesToRender.length > 0 && categoriesToRender.every((c) => expandedSections.includes(c.id));
+
     return (
       <PageContainer>
-      <div className="bg-white p-3 sm:p-6 rounded-xl border border-slate-200 shadow-sm">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2"><Settings className="w-6 h-6 text-slate-500" /> إدارة المواد الخام</h2>
-            <div className="flex bg-slate-100 p-1 rounded-lg">
-              <button onClick={() => setViewMode('table')} className={`p-1.5 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-md transition-colors ${viewMode === 'table' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`} title="عرض كجدول"><List className="w-4 h-4" /></button>
-              <button onClick={() => setViewMode('cards')} className={`p-1.5 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-md transition-colors ${viewMode === 'cards' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`} title="عرض كبطاقات"><Grid className="w-4 h-4" /></button>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2.5 flex-wrap">
-            {hasPermission('materials', 'create') && (
-              <button
-                onClick={() => setCompositeTarget(null)}
-                className="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 shadow-sm transition-all hover:shadow active:scale-95"
-                title="مادة تتكون من عدة مواد، ويُحسب سعرها تلقائياً"
-              >
-                <Layers className="w-4 h-4 text-amber-600" />
-                <span>مادة مركبة جديدة</span>
-              </button>
-            )}
-            {hasPermission('invoices', 'create') && (
-              <>
-                <button
-                  onClick={() => handleCreateMaterialInvoice('مبدئية')}
-                  className="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 shadow-sm transition-all hover:shadow active:scale-95"
-                  title="إنشاء فاتورة مبدئية لبيع مواد"
-                >
-                  <FileText className="w-4 h-4 text-indigo-600" />
-                  <span>فاتورة مبدئية لبيع مواد</span>
-                </button>
-                <button
-                  onClick={() => handleCreateMaterialInvoice('نهائية')}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 shadow-sm transition-all hover:shadow active:scale-95"
-                  title="إنشاء فاتورة نهائية لبيع مواد"
-                >
-                  <FileCheck className="w-4 h-4 text-emerald-100" />
-                  <span>فاتورة نهائية لبيع مواد</span>
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-
-
-        {hasPermission('materials', 'create') && <div className="mb-6 bg-slate-50 p-4 border border-slate-200 rounded-lg shadow-sm">
-          <div className="flex flex-wrap md:flex-nowrap gap-2">
-            <input type="text" placeholder="الاسم الكامل للمادة (مطلوب)" className="flex-1 p-2 border border-slate-300 rounded outline-none min-w-0 sm:min-w-[200px] w-full" value={newMatForm.name} onChange={e => setNewMatForm({ ...newMatForm, name: e.target.value })} />
-            <input type="text" placeholder="الاسم المختصر" className="w-full md:w-32 p-2 border border-slate-300 rounded outline-none" value={newMatForm.shortName} onChange={e => setNewMatForm({ ...newMatForm, shortName: e.target.value })} />
-            <UnitSelect className="w-full md:w-48" unit={newMatForm.unit} unitCode={newMatForm.unitCode} onChange={(u) => setNewMatForm({ ...newMatForm, ...u })} />
-            <input type="number" placeholder="السعر (مطلوب)" className="w-full md:w-32 p-2 border border-slate-300 rounded outline-none" value={newMatForm.price} onChange={e => setNewMatForm({ ...newMatForm, price: e.target.value })} />
-            <button onClick={addMaterial} className="w-full md:w-auto bg-blue-600 text-white px-6 py-2 rounded font-bold hover:bg-blue-700 flex items-center justify-center gap-2"><Plus className="w-5 h-5" /> إضافة</button>
-          </div>
-          {newMatForm.name.trim().length > 0 && (
-            <div className="mt-4 pt-4 border-t border-slate-200 animate-in fade-in slide-in-from-top-2">
-              <span className="text-sm font-bold text-purple-800 mb-3 block">اختر أقسام العمل التي تنتمي إليها هذه المادة لتسهيل البحث عنها:</span>
-              <div className="flex flex-wrap gap-2">
-                {worksOf.map(w => {
-                  const isSelected = newMatForm.worksOfIds.includes(w.id);
-                  return (
-                    <button
-                      key={w.id}
-                      onClick={() => {
-                        const newIds = isSelected ? newMatForm.worksOfIds.filter(id => id !== w.id) : [...newMatForm.worksOfIds, w.id];
-                        setNewMatForm({ ...newMatForm, worksOfIds: newIds });
-                      }}
-                      className={`px-4 py-2 rounded-full text-xs font-bold border transition-all flex items-center gap-1.5 ${isSelected ? 'bg-purple-600 text-white border-purple-600 shadow-md' : 'bg-white text-slate-600 border-slate-300 hover:border-purple-400'}`}
-                    >
-                      {isSelected && <Check className="w-3.5 h-3.5" />} {w.name}
-                    </button>
-                  );
-                })}
+        <PageHeader
+          title="إدارة المواد الخام"
+          subtitle="أسعار المواد ووحداتها، وربطها بأقسام العمل"
+          icon={Package}
+          actions={
+            <>
+              <div role="group" aria-label="طريقة العرض" className="flex p-0.5 rounded-control bg-surface-muted">
+                {([
+                  { mode: 'table', icon: List, label: 'عرض كجدول' },
+                  { mode: 'cards', icon: Grid, label: 'عرض كبطاقات' },
+                ] as const).map(({ mode, icon: Icon, label }) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setViewMode(mode)}
+                    aria-pressed={viewMode === mode}
+                    aria-label={label}
+                    title={label}
+                    className={`h-9 w-9 flex items-center justify-center rounded-control transition-colors ${
+                      viewMode === mode ? 'bg-surface-card shadow-card text-brand-primary' : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                ))}
               </div>
-            </div>
-          )}
-        </div>}
-
-        <div className="space-y-4">
-          {categoriesToRender.map(category => (
-            <div key={category.id} className="border border-slate-200 rounded-lg overflow-hidden bg-white shadow-sm transition-all">
-              <button 
-                onClick={() => toggleSection(category.id)}
-                className="w-full flex items-center justify-between p-4 bg-slate-50 hover:bg-slate-100 transition-colors text-start outline-none focus:bg-slate-100"
-              >
-                <div className="flex items-center gap-3">
-                  <Package className="w-5 h-5 text-slate-500" />
-                  <span className="font-bold text-slate-800 text-lg">{category.name}</span>
-                  <span className="bg-white px-3 py-1 rounded-full text-xs font-bold text-slate-600 border border-slate-200 shadow-sm">{category.materials.length} مواد</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-slate-400">{expandedSections.includes(category.id) ? 'طي' : 'عرض'}</span>
-                  {expandedSections.includes(category.id) ? <ArrowUp className="w-5 h-5 text-slate-400" /> : <ArrowDown className="w-5 h-5 text-slate-400" />}
-                </div>
-              </button>
-              {expandedSections.includes(category.id) && (
-                <div className="border-t border-slate-200 animate-in fade-in slide-in-from-top-2">
-                  {renderMaterialsBlock(category.materials)}
-                </div>
+              {canCreateMaterial && (
+                <Button variant="secondary" icon={Layers} onClick={() => setCompositeTarget(null)} title="مادة تتكون من عدة مواد، ويُحسب سعرها تلقائياً">
+                  مادة مركبة جديدة
+                </Button>
               )}
-            </div>
-          ))}
-          {categoriesToRender.length === 0 && (
-            <div className="p-12 text-center bg-white rounded-lg border border-slate-200 shadow-sm">
-              <Package className="w-12 h-12 text-slate-300 mx-auto mb-4" />
-              <div className="text-lg font-bold text-slate-500">لا توجد مواد مضافة حتى الآن.</div>
-            </div>
-          )}
-        </div>
-      </div>
-      {tiersTarget && <PriceTiersModal material={tiersTarget} onClose={() => setTiersTarget(null)} onSave={saveTiers} />}
-      {compositeTarget !== undefined && (
-        <CompositeMaterialModal
-          material={compositeTarget}
-          materials={masterMaterials}
-          onClose={() => setCompositeTarget(undefined)}
-          onSave={saveComposite}
+              {canCreateInvoice && (
+                <>
+                  <Button variant="secondary" icon={FileText} onClick={() => handleCreateMaterialInvoice('مبدئية')}>
+                    فاتورة مبدئية لبيع مواد
+                  </Button>
+                  <Button icon={FileCheck} onClick={() => handleCreateMaterialInvoice('نهائية')}>
+                    فاتورة نهائية لبيع مواد
+                  </Button>
+                </>
+              )}
+            </>
+          }
         />
-      )}
+
+        {canCreateMaterial && (
+          <Card>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                addMaterial();
+              }}
+            >
+              <h2 className="text-base font-bold text-ink mb-3">إضافة مادة جديدة</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_auto] gap-3 lg:items-end">
+                <Field label="الاسم الكامل للمادة" required>
+                  {({ id }) => <Input id={id} type="text" value={newMatForm.name} onChange={(e) => setNewMatForm({ ...newMatForm, name: e.target.value })} />}
+                </Field>
+                <Field label="الاسم المختصر">
+                  {({ id }) => <Input id={id} type="text" value={newMatForm.shortName} onChange={(e) => setNewMatForm({ ...newMatForm, shortName: e.target.value })} />}
+                </Field>
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-sm font-medium text-ink">الوحدة</span>
+                  <UnitSelect unit={newMatForm.unit} unitCode={newMatForm.unitCode} onChange={(u) => setNewMatForm({ ...newMatForm, ...u })} />
+                </div>
+                <Field label="السعر" required>
+                  {({ id }) => (
+                    <Input id={id} type="number" dir="ltr" value={newMatForm.price} onChange={(e) => setNewMatForm({ ...newMatForm, price: e.target.value })} />
+                  )}
+                </Field>
+                <Button type="submit" icon={Plus} disabled={!newMatForm.name || !newMatForm.price} className="w-full lg:w-auto">
+                  إضافة
+                </Button>
+              </div>
+              {newMatForm.name.trim().length > 0 && (
+                <WorkTagChips
+                  className="mt-4 pt-4 border-t border-border-subtle"
+                  worksOf={worksOf}
+                  selectedIds={newMatForm.worksOfIds}
+                  onToggle={(workId) => {
+                    const ids = newMatForm.worksOfIds;
+                    setNewMatForm({ ...newMatForm, worksOfIds: ids.includes(workId) ? ids.filter((x) => x !== workId) : [...ids, workId] });
+                  }}
+                  label="اختر أقسام العمل التي تنتمي إليها هذه المادة لتسهيل البحث عنها:"
+                />
+              )}
+            </form>
+          </Card>
+        )}
+
+        {categoriesToRender.length > 0 && (
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm text-ink-muted font-bold">
+              {categoriesToRender.length} أقسام · {masterMaterials.length} مادة
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={allExpanded ? ChevronsDownUp : ChevronsUpDown}
+              onClick={() => setExpandedSections(allExpanded ? [] : categoriesToRender.map((c) => c.id))}
+            >
+              {allExpanded ? 'طي الكل' : 'عرض الكل'}
+            </Button>
+          </div>
+        )}
+
+        <div className="space-y-3">
+          {categoriesToRender.map((category) => {
+            const open = expandedSections.includes(category.id);
+            const panelId = `materials-section-${category.id}`;
+            return (
+              <Card flush key={category.id}>
+                <button
+                  type="button"
+                  onClick={() => toggleSection(category.id)}
+                  aria-expanded={open}
+                  aria-controls={panelId}
+                  className="w-full flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-surface-muted/60 transition-colors text-start focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-primary"
+                >
+                  <span className="flex items-center gap-3 min-w-0">
+                    <Package className="w-5 h-5 text-brand-primary shrink-0" aria-hidden="true" />
+                    <span className="font-bold text-ink text-base truncate">{category.name}</span>
+                    <Badge tone={category.id === 'uncategorized' ? 'warning' : 'neutral'} className="tabular-nums shrink-0">
+                      {category.materials.length} مواد
+                    </Badge>
+                  </span>
+                  <ChevronDown className={`w-5 h-5 text-ink-muted shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+                </button>
+                {open && (
+                  <div id={panelId} className="border-t border-border-subtle">
+                    {renderMaterialsBlock(category.materials)}
+                  </div>
+                )}
+              </Card>
+            );
+          })}
+          {categoriesToRender.length === 0 && <EmptyState icon={Package} title="لا توجد مواد مضافة حتى الآن." />}
+        </div>
+
+        {tiersTarget && <PriceTiersModal material={tiersTarget} onClose={() => setTiersTarget(null)} onSave={saveTiers} />}
+        {compositeTarget !== undefined && (
+          <CompositeMaterialModal
+            material={compositeTarget}
+            materials={masterMaterials}
+            onClose={() => setCompositeTarget(undefined)}
+            onSave={saveComposite}
+          />
+        )}
       </PageContainer>
     );
   };

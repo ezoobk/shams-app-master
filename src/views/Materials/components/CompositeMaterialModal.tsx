@@ -1,5 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Layers, Plus, Trash2, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Plus, Save, Trash2 } from 'lucide-react';
+import { Modal } from '../../../components/ui/Modal';
+import { Button, IconButton } from '../../../components/ui/Button';
+import { Field, Input, Select } from '../../../components/ui/Field';
 import type { MasterMaterial } from '../../../types';
 import {
   CompositeMaterialError,
@@ -42,14 +45,6 @@ export function CompositeMaterialModal({ material, materials, onClose, onSave }:
     return existing.length > 0 ? existing.map((c) => newRow(c.materialId, String(c.qty))) : [newRow()];
   });
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   const options = useMemo(
     () =>
@@ -99,155 +94,130 @@ export function CompositeMaterialModal({ material, materials, onClose, onSave }:
     if (ok) onClose();
   };
 
-  const input = 'w-full p-2 border border-slate-300 rounded-lg outline-none focus:border-blue-500';
-
   return (
-    <div className="fixed inset-0 z-[110] bg-slate-900/50 flex items-end sm:items-center justify-center sm:p-4" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="composite-modal-title"
-        className="bg-white w-full sm:max-w-2xl rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[92dvh] flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between gap-3 p-4 border-b border-slate-200">
-          <h2 id="composite-modal-title" className="font-black text-slate-800 flex items-center gap-2">
-            <Layers className="w-5 h-5 text-amber-600" aria-hidden="true" />
-            {material ? 'تعديل مادة مركبة' : 'مادة مركبة جديدة'}
-          </h2>
-          <button type="button" onClick={onClose} className="p-2 rounded-lg text-slate-500 hover:bg-slate-100" aria-label="إغلاق">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="p-4 space-y-4 overflow-y-auto">
-          <p className="text-xs text-slate-500 leading-relaxed">
-            المادة المركبة تجمع عدة مواد في بند واحد (مثل طقم إكسسوارات). سعرها يُحسب تلقائياً من أسعار مكوناتها، ويتحدّث عند
-            تغيّر أي منها، ويمكن استخدامها في التقديرات والفواتير كأي مادة.
-          </p>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block sm:col-span-2">
-              <span className="text-xs font-bold text-slate-600">الاسم الكامل (مطلوب)</span>
-              <input className={input} value={name} onChange={(e) => setName(e.target.value)} placeholder="مثال: طقم إكسسوارات نافذة سحاب" />
-            </label>
-            <label className="block">
-              <span className="text-xs font-bold text-slate-600">الاسم المختصر</span>
-              <input className={input} value={shortName} onChange={(e) => setShortName(e.target.value)} placeholder="اختياري" />
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="block min-w-0">
-                <span className="text-xs font-bold text-slate-600">الوحدة</span>
-                <UnitSelect
-                  unit={unit}
-                  unitCode={unitCode}
-                  onChange={(u) => {
-                    setUnit(u.unit);
-                    setUnitCode(u.unitCode);
-                  }}
-                />
-              </div>
-              <label className="block">
-                <span className="text-xs font-bold text-slate-600">المكونات تنتج</span>
-                <input
-                  className={`${input} tabular-nums`}
+    <Modal
+      isOpen
+      onClose={onClose}
+      size="lg"
+      title={material ? 'تعديل مادة مركبة' : 'مادة مركبة جديدة'}
+      description="المادة المركبة تجمع عدة مواد في بند واحد (مثل طقم إكسسوارات). سعرها يُحسب تلقائياً من أسعار مكوناتها، ويتحدّث عند تغيّر أي منها، ويمكن استخدامها في التقديرات والفواتير كأي مادة."
+      closeOnBackdrop={false}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            إلغاء
+          </Button>
+          <Button icon={Save} loading={saving} disabled={!canSave} onClick={() => void handleSave()}>
+            {saving ? 'جارٍ الحفظ…' : 'حفظ المادة المركبة'}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-5">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="الاسم الكامل" required className="sm:col-span-2">
+            {({ id }) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} placeholder="مثال: طقم إكسسوارات نافذة سحاب" />}
+          </Field>
+          <Field label="الاسم المختصر">
+            {({ id }) => <Input id={id} value={shortName} onChange={(e) => setShortName(e.target.value)} placeholder="اختياري" />}
+          </Field>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="flex flex-col gap-1.5 min-w-0">
+              <span className="text-sm font-medium text-ink">الوحدة</span>
+              <UnitSelect
+                unit={unit}
+                unitCode={unitCode}
+                onChange={(u) => {
+                  setUnit(u.unit);
+                  setUnitCode(u.unitCode);
+                }}
+              />
+            </div>
+            <Field label="المكونات تنتج">
+              {({ id }) => (
+                <Input
+                  id={id}
+                  className="tabular-nums"
                   type="number"
                   min="0.001"
                   step="any"
+                  dir="ltr"
                   value={yieldQty}
                   onChange={(e) => setYieldQty(e.target.value)}
                   title="كم وحدة من هذه المادة تنتجها الكميات أدناه"
                 />
-              </label>
-            </div>
+              )}
+            </Field>
           </div>
-
-          <div>
-            <div className="text-sm font-bold text-slate-700 mb-2">
-              المكونات <span className="text-xs font-normal text-slate-500">(لكل {normalizeYieldQty(yieldQty)} {unit || 'وحدة'})</span>
-            </div>
-            <ul className="space-y-2">
-              {rows.map((r) => {
-                const comp = byId.get(r.materialId);
-                const line = comp ? round3(Number(comp.defaultPrice || 0) * (Number.parseFloat(r.qty) || 0)) : null;
-                return (
-                  <li key={r.key} className="flex flex-wrap sm:flex-nowrap items-center gap-2 rounded-lg border border-slate-200 p-2">
-                    <select
-                      className={`${input} flex-1 min-w-0 basis-full sm:basis-auto`}
-                      value={r.materialId}
-                      onChange={(e) => updateRow(r.key, { materialId: e.target.value })}
-                      aria-label="المادة"
-                    >
-                      <option value="">اختر مادة…</option>
-                      {options.map((m) => (
-                        <option key={String(m.id)} value={normalizeMaterialId(m.id)}>
-                          {m.name}
-                          {m.kind === 'kit' ? ' (مركبة)' : ''} · {formatCurrency(m.defaultPrice)}/{m.unit || 'وحدة'}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      className={`${input} w-24 tabular-nums`}
-                      type="number"
-                      min="0"
-                      step="any"
-                      value={r.qty}
-                      onChange={(e) => updateRow(r.key, { qty: e.target.value })}
-                      aria-label="الكمية"
-                    />
-                    <span className="text-xs text-slate-500 w-14 truncate">{comp?.unit || ''}</span>
-                    <span className="text-sm font-bold text-slate-700 tabular-nums w-24 text-end">
-                      {line === null ? '—' : formatCurrency(line)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setRows((prev) => (prev.length > 1 ? prev.filter((x) => x.key !== r.key) : [newRow()]))}
-                      className="p-2 rounded text-red-500 hover:bg-red-50"
-                      aria-label="حذف المكوّن"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-            <button
-              type="button"
-              onClick={() => setRows((prev) => [...prev, newRow()])}
-              className="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-blue-600 hover:text-blue-700"
-            >
-              <Plus className="w-4 h-4" /> إضافة مكوّن
-            </button>
-          </div>
-
-          {preview.error ? (
-            <div role="alert" className="rounded-lg bg-red-50 border border-red-200 p-3 text-sm font-bold text-red-700">
-              {preview.error}
-            </div>
-          ) : (
-            <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 flex items-center justify-between gap-3">
-              <span className="text-sm font-bold text-slate-600">تكلفة الوحدة المحسوبة</span>
-              <span className="text-lg font-black text-slate-900 tabular-nums">
-                {formatCurrency(preview.cost ?? 0)} <span className="text-xs text-slate-500">/ {unit || 'وحدة'}</span>
-              </span>
-            </div>
-          )}
         </div>
 
-        <div className="p-4 border-t border-slate-200 flex gap-2 justify-end">
-          <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg font-bold text-slate-600 hover:bg-slate-100">
-            إلغاء
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleSave()}
-            disabled={!canSave}
-            className="px-6 py-2 rounded-lg font-bold bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {saving ? 'جارٍ الحفظ…' : 'حفظ المادة المركبة'}
-          </button>
+        <div>
+          <h3 className="text-sm font-bold text-ink mb-2">
+            المكونات <span className="text-xs font-normal text-ink-muted">(لكل {normalizeYieldQty(yieldQty)} {unit || 'وحدة'})</span>
+          </h3>
+          <ul className="space-y-2">
+            {rows.map((r, i) => {
+              const comp = byId.get(r.materialId);
+              const line = comp ? round3(Number(comp.defaultPrice || 0) * (Number.parseFloat(r.qty) || 0)) : null;
+              return (
+                <li key={r.key} className="flex flex-wrap sm:flex-nowrap items-center gap-2 rounded-control border border-border-subtle p-2">
+                  <Select
+                    className="flex-1 min-w-0 basis-full sm:basis-auto"
+                    value={r.materialId}
+                    onChange={(e) => updateRow(r.key, { materialId: e.target.value })}
+                    aria-label={`مادة المكوّن ${i + 1}`}
+                  >
+                    <option value="">اختر مادة…</option>
+                    {options.map((m) => (
+                      <option key={String(m.id)} value={normalizeMaterialId(m.id)}>
+                        {m.name}
+                        {m.kind === 'kit' ? ' (مركبة)' : ''} · {formatCurrency(m.defaultPrice)}/{m.unit || 'وحدة'}
+                      </option>
+                    ))}
+                  </Select>
+                  <Input
+                    className="w-24 tabular-nums"
+                    type="number"
+                    min="0"
+                    step="any"
+                    dir="ltr"
+                    value={r.qty}
+                    onChange={(e) => updateRow(r.key, { qty: e.target.value })}
+                    aria-label={`كمية المكوّن ${i + 1}`}
+                  />
+                  <span className="text-xs text-ink-muted w-14 truncate">{comp?.unit || ''}</span>
+                  <span className="text-sm font-bold text-ink tabular-nums w-24 text-end ms-auto sm:ms-0" dir="ltr">
+                    {line === null ? '—' : formatCurrency(line)}
+                  </span>
+                  <IconButton
+                    icon={Trash2}
+                    size="sm"
+                    label={`حذف المكوّن ${i + 1}`}
+                    onClick={() => setRows((prev) => (prev.length > 1 ? prev.filter((x) => x.key !== r.key) : [newRow()]))}
+                    className="text-danger-ink hover:bg-danger-soft hover:text-danger-ink"
+                  />
+                </li>
+              );
+            })}
+          </ul>
+          <Button variant="ghost" size="sm" icon={Plus} onClick={() => setRows((prev) => [...prev, newRow()])} className="mt-2">
+            إضافة مكوّن
+          </Button>
         </div>
+
+        {preview.error ? (
+          <div role="alert" className="rounded-control bg-danger-soft p-3 text-sm font-bold text-danger-ink">
+            {preview.error}
+          </div>
+        ) : (
+          <div className="rounded-control bg-surface-muted p-3 flex items-center justify-between gap-3">
+            <span className="text-sm font-bold text-ink-muted">تكلفة الوحدة المحسوبة</span>
+            <span className="text-lg font-bold text-ink tabular-nums">
+              <span dir="ltr">{formatCurrency(preview.cost ?? 0)}</span> <span className="text-xs text-ink-muted">/ {unit || 'وحدة'}</span>
+            </span>
+          </div>
+        )}
       </div>
-    </div>
+    </Modal>
   );
 }

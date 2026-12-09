@@ -6,7 +6,13 @@ import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import { PageContainer } from '../../components/ui/PageContainer';
 import { PageHeader } from '../../components/ui/PageHeader';
-import { Settings, Trash2, Edit, X, Check, ArrowUp, ArrowDown, Grid, List } from 'lucide-react';
+import { Layers, ListChecks, Plus, Grid, List } from 'lucide-react';
+import { Button } from '../../components/ui/Button';
+import { Badge } from '../../components/ui/Badge';
+import { Card } from '../../components/ui/Card';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { Field, Input } from '../../components/ui/Field';
+import { WorksOfRowActions } from './components/WorksOfRowActions';
 import { WorksOfCardsSection } from './components/WorksOfCardsSection';
 
 interface WorksOfViewProps {
@@ -125,94 +131,132 @@ export const WorksOfView = ({ selectedWorkId, setSelectedWorkId }: WorksOfViewPr
   const canEdit = hasPermission('worksOf', 'edit');
   const canDelete = hasPermission('worksOf', 'delete');
 
+  const selectedWork = worksOf.find((w) => w.id === selectedWorkId);
+  const itemCountOf = (workId: string) => masterItems.filter((i) => i.worksOfId === workId).length;
+  const startWorkEdit = (id: string, name: string) => {
+    setEditWorkName(name);
+    setEditingWorkId(id);
+  };
+  const startItemEdit = (id: string, name: string) => {
+    setEditItemName(name);
+    setEditingItemId(id);
+  };
+
   return (
     <PageContainer>
-      <div className="flex flex-col lg:flex-row gap-6">
-        <div className="flex-1 min-w-0">
-          <PageHeader
-            title="إدارة أقسام الأعمال والبنود"
-            icon={Settings}
-            className="mb-6"
-            actions={
-              <div className="flex bg-slate-200 p-1 rounded-lg">
-                <button
-                  type="button"
-                  onClick={() => setViewMode('table')}
-                  className={`p-1.5 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-md transition-colors ${
-                    viewMode === 'table' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'
-                  }`}
-                  title="عرض كجدول"
-                >
-                  <List className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('cards')}
-                  className={`p-1.5 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-md transition-colors ${
-                    viewMode === 'cards' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'
-                  }`}
-                  title="عرض كبطاقات"
-                >
-                  <Grid className="w-4 h-4" />
-                </button>
-              </div>
-            }
-          />
+      <PageHeader
+        title="إدارة أقسام الأعمال والبنود"
+        subtitle="اختر قسماً لعرض بنوده وترتيبها وتعديلها"
+        icon={Layers}
+        actions={
+          <div role="group" aria-label="طريقة العرض" className="flex p-0.5 rounded-control bg-surface-muted">
+            {([
+              { mode: 'table', icon: List, label: 'عرض كجدول' },
+              { mode: 'cards', icon: Grid, label: 'عرض كبطاقات' },
+            ] as const).map(({ mode, icon: Icon, label }) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setViewMode(mode)}
+                aria-pressed={viewMode === mode}
+                aria-label={label}
+                title={label}
+                className={`h-9 w-9 flex items-center justify-center rounded-control transition-colors ${
+                  viewMode === mode ? 'bg-surface-card shadow-card text-brand-primary' : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                <Icon className="w-4 h-4" aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        }
+      />
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+        <section aria-labelledby="works-sections-title" className="space-y-4 min-w-0">
+          <h2 id="works-sections-title" className="text-base font-bold text-ink">
+            أقسام العمل <span className="text-ink-muted font-normal tabular-nums">({worksOf.length})</span>
+          </h2>
           {canCreate && (
-            <div className="bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-sm mb-6 flex flex-col sm:flex-row gap-3 sm:gap-4 sm:items-end">
-              <div className="flex-1 w-full">
-                <label className="block text-sm font-medium text-slate-700 mb-1">اسم قسم العمل (مثال: الهيكل المعدني)</label>
-                <input type="text" className="w-full p-2 border border-slate-300 rounded outline-none text-start" value={wName} onChange={(e) => setWName(e.target.value)} />
-              </div>
-              <button onClick={addWorkOf} className="bg-blue-600 text-white px-6 py-2 min-h-[42px] rounded font-bold hover:bg-blue-700 w-full sm:w-auto">إضافة قسم</button>
-            </div>
+            <Card>
+              <form
+                className="flex flex-col sm:flex-row gap-3 sm:items-end"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  addWorkOf();
+                }}
+              >
+                <Field label="اسم قسم العمل" hint="مثال: الهيكل المعدني" className="flex-1">
+                  {({ id, describedBy }) => <Input id={id} aria-describedby={describedBy} type="text" value={wName} onChange={(e) => setWName(e.target.value)} />}
+                </Field>
+                <Button type="submit" icon={Plus} disabled={!wName} className="w-full sm:w-auto sm:mb-5">
+                  إضافة قسم
+                </Button>
+              </form>
+            </Card>
           )}
-          <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-            {viewMode === 'table' ? (
+          {worksOf.length === 0 ? (
+            <EmptyState icon={Layers} title="لا توجد أقسام أعمال بعد" description="أضف قسماً مثل «الهيكل المعدني» ثم أضف بنوده." />
+          ) : viewMode === 'table' ? (
+            <Card flush>
               <div className="overflow-x-auto w-full">
                 <table className="w-full text-start text-sm">
-                  <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                    <tr><th className="p-4 w-16 text-center">#</th><th className="p-4">اسم القسم</th><th className="p-4 w-48 text-center">إجراء</th></tr>
+                  <thead className="bg-surface-muted text-ink-muted border-b border-border-subtle">
+                    <tr>
+                      <th className="px-3 py-3 font-bold w-12 text-center">#</th>
+                      <th className="px-3 py-3 font-bold">اسم القسم</th>
+                      <th className="px-3 py-3 font-bold w-44 text-center">الإجراءات</th>
+                    </tr>
                   </thead>
-                  <tbody>
-                    {worksOf.map((w, idx) => (
-                      <tr key={w.id} className={`border-b border-slate-100 hover:bg-slate-50 cursor-pointer ${selectedWorkId === w.id ? 'bg-blue-50 border-s-4 border-s-blue-500' : ''}`} onClick={() => setSelectedWorkId(w.id)}>
-                        <td className="p-4 text-center text-slate-400 font-mono tabular-nums">{idx + 1}</td>
-                        <td className="p-4">
-                          {editingWorkId === w.id ? (
-                            <input type="text" className="w-full p-1.5 border border-blue-300 rounded outline-none font-bold text-start" value={editWorkName} onChange={(e) => setEditWorkName(e.target.value)} onClick={(e) => e.stopPropagation()} autoFocus />
-                          ) : (
-                            <span className="font-bold text-slate-700">{w.name}</span>
-                          )}
-                        </td>
-                        <td className="p-4 text-center">
-                          {editingWorkId === w.id ? (
-                            <div className="flex gap-1 justify-center">
-                              <button onClick={(e) => { e.stopPropagation(); saveWorkEdit(w.id); }} className="bg-emerald-100 text-emerald-700 p-1.5 rounded hover:bg-emerald-200"><Check className="w-4 h-4" /></button>
-                              <button onClick={(e) => { e.stopPropagation(); setEditingWorkId(null); }} className="bg-slate-100 text-slate-600 p-1.5 rounded hover:bg-slate-200"><X className="w-4 h-4" /></button>
-                            </div>
-                          ) : (
-                            <div className="flex gap-1 justify-center items-center">
-                              {canEdit && (
-                                <>
-                                  <button onClick={(e) => { e.stopPropagation(); moveWorkUp(idx); }} disabled={idx === 0} className={`p-1.5 rounded ${idx === 0 ? 'text-slate-300' : 'text-slate-500 hover:bg-slate-200'}`} title="تحريك لأعلى"><ArrowUp className="w-4 h-4" /></button>
-                                  <button onClick={(e) => { e.stopPropagation(); moveWorkDown(idx); }} disabled={idx === worksOf.length - 1} className={`p-1.5 rounded ${idx === worksOf.length - 1 ? 'text-slate-300' : 'text-slate-500 hover:bg-slate-200'}`} title="تحريك لأسفل"><ArrowDown className="w-4 h-4" /></button>
-                                  <button onClick={(e) => { e.stopPropagation(); setEditWorkName(w.name); setEditingWorkId(w.id); }} className="text-blue-500 hover:bg-blue-50 p-1.5 rounded" title="تعديل"><Edit className="w-4 h-4" /></button>
-                                </>
-                              )}
-                              {canDelete && (
-                                <button onClick={(e) => { e.stopPropagation(); void handleDeleteWork(w.id, w.name); }} className="text-red-500 hover:bg-red-50 p-1.5 rounded" title="حذف"><Trash2 className="w-4 h-4" /></button>
-                              )}
-                              {!canEdit && !canDelete && <span className="text-xs text-slate-400">عرض فقط</span>}
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                  <tbody className="divide-y divide-border-subtle">
+                    {worksOf.map((w, idx) => {
+                      const selected = selectedWorkId === w.id;
+                      const editing = editingWorkId === w.id;
+                      return (
+                        <tr key={w.id} className={selected ? 'bg-brand-soft/60' : 'hover:bg-surface-muted/60'}>
+                          <td className={`px-3 py-2.5 text-center font-mono tabular-nums border-s-4 ${selected ? 'border-s-brand-primary text-brand-ink' : 'border-s-transparent text-ink-muted'}`}>{idx + 1}</td>
+                          <td className="px-3 py-2.5">
+                            {editing ? (
+                              <Input type="text" aria-label="اسم القسم" value={editWorkName} onChange={(e) => setEditWorkName(e.target.value)} autoFocus />
+                            ) : (
+                              <button
+                                type="button"
+                                aria-pressed={selected}
+                                onClick={() => setSelectedWorkId(w.id)}
+                                className="w-full flex items-center justify-between gap-2 text-start rounded-control px-1 py-1 hover:text-brand-ink focus-visible:outline-2 focus-visible:outline-brand-primary"
+                              >
+                                <span className="font-bold text-ink">{w.name}</span>
+                                <Badge tone={selected ? 'brand' : 'neutral'} className="tabular-nums shrink-0">
+                                  {itemCountOf(w.id)} بنود
+                                </Badge>
+                              </button>
+                            )}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <WorksOfRowActions
+                              name={w.name}
+                              index={idx}
+                              count={worksOf.length}
+                              editing={editing}
+                              canEdit={canEdit}
+                              canDelete={canDelete}
+                              onMoveUp={() => moveWorkUp(idx)}
+                              onMoveDown={() => moveWorkDown(idx)}
+                              onStartEdit={() => startWorkEdit(w.id, w.name)}
+                              onSaveEdit={() => saveWorkEdit(w.id)}
+                              onCancelEdit={() => setEditingWorkId(null)}
+                              onDelete={() => void handleDeleteWork(w.id, w.name)}
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
-            ) : (
+            </Card>
+          ) : (
+            <Card flush>
               <WorksOfCardsSection
                 worksOf={worksOf}
                 selectedWorkId={selectedWorkId}
@@ -221,127 +265,135 @@ export const WorksOfView = ({ selectedWorkId, setSelectedWorkId }: WorksOfViewPr
                 setEditWorkName={setEditWorkName}
                 canEdit={canEdit}
                 canDelete={canDelete}
+                itemCountOf={itemCountOf}
                 onSelectWork={setSelectedWorkId}
                 onSaveEdit={saveWorkEdit}
                 onCancelEdit={() => setEditingWorkId(null)}
-                onStartEdit={(w) => { setEditWorkName(w.name); setEditingWorkId(w.id); }}
+                onStartEdit={(w) => startWorkEdit(w.id, w.name)}
                 onMoveUp={moveWorkUp}
                 onMoveDown={moveWorkDown}
                 onDelete={(id, name) => void handleDeleteWork(id, name)}
               />
-            )}
-          </div>
-        </div>
+            </Card>
+          )}
+        </section>
 
-        {selectedWorkId && (
-          <div className="flex-1 min-w-0">
-            <h2 className="text-xl font-bold text-slate-800 mb-6 border-b pb-2">
-              بنود العمل التابعة لـ: <span className="text-blue-600">{worksOf.find((w) => w.id === selectedWorkId)?.name}</span>
-            </h2>
-            {canCreate && (
-              <div className="bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-sm mb-6 flex flex-col sm:flex-row gap-3 sm:gap-4 sm:items-end">
-                <div className="flex-1 w-full">
-                  <label className="block text-sm font-medium text-slate-700 mb-1">اسم البند (مثال: تصنيع القاعدة)</label>
-                  <input type="text" className="w-full p-2 border border-slate-300 rounded outline-none text-start" value={itemName} onChange={(e) => setItemName(e.target.value)} />
-                </div>
-                <button onClick={addItem} className="bg-indigo-600 text-white px-6 py-2 min-h-[42px] rounded font-bold hover:bg-indigo-700 w-full sm:w-auto">إضافة بند</button>
-              </div>
+        <section aria-labelledby="works-items-title" className="space-y-4 min-w-0" aria-live="polite">
+          <h2 id="works-items-title" className="text-base font-bold text-ink">
+            {selectedWork ? (
+              <>
+                بنود القسم: <span className="text-brand-ink">{selectedWork.name}</span>
+              </>
+            ) : (
+              'بنود القسم'
             )}
-            <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-              {viewMode === 'table' ? (
-                <div className="overflow-x-auto w-full">
-                  <table className="w-full text-start text-sm">
-                    <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                      <tr><th className="p-4 w-16 text-center">#</th><th className="p-4">اسم البند</th><th className="p-4 w-48 text-center">إجراء</th></tr>
-                    </thead>
-                    <tbody>
-                      {sectionItems.map((item, idx) => (
-                        <tr key={item.id} className="border-b border-slate-100 hover:bg-slate-50">
-                          <td className="p-4 text-center text-slate-400 font-mono tabular-nums">{idx + 1}</td>
-                          <td className="p-4">
-                            {editingItemId === item.id ? (
-                              <input type="text" className="w-full p-1.5 border border-blue-300 rounded outline-none font-bold text-start" value={editItemName} onChange={(e) => setEditItemName(e.target.value)} autoFocus />
-                            ) : (
-                              <span className="font-bold text-slate-700">{item.name}</span>
-                            )}
-                          </td>
-                          <td className="p-4 text-center">
-                            {editingItemId === item.id ? (
-                              <div className="flex gap-1 justify-center">
-                                <button onClick={() => saveItemEdit(item.id)} className="bg-emerald-100 text-emerald-700 p-1.5 rounded hover:bg-emerald-200"><Check className="w-4 h-4" /></button>
-                                <button onClick={() => setEditingItemId(null)} className="bg-slate-100 text-slate-600 p-1.5 rounded hover:bg-slate-200"><X className="w-4 h-4" /></button>
-                              </div>
-                            ) : (
-                              <div className="flex gap-1 justify-center items-center">
-                                {canEdit && (
-                                  <>
-                                    <button onClick={() => moveItemUp(idx)} disabled={idx === 0} className={`p-1.5 rounded ${idx === 0 ? 'text-slate-300' : 'text-slate-500 hover:bg-slate-200'}`} title="تحريك لأعلى"><ArrowUp className="w-4 h-4" /></button>
-                                    <button onClick={() => moveItemDown(idx)} disabled={idx === sectionItems.length - 1} className={`p-1.5 rounded ${idx === sectionItems.length - 1 ? 'text-slate-300' : 'text-slate-500 hover:bg-slate-200'}`} title="تحريك لأسفل"><ArrowDown className="w-4 h-4" /></button>
-                                    <button onClick={() => { setEditItemName(item.name); setEditingItemId(item.id); }} className="text-blue-500 hover:bg-blue-50 p-1.5 rounded" title="تعديل"><Edit className="w-4 h-4" /></button>
-                                  </>
-                                )}
-                                {canDelete && (
-                                  <button onClick={() => void handleDeleteWorkItem(item.id)} className="text-red-500 hover:bg-red-50 p-1.5 rounded" title="حذف"><Trash2 className="w-4 h-4" /></button>
-                                )}
-                                {!canEdit && !canDelete && <span className="text-xs text-slate-400">عرض فقط</span>}
-                              </div>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                      {sectionItems.length === 0 && (
-                        <tr><td colSpan={3} className="p-4 text-center text-slate-400">لا توجد بنود مضافة في هذا القسم</td></tr>
+          </h2>
+          {!selectedWork ? (
+            <EmptyState icon={ListChecks} title="اختر قسماً من القائمة" description="تظهر هنا بنود القسم المختار، ويمكنك إضافتها وترتيبها." />
+          ) : (
+            <>
+              {canCreate && (
+                <Card>
+                  <form
+                    className="flex flex-col sm:flex-row gap-3 sm:items-end"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      addItem();
+                    }}
+                  >
+                    <Field label="اسم البند" hint="مثال: تصنيع القاعدة" className="flex-1">
+                      {({ id, describedBy }) => (
+                        <Input id={id} aria-describedby={describedBy} type="text" value={itemName} onChange={(e) => setItemName(e.target.value)} />
                       )}
-                    </tbody>
-                  </table>
-                </div>
+                    </Field>
+                    <Button type="submit" icon={Plus} disabled={!itemName} className="w-full sm:w-auto sm:mb-5">
+                      إضافة بند
+                    </Button>
+                  </form>
+                </Card>
+              )}
+              {sectionItems.length === 0 ? (
+                <EmptyState icon={ListChecks} title="لا توجد بنود مضافة في هذا القسم" />
+              ) : viewMode === 'table' ? (
+                <Card flush>
+                  <div className="overflow-x-auto w-full">
+                    <table className="w-full text-start text-sm">
+                      <thead className="bg-surface-muted text-ink-muted border-b border-border-subtle">
+                        <tr>
+                          <th className="px-3 py-3 font-bold w-12 text-center">#</th>
+                          <th className="px-3 py-3 font-bold">اسم البند</th>
+                          <th className="px-3 py-3 font-bold w-44 text-center">الإجراءات</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border-subtle">
+                        {sectionItems.map((item, idx) => (
+                          <tr key={item.id} className="hover:bg-surface-muted/60">
+                            <td className="px-3 py-2.5 text-center text-ink-muted font-mono tabular-nums">{idx + 1}</td>
+                            <td className="px-3 py-2.5">
+                              {editingItemId === item.id ? (
+                                <Input type="text" aria-label="اسم البند" value={editItemName} onChange={(e) => setEditItemName(e.target.value)} autoFocus />
+                              ) : (
+                                <span className="font-bold text-ink">{item.name}</span>
+                              )}
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <WorksOfRowActions
+                                name={item.name}
+                                index={idx}
+                                count={sectionItems.length}
+                                editing={editingItemId === item.id}
+                                canEdit={canEdit}
+                                canDelete={canDelete}
+                                onMoveUp={() => moveItemUp(idx)}
+                                onMoveDown={() => moveItemDown(idx)}
+                                onStartEdit={() => startItemEdit(item.id, item.name)}
+                                onSaveEdit={() => saveItemEdit(item.id)}
+                                onCancelEdit={() => setEditingItemId(null)}
+                                onDelete={() => void handleDeleteWorkItem(item.id)}
+                              />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </Card>
               ) : (
-                <div className="p-3 sm:p-4 grid grid-cols-1 gap-3 bg-slate-50/50">
-                  {sectionItems.length === 0 ? (
-                    <div className="p-6 text-center text-slate-400 text-sm">لا توجد بنود مضافة في هذا القسم</div>
-                  ) : (
-                    sectionItems.map((item, idx) => (
-                      <div key={item.id} className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col gap-3">
+                <div className="grid grid-cols-1 gap-3">
+                  {sectionItems.map((item, idx) => (
+                    <Card as="article" key={item.id} className="flex flex-col gap-3">
+                      {editingItemId === item.id ? (
+                        <Input type="text" aria-label="اسم البند" value={editItemName} onChange={(e) => setEditItemName(e.target.value)} autoFocus />
+                      ) : (
                         <div className="min-w-0">
-                          {editingItemId === item.id ? (
-                            <input type="text" className="w-full p-2 border border-blue-300 rounded-lg outline-none font-bold text-start" value={editItemName} onChange={(e) => setEditItemName(e.target.value)} autoFocus />
-                          ) : (
-                            <>
-                              <span className="text-[11px] font-mono tabular-nums text-slate-400">#{idx + 1}</span>
-                              <div className="font-bold text-slate-800 text-base break-words">{item.name}</div>
-                            </>
-                          )}
+                          <span className="text-xs font-mono tabular-nums text-ink-muted">#{idx + 1}</span>
+                          <div className="font-bold text-ink text-base break-words">{item.name}</div>
                         </div>
-                        <div className="pt-2 border-t border-slate-100 flex flex-wrap gap-1.5 justify-end items-center">
-                          {editingItemId === item.id ? (
-                            <>
-                              <button onClick={() => saveItemEdit(item.id)} className="flex-1 min-h-[38px] bg-emerald-100 text-emerald-700 px-3 py-1.5 rounded-lg hover:bg-emerald-200 font-bold text-xs flex items-center justify-center gap-1"><Check className="w-4 h-4" /> حفظ</button>
-                              <button onClick={() => setEditingItemId(null)} className="min-h-[38px] min-w-[38px] bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg hover:bg-slate-200 flex items-center justify-center"><X className="w-4 h-4" /></button>
-                            </>
-                          ) : (
-                            <>
-                              {canEdit && (
-                                <>
-                                  <button onClick={() => moveItemUp(idx)} disabled={idx === 0} className={`min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg ${idx === 0 ? 'text-slate-300 bg-slate-50' : 'text-slate-600 bg-slate-100 hover:bg-slate-200'}`} title="تحريك لأعلى"><ArrowUp className="w-4 h-4" /></button>
-                                  <button onClick={() => moveItemDown(idx)} disabled={idx === sectionItems.length - 1} className={`min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg ${idx === sectionItems.length - 1 ? 'text-slate-300 bg-slate-50' : 'text-slate-600 bg-slate-100 hover:bg-slate-200'}`} title="تحريك لأسفل"><ArrowDown className="w-4 h-4" /></button>
-                                  <button onClick={() => { setEditItemName(item.name); setEditingItemId(item.id); }} className="text-blue-600 bg-blue-50 hover:bg-blue-100 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg" title="تعديل"><Edit className="w-4 h-4" /></button>
-                                </>
-                              )}
-                              {canDelete && (
-                                <button onClick={() => void handleDeleteWorkItem(item.id)} className="text-red-500 bg-red-50 hover:bg-red-100 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg" title="حذف"><Trash2 className="w-4 h-4" /></button>
-                              )}
-                              {!canEdit && !canDelete && <span className="text-xs text-slate-400">عرض فقط</span>}
-                            </>
-                          )}
-                        </div>
+                      )}
+                      <div className="pt-3 border-t border-border-subtle">
+                        <WorksOfRowActions
+                          name={item.name}
+                          index={idx}
+                          count={sectionItems.length}
+                          editing={editingItemId === item.id}
+                          canEdit={canEdit}
+                          canDelete={canDelete}
+                          wideSave
+                          onMoveUp={() => moveItemUp(idx)}
+                          onMoveDown={() => moveItemDown(idx)}
+                          onStartEdit={() => startItemEdit(item.id, item.name)}
+                          onSaveEdit={() => saveItemEdit(item.id)}
+                          onCancelEdit={() => setEditingItemId(null)}
+                          onDelete={() => void handleDeleteWorkItem(item.id)}
+                        />
                       </div>
-                    ))
-                  )}
+                    </Card>
+                  ))}
                 </div>
               )}
-            </div>
-          </div>
-        )}
+            </>
+          )}
+        </section>
       </div>
     </PageContainer>
   );

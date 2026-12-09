@@ -4,6 +4,10 @@ import { CompositeBadge } from './CompositeBadge';
 import type { MasterMaterial, WorksOf } from '../../../types';
 import { formatCurrency } from '../../../utils/formatters';
 import { UnitSelect } from '../../../components/ui/UnitSelect';
+import { IconButton } from '../../../components/ui/Button';
+import { Badge } from '../../../components/ui/Badge';
+import { Input } from '../../../components/ui/Field';
+import { WorkTagChips } from './WorkTagChips';
 
 export type MaterialSortKey = 'id' | 'name' | 'shortName' | 'unit' | 'defaultPrice';
 
@@ -55,206 +59,157 @@ export const MaterialsTable: React.FC<MaterialsTableProps> = ({
   onToggleTag,
   onEditTiers,
 }) => {
-  const renderSortIcon = (key: MaterialSortKey) => {
-    if (sortConfig.key !== key) {
-      return (
-        <span className="opacity-30 group-hover:opacity-60 inline-block align-middle ms-1">
-          <ArrowUp className="w-3.5 h-3.5" />
-        </span>
-      );
-    }
-    return sortConfig.direction === 'asc' ? (
-      <ArrowUp className="w-3.5 h-3.5 text-blue-600 inline-block align-middle ms-1" />
-    ) : (
-      <ArrowDown className="w-3.5 h-3.5 text-blue-600 inline-block align-middle ms-1" />
+  const sortHeader = (key: MaterialSortKey, label: string, className = '') => {
+    const active = sortConfig.key === key;
+    const Icon = active && sortConfig.direction === 'desc' ? ArrowDown : ArrowUp;
+    return (
+      <th
+        className={`px-3 py-3 font-bold ${className}`}
+        aria-sort={active ? (sortConfig.direction === 'asc' ? 'ascending' : 'descending') : 'none'}
+      >
+        <button
+          type="button"
+          onClick={() => onRequestSort(key)}
+          className="group inline-flex items-center gap-1 rounded-control hover:text-ink focus-visible:outline-2 focus-visible:outline-brand-primary"
+        >
+          {label}
+          <Icon className={`w-3.5 h-3.5 ${active ? 'text-brand-primary' : 'opacity-30 group-hover:opacity-70'}`} aria-hidden="true" />
+        </button>
+      </th>
     );
   };
 
   return (
-    <div className="overflow-x-auto w-full bg-white">
+    <div className="overflow-x-auto w-full">
       <table className="w-full text-start text-sm">
-        <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+        <thead className="bg-surface-muted text-ink-muted border-b border-border-subtle">
           <tr>
-            <th className="p-4 w-16 text-center cursor-pointer group select-none" onClick={() => onRequestSort('id')}>
-              # {renderSortIcon('id')}
-            </th>
-            <th className="p-4 cursor-pointer group select-none" onClick={() => onRequestSort('name')}>
-              الاسم الكامل للمادة {renderSortIcon('name')}
-            </th>
-            <th className="p-4 w-40 text-center cursor-pointer group select-none" onClick={() => onRequestSort('shortName')}>
-              الاسم المختصر {renderSortIcon('shortName')}
-            </th>
-            <th className="p-4 w-32 text-center cursor-pointer group select-none" onClick={() => onRequestSort('unit')}>
-              الوحدة {renderSortIcon('unit')}
-            </th>
-            <th className="p-4 w-48 text-center cursor-pointer group select-none" onClick={() => onRequestSort('defaultPrice')}>
-              السعر الافتراضي {renderSortIcon('defaultPrice')}
-            </th>
-            <th className="p-4 w-48 text-center">إجراء</th>
+            {sortHeader('id', '#', 'w-16 text-center')}
+            {sortHeader('name', 'الاسم الكامل للمادة')}
+            {sortHeader('shortName', 'الاسم المختصر', 'w-40 text-center')}
+            {sortHeader('unit', 'الوحدة', 'w-36 text-center')}
+            {sortHeader('defaultPrice', 'السعر الافتراضي', 'w-44 text-center')}
+            <th className="px-3 py-3 font-bold w-48 text-center">الإجراءات</th>
           </tr>
         </thead>
-        <tbody>
-          {materials.map((mm, idx) => (
-            <React.Fragment key={mm.id}>
-              <tr className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
-                <td className="p-4 text-center text-slate-400 font-mono tabular-nums">{idx + 1}</td>
-                <td className="p-4">
-                  {editingId === mm.id ? (
-                    <input
-                      type="text"
-                      className="w-full p-2 border border-blue-300 rounded outline-none"
-                      value={editForm.name}
-                      onChange={(e) => setEditForm((prev) => ({ ...prev, name: e.target.value }))}
-                    />
-                  ) : (
-                    <span className="font-semibold text-slate-700 inline-flex flex-wrap items-center gap-2">
-                      {mm.name}
-                      <CompositeBadge material={mm} />
-                    </span>
-                  )}
-                </td>
-                <td className="p-4 text-center">
-                  {editingId === mm.id ? (
-                    <input
-                      type="text"
-                      className="w-full p-2 border border-blue-300 rounded outline-none text-center"
-                      placeholder="اختياري"
-                      value={editForm.shortName || ''}
-                      onChange={(e) => setEditForm((prev) => ({ ...prev, shortName: e.target.value }))}
-                    />
-                  ) : (
-                    <span className="font-semibold text-slate-600 bg-slate-100 px-2 py-1 rounded">
-                      {mm.shortName || '-'}
-                    </span>
-                  )}
-                </td>
-                <td className="p-4 text-center">
-                  {editingId === mm.id ? (
-                    <UnitSelect
-                      className="w-full"
-                      unit={editForm.unit}
-                      unitCode={editForm.unitCode}
-                      onChange={(u) => setEditForm((prev) => ({ ...prev, ...u }))}
-                    />
-                  ) : (
-                    <span className="font-semibold text-slate-700">{mm.unit || '-'}</span>
-                  )}
-                </td>
-                <td className="p-4 text-center">
-                  {editingId === mm.id ? (
-                    <input
-                      type="number"
-                      className="w-full p-2 border border-blue-300 rounded outline-none text-center"
-                      value={editForm.price}
-                      onChange={(e) => setEditForm((prev) => ({ ...prev, price: e.target.value }))}
-                    />
-                  ) : (
-                    <>
-                      <span className="font-bold text-slate-700 tabular-nums dir-ltr inline-block">
-                        {formatCurrency(mm.defaultPrice)}
+        <tbody className="divide-y divide-border-subtle">
+          {materials.map((mm, idx) => {
+            const editing = editingId === mm.id;
+            const tagging = taggingId === mm.id;
+            return (
+              <React.Fragment key={mm.id}>
+                <tr className={editing ? 'bg-brand-soft/40' : 'hover:bg-surface-muted/60'}>
+                  <td className="px-3 py-3 text-center text-ink-muted font-mono tabular-nums">{idx + 1}</td>
+                  <td className="px-3 py-3">
+                    {editing ? (
+                      <Input
+                        type="text"
+                        aria-label="الاسم الكامل للمادة"
+                        value={editForm.name}
+                        onChange={(e) => setEditForm((prev) => ({ ...prev, name: e.target.value }))}
+                      />
+                    ) : (
+                      <span className="font-bold text-ink inline-flex flex-wrap items-center gap-2">
+                        {mm.name}
+                        <CompositeBadge material={mm} />
                       </span>
-                      {(mm.priceTiers?.length ?? 0) > 0 && (
-                        <span className="block text-[11px] font-bold text-indigo-600">{mm.priceTiers!.length} درجات سعر</span>
-                      )}
-                    </>
-                  )}
-                </td>
-                <td className="p-4 text-center">
-                  {editingId === mm.id ? (
-                    <div className="flex gap-2 justify-center">
-                      <button
-                        onClick={() => onSaveEdit(mm.id)}
-                        className="bg-emerald-100 text-emerald-700 p-2 rounded hover:bg-emerald-200"
-                        title="حفظ"
-                      >
-                        <Check className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={onCancelEdit}
-                        className="bg-slate-100 text-slate-600 p-2 rounded hover:bg-slate-200"
-                        title="إلغاء"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="flex gap-2 justify-center">
-                      {canEdit && (
-                        <>
-                          <button
-                            onClick={() => setTaggingId(taggingId === mm.id ? null : mm.id)}
-                            className={`p-2 rounded ${
-                              taggingId === mm.id
-                                ? 'bg-purple-600 text-white'
-                                : 'text-purple-600 bg-purple-50 hover:bg-purple-100'
-                            }`}
-                            title="ربط بأقسام العمل وتصنيف المادة"
-                          >
-                            <Package className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => onEditTiers(mm)}
-                            className="text-indigo-600 bg-indigo-50 p-2 rounded hover:bg-indigo-100"
-                            title="أسعار البيع حسب الدرجة"
-                          >
-                            <Tags className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => onStartEdit(mm)}
-                            className="text-blue-600 bg-blue-50 p-2 rounded hover:bg-blue-100"
-                            title="تعديل المادة"
-                          >
-                            <Edit className="w-4 h-4" />
-                          </button>
-                        </>
-                      )}
-                      {canDelete && (
-                        <button
-                          onClick={() => onDelete(mm)}
-                          className="text-red-500 bg-red-50 p-2 rounded hover:bg-red-100"
-                          title="حذف المادة"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
-                      {!canEdit && !canDelete && (
-                        <span className="text-xs text-slate-400 font-medium">عرض فقط</span>
-                      )}
-                    </div>
-                  )}
-                </td>
-              </tr>
-              {taggingId === mm.id && (
-                <tr className="bg-purple-50/50">
-                  <td colSpan={6} className="p-4 border-b border-slate-200">
-                    <div className="flex flex-col gap-3">
-                      <span className="text-sm font-bold text-purple-800">
-                        ربط المادة "{mm.name}" بأقسام العمل:
-                      </span>
-                      <div className="flex flex-wrap gap-2">
-                        {worksOf.map((w) => {
-                          const isSelected = mm.worksOfIds?.includes(w.id);
-                          return (
-                            <button
-                              key={w.id}
-                              onClick={() => onToggleTag(mm.id, w.id)}
-                              className={`px-4 py-2 rounded-full text-xs font-bold border transition-all flex items-center gap-1.5 ${
-                                isSelected
-                                  ? 'bg-purple-600 text-white border-purple-600 shadow-md'
-                                  : 'bg-white text-slate-600 border-slate-300 hover:border-purple-400'
-                              }`}
-                            >
-                              {isSelected && <Check className="w-3.5 h-3.5" />} {w.name}
-                            </button>
-                          );
-                        })}
+                    )}
+                  </td>
+                  <td className="px-3 py-3 text-center">
+                    {editing ? (
+                      <Input
+                        type="text"
+                        aria-label="الاسم المختصر"
+                        className="text-center"
+                        placeholder="اختياري"
+                        value={editForm.shortName || ''}
+                        onChange={(e) => setEditForm((prev) => ({ ...prev, shortName: e.target.value }))}
+                      />
+                    ) : mm.shortName ? (
+                      <Badge tone="neutral">{mm.shortName}</Badge>
+                    ) : (
+                      <span className="text-ink-muted">—</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-3 text-center">
+                    {editing ? (
+                      <UnitSelect className="w-full" unit={editForm.unit} unitCode={editForm.unitCode} onChange={(u) => setEditForm((prev) => ({ ...prev, ...u }))} />
+                    ) : (
+                      <span className="text-ink">{mm.unit || '—'}</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-3 text-center">
+                    {editing ? (
+                      <Input
+                        type="number"
+                        aria-label="السعر الافتراضي"
+                        dir="ltr"
+                        className="text-center"
+                        value={editForm.price}
+                        onChange={(e) => setEditForm((prev) => ({ ...prev, price: e.target.value }))}
+                      />
+                    ) : (
+                      <>
+                        <span className="font-bold text-ink tabular-nums" dir="ltr">
+                          {formatCurrency(mm.defaultPrice)}
+                        </span>
+                        {(mm.priceTiers?.length ?? 0) > 0 && (
+                          <span className="block text-xs font-bold text-brand-ink">{mm.priceTiers!.length} درجات سعر</span>
+                        )}
+                      </>
+                    )}
+                  </td>
+                  <td className="px-3 py-3">
+                    {editing ? (
+                      <div className="flex gap-1 justify-center">
+                        <IconButton icon={Check} size="sm" variant="primary" label="حفظ التعديل" onClick={() => onSaveEdit(mm.id)} />
+                        <IconButton icon={X} size="sm" variant="secondary" label="إلغاء التعديل" onClick={onCancelEdit} />
                       </div>
-                    </div>
+                    ) : (
+                      <div className="flex gap-1 justify-center">
+                        {canEdit && (
+                          <>
+                            <IconButton
+                              icon={Package}
+                              size="sm"
+                              variant={tagging ? 'primary' : 'ghost'}
+                              label={`ربط ${mm.name} بأقسام العمل`}
+                              aria-expanded={tagging}
+                              onClick={() => setTaggingId(tagging ? null : mm.id)}
+                            />
+                            <IconButton icon={Tags} size="sm" label={`أسعار ${mm.name} حسب الدرجة`} onClick={() => onEditTiers(mm)} />
+                            <IconButton icon={Edit} size="sm" label={`تعديل ${mm.name}`} onClick={() => onStartEdit(mm)} />
+                          </>
+                        )}
+                        {canDelete && (
+                          <IconButton
+                            icon={Trash2}
+                            size="sm"
+                            label={`حذف ${mm.name}`}
+                            onClick={() => onDelete(mm)}
+                            className="text-danger-ink hover:bg-danger-soft hover:text-danger-ink"
+                          />
+                        )}
+                        {!canEdit && !canDelete && <span className="text-xs text-ink-muted">عرض فقط</span>}
+                      </div>
+                    )}
                   </td>
                 </tr>
-              )}
-            </React.Fragment>
-          ))}
+                {tagging && (
+                  <tr className="bg-brand-soft/40">
+                    <td colSpan={6} className="px-4 py-3">
+                      <WorkTagChips
+                        worksOf={worksOf}
+                        selectedIds={mm.worksOfIds ?? []}
+                        onToggle={(workId) => onToggleTag(mm.id, workId)}
+                        label={`ربط المادة «${mm.name}» بأقسام العمل:`}
+                      />
+                    </td>
+                  </tr>
+                )}
+              </React.Fragment>
+            );
+          })}
         </tbody>
       </table>
     </div>
