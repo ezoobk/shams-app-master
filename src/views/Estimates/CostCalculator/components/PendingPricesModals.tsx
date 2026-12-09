@@ -2,6 +2,68 @@ import React from 'react';
 import { Save } from 'lucide-react';
 import { formatCurrency } from '../../../../utils/formatters';
 import type { PendingPriceUpdateState, PendingSaveState, PriceChangeEntry } from '../types';
+import { Button } from '../../../../components/ui/Button';
+import { Input, Select } from '../../../../components/ui/Field';
+import { Modal } from '../../../../components/ui/Modal';
+
+interface ChangeRowProps {
+  change: PriceChangeEntry;
+  oldLabel: string;
+  newLabel: string;
+  options: { value: string; label: string }[];
+  modifyPlaceholder: string;
+  onPatch: (patch: Partial<PriceChangeEntry>) => void;
+}
+
+/** One material whose price differs from the reference: shows both prices and the chosen action. */
+function ChangeRow({ change, oldLabel, newLabel, options, modifyPlaceholder, onPatch }: ChangeRowProps) {
+  return (
+    <li className="bg-surface-card p-3 rounded-control border border-border-subtle flex flex-col md:flex-row md:items-center gap-3">
+      <div className="flex-1 min-w-0">
+        <div className="font-semibold text-ink">{change.name}</div>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1 text-xs text-ink-muted">
+          <span>
+            {oldLabel}:{' '}
+            <span className="font-semibold text-ink tabular-nums whitespace-nowrap">
+              {formatCurrency(change.oldPrice)}
+            </span>
+          </span>
+          <span>
+            {newLabel}:{' '}
+            <span className="font-semibold text-brand-ink tabular-nums whitespace-nowrap">
+              {formatCurrency(change.newPrice)}
+            </span>
+          </span>
+        </div>
+      </div>
+      <div className="w-full md:w-72 space-y-2">
+        <Select
+          aria-label={`الإجراء لـ ${change.name}`}
+          className="text-sm"
+          value={change.action}
+          onChange={(e) => onPatch({ action: e.target.value })}
+        >
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </Select>
+        {change.action === 'modify' && (
+          <Input
+            type="number"
+            dir="ltr"
+            aria-label={`السعر المخصص لـ ${change.name}`}
+            placeholder={modifyPlaceholder}
+            className="text-sm tabular-nums"
+            value={change.modifiedPrice}
+            onChange={(e) => onPatch({ modifiedPrice: Number(e.target.value) })}
+          />
+        )}
+      </div>
+    </li>
+  );
+}
 
 export interface PendingSavePricesModalProps {
   pendingSaveData: PendingSaveState;
@@ -20,81 +82,49 @@ export const PendingSavePricesModal: React.FC<PendingSavePricesModalProps> = ({
     onChange({
       ...pendingSaveData,
       changedMaterials: pendingSaveData.changedMaterials.map((entry, i) =>
-        i === idx ? { ...entry, ...patch } : entry
+        i === idx ? { ...entry, ...patch } : entry,
       ),
     });
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col">
-        <div className="p-6 border-b border-slate-200">
-          <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">تأكيد تحديث أسعار المواد</h2>
-          <p className="text-sm text-slate-500 mt-2">
-            لقد قمت بتغيير أسعار بعض المواد عن السعر المرجعي المحفوظ. يرجى تحديد الإجراء المناسب لكل مادة قبل الحفظ:
-          </p>
-        </div>
-        <div className="flex-1 overflow-y-auto p-6 bg-slate-50">
-          <div className="space-y-4">
-            {pendingSaveData.changedMaterials.map((change, i) => (
-              <div
-                key={i}
-                className="bg-white p-4 rounded-lg border border-slate-200 shadow-sm flex flex-col md:flex-row items-center gap-4"
-              >
-                <div className="flex-1">
-                  <div className="font-bold text-slate-800">{change.name}</div>
-                  <div className="flex gap-4 mt-2 text-sm tabular-nums">
-                    <span className="text-slate-500">
-                      السعر المرجعي: <span className="font-bold text-slate-700">{formatCurrency(change.oldPrice)}</span>
-                    </span>
-                    <span className="text-blue-600 font-bold">
-                      السعر الجديد المدخل: {formatCurrency(change.newPrice)}
-                    </span>
-                  </div>
-                </div>
-                <div className="w-full md:w-auto min-w-[250px]">
-                  <select
-                    className="w-full p-2 border border-slate-300 rounded outline-none text-sm font-medium focus:border-blue-500 bg-slate-50"
-                    value={change.action}
-                    onChange={(e) => updateEntry(i, { action: e.target.value })}
-                  >
-                    <option value="update">تحديث السعر المرجعي بالجديد ({change.newPrice})</option>
-                    <option value="ignore">استخدام الجديد ({change.newPrice}) هنا فقط</option>
-                    <option value="revert">إرجاع السعر للمرجعي القديم ({change.oldPrice})</option>
-                    <option value="modify">تعديل واعتماد سعر آخر يدويًا...</option>
-                  </select>
-                  {change.action === 'modify' && (
-                    <div className="mt-2">
-                      <input
-                        type="number"
-                        placeholder="أدخل السعر الجديد هنا..."
-                        className="w-full p-2 border border-blue-400 rounded outline-none text-sm tabular-nums"
-                        value={change.modifiedPrice}
-                        onChange={(e) => updateEntry(i, { modifiedPrice: Number(e.target.value) })}
-                      />
-                    </div>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="p-6 border-t border-slate-200 bg-white rounded-b-xl flex justify-end gap-4">
-          <button
-            onClick={onCancel}
-            className="px-6 py-2 rounded-lg font-bold text-slate-600 hover:bg-slate-100"
-          >
+    <Modal
+      isOpen
+      onClose={onCancel}
+      size="xl"
+      closeOnBackdrop={false}
+      title="تأكيد تحديث أسعار المواد"
+      description="لقد قمت بتغيير أسعار بعض المواد عن السعر المرجعي المحفوظ. يرجى تحديد الإجراء المناسب لكل مادة قبل الحفظ:"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onCancel}>
             إلغاء الحفظ والعودة
-          </button>
-          <button
-            onClick={onConfirm}
-            className="bg-blue-600 text-white px-8 py-2 rounded-lg font-bold hover:bg-blue-700 shadow-md flex items-center gap-2"
-          >
-            <Save className="w-5 h-5" /> تأكيد الإجراءات وحفظ التقدير
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+          <Button icon={Save} onClick={onConfirm}>
+            تأكيد الإجراءات وحفظ التقدير
+          </Button>
+        </>
+      }
+    >
+      <ul className="space-y-2">
+        {pendingSaveData.changedMaterials.map((change, i) => (
+          <ChangeRow
+            key={i}
+            change={change}
+            oldLabel="السعر المرجعي"
+            newLabel="السعر الجديد المدخل"
+            modifyPlaceholder="أدخل السعر الجديد هنا..."
+            onPatch={(patch) => updateEntry(i, patch)}
+            options={[
+              { value: 'update', label: `تحديث السعر المرجعي بالجديد (${change.newPrice})` },
+              { value: 'ignore', label: `استخدام الجديد (${change.newPrice}) هنا فقط` },
+              { value: 'revert', label: `إرجاع السعر للمرجعي القديم (${change.oldPrice})` },
+              { value: 'modify', label: 'تعديل واعتماد سعر آخر يدويًا...' },
+            ]}
+          />
+        ))}
+      </ul>
+    </Modal>
   );
 };
 
@@ -115,80 +145,47 @@ export const PendingPriceUpdateModal: React.FC<PendingPriceUpdateModalProps> = (
     onChange({
       ...pendingPriceUpdate,
       changedMaterials: pendingPriceUpdate.changedMaterials.map((entry, i) =>
-        i === idx ? { ...entry, ...patch } : entry
+        i === idx ? { ...entry, ...patch } : entry,
       ),
     });
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 z-[60] flex items-center justify-center p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col">
-        <div className="p-6 border-b border-slate-200">
-          <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">تحديث أسعار المواد من الدليل</h2>
-          <p className="text-sm text-slate-500 mt-2">
-            بعض المواد في هذا التقدير تختلف أسعارها عن الأسعار الحالية في الدليل المرجعي. يمكنك مراجعتها وتحديثها أدناه:
-          </p>
-        </div>
-        <div className="flex-1 overflow-y-auto p-6 bg-slate-50">
-          <div className="space-y-4">
-            {pendingPriceUpdate.changedMaterials.map((change, i) => (
-              <div
-                key={i}
-                className="bg-white p-4 rounded-lg border border-slate-200 shadow-sm flex flex-col md:flex-row items-center gap-4"
-              >
-                <div className="flex-1">
-                  <div className="font-bold text-slate-800">{change.name}</div>
-                  <div className="flex gap-4 mt-2 text-sm tabular-nums">
-                    <span className="text-slate-500">
-                      السعر القديم (المحفوظ بالتقدير):{' '}
-                      <span className="font-bold text-slate-700">{formatCurrency(change.oldPrice)}</span>
-                    </span>
-                    <span className="text-blue-600 font-bold">
-                      السعر الجديد (في الدليل): {formatCurrency(change.newPrice)}
-                    </span>
-                  </div>
-                </div>
-                <div className="w-full md:w-auto min-w-[250px]">
-                  <select
-                    className="w-full p-2 border border-slate-300 rounded outline-none text-sm font-medium focus:border-emerald-500 bg-slate-50"
-                    value={change.action}
-                    onChange={(e) => updateEntry(i, { action: e.target.value })}
-                  >
-                    <option value="accept">تحديث واعتماد السعر الجديد ({change.newPrice})</option>
-                    <option value="reject">إبقاء السعر القديم دون تغيير ({change.oldPrice})</option>
-                    <option value="modify">اعتماد سعر آخر مخصص...</option>
-                  </select>
-                  {change.action === 'modify' && (
-                    <div className="mt-2">
-                      <input
-                        type="number"
-                        placeholder="أدخل السعر المخصص..."
-                        className="w-full p-2 border border-emerald-400 rounded outline-none text-sm tabular-nums"
-                        value={change.modifiedPrice}
-                        onChange={(e) => updateEntry(i, { modifiedPrice: Number(e.target.value) })}
-                      />
-                    </div>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="p-6 border-t border-slate-200 bg-white rounded-b-xl flex justify-end gap-4">
-          <button
-            onClick={onCancel}
-            className="px-6 py-2 rounded-lg font-bold text-slate-600 hover:bg-slate-100"
-          >
+    <Modal
+      isOpen
+      onClose={onCancel}
+      size="xl"
+      closeOnBackdrop={false}
+      title="تحديث أسعار المواد من الدليل"
+      description="بعض المواد في هذا التقدير تختلف أسعارها عن الأسعار الحالية في الدليل المرجعي. يمكنك مراجعتها وتحديثها أدناه:"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onCancel}>
             إلغاء وإغلاق (عدم التحديث)
-          </button>
-          <button
-            onClick={() => onConfirm(pendingPriceUpdate.changedMaterials)}
-            className="bg-emerald-600 text-white px-8 py-2 rounded-lg font-bold hover:bg-emerald-700 shadow-md flex items-center gap-2"
-          >
-            <Save className="w-5 h-5" /> تطبيق التحديثات المختارة في المحرر
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+          <Button icon={Save} onClick={() => onConfirm(pendingPriceUpdate.changedMaterials)}>
+            تطبيق التحديثات المختارة في المحرر
+          </Button>
+        </>
+      }
+    >
+      <ul className="space-y-2">
+        {pendingPriceUpdate.changedMaterials.map((change, i) => (
+          <ChangeRow
+            key={i}
+            change={change}
+            oldLabel="السعر القديم (المحفوظ بالتقدير)"
+            newLabel="السعر الجديد (في الدليل)"
+            modifyPlaceholder="أدخل السعر المخصص..."
+            onPatch={(patch) => updateEntry(i, patch)}
+            options={[
+              { value: 'accept', label: `تحديث واعتماد السعر الجديد (${change.newPrice})` },
+              { value: 'reject', label: `إبقاء السعر القديم دون تغيير (${change.oldPrice})` },
+              { value: 'modify', label: 'اعتماد سعر آخر مخصص...' },
+            ]}
+          />
+        ))}
+      </ul>
+    </Modal>
   );
 };

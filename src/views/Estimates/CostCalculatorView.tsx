@@ -3,6 +3,7 @@ import { Factory, X } from 'lucide-react';
 import { AttachmentsGalleryModal } from '../../components/ui/AttachmentsGalleryModal';
 import { PageContainer } from '../../components/ui/PageContainer';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { Button } from '../../components/ui/Button';
 import type { AttachmentItem } from '../../types';
 import { CalculatorAttachmentsCard } from './CostCalculator/components/CalculatorAttachmentsCard';
 import { CalculatorPricingFooter } from './CostCalculator/components/CalculatorPricingFooter';
@@ -11,10 +12,7 @@ import { CalculatorSectionsSidebar } from './CostCalculator/components/Calculato
 import { CalculatorSpecsCard } from './CostCalculator/components/CalculatorSpecsCard';
 import { CloseEstimatePromptModal } from './CostCalculator/components/CloseEstimatePromptModal';
 import { MaterialPickerModal } from './CostCalculator/components/MaterialPickerModal';
-import {
-  PendingPriceUpdateModal,
-  PendingSavePricesModal,
-} from './CostCalculator/components/PendingPricesModals';
+import { PendingPriceUpdateModal, PendingSavePricesModal } from './CostCalculator/components/PendingPricesModals';
 import { PendingStructureModal } from './CostCalculator/components/PendingStructureModal';
 import { PriceEditorModal } from './CostCalculator/components/PriceEditorModal';
 import { useCostCalculatorSave } from './CostCalculator/hooks/useCostCalculatorSave';
@@ -108,8 +106,9 @@ export const CostCalculatorView: React.FC<CostCalculatorViewProps> = ({ setViewS
       : 'حاسبة تكلفة منتج جديد';
 
   return (
-    <PageContainer maxWidth="full" className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-8 pb-6">
+    <PageContainer maxWidth="full">
       <div
+        className="space-y-5"
         onKeyDown={(e) => {
           if (e.altKey && e.key === 'Enter') {
             e.preventDefault();
@@ -120,16 +119,15 @@ export const CostCalculatorView: React.FC<CostCalculatorViewProps> = ({ setViewS
         <PageHeader
           title={headerTitle}
           icon={Factory}
-          className="mb-6"
           actions={
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              icon={X}
               disabled={state.isUploadingAttachments || state.isSavingEstimate}
               onClick={saveOps.handleCloseDirectly}
-              className="text-slate-400 hover:text-slate-600 disabled:opacity-40"
             >
-              <X className="w-6 h-6" />
-            </button>
+              إغلاق
+            </Button>
           }
         />
 
@@ -139,7 +137,7 @@ export const CostCalculatorView: React.FC<CostCalculatorViewProps> = ({ setViewS
           onChangeSpecs={state.setSpecs}
         />
 
-        <div className="flex flex-col lg:flex-row-reverse gap-6 mb-8 items-start">
+        <div className="flex flex-col 2xl:flex-row-reverse gap-4 items-start">
           <CalculatorSectionsSidebar
             sections={sectionsToRender}
             materials={state.materials}
@@ -211,7 +209,7 @@ export const CostCalculatorView: React.FC<CostCalculatorViewProps> = ({ setViewS
                 state.pendingSaveData!.changedMaterials,
                 state.pendingSaveData!.finalMats,
                 state.pendingSaveData!.newSections,
-                state.pendingSaveData!.itemsToNotSave
+                state.pendingSaveData!.itemsToNotSave,
               )
             }
           />

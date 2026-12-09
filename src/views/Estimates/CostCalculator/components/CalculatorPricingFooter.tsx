@@ -1,6 +1,8 @@
 import React from 'react';
 import { Loader2, Plus, Save } from 'lucide-react';
 import { formatCurrency } from '../../../../utils/formatters';
+import { Button } from '../../../../components/ui/Button';
+import { Field, Input } from '../../../../components/ui/Field';
 
 export interface CalculatorPricingFooterProps {
   totalCost: number;
@@ -32,104 +34,87 @@ export const CalculatorPricingFooter: React.FC<CalculatorPricingFooterProps> = (
   onSaveClick,
 }) => {
   const isBusy = isSavingEstimate || isProcessingAttachments;
+  const busyLabel = isSavingEstimate
+    ? 'جاري التحقق والحفظ...'
+    : isProcessingAttachments
+      ? 'جاري رفع المرفقات...'
+      : null;
   return (
-    <div className="bg-slate-800 p-6 rounded-xl text-white shadow-md flex flex-col md:flex-row items-center justify-between gap-6">
-      <div className="flex gap-8 border-b md:border-b-0 md:border-e border-slate-600 pb-4 md:pb-0 md:pe-8 w-full md:w-auto items-center">
-        <div>
-          <div className="text-slate-400 text-sm mb-1 flex items-center gap-1.5">
-            إجمالي التكلفة{' '}
-            {isCalculatingEstimate && <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-400" />}
+    <div className="bg-surface-muted border border-border-subtle rounded-card p-4 sm:p-5 flex flex-col gap-4">
+      <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
+        <dl className="flex flex-wrap gap-x-8 gap-y-3">
+          <div>
+            <dt className="text-ink-muted text-xs mb-0.5 flex items-center gap-1.5">
+              إجمالي التكلفة
+              {isCalculatingEstimate && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-label="جاري الاحتساب" />}
+            </dt>
+            <dd className="text-xl font-bold text-ink tabular-nums whitespace-nowrap">{formatCurrency(totalCost)}</dd>
           </div>
-          <div className="text-2xl font-bold text-red-400 dir-ltr tabular-nums">
-            {formatCurrency(totalCost)}
+          <div>
+            <dt className="text-ink-muted text-xs mb-0.5">صافي الربح</dt>
+            <dd
+              className={`text-xl font-bold tabular-nums whitespace-nowrap ${profit < 0 ? 'text-danger-ink' : 'text-success-ink'}`}
+            >
+              {formatCurrency(profit)}
+            </dd>
           </div>
-        </div>
-        <div>
-          <div className="text-slate-400 text-sm mb-1">صافي الربح</div>
-          <div className="text-2xl font-bold text-green-400 dir-ltr tabular-nums">
-            {formatCurrency(profit)}
-          </div>
+        </dl>
+        <div className="flex flex-wrap items-end gap-3">
+          <Field label="نسبة الربح %" className="w-28">
+            {({ id }) => (
+              <div className="relative">
+                <Input
+                  id={id}
+                  type="number"
+                  step="any"
+                  dir="ltr"
+                  className="text-center font-semibold tabular-nums pr-7"
+                  value={profitPercentage}
+                  onChange={onPercentageChange}
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted text-sm pointer-events-none">
+                  %
+                </span>
+              </div>
+            )}
+          </Field>
+          <Field label="سعر البيع المقترح" className="w-40">
+            {({ id }) => (
+              <Input
+                id={id}
+                type="number"
+                step="any"
+                dir="ltr"
+                className="text-center font-bold tabular-nums bg-brand-soft"
+                value={sellPrice}
+                onChange={onSellPriceChange}
+              />
+            )}
+          </Field>
         </div>
       </div>
 
-      <div className="flex flex-col md:flex-row items-center gap-4 w-full md:w-auto">
-        <div className="w-full md:w-32">
-          <label className="text-slate-400 text-xs block mb-1">نسبة الربح %</label>
-          <div className="relative">
-            <input
-              type="number"
-              step="any"
-              className="w-full p-2.5 bg-slate-700 border border-slate-600 rounded-lg text-white font-bold outline-none text-center text-lg pe-6 tabular-nums"
-              value={profitPercentage}
-              onChange={onPercentageChange}
-            />
-            <span className="absolute end-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">%</span>
-          </div>
-        </div>
-        <div className="w-full md:w-48">
-          <label className="text-slate-400 text-xs block mb-1">سعر البيع المقترح</label>
-          <input
-            type="number"
-            step="any"
-            className="w-full p-2.5 bg-slate-700 border border-slate-600 rounded-lg text-white font-bold outline-none text-center text-lg tabular-nums"
-            value={sellPrice}
-            onChange={onSellPriceChange}
-          />
-        </div>
-
-        {isEditing ? (
-          <div className="flex flex-col gap-2 w-full md:w-auto">
-            {isWorkOrderContext ? (
-              <button
-                disabled={isBusy}
-                onClick={() => onSaveClick(false)}
-                className="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white px-8 py-3 rounded-lg font-bold shadow-lg flex items-center justify-center gap-2"
-              >
-                {isBusy ? (
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                ) : (
-                  <Save className="w-5 h-5" />
-                )}{' '}
-                {isSavingEstimate ? 'جاري التحقق والحفظ...' : isProcessingAttachments ? 'جاري رفع المرفقات...' : 'حفظ التعديلات'}
-              </button>
-            ) : (
-              <div className="flex gap-2">
-                <button
-                  disabled={isBusy}
-                  onClick={() => onSaveClick(false)}
-                  className="flex-1 bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white px-6 py-3 rounded-lg font-bold shadow-lg flex items-center justify-center gap-2"
-                >
-                  {isBusy ? (
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                  ) : (
-                    <Save className="w-5 h-5" />
-                  )}{' '}
-                  حفظ
-                </button>
-                <button
-                  disabled={isBusy}
-                  onClick={() => onSaveClick(true)}
-                  className="flex-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white px-6 py-3 rounded-lg font-bold shadow-lg flex items-center justify-center gap-2"
-                  title="لتجنب التكرار يرجى تغيير أحد المواصفات أو الوصف أو الملاحظات"
-                >
-                  <Plus className="w-5 h-5" /> حفظ كجديد
-                </button>
-              </div>
-            )}
-          </div>
+      <div className="flex flex-col sm:flex-row sm:justify-end gap-2 pt-4 border-t border-border-subtle">
+        {isEditing && !isWorkOrderContext ? (
+          <>
+            <Button size="lg" icon={Save} loading={isBusy} onClick={() => onSaveClick(false)}>
+              {busyLabel ?? 'حفظ'}
+            </Button>
+            <Button
+              size="lg"
+              variant="secondary"
+              icon={Plus}
+              disabled={isBusy}
+              onClick={() => onSaveClick(true)}
+              title="لتجنب التكرار يرجى تغيير أحد المواصفات أو الوصف أو الملاحظات"
+            >
+              حفظ كجديد
+            </Button>
+          </>
         ) : (
-          <button
-            disabled={isBusy}
-            onClick={() => onSaveClick(false)}
-            className="w-full md:w-auto bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white px-8 py-3 rounded-lg font-bold shadow-lg flex items-center justify-center gap-2"
-          >
-            {isBusy ? (
-              <Loader2 className="w-5 h-5 animate-spin" />
-            ) : (
-              <Save className="w-5 h-5" />
-            )}{' '}
-            {isSavingEstimate ? 'جاري التحقق والحفظ...' : isProcessingAttachments ? 'جاري رفع المرفقات...' : 'حفظ التقدير'}
-          </button>
+          <Button size="lg" icon={Save} loading={isBusy} onClick={() => onSaveClick(false)}>
+            {busyLabel ?? (isEditing ? 'حفظ التعديلات' : 'حفظ التقدير')}
+          </Button>
         )}
       </div>
     </div>

@@ -1,4 +1,9 @@
-import { ChevronLeft, ChevronRight, FilterX, Grid, List, Plus, Search, X } from 'lucide-react';
+import type React from 'react';
+import { Calculator, FilterX, Grid, List, Plus, Search, X } from 'lucide-react';
+import { Button } from '../../components/ui/Button';
+import { Pagination } from '../../components/ui/Pagination';
+import { Card } from '../../components/ui/Card';
+import { Input, Select } from '../../components/ui/Field';
 import { PageContainer } from '../../components/ui/PageContainer';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { Invoice } from '../../types';
@@ -42,83 +47,106 @@ export const EstimatesView = ({
       vm.sortBy !== 'date',
   );
 
+  const quickFilter = (label: string, control: React.ReactNode, value: string, onClear?: () => void) => (
+    <label
+      key={label}
+      className="flex items-center gap-2 h-10 bg-surface-card border border-border-subtle rounded-control px-3 focus-within:border-brand-primary focus-within:ring-2 focus-within:ring-brand-soft transition-colors"
+    >
+      <span className="text-sm text-ink-muted whitespace-nowrap">{label}:</span>
+      {control}
+      {value && onClear && (
+        <button
+          type="button"
+          onClick={onClear}
+          aria-label={`مسح ${label}`}
+          title={`مسح ${label}`}
+          className="text-ink-muted hover:text-danger-ink p-0.5 rounded-sm"
+        >
+          <X className="w-4 h-4" aria-hidden="true" />
+        </button>
+      )}
+    </label>
+  );
+  const quickInputClass = 'outline-none bg-transparent font-semibold text-ink text-sm';
+  const goToPage = (page: number) => {
+    vm.setCurrentPage(page);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
     <PageContainer className="relative pb-40">
       <PageHeader
+        icon={Calculator}
         title="التقديرات المتاحة"
+        subtitle="تقديرات الكلفة الجاهزة للتسعير؛ أضفها للسلة لإصدار أوامر عمل أو فاتورة مبدئية"
+        className="mb-5"
         actions={
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex gap-1 bg-slate-100 p-1 rounded-lg">
-              <button
-                onClick={() => vm.setViewMode('cards')}
-                className={`p-1.5 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-md ${
-                  vm.viewMode === 'cards' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-400 hover:text-slate-700'
-                }`}
-                title="عرض بطاقات"
-              >
-                <Grid className="w-5 h-5" />
-              </button>
-              <button
-                onClick={() => vm.setViewMode('table')}
-                className={`p-1.5 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-md ${
-                  vm.viewMode === 'table' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-400 hover:text-slate-700'
-                }`}
-                title="عرض كجدول"
-              >
-                <List className="w-5 h-5" />
-              </button>
+          <>
+            <div role="group" aria-label="طريقة العرض" className="flex items-center p-0.5 rounded-control bg-surface-muted">
+              {(
+                [
+                  ['cards', Grid, 'عرض بطاقات'],
+                  ['table', List, 'عرض كجدول'],
+                ] as const
+              ).map(([mode, Icon, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={vm.viewMode === mode}
+                  aria-label={label}
+                  title={label}
+                  onClick={() => vm.setViewMode(mode)}
+                  className={`h-9 w-9 flex items-center justify-center rounded-[calc(var(--radius-control)-2px)] transition-colors ${
+                    vm.viewMode === mode ? 'bg-surface-card text-brand-primary shadow-card' : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" aria-hidden="true" />
+                </button>
+              ))}
             </div>
             {canCreate && (
-              <button
+              <Button
+                icon={Plus}
                 onClick={() => {
                   vm.setEditingEstimate(null);
                   setViewState('calculator');
                 }}
-                className="bg-blue-600 text-white px-4 py-2 min-h-[38px] rounded-lg hover:bg-blue-700 flex items-center gap-2 font-medium shadow-sm"
               >
-                <Plus className="w-5 h-5" /> إضافة تقدير جديد
-              </button>
+                تقدير جديد
+              </Button>
             )}
-          </div>
+          </>
         }
       />
 
-      <div className="mb-4 flex flex-col md:flex-row gap-3 sm:gap-4">
-        <div className="flex-1 bg-white p-2 rounded-lg border border-slate-200 shadow-sm flex items-center gap-3 min-w-0">
-          <Search className="w-5 h-5 text-slate-400 ms-2 shrink-0" />
-          <input
-            type="text"
+      <Card className="mb-4 flex flex-col md:flex-row gap-3 !p-3">
+        <div className="relative flex-1 min-w-0">
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 text-ink-muted w-4 h-4 pointer-events-none" aria-hidden="true" />
+          <Input
+            type="search"
+            aria-label="بحث في التقديرات"
             placeholder={`ابحث بالوصف${primaryLabel ? `، ${primaryLabel}` : ''}، أو الملاحظات...`}
-            className="w-full bg-transparent outline-none p-1 text-start"
+            className="ps-9"
             value={vm.searchTerm}
             onChange={(e) => vm.setSearchTerm(e.target.value)}
           />
-          {vm.searchTerm && (
-            <button onClick={() => vm.setSearchTerm('')} className="text-slate-400 hover:text-red-500 ms-2 p-1">
-              <X className="w-5 h-5" />
-            </button>
-          )}
         </div>
-        <select
-          className="border border-slate-200 rounded-lg p-2 bg-white shadow-sm outline-none w-full md:w-56 text-slate-700 font-medium shrink-0"
-          value={vm.sortBy}
-          onChange={(e) => vm.setSortBy(e.target.value)}
-        >
+        <Select aria-label="الترتيب" className="w-full md:w-60 shrink-0" value={vm.sortBy} onChange={(e) => vm.setSortBy(e.target.value)}>
           <option value="date">ترتيب حسب: التاريخ (الأحدث)</option>
           <option value="date_asc">ترتيب حسب: التاريخ (الأقدم)</option>
           <option value="updated">ترتيب حسب: آخر تحديث</option>
           <option value="price">ترتيب حسب: السعر (الأعلى)</option>
           <option value="price_asc">ترتيب حسب: السعر (الأقل)</option>
-        </select>
-      </div>
+        </Select>
+      </Card>
 
-      <div className="mb-6 flex flex-wrap gap-3 sm:gap-4 items-center">
-        <span className="text-sm font-bold text-slate-700">تصفية سريعة:</span>
+      <div className="mb-5 flex flex-wrap gap-2 sm:gap-3 items-center">
+        <span className="text-sm font-semibold text-ink">تصفية سريعة:</span>
 
-        <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg p-1.5 px-3 shadow-sm focus-within:border-blue-400 transition-colors">
-          <label className="text-sm font-medium text-slate-500">التصنيف:</label>
+        {quickFilter(
+          'التصنيف',
           <select
-            className="w-32 outline-none bg-transparent font-bold text-slate-800 text-sm"
+            className={`w-32 ${quickInputClass}`}
             value={vm.filterCategory}
             onChange={(e) => vm.setFilterCategory(e.target.value)}
           >
@@ -128,30 +156,30 @@ export const EstimatesView = ({
                 {c.name}
               </option>
             ))}
-          </select>
-        </div>
+          </select>,
+          vm.filterCategory
+        )}
 
-        <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg p-1.5 px-3 shadow-sm focus-within:border-blue-400 transition-colors">
-          <label className="text-sm font-medium text-slate-500">المنتج:</label>
-          <input
-            type="text"
-            list="desc-filters"
-            placeholder="اختر للتصفية..."
-            className="w-32 outline-none bg-transparent font-bold text-slate-800 text-sm"
-            value={vm.filterDesc}
-            onChange={(e) => vm.setFilterDesc(e.target.value)}
-          />
-          <datalist id="desc-filters">
-            {vm.uniqueDescriptions.map((desc, i) => (
-              <option key={i} value={desc} />
-            ))}
-          </datalist>
-          {vm.filterDesc && (
-            <button onClick={() => vm.setFilterDesc('')} className="text-slate-300 hover:text-red-500 p-0.5">
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </div>
+        {quickFilter(
+          'المنتج',
+          <>
+            <input
+              type="text"
+              list="desc-filters"
+              placeholder="اختر للتصفية..."
+              className={`w-32 ${quickInputClass} placeholder:text-ink-muted/70`}
+              value={vm.filterDesc}
+              onChange={(e) => vm.setFilterDesc(e.target.value)}
+            />
+            <datalist id="desc-filters">
+              {vm.uniqueDescriptions.map((desc, i) => (
+                <option key={i} value={desc} />
+              ))}
+            </datalist>
+          </>,
+          vm.filterDesc,
+          () => vm.setFilterDesc('')
+        )}
 
         {[
           { key: 'length' as const, val: vm.filterLength, setVal: vm.setFilterLength },
@@ -161,35 +189,24 @@ export const EstimatesView = ({
           .map((dim) => ({ ...dim, field: productFields.find((f) => f.key === dim.key) }))
           // Quick numeric filters only make sense for enabled numeric spec fields.
           .filter((dim) => dim.field?.enabled && dim.field.type === 'number')
-          .map((dim) => ({ ...dim, label: `${dim.field?.label}:` }))
-          .map((dim) => (
-          <div
-            key={dim.label}
-            className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg p-1.5 px-3 shadow-sm focus-within:border-blue-400 transition-colors"
-          >
-            <label className="text-sm font-medium text-slate-500">{dim.label}</label>
-            <input
-              type="number"
-              className="w-16 outline-none bg-transparent text-center font-bold text-slate-800"
-              value={dim.val}
-              onChange={(e) => dim.setVal(e.target.value)}
-            />
-            {dim.val && (
-              <button onClick={() => dim.setVal('')} className="text-slate-300 hover:text-red-500 p-0.5">
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-        ))}
+          .map((dim) =>
+            quickFilter(
+              dim.field?.label ?? dim.key,
+              <input
+                type="number"
+                className={`w-16 text-center tabular-nums ${quickInputClass}`}
+                value={dim.val}
+                onChange={(e) => dim.setVal(e.target.value)}
+              />,
+              dim.val,
+              () => dim.setVal('')
+            )
+          )}
 
         {hasActiveFilters && (
-          <button
-            onClick={vm.clearAllFilters}
-            className="px-4 py-2 min-h-[38px] bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg flex items-center gap-2 font-bold transition-colors shrink-0"
-            title="تفريغ التصفية والترتيب"
-          >
-            <FilterX className="w-4 h-4" /> تصفية البحث
-          </button>
+          <Button variant="ghost" icon={FilterX} onClick={vm.clearAllFilters} title="تفريغ التصفية والترتيب" className="shrink-0">
+            مسح التصفية
+          </Button>
         )}
       </div>
 
@@ -226,73 +243,12 @@ export const EstimatesView = ({
       )}
 
       {vm.filteredEstimates.length > 0 && (
-        <div className="flex flex-col sm:flex-row justify-between items-center gap-4 bg-white border border-slate-200 rounded-xl p-4 mb-8 shadow-sm">
-          <span className="text-sm text-slate-500 font-medium tabular-nums">
+        <div className="mt-4 mb-8 px-4 py-3 rounded-card border border-border-subtle bg-surface-card shadow-card flex flex-col sm:flex-row justify-between items-center gap-3">
+          <span className="text-sm text-ink-muted tabular-nums">
             عرض {(vm.currentPage - 1) * vm.rowsPerPage + 1} إلى{' '}
-            {Math.min(vm.currentPage * vm.rowsPerPage, vm.filteredEstimates.length)} من{' '}
-            {vm.filteredEstimates.length} تقدير
+            {Math.min(vm.currentPage * vm.rowsPerPage, vm.filteredEstimates.length)} من {vm.filteredEstimates.length} تقدير
           </span>
-          {vm.totalPages > 1 && (
-            <div className="flex flex-wrap items-center justify-center gap-1.5">
-              <button
-                onClick={() => {
-                  vm.setCurrentPage((p) => Math.max(1, p - 1));
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                disabled={vm.currentPage === 1}
-                className="px-3 py-1.5 min-h-[38px] rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-bold transition-all shadow-sm flex items-center gap-1"
-              >
-                <ChevronRight className="w-4 h-4" /> السابق
-              </button>
-              <div className="flex items-center gap-1 px-1">
-                {Array.from({ length: vm.totalPages }, (_, i) => i + 1)
-                  .filter(
-                    (page) =>
-                      vm.totalPages <= 7 ||
-                      page === 1 ||
-                      page === vm.totalPages ||
-                      Math.abs(page - vm.currentPage) <= 1,
-                  )
-                  .reduce<(number | string)[]>((acc, page, idx, arr) => {
-                    if (idx > 0 && page - arr[idx - 1] > 1) acc.push('...');
-                    acc.push(page);
-                    return acc;
-                  }, [])
-                  .map((item, idx) =>
-                    item === '...' ? (
-                      <span key={`ellipsis-${idx}`} className="px-2 text-slate-400 font-bold">
-                        ...
-                      </span>
-                    ) : (
-                      <button
-                        key={item}
-                        onClick={() => {
-                          vm.setCurrentPage(item as number);
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }}
-                        className={`min-w-[34px] h-[34px] text-xs font-bold tabular-nums rounded-lg border transition-all ${
-                          item === vm.currentPage
-                            ? 'bg-blue-600 border-blue-600 text-white shadow-sm'
-                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                        }`}
-                      >
-                        {item}
-                      </button>
-                    ),
-                  )}
-              </div>
-              <button
-                onClick={() => {
-                  vm.setCurrentPage((p) => Math.min(vm.totalPages, p + 1));
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                disabled={vm.currentPage === vm.totalPages}
-                className="px-3 py-1.5 min-h-[38px] rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-bold transition-all shadow-sm flex items-center gap-1"
-              >
-                التالي <ChevronLeft className="w-4 h-4" />
-              </button>
-            </div>
-          )}
+          <Pagination currentPage={vm.currentPage} totalPages={vm.totalPages} onPageChange={goToPage} />
         </div>
       )}
 

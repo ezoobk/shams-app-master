@@ -1,5 +1,7 @@
 import React from 'react';
 import { Plus, Save } from 'lucide-react';
+import { Button } from '../../../../components/ui/Button';
+import { Modal } from '../../../../components/ui/Modal';
 
 export interface CloseEstimatePromptModalProps {
   isWorkOrderContext: boolean;
@@ -15,48 +17,34 @@ export const CloseEstimatePromptModal: React.FC<CloseEstimatePromptModalProps> =
   onCancel,
 }) => {
   return (
-    <div className="fixed inset-0 bg-black/60 z-[70] flex items-center justify-center p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-md flex flex-col">
-        <div className="p-6 border-b border-slate-200">
-          <h2 className="text-xl font-bold text-slate-800">
-            {isWorkOrderContext ? 'إغلاق مواد أمر التصنيع' : 'إغلاق التقدير'}
-          </h2>
-          <p className="text-sm text-slate-500 mt-2">
-            {isWorkOrderContext
-              ? 'لديك تعديلات على مواد أمر التصنيع، ماذا تريد أن تفعل قبل الإغلاق؟'
-              : 'لديك تقدير مفتوح، ماذا تريد أن تفعل قبل الإغلاق؟'}
-          </p>
-        </div>
-        <div className="p-6 flex flex-col gap-3 bg-slate-50 rounded-b-xl">
-          <button
-            onClick={() => onSaveAndClose(false)}
-            className="w-full bg-blue-600 text-white py-3 rounded-lg font-bold hover:bg-blue-700 shadow flex items-center justify-center gap-2"
-          >
-            <Save className="w-5 h-5" />{' '}
-            {isWorkOrderContext ? 'حفظ التعديلات والإغلاق' : 'حفظ التقدير والإغلاق'}
-          </button>
-          {!isWorkOrderContext && (
-            <button
-              onClick={() => onSaveAndClose(true)}
-              className="w-full bg-emerald-600 text-white py-3 rounded-lg font-bold hover:bg-emerald-700 shadow flex items-center justify-center gap-2"
-            >
-              <Plus className="w-5 h-5" /> حفظ كجديد والإغلاق
-            </button>
-          )}
-          <button
-            onClick={onDiscardAndClose}
-            className="w-full bg-red-100 text-red-600 py-3 rounded-lg font-bold hover:bg-red-200"
-          >
-            إغلاق دون حفظ التغييرات
-          </button>
-          <button
-            onClick={onCancel}
-            className="w-full bg-slate-200 text-slate-700 py-3 rounded-lg font-bold hover:bg-slate-300 mt-2"
-          >
-            {isWorkOrderContext ? 'إلغاء والعودة للمواد' : 'إلغاء والعودة للتقدير'}
-          </button>
-        </div>
+    <Modal
+      isOpen
+      onClose={onCancel}
+      size="sm"
+      role="alertdialog"
+      title={isWorkOrderContext ? 'إغلاق مواد أمر التصنيع' : 'إغلاق التقدير'}
+      description={
+        isWorkOrderContext
+          ? 'لديك تعديلات على مواد أمر التصنيع، ماذا تريد أن تفعل قبل الإغلاق؟'
+          : 'لديك تقدير مفتوح، ماذا تريد أن تفعل قبل الإغلاق؟'
+      }
+    >
+      <div className="flex flex-col gap-2">
+        <Button size="lg" fullWidth icon={Save} onClick={() => onSaveAndClose(false)}>
+          {isWorkOrderContext ? 'حفظ التعديلات والإغلاق' : 'حفظ التقدير والإغلاق'}
+        </Button>
+        {!isWorkOrderContext && (
+          <Button size="lg" fullWidth variant="secondary" icon={Plus} onClick={() => onSaveAndClose(true)}>
+            حفظ كجديد والإغلاق
+          </Button>
+        )}
+        <Button size="lg" fullWidth variant="danger" onClick={onDiscardAndClose}>
+          إغلاق دون حفظ التغييرات
+        </Button>
+        <Button size="lg" fullWidth variant="ghost" onClick={onCancel} className="mt-1">
+          {isWorkOrderContext ? 'إلغاء والعودة للمواد' : 'إلغاء والعودة للتقدير'}
+        </Button>
       </div>
-    </div>
+    </Modal>
   );
 };

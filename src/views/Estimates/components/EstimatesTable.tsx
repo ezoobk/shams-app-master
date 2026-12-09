@@ -6,6 +6,8 @@ import { getEstimateDate } from '../utils/estimatesViewHelpers';
 import { useProductFields } from '../../../hooks/useProductFields';
 import { ProductSpecsInline } from '../../../components/ui/ProductSpecsInline';
 import { getPrimaryFieldLabel } from '../../../config/industryProfiles';
+import { IconButton } from '../../../components/ui/Button';
+import { Badge } from '../../../components/ui/Badge';
 
 interface EstimatesTableProps {
   estimates: Estimate[];
@@ -41,45 +43,54 @@ export const EstimatesTable: React.FC<EstimatesTableProps> = ({
 }) => {
   const { fields } = useProductFields();
   const primaryLabel = getPrimaryFieldLabel(fields);
+  const sortHeader = (label: string, active: 'desc' | 'asc' | null, onClick: () => void, title: string) => (
+    <th scope="col" className="px-4 py-3 font-semibold text-center" aria-sort={active === 'desc' ? 'descending' : active === 'asc' ? 'ascending' : undefined}>
+      <button
+        type="button"
+        onClick={onClick}
+        title={title}
+        className="inline-flex items-center gap-1 rounded-sm hover:text-ink transition-colors focus-visible:outline-2 focus-visible:outline-brand-primary"
+      >
+        {label}
+        {active === 'desc' && <ArrowDown className="w-3.5 h-3.5 text-brand-primary" aria-hidden="true" />}
+        {active === 'asc' && <ArrowUp className="w-3.5 h-3.5 text-brand-primary" aria-hidden="true" />}
+      </button>
+    </th>
+  );
+  const stop = (fn: () => void) => (e: React.MouseEvent) => {
+    e.stopPropagation();
+    fn();
+  };
+
   return (
-    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm mb-8">
+    <div className="bg-surface-card border border-border-subtle rounded-card overflow-hidden shadow-card mb-4">
       <div className="overflow-x-auto">
         <table className="w-full text-start text-sm">
-          <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+          <thead className="bg-surface-muted text-ink-muted text-xs border-b border-border-subtle">
             <tr>
-              <th className="p-4">المنتج / الوصف</th>
-              <th className="p-4">التصنيف</th>
-              {primaryLabel && <th className="p-4">{primaryLabel}</th>}
-              <th
-                className="p-4 text-center cursor-pointer select-none hover:text-blue-600 transition-colors"
-                onClick={() => onChangeSort(sortBy === 'date' ? 'date_asc' : 'date')}
-                title="ترتيب حسب التاريخ"
-              >
-                <div className="inline-flex items-center gap-1 justify-center">
-                  <span>التاريخ</span>
-                  {sortBy === 'date' && <ArrowDown className="w-3.5 h-3.5 text-blue-600" />}
-                  {sortBy === 'date_asc' && <ArrowUp className="w-3.5 h-3.5 text-blue-600" />}
-                </div>
-              </th>
-              <th className="p-4 text-center">المواصفات</th>
-              <th className="p-4 text-center">المرفقات</th>
-              <th className="p-4 text-center">التكلفة</th>
-              <th className="p-4 text-center">الربح</th>
-              <th
-                className="p-4 text-center cursor-pointer select-none hover:text-blue-600 transition-colors"
-                onClick={() => onChangeSort(sortBy === 'price' ? 'price_asc' : 'price')}
-                title="ترتيب حسب سعر البيع"
-              >
-                <div className="inline-flex items-center gap-1 justify-center">
-                  <span>سعر البيع</span>
-                  {sortBy === 'price' && <ArrowDown className="w-3.5 h-3.5 text-blue-600" />}
-                  {sortBy === 'price_asc' && <ArrowUp className="w-3.5 h-3.5 text-blue-600" />}
-                </div>
-              </th>
-              <th className="p-4 text-center w-32">الإجراءات</th>
+              <th scope="col" className="px-4 py-3 font-semibold text-start">المنتج / الوصف</th>
+              <th scope="col" className="px-4 py-3 font-semibold text-start">التصنيف</th>
+              {primaryLabel && <th scope="col" className="px-4 py-3 font-semibold text-start">{primaryLabel}</th>}
+              {sortHeader(
+                'التاريخ',
+                sortBy === 'date' ? 'desc' : sortBy === 'date_asc' ? 'asc' : null,
+                () => onChangeSort(sortBy === 'date' ? 'date_asc' : 'date'),
+                'ترتيب حسب التاريخ'
+              )}
+              <th scope="col" className="px-4 py-3 font-semibold text-center">المواصفات</th>
+              <th scope="col" className="px-4 py-3 font-semibold text-center">المرفقات</th>
+              <th scope="col" className="px-4 py-3 font-semibold text-center">التكلفة</th>
+              <th scope="col" className="px-4 py-3 font-semibold text-center">الربح</th>
+              {sortHeader(
+                'سعر البيع',
+                sortBy === 'price' ? 'desc' : sortBy === 'price_asc' ? 'asc' : null,
+                () => onChangeSort(sortBy === 'price' ? 'price_asc' : 'price'),
+                'ترتيب حسب سعر البيع'
+              )}
+              <th scope="col" className="px-4 py-3 font-semibold text-center w-32">الإجراءات</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-border-subtle">
             {estimates.map((est) => (
               <tr
                 key={est.id}
@@ -90,106 +101,78 @@ export const EstimatesTable: React.FC<EstimatesTableProps> = ({
                   }
                   onEdit(est);
                 }}
-                className="border-b border-slate-100 hover:bg-slate-50 cursor-pointer"
+                className="hover:bg-surface-muted/60 transition-colors cursor-pointer"
               >
-                <td className="p-4">
-                  <div className="font-bold text-slate-800">{est.desc}</div>
+                <td className="px-4 py-3">
+                  <div className="font-semibold text-ink">{est.desc}</div>
                   {est.notes && (
-                    <div className="text-xs text-slate-500 mt-1 max-w-[200px] truncate" title={est.notes}>
+                    <div className="text-xs text-ink-muted mt-1 max-w-[200px] truncate" title={est.notes}>
                       {est.notes}
                     </div>
                   )}
                 </td>
-                <td className="p-4">
-                  <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-1 rounded-full whitespace-nowrap">
+                <td className="px-4 py-3">
+                  <Badge tone="neutral" className="whitespace-nowrap">
                     {estimateCategories.find((c) => c.id === est.categoryId)?.name || 'غير مصنف'}
-                  </span>
+                  </Badge>
                 </td>
-                {primaryLabel && <td className="p-4 font-semibold text-slate-700">{est.chassis}</td>}
-                <td className="p-4 text-center text-xs text-slate-600 font-medium whitespace-nowrap tabular-nums">
-                  <div className="font-semibold text-slate-800">
-                    {getEstimateDate(est).toLocaleDateString('ar-LY', {
-                      year: 'numeric',
-                      month: 'numeric',
-                      day: 'numeric',
-                    })}
+                {primaryLabel && <td className="px-4 py-3 font-semibold text-ink">{est.chassis}</td>}
+                <td className="px-4 py-3 text-center text-xs whitespace-nowrap tabular-nums">
+                  <div className="font-semibold text-ink">
+                    {getEstimateDate(est).toLocaleDateString('ar-LY', { year: 'numeric', month: 'numeric', day: 'numeric' })}
                   </div>
                   {est.lastUpdated && est.date && est.lastUpdated !== est.date && (
-                    <div className="text-[10px] text-slate-400 mt-0.5">
+                    <div className="text-[11px] text-ink-muted mt-0.5">
                       تحديث: {parseDateSafely(est.lastUpdated).toLocaleDateString('ar-LY')}
                     </div>
                   )}
                 </td>
-                <td className="p-4 text-center text-xs text-slate-600 tabular-nums">
+                <td className="px-4 py-3 text-center text-xs text-ink-muted tabular-nums">
                   <ProductSpecsInline item={est} exclude={['chassis']} separator=" • " fallback="—" />
                 </td>
-                <td className="p-4 text-center">
+                <td className="px-4 py-3 text-center">
                   {est.attachments && est.attachments.length > 0 ? (
                     <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onOpenAttachments(est);
-                      }}
-                      className="flex items-center justify-center gap-1 mx-auto text-blue-600 bg-blue-50 px-2 py-1 rounded hover:bg-blue-100 transition-colors"
+                      type="button"
+                      onClick={stop(() => onOpenAttachments(est))}
+                      className="inline-flex items-center gap-1 text-info-ink bg-info-soft px-2 py-0.5 rounded-full hover:brightness-95 transition"
                       title="عرض المرفقات"
                     >
-                      <Paperclip className="w-4 h-4" />
-                      <span className="font-bold text-xs tabular-nums">{est.attachments.length}</span>
+                      <Paperclip className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span className="font-semibold text-xs tabular-nums">{est.attachments.length}</span>
                     </button>
                   ) : (
-                    <span className="text-slate-300">-</span>
+                    <span className="text-ink-muted/50">—</span>
                   )}
                 </td>
-                <td className="p-4 text-center font-semibold text-red-600 tabular-nums dir-ltr">
+                <td className="px-4 py-3 text-center text-ink-muted tabular-nums" dir="ltr">
                   {formatCurrency(est.totalCost)}
                 </td>
-                <td className="p-4 text-center font-semibold text-emerald-600 tabular-nums dir-ltr">
+                <td className="px-4 py-3 text-center font-semibold text-success-ink tabular-nums" dir="ltr">
                   {formatCurrency(est.sellPrice - est.totalCost)}
                 </td>
-                <td className="p-4 text-center font-bold text-blue-600 tabular-nums dir-ltr bg-blue-50/30">
+                <td className="px-4 py-3 text-center font-bold text-ink tabular-nums" dir="ltr">
                   {formatCurrency(est.sellPrice)}
                 </td>
-                <td className="p-4">
-                  <div className="flex justify-center gap-2" onDoubleClick={(e) => e.stopPropagation()}>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onAddToCart(est);
-                      }}
-                      className="text-emerald-600 bg-emerald-50 hover:bg-emerald-100 p-2 rounded"
-                      title="إضافة للسلة"
-                    >
-                      <ShoppingCart className="w-4 h-4" />
-                    </button>
-                    {canPrint && (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onPrint(est);
-                        }}
-                        className="text-slate-400 bg-white border shadow-sm hover:text-indigo-600 p-2 rounded hover:bg-indigo-50"
-                        title="طباعة وعرض سريع"
-                      >
-                        <Printer className="w-4 h-4" />
-                      </button>
-                    )}
-                    {canEdit && (
-                      <button
-                        onClick={() => onEdit(est)}
-                        className="text-slate-400 bg-white border shadow-sm hover:text-blue-600 p-2 rounded hover:bg-blue-50"
-                        title="تعديل"
-                      >
-                        <Edit className="w-4 h-4" />
-                      </button>
-                    )}
+                <td className="px-4 py-3">
+                  <div className="flex justify-center gap-0.5" onDoubleClick={(e) => e.stopPropagation()}>
+                    <IconButton
+                      icon={ShoppingCart}
+                      label="إضافة للسلة"
+                      variant="soft"
+                      size="sm"
+                      onClick={stop(() => onAddToCart(est))}
+                    />
+                    {canPrint && <IconButton icon={Printer} label="طباعة وعرض سريع" size="sm" onClick={stop(() => onPrint(est))} />}
+                    {canEdit && <IconButton icon={Edit} label="تعديل" size="sm" onClick={() => onEdit(est)} />}
                     {canDelete && (
-                      <button
+                      <IconButton
+                        icon={Trash2}
+                        label="حذف"
+                        size="sm"
+                        className="text-danger-ink hover:bg-danger-soft hover:text-danger-ink"
                         onClick={() => onDelete(est)}
-                        className="text-slate-400 bg-white border shadow-sm hover:text-red-500 p-2 rounded hover:bg-red-50"
-                        title="حذف"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      />
                     )}
                   </div>
                 </td>
@@ -197,7 +180,7 @@ export const EstimatesTable: React.FC<EstimatesTableProps> = ({
             ))}
             {estimates.length === 0 && (
               <tr>
-                <td colSpan={10} className="p-8 text-center text-slate-400 font-medium">
+                <td colSpan={10} className="p-10 text-center text-ink-muted">
                   لا توجد تقديرات متاحة.
                 </td>
               </tr>

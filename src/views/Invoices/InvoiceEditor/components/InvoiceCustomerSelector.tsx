@@ -1,6 +1,9 @@
 import React from 'react';
 import { Check, Phone, Plus, User as UserIcon, UserPlus, X } from 'lucide-react';
 import type { Customer, Invoice } from '../../../../types';
+import { Badge } from '../../../../components/ui/Badge';
+import { Button, IconButton } from '../../../../components/ui/Button';
+import { Input } from '../../../../components/ui/Field';
 
 export interface InvoiceCustomerSelectorProps {
   invoiceType: Invoice['type'];
@@ -34,29 +37,35 @@ export const InvoiceCustomerSelector: React.FC<InvoiceCustomerSelectorProps> = (
   const isProductivity = invoiceType === 'إنتاجية';
 
   return (
-    <div className="mb-5 sm:mb-6" ref={dropdownRef}>
-      <div className="flex justify-between items-center mb-1">
-        <label className="block text-xs sm:text-sm font-bold text-slate-700">
-          {isProductivity ? 'اسم الفني / منفذ الأعمال *' : 'الزبون / العميل *'}
+    <div ref={dropdownRef}>
+      <div className="flex flex-wrap justify-between items-center gap-2 mb-1.5">
+        <label htmlFor="invoice-customer-input" className="text-sm font-medium text-ink">
+          {isProductivity ? 'اسم الفني / منفذ الأعمال' : 'الزبون / العميل'}
+          <span className="text-danger-ink ms-0.5" aria-hidden="true">
+            *
+          </span>
         </label>
         {!isProductivity && (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={UserPlus}
             onClick={onOpenNewCustomerModal}
-            className="text-xs text-blue-600 hover:text-blue-800 font-bold flex items-center gap-1 transition-colors"
             title="إضافة عميل جديد وتعبئة بياناته"
+            className="text-brand-ink"
           >
-            <UserPlus className="w-3.5 h-3.5" />
-            <span>+ إضافة زبون جديد للسجل</span>
-          </button>
+            إضافة زبون جديد للسجل
+          </Button>
         )}
       </div>
 
       <div className="relative">
         <div className="relative">
-          <input
+          <Input
+            id="invoice-customer-input"
             type="text"
-            className="w-full p-2.5 pe-10 border border-slate-300 rounded-lg outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-bold text-slate-800 text-sm transition-all"
+            autoComplete="off"
+            className="pe-36 font-semibold"
             value={customerName}
             onChange={(e) => {
               onChangeName(e.target.value);
@@ -65,128 +74,126 @@ export const InvoiceCustomerSelector: React.FC<InvoiceCustomerSelectorProps> = (
             onFocus={() => onSetDropdownOpen(true)}
             placeholder={isProductivity ? 'اكتب اسم الفني المستفيد...' : 'ابحث أو اختر أو اكتب اسم العميل...'}
           />
-          <div className="absolute end-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 text-slate-400">
+          <div className="absolute end-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
             {exactCustomerMatch && (
-              <span className="flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                <Check className="w-3 h-3 text-emerald-600" /> مسجل بالسجل
-              </span>
+              <Badge tone="success">
+                <Check className="w-3 h-3" aria-hidden="true" /> مسجل بالسجل
+              </Badge>
             )}
             {customerName && (
-              <button
-                type="button"
+              <IconButton
+                icon={X}
+                label="مسح"
+                size="sm"
                 onClick={() => {
                   onChangeName('');
                   onSetDropdownOpen(true);
                 }}
-                className="hover:text-slate-600 p-0.5"
-                title="مسح"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              />
             )}
           </div>
         </div>
 
         {dropdownOpen && !isProductivity && (
-          <div className="absolute z-50 left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden animate-in fade-in zoom-in-95">
+          <div className="absolute z-50 inset-x-0 top-full mt-1 bg-surface-card border border-border-subtle rounded-card shadow-overlay overflow-hidden">
             {customerName.trim() && !exactCustomerMatch && (
-              <div className="p-2.5 bg-emerald-50 hover:bg-emerald-100/80 border-b border-emerald-200 text-emerald-900 flex items-center justify-between gap-3 transition-colors">
-                <div
-                  className="flex items-center gap-2 flex-1 cursor-pointer"
-                  onClick={() => onQuickAddCustomer(customerName.trim())}
-                >
-                  <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
-                    <Plus className="w-4 h-4" />
-                  </div>
-                  <div className="text-xs sm:text-sm">
-                    <span className="font-medium text-emerald-800">إضافة سريعة: </span>
-                    <span className="font-black text-emerald-900">"{customerName.trim()}"</span>
-                    <span className="text-[11px] text-emerald-700 block font-normal">
-                      حفظ مباشرة في قائمة العملاء وتحديده للفاتورة
-                    </span>
-                  </div>
-                </div>
+              <div className="p-2.5 bg-success-soft border-b border-border-subtle flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
+                  className="flex items-center gap-2 flex-1 min-w-0 text-start cursor-pointer rounded-control focus-visible:outline-2 focus-visible:outline-brand-primary"
+                  onClick={() => onQuickAddCustomer(customerName.trim())}
+                >
+                  <span className="w-8 h-8 rounded-control bg-success-ink text-white flex items-center justify-center shrink-0">
+                    <Plus className="w-4 h-4" aria-hidden="true" />
+                  </span>
+                  <span className="text-sm text-success-ink min-w-0">
+                    <span>إضافة سريعة: </span>
+                    <span className="font-bold">"{customerName.trim()}"</span>
+                    <span className="text-[11px] block">حفظ مباشرة في قائمة العملاء وتحديده للفاتورة</span>
+                  </span>
+                </button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={UserPlus}
                   onClick={onOpenNewCustomerModal}
-                  className="text-xs font-bold bg-white text-emerald-800 border border-emerald-300 hover:bg-emerald-600 hover:text-white px-3 py-1.5 rounded-lg shadow-2xs transition-all shrink-0 flex items-center gap-1"
                   title="إضافة الزبون مع رقم الهاتف والملاحظات"
                 >
-                  <UserPlus className="w-3.5 h-3.5" />
-                  <span>+ مع تفاصيل (هاتف...)</span>
-                </button>
+                  مع تفاصيل (هاتف...)
+                </Button>
               </div>
             )}
 
-            <div className="max-h-60 overflow-y-auto divide-y divide-slate-100">
-              {filteredCustomers.length > 0 ? (
-                filteredCustomers.map((c) => {
-                  const isSelected = customerName.trim() === c.name.trim();
-                  return (
-                    <div
-                      key={c.id}
-                      className={`p-3 cursor-pointer hover:bg-blue-50/70 flex items-center justify-between transition-colors ${
-                        isSelected ? 'bg-blue-50/90 text-blue-900 font-bold' : 'text-slate-800'
-                      }`}
-                      onClick={() => {
-                        onChangeName(c.name);
-                        onSetDropdownOpen(false);
-                      }}
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <div
-                          className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold ${
-                            isSelected ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          <UserIcon className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="text-sm font-bold flex items-center gap-2">
-                            <span>{c.name}</span>
-                            {isSelected && <Check className="w-3.5 h-3.5 text-blue-600" />}
-                          </div>
-                          {c.notes && <div className="text-xs text-slate-400 mt-0.5">{c.notes}</div>}
-                        </div>
-                      </div>
-                      {c.phone && (
-                        <div className="text-xs font-mono text-slate-500 bg-slate-100 px-2.5 py-1 rounded-md dir-ltr flex items-center gap-1 tabular-nums">
-                          <Phone className="w-3 h-3 text-slate-400" />
-                          <span>{c.phone}</span>
-                        </div>
-                      )}
+            <div className="max-h-60 overflow-y-auto divide-y divide-border-subtle" role="listbox" aria-label="العملاء">
+              {filteredCustomers.length > 0
+                ? filteredCustomers.map((c) => {
+                    const isSelected = customerName.trim() === c.name.trim();
+                    return (
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={isSelected}
+                        key={c.id}
+                        className={`w-full p-3 text-start cursor-pointer flex items-center justify-between gap-2 transition-colors hover:bg-surface-muted ${
+                          isSelected ? 'bg-brand-soft' : ''
+                        }`}
+                        onClick={() => {
+                          onChangeName(c.name);
+                          onSetDropdownOpen(false);
+                        }}
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className={`w-8 h-8 rounded-control flex items-center justify-center shrink-0 ${
+                              isSelected ? 'bg-brand-primary text-white' : 'bg-surface-muted text-ink-muted'
+                            }`}
+                          >
+                            <UserIcon className="w-4 h-4" aria-hidden="true" />
+                          </span>
+                          <span className="min-w-0">
+                            <span className="text-sm font-semibold text-ink flex items-center gap-2">
+                              <span className="truncate">{c.name}</span>
+                              {isSelected && (
+                                <Check className="w-3.5 h-3.5 text-brand-ink shrink-0" aria-hidden="true" />
+                              )}
+                            </span>
+                            {c.notes && <span className="block text-xs text-ink-muted mt-0.5">{c.notes}</span>}
+                          </span>
+                        </span>
+                        {c.phone && (
+                          <span className="text-xs text-ink-muted bg-surface-muted px-2 py-1 rounded-control flex items-center gap-1 tabular-nums shrink-0">
+                            <Phone className="w-3 h-3" aria-hidden="true" />
+                            <span dir="ltr">{c.phone}</span>
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })
+                : !customerName.trim() && (
+                    <div className="p-4 text-center text-xs text-ink-muted">
+                      لا يوجد عملاء محفوظون بعد. اكتب اسماً لإضافته كعميل جديد.
                     </div>
-                  );
-                })
-              ) : (
-                !customerName.trim() && (
-                  <div className="p-4 text-center text-xs text-slate-400">
-                    لا يوجد عملاء محفوظون بعد. اكتب اسماً لإضافته كعميل جديد.
-                  </div>
-                )
-              )}
+                  )}
             </div>
 
-            <div className="p-2 bg-slate-50 border-t border-slate-200 flex justify-between items-center text-xs text-slate-500 px-3">
+            <div className="py-1.5 px-3 bg-surface-muted border-t border-border-subtle flex justify-between items-center gap-2 text-xs text-ink-muted">
               <span>
-                العملاء المسجلون: <strong className="tabular-nums">{customersCount}</strong>
+                العملاء المسجلون: <strong className="tabular-nums text-ink">{customersCount}</strong>
               </span>
-              <button
-                type="button"
-                onClick={onOpenNewCustomerModal}
-                className="text-blue-600 hover:text-blue-800 font-bold flex items-center gap-1"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>إضافة زبون جديد</span>
-              </button>
+              <Button variant="ghost" size="sm" icon={Plus} onClick={onOpenNewCustomerModal} className="text-brand-ink">
+                إضافة زبون جديد
+              </Button>
             </div>
           </div>
         )}
       </div>
 
       {successMsg && (
-        <div className="mt-2 p-2.5 bg-emerald-50 border border-emerald-300 rounded-lg text-emerald-800 text-xs font-bold flex items-center gap-2 animate-in fade-in">
-          <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+        <div
+          className="mt-2 px-3 py-2 bg-success-soft rounded-control text-success-ink text-xs font-semibold flex items-center gap-2"
+          role="status"
+        >
+          <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{successMsg}</span>
         </div>
       )}

@@ -1,5 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Plus, Ruler, Trash2, X } from 'lucide-react';
+import { useState } from 'react';
+import { Plus, Ruler, Trash2 } from 'lucide-react';
+import { Button, IconButton } from '../../../../components/ui/Button';
+import { Input, Select } from '../../../../components/ui/Field';
+import { Modal } from '../../../../components/ui/Modal';
 import type { InvoiceItem, MasterMaterial } from '../../../../types';
 import {
   MAX_DIMENSION_ROWS,
@@ -33,9 +36,9 @@ export function InvoiceLinePricingControls({ item, material, onPatch }: InvoiceL
   return (
     <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
       {tiers.length > 0 && (
-        <select
+        <Select
           aria-label="درجة الخامة"
-          className="p-1.5 border border-indigo-200 bg-indigo-50 text-indigo-800 rounded font-bold outline-none"
+          className="w-auto text-xs font-semibold"
           value={item.priceTier && tiers.some((t) => t.name === item.priceTier) ? item.priceTier : ''}
           onChange={(e) => {
             const tier = tiers.find((t) => t.name === e.target.value);
@@ -48,23 +51,21 @@ export function InvoiceLinePricingControls({ item, material, onPatch }: InvoiceL
               {t.name} · {t.price}
             </option>
           ))}
-        </select>
+        </Select>
       )}
       {mode && (
-        <button
-          type="button"
+        <Button
+          variant="soft"
+          size="sm"
+          icon={Ruler}
           onClick={() => setOpen(true)}
-          className="inline-flex items-center gap-1 p-1.5 rounded border border-amber-200 bg-amber-50 text-amber-800 font-bold hover:bg-amber-100"
           title={mode === 'area' ? 'احسب المساحة من العرض × الارتفاع' : 'احسب الطول من القياسات'}
         >
-          <Ruler className="w-3.5 h-3.5" aria-hidden="true" />
           {dims.length > 0 ? `القياسات (${dims.length})` : 'احسب من القياسات'}
-        </button>
+        </Button>
       )}
       {dims.length > 0 && (
-        <span className="text-slate-500 tabular-nums truncate max-w-full" dir="rtl">
-          {formatDimensions(dims, mode)} سم
-        </span>
+        <span className="text-ink-muted tabular-nums truncate max-w-full">{formatDimensions(dims, mode)} سم</span>
       )}
       {open && mode && (
         <DimensionsModal
@@ -76,7 +77,7 @@ export function InvoiceLinePricingControls({ item, material, onPatch }: InvoiceL
             onPatch(
               rows.length > 0
                 ? { dimensions: rows, requestedQty: computeDimensionQty(rows, mode) }
-                : { dimensions: undefined }
+                : { dimensions: undefined },
             );
             setOpen(false);
           }}
@@ -116,97 +117,111 @@ function DimensionsModal({
   onApply: (rows: DimensionRow[]) => void;
 }) {
   const [rows, setRows] = useState<DraftRow[]>(() => (initial.length > 0 ? initial.map(draft) : [draft()]));
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   const parsed = normalizeDimensionRows(rows, mode);
   const total = computeDimensionQty(parsed, mode);
-  const set = (key: number, patch: Partial<DraftRow>) => setRows((p) => p.map((r) => (r.key === key ? { ...r, ...patch } : r)));
-  const cell = 'min-w-0 w-full p-2 border border-slate-300 rounded outline-none focus:border-blue-500 tabular-nums text-center';
+  const set = (key: number, patch: Partial<DraftRow>) =>
+    setRows((p) => p.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  const cols = mode === 'area' ? 'grid-cols-[1fr_4.5rem_4.5rem_3.5rem_2.5rem]' : 'grid-cols-[1fr_5rem_3.5rem_2.5rem]';
+  const num = 'min-w-0 px-1.5 text-center tabular-nums';
 
   return (
-    <div className="fixed inset-0 z-[110] bg-slate-900/50 flex items-end sm:items-center justify-center sm:p-4" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="dims-title"
-        className="bg-white w-full sm:max-w-xl rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[92dvh] flex flex-col text-sm"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between gap-3 p-4 border-b border-slate-200">
-          <h2 id="dims-title" className="font-black text-slate-800 flex items-center gap-2">
-            <Ruler className="w-5 h-5 text-amber-600" aria-hidden="true" />
-            {mode === 'area' ? 'حساب المساحة من القياسات' : 'حساب الطول من القياسات'}
-          </h2>
-          <button type="button" onClick={onClose} className="p-2 rounded-lg text-slate-500 hover:bg-slate-100" aria-label="إغلاق">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="p-4 overflow-y-auto space-y-2">
-          <p className="text-xs text-slate-500">
-            القياسات بالسنتيمتر. الكمية = {mode === 'area' ? 'العرض × الارتفاع × العدد ÷ 10000' : 'الطول × العدد ÷ 100'}.
-          </p>
-          <div className={`grid gap-2 text-xs font-bold text-slate-500 ${mode === 'area' ? 'grid-cols-[1fr_4.5rem_4.5rem_3.5rem_2rem]' : 'grid-cols-[1fr_5rem_3.5rem_2rem]'}`}>
-            <span>الوصف (اختياري)</span>
-            <span className="text-center">{mode === 'area' ? 'العرض' : 'الطول'}</span>
-            {mode === 'area' && <span className="text-center">الارتفاع</span>}
-            <span className="text-center">العدد</span>
-            <span />
-          </div>
-          {rows.map((r) => (
-            <div
-              key={r.key}
-              className={`grid gap-2 items-center ${mode === 'area' ? 'grid-cols-[1fr_4.5rem_4.5rem_3.5rem_2rem]' : 'grid-cols-[1fr_5rem_3.5rem_2rem]'}`}
-            >
-              <input className={`${cell} text-start`} placeholder="نافذة الصالة" aria-label="الوصف" value={r.label} onChange={(e) => set(r.key, { label: e.target.value })} />
-              <input className={cell} type="number" min="0" step="any" aria-label={mode === 'area' ? 'العرض بالسنتيمتر' : 'الطول بالسنتيمتر'} value={r.width} onChange={(e) => set(r.key, { width: e.target.value })} />
-              {mode === 'area' && (
-                <input className={cell} type="number" min="0" step="any" aria-label="الارتفاع بالسنتيمتر" value={r.height} onChange={(e) => set(r.key, { height: e.target.value })} />
-              )}
-              <input className={cell} type="number" min="1" step="1" aria-label="العدد" value={r.count} onChange={(e) => set(r.key, { count: e.target.value })} />
-              <button
-                type="button"
-                onClick={() => setRows((p) => (p.length > 1 ? p.filter((x) => x.key !== r.key) : [draft()]))}
-                className="p-1.5 rounded text-red-500 hover:bg-red-50"
-                aria-label="حذف القياس"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </div>
-          ))}
-          {rows.length < MAX_DIMENSION_ROWS && (
-            <button
-              type="button"
-              onClick={() => setRows((p) => [...p, draft()])}
-              className="inline-flex items-center gap-1.5 text-sm font-bold text-blue-600 hover:text-blue-700"
-            >
-              <Plus className="w-4 h-4" /> إضافة قياس
-            </button>
-          )}
-        </div>
-
-        <div className="p-4 border-t border-slate-200 flex flex-wrap items-center gap-3 justify-between">
-          <span className="font-bold text-slate-700">
-            الكمية: <span className="text-lg font-black tabular-nums">{total}</span> {unitLabel}
+    <Modal
+      isOpen
+      onClose={onClose}
+      size="lg"
+      title={
+        <span className="flex items-center gap-2">
+          <Ruler className="w-5 h-5 text-brand-primary" aria-hidden="true" />
+          {mode === 'area' ? 'حساب المساحة من القياسات' : 'حساب الطول من القياسات'}
+        </span>
+      }
+      description={`القياسات بالسنتيمتر. الكمية = ${
+        mode === 'area' ? 'العرض × الارتفاع × العدد ÷ 10000' : 'الطول × العدد ÷ 100'
+      }.`}
+      footer={
+        <div className="flex flex-wrap items-center gap-3 justify-between w-full">
+          <span className="font-semibold text-ink">
+            الكمية: <span className="text-lg font-bold tabular-nums">{total}</span> {unitLabel}
           </span>
           <div className="flex gap-2">
-            <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg font-bold text-slate-600 hover:bg-slate-100">
+            <Button variant="secondary" onClick={onClose}>
               إلغاء
-            </button>
-            <button
-              type="button"
-              onClick={() => onApply(parsed)}
-              className="px-5 py-2 rounded-lg font-bold bg-blue-600 text-white hover:bg-blue-700"
-            >
-              اعتماد الكمية
-            </button>
+            </Button>
+            <Button onClick={() => onApply(parsed)}>اعتماد الكمية</Button>
           </div>
         </div>
+      }
+    >
+      <div className="space-y-2 text-sm">
+        <div className={`grid gap-2 text-xs font-medium text-ink-muted ${cols}`}>
+          <span>الوصف (اختياري)</span>
+          <span className="text-center">{mode === 'area' ? 'العرض' : 'الطول'}</span>
+          {mode === 'area' && <span className="text-center">الارتفاع</span>}
+          <span className="text-center">العدد</span>
+          <span />
+        </div>
+        {rows.map((r) => (
+          <div key={r.key} className={`grid gap-2 items-center ${cols}`}>
+            <Input
+              className="min-w-0"
+              placeholder="نافذة الصالة"
+              aria-label="الوصف"
+              value={r.label}
+              onChange={(e) => set(r.key, { label: e.target.value })}
+            />
+            <Input
+              className={num}
+              type="number"
+              min="0"
+              step="any"
+              dir="ltr"
+              aria-label={mode === 'area' ? 'العرض بالسنتيمتر' : 'الطول بالسنتيمتر'}
+              value={r.width}
+              onChange={(e) => set(r.key, { width: e.target.value })}
+            />
+            {mode === 'area' && (
+              <Input
+                className={num}
+                type="number"
+                min="0"
+                step="any"
+                dir="ltr"
+                aria-label="الارتفاع بالسنتيمتر"
+                value={r.height}
+                onChange={(e) => set(r.key, { height: e.target.value })}
+              />
+            )}
+            <Input
+              className={num}
+              type="number"
+              min="1"
+              step="1"
+              dir="ltr"
+              aria-label="العدد"
+              value={r.count}
+              onChange={(e) => set(r.key, { count: e.target.value })}
+            />
+            <IconButton
+              icon={Trash2}
+              label="حذف القياس"
+              onClick={() => setRows((p) => (p.length > 1 ? p.filter((x) => x.key !== r.key) : [draft()]))}
+              className="hover:text-danger-ink hover:bg-danger-soft"
+            />
+          </div>
+        ))}
+        {rows.length < MAX_DIMENSION_ROWS && (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={Plus}
+            onClick={() => setRows((p) => [...p, draft()])}
+            className="text-brand-ink"
+          >
+            إضافة قياس
+          </Button>
+        )}
       </div>
-    </div>
+    </Modal>
   );
 }

@@ -1,5 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeftRight, CheckSquare, Factory, Loader2, Square, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ArrowLeftRight, CheckSquare, Factory, Square } from 'lucide-react';
+import { Badge } from '../../../../components/ui/Badge';
+import { Button } from '../../../../components/ui/Button';
+import { Modal } from '../../../../components/ui/Modal';
 import type { Invoice, WorkOrder } from '../../../../types';
 import { apiCalculateInvoice, bulkUpsert } from '../../../../api/client';
 import { useAuth } from '../../../../context/AuthContext';
@@ -40,12 +43,6 @@ export function ConvertToFinalModal({ proforma, onClose, onConverted }: ConvertT
   const { generateIdAsync } = useSettings();
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, busy]);
-
   const available = useMemo(
     () =>
       filterAvailableEstimatesOrProducts({
@@ -56,12 +53,15 @@ export function ConvertToFinalModal({ proforma, onClose, onConverted }: ConvertT
         invoices,
         shippingOrders,
       }) as ConversionProduct[],
-    [workOrders, invoices, shippingOrders]
+    [workOrders, invoices, shippingOrders],
   );
   const lines = useMemo(() => buildConversionLines(proforma, available), [proforma, available]);
   const [decisions, setDecisions] = useState<Record<number, LineDecision>>(() => defaultDecisions(lines));
   const plan = useMemo(() => planConversion(proforma, lines, decisions), [proforma, lines, decisions]);
-  const planTotal = plan.finalItems.reduce((s, it) => s + (Number(it.sellPrice) || 0) * (Number(it.requestedQty) || 1), 0);
+  const planTotal = plan.finalItems.reduce(
+    (s, it) => s + (Number(it.sellPrice) || 0) * (Number(it.requestedQty) || 1),
+    0,
+  );
 
   const takenElsewhere = (index: number) =>
     new Set(Object.entries(decisions).flatMap(([k, d]) => (Number(k) === index ? [] : d.linkedSerials)));
@@ -71,7 +71,10 @@ export function ConvertToFinalModal({ proforma, onClose, onConverted }: ConvertT
       const d = prev[index] ?? { linkedSerials: [], rest: 'keep' };
       const has = d.linkedSerials.includes(sn);
       if (!has && d.linkedSerials.length >= max) return prev;
-      return { ...prev, [index]: { ...d, linkedSerials: has ? d.linkedSerials.filter((x) => x !== sn) : [...d.linkedSerials, sn] } };
+      return {
+        ...prev,
+        [index]: { ...d, linkedSerials: has ? d.linkedSerials.filter((x) => x !== sn) : [...d.linkedSerials, sn] },
+      };
     });
   const setRest = (index: number, rest: LineDecision['rest']) =>
     setDecisions((prev) => ({ ...prev, [index]: { ...(prev[index] ?? { linkedSerials: [] }), rest } }));
@@ -83,7 +86,9 @@ export function ConvertToFinalModal({ proforma, onClose, onConverted }: ConvertT
       title: 'إنشاء أوامر تصنيع للبقية؟',
       message: `بقي ${units} وحدة مفتوحة في الفاتورة المبدئية (${plan.remainder
         .map((r) => `${r.item.desc} × ${r.qty}`)
-        .join('، ')}). هل تريد إنشاء أوامر تصنيع لها الآن؟ عند جهوزها يمكنك تحويل البقية إلى نهائية من نفس الفاتورة المبدئية.`,
+        .join(
+          '، ',
+        )}). هل تريد إنشاء أوامر تصنيع لها الآن؟ عند جهوزها يمكنك تحويل البقية إلى نهائية من نفس الفاتورة المبدئية.`,
       confirmLabel: 'إنشاء أوامر التصنيع',
       cancelLabel: 'لاحقاً',
       variant: 'primary',
@@ -127,7 +132,7 @@ export function ConvertToFinalModal({ proforma, onClose, onConverted }: ConvertT
         details: `المنتج: ${wo.items[0]?.desc} (${wo.items[0]?.serialNumber})`,
         targetCollection: 'work_orders',
         nextState: wo,
-      })
+      }),
     );
     return created.length;
   };
@@ -147,12 +152,16 @@ export function ConvertToFinalModal({ proforma, onClose, onConverted }: ConvertT
       // Percent discounts carry over; a fixed discount is shared pro rata with the converted part.
       const proformaSubtotal = (proforma.items || []).reduce(
         (s, it) => s + (Number(it.sellPrice) || 0) * (Number(it.requestedQty) || 1),
-        0
+        0,
       );
       const isPercent = proforma.discountType === 'percent';
       const fixedShare =
-        !isPercent && proformaSubtotal > 0 ? (Number(proforma.discount) || 0) * Math.min(1, planTotal / proformaSubtotal) : 0;
-      const discountValue = isPercent ? Number(proforma.discountValue ?? proforma.discount) || 0 : Math.round(fixedShare * 1000) / 1000;
+        !isPercent && proformaSubtotal > 0
+          ? (Number(proforma.discount) || 0) * Math.min(1, planTotal / proformaSubtotal)
+          : 0;
+      const discountValue = isPercent
+        ? Number(proforma.discountValue ?? proforma.discount) || 0
+        : Math.round(fixedShare * 1000) / 1000;
       const calc = await apiCalculateInvoice({
         items: plan.finalItems.map((it) => ({
           sellPrice: Number(it.sellPrice) || 0,
@@ -181,7 +190,13 @@ export function ConvertToFinalModal({ proforma, onClose, onConverted }: ConvertT
         notes: proforma.notes,
         terms: proforma.terms,
         createdBy: currentUser
-          ? { id: currentUser.id, name: currentUser.displayName, jobTitle: currentUser.jobTitle || '', signature: currentUser.signature || '', stamp: currentUser.stamp || '' }
+          ? {
+              id: currentUser.id,
+              name: currentUser.displayName,
+              jobTitle: currentUser.jobTitle || '',
+              signature: currentUser.signature || '',
+              stamp: currentUser.stamp || '',
+            }
           : proforma.createdBy,
         attachments: [],
         sourceProformaId: proforma.id,
@@ -194,7 +209,11 @@ export function ConvertToFinalModal({ proforma, onClose, onConverted }: ConvertT
       const res = await bulkUpsert('invoices', [finalInvoice, updatedProforma]);
       if (!res.success) throw new Error(res.error || 'فشل حفظ الفاتورة النهائية.');
 
-      setInvoices((prev) => [finalInvoice, ...prev.filter((i) => i.id !== finalId && i.id !== proforma.id), updatedProforma]);
+      setInvoices((prev) => [
+        finalInvoice,
+        ...prev.filter((i) => i.id !== finalId && i.id !== proforma.id),
+        updatedProforma,
+      ]);
       if (plan.linkedSerials.length > 0) {
         const sold = new Set(plan.linkedSerials);
         await setWorkOrders((prev) =>
@@ -204,12 +223,16 @@ export function ConvertToFinalModal({ proforma, onClose, onConverted }: ConvertT
                   ...wo,
                   items: wo.items.map((wi) =>
                     sold.has(wi.serialNumber)
-                      ? { ...wi, status: 'مباع', mfgStatus: wi.mfgStatus || (wi.status === 'جاهز' ? 'جاهز' : 'قيد التصنيع') }
-                      : wi
+                      ? {
+                          ...wi,
+                          status: 'مباع',
+                          mfgStatus: wi.mfgStatus || (wi.status === 'جاهز' ? 'جاهز' : 'قيد التصنيع'),
+                        }
+                      : wi,
                   ),
                 }
-              : wo
-          )
+              : wo,
+          ),
         );
       }
       logAudit({
@@ -227,7 +250,7 @@ export function ConvertToFinalModal({ proforma, onClose, onConverted }: ConvertT
       toast.success(
         `تم إصدار الفاتورة النهائية ${finalId}${plan.remainder.length > 0 ? '، وبقي جزء مفتوح في الفاتورة المبدئية' : ''}${
           woCount > 0 ? `، وأُنشئ ${woCount} أمر تصنيع للبقية` : ''
-        }.`
+        }.`,
       );
       onConverted();
     } catch (err) {
@@ -237,128 +260,162 @@ export function ConvertToFinalModal({ proforma, onClose, onConverted }: ConvertT
     }
   };
 
+  const close = () => {
+    if (!busy) onClose();
+  };
+
   return (
-    <div className="fixed inset-0 z-[110] bg-slate-900/50 flex items-end sm:items-center justify-center sm:p-4" onClick={() => !busy && onClose()}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="convert-title"
-        className="bg-white w-full sm:max-w-3xl rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[92dvh] flex flex-col text-sm"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between gap-3 p-4 border-b border-slate-200">
-          <h2 id="convert-title" className="font-black text-slate-800 flex items-center gap-2 min-w-0">
-            <ArrowLeftRight className="w-5 h-5 text-emerald-600 shrink-0" aria-hidden="true" />
-            <span className="truncate">تحويل {proforma.id} إلى فاتورة نهائية</span>
-          </h2>
-          <button type="button" disabled={busy} onClick={onClose} className="p-2 rounded-lg text-slate-500 hover:bg-slate-100" aria-label="إغلاق">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="p-4 space-y-3 overflow-y-auto">
-          {lines.length === 0 && <p className="text-center text-slate-500 py-6">كل بنود هذه الفاتورة حُوّلت مسبقاً.</p>}
-          {lines.map((line) => {
-            const d = decisions[line.index] ?? { linkedSerials: [], rest: 'keep' as const };
-            const max = Math.floor(line.openQty);
-            const rest = Math.max(0, line.openQty - d.linkedSerials.length);
-            const elsewhere = takenElsewhere(line.index);
-            return (
-              <div key={line.index} className="rounded-xl border border-slate-200 p-3">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <div className="font-bold text-slate-800">
-                    {line.item.desc}
-                    {!line.isEstimate && (
-                      <span className="ms-2 text-xs font-bold text-slate-500">{line.item.isMaterial ? 'مادة' : 'بند'} · ينتقل كما هو</span>
-                    )}
-                  </div>
-                  <div className="text-xs text-slate-600 tabular-nums">
-                    الكمية المفتوحة: <b>{line.openQty}</b> {line.item.unit || ''} · {formatCurrency(Number(line.item.sellPrice) || 0)} للوحدة
-                  </div>
-                </div>
-
-                {line.isEstimate && (
-                  <>
-                    {line.candidates.length > 0 ? (
-                      <div className="mt-2">
-                        <div className="text-xs font-bold text-slate-600 mb-1">
-                          ربط بمنتجات من نفس التقدير (غير مباعة وغير منقولة): {d.linkedSerials.length} من {max}
-                        </div>
-                        <ul className="grid sm:grid-cols-2 gap-1.5">
-                          {line.candidates.map((p) => {
-                            const checked = d.linkedSerials.includes(p.serialNumber);
-                            const blocked = elsewhere.has(p.serialNumber) || (!checked && d.linkedSerials.length >= max);
-                            const ready = statusLabel(p) === 'جاهز';
-                            return (
-                              <li key={p.serialNumber}>
-                                <button
-                                  type="button"
-                                  disabled={blocked}
-                                  onClick={() => toggleSerial(line.index, p.serialNumber, max)}
-                                  className={`w-full flex items-center gap-2 rounded-lg border px-2 py-1.5 text-start ${
-                                    checked ? 'border-emerald-400 bg-emerald-50' : 'border-slate-200 hover:bg-slate-50'
-                                  } disabled:opacity-40`}
-                                >
-                                  {checked ? <CheckSquare className="w-4 h-4 text-emerald-600 shrink-0" /> : <Square className="w-4 h-4 text-slate-300 shrink-0" />}
-                                  <span className="font-mono text-xs font-bold text-blue-700">{p.serialNumber}</span>
-                                  <span className={`ms-auto text-[11px] font-bold rounded px-1.5 py-0.5 ${ready ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
-                                    {statusLabel(p)}
-                                  </span>
-                                </button>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </div>
-                    ) : (
-                      <p className="mt-2 text-xs text-slate-500">لا توجد منتجات مصنّعة أو قيد التصنيع من هذا التقدير متاحة للربط.</p>
-                    )}
-                    {rest > 0 && (
-                      <fieldset className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                        <legend className="font-bold text-slate-600 mb-1">الباقي ({rest} {line.item.unit || 'وحدة'}):</legend>
-                        <label className="inline-flex items-center gap-1.5 font-bold text-slate-700">
-                          <input type="radio" name={`rest-${line.index}`} checked={d.rest === 'keep'} onChange={() => setRest(line.index, 'keep')} />
-                          يبقى مفتوحاً في المبدئية
-                        </label>
-                        <label className="inline-flex items-center gap-1.5 font-bold text-slate-700">
-                          <input type="radio" name={`rest-${line.index}`} checked={d.rest === 'sell'} onChange={() => setRest(line.index, 'sell')} />
-                          بيع بدون رقم تسلسلي
-                        </label>
-                      </fieldset>
-                    )}
-                  </>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="p-4 border-t border-slate-200 flex flex-wrap items-center gap-3 justify-between">
-          <div className="text-xs text-slate-600">
-            الفاتورة النهائية: <b className="text-base text-slate-900 tabular-nums">{plan.finalItems.length}</b> بند ·{' '}
-            <b className="tabular-nums">{formatCurrency(planTotal)}</b> قبل الخصم
+    <Modal
+      isOpen
+      onClose={close}
+      size="lg"
+      closeOnBackdrop={false}
+      title={
+        <span className="flex items-center gap-2 min-w-0">
+          <ArrowLeftRight className="w-5 h-5 text-brand-primary shrink-0" aria-hidden="true" />
+          <span className="truncate">
+            تحويل <bdi>{proforma.id}</bdi> إلى فاتورة نهائية
+          </span>
+        </span>
+      }
+      footer={
+        <div className="flex flex-wrap items-center gap-3 justify-between w-full">
+          <div className="text-xs text-ink-muted">
+            الفاتورة النهائية: <b className="text-base text-ink tabular-nums">{plan.finalItems.length}</b> بند ·{' '}
+            <b className="tabular-nums text-ink whitespace-nowrap">{formatCurrency(planTotal)}</b> قبل الخصم
             {plan.remainder.length > 0 && (
-              <span className="ms-2 inline-flex items-center gap-1 font-bold text-amber-700">
-                <Factory className="w-3.5 h-3.5" /> يبقى جزء مفتوح وسيُسأل عن أوامر التصنيع
+              <span className="block mt-1 text-warning-ink font-semibold">
+                <Factory className="w-3.5 h-3.5 inline me-1" aria-hidden="true" />
+                يبقى جزء مفتوح وسيُسأل عن أوامر التصنيع
               </span>
             )}
           </div>
           <div className="flex gap-2">
-            <button type="button" disabled={busy} onClick={onClose} className="px-4 py-2 rounded-lg font-bold text-slate-600 hover:bg-slate-100">
+            <Button variant="secondary" disabled={busy} onClick={close}>
               إلغاء
-            </button>
-            <button
-              type="button"
-              disabled={busy || plan.finalItems.length === 0}
+            </Button>
+            <Button
+              icon={ArrowLeftRight}
+              loading={busy}
+              disabled={plan.finalItems.length === 0}
               onClick={() => void handleConvert()}
-              className="px-5 py-2 rounded-lg font-bold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50 inline-flex items-center gap-2"
             >
-              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowLeftRight className="w-4 h-4" />}
               إصدار الفاتورة النهائية
-            </button>
+            </Button>
           </div>
         </div>
+      }
+    >
+      <div className="space-y-3 text-sm">
+        {lines.length === 0 && <p className="text-center text-ink-muted py-6">كل بنود هذه الفاتورة حُوّلت مسبقاً.</p>}
+        {lines.map((line) => {
+          const d = decisions[line.index] ?? { linkedSerials: [], rest: 'keep' as const };
+          const max = Math.floor(line.openQty);
+          const rest = Math.max(0, line.openQty - d.linkedSerials.length);
+          const elsewhere = takenElsewhere(line.index);
+          return (
+            <div key={line.index} className="rounded-control border border-border-subtle p-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="font-semibold text-ink">
+                  {line.item.desc}
+                  {!line.isEstimate && (
+                    <Badge tone="neutral" className="ms-2">
+                      {line.item.isMaterial ? 'مادة' : 'بند'} · ينتقل كما هو
+                    </Badge>
+                  )}
+                </div>
+                <div className="text-xs text-ink-muted">
+                  الكمية المفتوحة: <b className="text-ink tabular-nums">{line.openQty}</b> {line.item.unit || ''} ·{' '}
+                  <span className="tabular-nums whitespace-nowrap">
+                    {formatCurrency(Number(line.item.sellPrice) || 0)}
+                  </span>{' '}
+                  للوحدة
+                </div>
+              </div>
+
+              {line.isEstimate && (
+                <>
+                  {line.candidates.length > 0 ? (
+                    <div className="mt-2.5">
+                      <div className="text-xs font-medium text-ink-muted mb-1.5">
+                        ربط بمنتجات من نفس التقدير (غير مباعة وغير منقولة):{' '}
+                        <span className="tabular-nums text-ink">
+                          {d.linkedSerials.length} من {max}
+                        </span>
+                      </div>
+                      <ul className="grid sm:grid-cols-2 gap-1.5">
+                        {line.candidates.map((p) => {
+                          const checked = d.linkedSerials.includes(p.serialNumber);
+                          const blocked = elsewhere.has(p.serialNumber) || (!checked && d.linkedSerials.length >= max);
+                          const ready = statusLabel(p) === 'جاهز';
+                          return (
+                            <li key={p.serialNumber}>
+                              <button
+                                type="button"
+                                aria-pressed={checked}
+                                disabled={blocked}
+                                onClick={() => toggleSerial(line.index, p.serialNumber, max)}
+                                className={`w-full min-h-10 flex items-center gap-2 rounded-control border px-2.5 py-1.5 text-start transition-colors focus-visible:outline-2 focus-visible:outline-brand-primary disabled:opacity-40 disabled:cursor-not-allowed ${
+                                  checked
+                                    ? 'border-brand-primary bg-brand-soft'
+                                    : 'border-border-subtle hover:bg-surface-muted'
+                                }`}
+                              >
+                                {checked ? (
+                                  <CheckSquare className="w-4 h-4 text-brand-primary shrink-0" aria-hidden="true" />
+                                ) : (
+                                  <Square className="w-4 h-4 text-ink-muted shrink-0" aria-hidden="true" />
+                                )}
+                                <span dir="ltr" className="text-xs font-semibold text-ink tabular-nums">
+                                  {p.serialNumber}
+                                </span>
+                                <Badge tone={ready ? 'success' : 'warning'} className="ms-auto">
+                                  {statusLabel(p)}
+                                </Badge>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-xs text-ink-muted">
+                      لا توجد منتجات مصنّعة أو قيد التصنيع من هذا التقدير متاحة للربط.
+                    </p>
+                  )}
+                  {rest > 0 && (
+                    <fieldset className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                      <legend className="text-xs font-medium text-ink-muted mb-1">
+                        الباقي (<span className="tabular-nums">{rest}</span> {line.item.unit || 'وحدة'}):
+                      </legend>
+                      <label className="inline-flex items-center gap-1.5 text-ink min-h-8 cursor-pointer">
+                        <input
+                          type="radio"
+                          className="accent-brand-primary w-4 h-4"
+                          name={`rest-${line.index}`}
+                          checked={d.rest === 'keep'}
+                          onChange={() => setRest(line.index, 'keep')}
+                        />
+                        يبقى مفتوحاً في المبدئية
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 text-ink min-h-8 cursor-pointer">
+                        <input
+                          type="radio"
+                          className="accent-brand-primary w-4 h-4"
+                          name={`rest-${line.index}`}
+                          checked={d.rest === 'sell'}
+                          onChange={() => setRest(line.index, 'sell')}
+                        />
+                        بيع بدون رقم تسلسلي
+                      </label>
+                    </fieldset>
+                  )}
+                </>
+              )}
+            </div>
+          );
+        })}
       </div>
-    </div>
+    </Modal>
   );
 }

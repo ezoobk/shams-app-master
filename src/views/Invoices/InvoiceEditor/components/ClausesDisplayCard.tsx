@@ -1,5 +1,9 @@
 import React, { useState } from 'react';
 import { Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { Badge } from '../../../../components/ui/Badge';
+import { Button, IconButton } from '../../../../components/ui/Button';
+import { Card } from '../../../../components/ui/Card';
+import { Textarea } from '../../../../components/ui/Field';
 
 export interface ClausesDisplayCardProps {
   label: string;
@@ -29,92 +33,65 @@ export const ClausesDisplayCard: React.FC<ClausesDisplayCardProps> = ({
   };
 
   return (
-    <div className="flex-1 bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm flex flex-col justify-between">
-      <div>
-        <div className="flex flex-wrap sm:flex-nowrap justify-between items-center gap-2 mb-2.5 pb-2 border-b border-slate-100">
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-slate-800 text-sm">{label}</span>
-            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 tabular-nums">
-              {lines.length} مدرج
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setIsRaw(!isRaw)}
-              className="text-[11px] text-slate-500 hover:text-slate-700 underline"
-            >
-              {isRaw ? 'عرض القائمة' : 'نص حر'}
-            </button>
-            <button
-              type="button"
-              onClick={onOpenModal}
-              className="text-xs bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 hover:border-transparent font-bold px-2.5 py-1 rounded-lg flex items-center gap-1 transition-all shadow-2xs"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>نقل وتخصيص السطور</span>
-            </button>
-          </div>
+    <Card className="flex flex-col">
+      <div className="flex flex-wrap justify-between items-center gap-2 mb-3 pb-2.5 border-b border-border-subtle">
+        <div className="flex items-center gap-2">
+          <h3 className="font-bold text-ink text-sm">{label}</h3>
+          <Badge tone="neutral">
+            <span className="tabular-nums">{lines.length}</span> مدرج
+          </Badge>
         </div>
-
-        {isRaw ? (
-          <textarea
-            className="w-full border border-slate-300 rounded-lg p-2.5 text-xs outline-none focus:border-blue-500 h-28 resize-none"
-            value={value || ''}
-            onChange={(e) => onChange(e.target.value)}
-            placeholder={placeholder}
-          />
-        ) : (
-          <div className="min-h-[6.5rem] max-h-36 overflow-y-auto space-y-1.5 p-1">
-            {lines.length === 0 ? (
-              <div
-                onClick={onOpenModal}
-                className="h-24 border border-dashed border-slate-200 rounded-lg flex flex-col items-center justify-center p-3 text-center cursor-pointer hover:bg-slate-50 transition-colors group"
-              >
-                <p className="text-xs text-slate-400 group-hover:text-blue-600 font-medium">
-                  لا توجد سطور مدرجة حالياً.
-                </p>
-                <span className="text-[11px] text-blue-600 font-bold mt-1 flex items-center gap-1">
-                  <Plus className="w-3 h-3" /> انقر هنا لاختيار النماذج ونقلها
-                </span>
-              </div>
-            ) : (
-              lines.map((line, idx) => (
-                <div
-                  key={idx}
-                  className="flex items-start justify-between gap-2 p-1.5 bg-slate-50 hover:bg-slate-100 rounded-lg text-xs group transition-colors"
-                >
-                  <div className="flex items-start gap-1.5 flex-1">
-                    <span className="font-bold text-slate-400 text-[10px] mt-0.5 tabular-nums">
-                      {idx + 1}.
-                    </span>
-                    <span className="text-slate-700 font-medium leading-relaxed">{line}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveLine(idx)}
-                    className="text-slate-300 hover:text-red-500 p-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity"
-                    title="استبعاد السطر"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ))
-            )}
-          </div>
-        )}
+        <div className="flex items-center gap-1.5">
+          <Button variant="ghost" size="sm" onClick={() => setIsRaw(!isRaw)} aria-pressed={isRaw}>
+            {isRaw ? 'عرض القائمة' : 'نص حر'}
+          </Button>
+          <Button variant="soft" size="sm" icon={SlidersHorizontal} onClick={onOpenModal}>
+            نقل وتخصيص السطور
+          </Button>
+        </div>
       </div>
 
-      <div className="mt-2 pt-2 border-t border-slate-100 flex justify-between items-center text-[11px]">
+      {isRaw ? (
+        <Textarea
+          aria-label={label}
+          className="h-28 resize-none text-sm"
+          value={value || ''}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+        />
+      ) : lines.length === 0 ? (
         <button
           type="button"
           onClick={onOpenModal}
-          className="text-blue-600 hover:text-blue-800 font-bold flex items-center gap-1"
+          className="h-28 w-full border border-dashed border-border-strong rounded-control flex flex-col items-center justify-center gap-1 p-3 text-center cursor-pointer hover:bg-surface-muted transition-colors focus-visible:outline-2 focus-visible:outline-brand-primary"
         >
-          <SlidersHorizontal className="w-3 h-3" />
-          <span>فتح قائمة المدرج وغير المدرج...</span>
+          <span className="text-xs text-ink-muted">لا توجد سطور مدرجة حالياً.</span>
+          <span className="text-xs text-brand-ink font-semibold flex items-center gap-1">
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" /> انقر هنا لاختيار النماذج ونقلها
+          </span>
         </button>
-      </div>
-    </div>
+      ) : (
+        <ol className="min-h-28 max-h-40 overflow-y-auto space-y-1.5">
+          {lines.map((line, idx) => (
+            <li
+              key={idx}
+              className="flex items-start justify-between gap-2 ps-2 py-1 pe-1 bg-surface-muted rounded-control text-sm group"
+            >
+              <span className="flex items-start gap-1.5 flex-1 min-w-0 py-1">
+                <span className="text-ink-muted text-xs mt-0.5 tabular-nums">{idx + 1}.</span>
+                <span className="text-ink leading-relaxed">{line}</span>
+              </span>
+              <IconButton
+                icon={Trash2}
+                label="استبعاد السطر"
+                size="sm"
+                onClick={() => handleRemoveLine(idx)}
+                className="opacity-60 group-hover:opacity-100 focus-visible:opacity-100 hover:text-danger-ink"
+              />
+            </li>
+          ))}
+        </ol>
+      )}
+    </Card>
   );
 };
