@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import * as XLSX from 'xlsx';
-import { X, Printer, Download, RefreshCw, FileText, ArrowDownCircle, ArrowUpCircle } from 'lucide-react';
+import { Printer, Download, RefreshCw, FileText, ArrowDownCircle, ArrowUpCircle } from 'lucide-react';
+import { Modal } from '../ui/Modal';
+import { Button } from '../ui/Button';
+import { Field, Input } from '../ui/Field';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { usePrint } from '../../context/PrintContext';
@@ -27,7 +30,8 @@ export const StatementModal: React.FC<StatementModalProps> = ({ partyType, party
   const canCreate = hasPermission('payments', 'create');
   /** Receive from a customer / pay a supplier straight from the statement (spread over open invoices). */
   const [voucherDirection, setVoucherDirection] = useState<PaymentDirection | null>(null);
-  const directions: PaymentDirection[] = partyType === 'customer' ? ['in'] : partyType === 'supplier' ? ['out'] : ['out', 'in'];
+  const directions: PaymentDirection[] =
+    partyType === 'customer' ? ['in'] : partyType === 'supplier' ? ['out'] : ['out', 'in'];
 
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -35,18 +39,21 @@ export const StatementModal: React.FC<StatementModalProps> = ({ partyType, party
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async (range: { from?: string; to?: string }) => {
-    setLoading(true);
-    setError(null);
-    const res = await getPartyStatement(partyType, partyId, range);
-    setLoading(false);
-    if (!res.success || !res.data) {
-      setError(res.error || 'تعذر تحميل كشف الحساب');
-      setStatement(null);
-      return;
-    }
-    setStatement(res.data);
-  }, [partyType, partyId]);
+  const load = useCallback(
+    async (range: { from?: string; to?: string }) => {
+      setLoading(true);
+      setError(null);
+      const res = await getPartyStatement(partyType, partyId, range);
+      setLoading(false);
+      if (!res.success || !res.data) {
+        setError(res.error || 'تعذر تحميل كشف الحساب');
+        setStatement(null);
+        return;
+      }
+      setStatement(res.data);
+    },
+    [partyType, partyId],
+  );
 
   useEffect(() => {
     void load({});
@@ -86,146 +93,166 @@ export const StatementModal: React.FC<StatementModalProps> = ({ partyType, party
   const debitLabel =
     partyType === 'customer' ? 'فواتير (مدين)' : partyType === 'supplier' ? 'مشتريات (مدين)' : 'مصروف / صرف (مدين)';
   const creditLabel = partyType === 'account' ? 'مقبوض (دائن)' : 'دفعات (دائن)';
-  const inputClass = 'p-2 border border-slate-300 rounded-lg outline-none focus:border-blue-500 text-sm';
-
   return (
-    <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4" dir="rtl">
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-5xl max-h-[94dvh] flex flex-col">
-        <div className="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50 shrink-0">
-          <h3 className="font-bold text-slate-800 text-lg flex items-center gap-2 min-w-0">
-            <FileText className="w-5 h-5 text-indigo-600 shrink-0" />
-            <span className="truncate">كشف حساب {partyLabel}: {partyName}</span>
-          </h3>
-          <button onClick={onClose} className="p-1.5 hover:bg-slate-200 rounded-lg transition-colors" aria-label="إغلاق">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="p-3 sm:p-4 border-b border-slate-100 flex flex-wrap items-end gap-3 shrink-0">
-          <div>
-            <label className="block text-xs font-bold text-slate-500 mb-1">من تاريخ</label>
-            <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={inputClass} />
+    <>
+      <Modal
+        isOpen
+        onClose={onClose}
+        size="full"
+        title={
+          <span className="flex items-center gap-2 min-w-0">
+            <FileText className="w-5 h-5 text-brand-ink shrink-0" aria-hidden="true" />
+            <span className="truncate">
+              كشف حساب {partyLabel}: {partyName}
+            </span>
+          </span>
+        }
+      >
+        <div className="space-y-4">
+          <div className="sm:sticky sm:-top-4 sm:z-10 -mx-5 -mt-4 px-5 py-3 bg-surface-card border-b border-border-subtle flex flex-wrap items-end gap-3">
+            <Field label="من تاريخ">
+              {({ id }) => <Input id={id} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />}
+            </Field>
+            <Field label="إلى تاريخ">
+              {({ id }) => <Input id={id} type="date" value={to} onChange={(e) => setTo(e.target.value)} />}
+            </Field>
+            <Button variant="secondary" icon={RefreshCw} onClick={apply}>
+              عرض
+            </Button>
+            <div className="flex-1" />
+            <div className="flex flex-wrap items-center gap-2">
+              {canCreate &&
+                directions.map((d) => (
+                  <Button
+                    key={d}
+                    variant={d === 'in' ? 'primary' : 'danger'}
+                    icon={d === 'in' ? ArrowDownCircle : ArrowUpCircle}
+                    onClick={() => setVoucherDirection(d)}
+                  >
+                    {d === 'in' ? 'قبض دفعة' : 'صرف دفعة'}
+                  </Button>
+                ))}
+              <Button variant="secondary" icon={Download} onClick={exportExcel} disabled={!statement}>
+                Excel
+              </Button>
+              {canPrint && (
+                <Button variant="secondary" icon={Printer} onClick={print} disabled={!statement}>
+                  طباعة
+                </Button>
+              )}
+            </div>
           </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-500 mb-1">إلى تاريخ</label>
-            <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={inputClass} />
-          </div>
-          <button onClick={apply} className="min-h-[38px] px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm flex items-center gap-1.5">
-            <RefreshCw className="w-4 h-4" /> عرض
-          </button>
-          <div className="flex-1" />
-          {canCreate &&
-            directions.map((d) => (
-              <button
-                key={d}
-                onClick={() => setVoucherDirection(d)}
-                className={`min-h-[38px] px-4 rounded-lg text-white font-bold text-sm flex items-center gap-1.5 ${
-                  d === 'in' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-red-600 hover:bg-red-700'
-                }`}
-              >
-                {d === 'in' ? <ArrowDownCircle className="w-4 h-4" /> : <ArrowUpCircle className="w-4 h-4" />}
-                {d === 'in' ? 'قبض دفعة' : 'صرف دفعة'}
-              </button>
-            ))}
-          <button onClick={exportExcel} disabled={!statement} className="min-h-[38px] px-4 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-sm flex items-center gap-1.5 disabled:opacity-50">
-            <Download className="w-4 h-4" /> Excel
-          </button>
-          {canPrint && (
-            <button onClick={print} disabled={!statement} className="min-h-[38px] px-4 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 font-bold text-sm flex items-center gap-1.5 disabled:opacity-50">
-              <Printer className="w-4 h-4" /> طباعة
-            </button>
-          )}
-        </div>
 
-        <div className="overflow-auto flex-1">
           {loading ? (
-            <div className="p-10 text-center text-slate-400">جارٍ التحميل…</div>
+            <p role="status" className="p-10 text-center text-ink-muted">
+              جارٍ التحميل…
+            </p>
           ) : error ? (
-            <div className="p-10 text-center text-red-600 font-bold">{error}</div>
+            <p role="alert" className="p-10 text-center text-danger-ink font-bold">
+              {error}
+            </p>
           ) : statement ? (
             <>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 sm:p-4 text-center">
-                <div className="bg-slate-50 border border-slate-200 rounded-lg p-2">
-                  <div className="text-[11px] font-bold text-slate-400">رصيد مرحّل</div>
-                  <div className="font-bold tabular-nums" dir="ltr">{formatCurrency(statement.broughtForward)}</div>
+              <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                <div className="bg-surface-muted rounded-control p-2.5">
+                  <dt className="text-xs text-ink-muted">رصيد مرحّل</dt>
+                  <dd className="font-bold tabular-nums text-ink">{formatCurrency(statement.broughtForward)}</dd>
                 </div>
-                <div className="bg-slate-50 border border-slate-200 rounded-lg p-2">
-                  <div className="text-[11px] font-bold text-slate-400">{debitLabel}</div>
-                  <div className="font-bold tabular-nums" dir="ltr">{formatCurrency(statement.totalDebit)}</div>
+                <div className="bg-surface-muted rounded-control p-2.5">
+                  <dt className="text-xs text-ink-muted">{debitLabel}</dt>
+                  <dd className="font-bold tabular-nums text-ink">{formatCurrency(statement.totalDebit)}</dd>
                 </div>
-                <div className="bg-slate-50 border border-slate-200 rounded-lg p-2">
-                  <div className="text-[11px] font-bold text-slate-400">{creditLabel}</div>
-                  <div className="font-bold tabular-nums" dir="ltr">{formatCurrency(statement.totalCredit)}</div>
+                <div className="bg-surface-muted rounded-control p-2.5">
+                  <dt className="text-xs text-ink-muted">{creditLabel}</dt>
+                  <dd className="font-bold tabular-nums text-ink">{formatCurrency(statement.totalCredit)}</dd>
                 </div>
-                <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-2">
-                  <div className="text-[11px] font-bold text-indigo-500">الرصيد الختامي</div>
-                  <div className="font-black text-indigo-700 tabular-nums" dir="ltr">{formatCurrency(statement.closingBalance)}</div>
+                <div className="bg-brand-soft rounded-control p-2.5">
+                  <dt className="text-xs text-brand-ink">الرصيد الختامي</dt>
+                  <dd className="font-bold text-brand-ink tabular-nums">{formatCurrency(statement.closingBalance)}</dd>
                 </div>
-              </div>
-              <ul className="md:hidden divide-y divide-slate-100 border-y border-slate-200 text-sm">
-                <li className="py-3 flex items-center justify-between gap-3 bg-slate-50/60 px-1">
-                  <span className="font-bold text-slate-600">رصيد مرحّل · {fmtDate(statement.from)}</span>
-                  <span className="font-bold tabular-nums" dir="ltr">{formatCurrency(statement.broughtForward)}</span>
+              </dl>
+
+              <ul className="md:hidden divide-y divide-border-subtle border border-border-subtle rounded-control text-sm">
+                <li className="py-3 px-3 flex items-center justify-between gap-3 bg-surface-muted">
+                  <span className="font-bold text-ink-muted">رصيد مرحّل · {fmtDate(statement.from)}</span>
+                  <span className="font-bold tabular-nums">{formatCurrency(statement.broughtForward)}</span>
                 </li>
                 {statement.lines.map((line, i) => (
-                  <li key={`${line.ref}-${i}`} className="py-3 px-1">
+                  <li key={`${line.ref}-${i}`} className="py-3 px-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <div className="text-slate-800">{line.description}</div>
-                        <div className="mt-0.5 text-[11px] text-slate-400">
-                          {fmtDate(line.date)} · <span className="font-mono break-all">{line.ref}</span>
-                        </div>
+                        <p className="text-ink">{line.description}</p>
+                        <p className="mt-0.5 text-xs text-ink-muted">
+                          {fmtDate(line.date)} · <bdi className="font-mono break-all">{line.ref}</bdi>
+                        </p>
                       </div>
-                      <div className="text-end flex-shrink-0">
+                      <div className="text-end shrink-0">
                         {line.debit ? (
-                          <div className="tabular-nums text-slate-800" dir="ltr">+{formatCurrency(line.debit)}</div>
+                          <p className="tabular-nums text-ink" dir="ltr">
+                            +{formatCurrency(line.debit)}
+                          </p>
                         ) : null}
                         {line.credit ? (
-                          <div className="tabular-nums text-emerald-700" dir="ltr">−{formatCurrency(line.credit)}</div>
+                          <p className="tabular-nums text-success-ink" dir="ltr">
+                            −{formatCurrency(line.credit)}
+                          </p>
                         ) : null}
-                        <div className="text-[11px] font-bold text-slate-500">
-                          الرصيد <span className="tabular-nums" dir="ltr">{formatCurrency(line.balance)}</span>
-                        </div>
+                        <p className="text-xs font-bold text-ink-muted">
+                          الرصيد <span className="tabular-nums">{formatCurrency(line.balance)}</span>
+                        </p>
                       </div>
                     </div>
                   </li>
                 ))}
-                {statement.lines.length === 0 && <li className="py-8 text-center text-slate-400">لا توجد حركات في هذه الفترة.</li>}
+                {statement.lines.length === 0 && (
+                  <li className="py-8 text-center text-ink-muted">لا توجد حركات في هذه الفترة.</li>
+                )}
               </ul>
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-start text-sm min-w-[640px]">
-                  <thead className="bg-slate-50 text-slate-600 border-y border-slate-200">
+
+              <div className="hidden md:block relative overflow-x-auto border border-border-subtle rounded-control">
+                <table className="w-full text-start text-sm min-w-[40rem]">
+                  <thead className="bg-surface-muted text-ink-muted text-xs border-b border-border-subtle">
                     <tr>
-                      <th className="p-3 text-center w-28">التاريخ</th>
-                      <th className="p-3 w-48">المرجع</th>
-                      <th className="p-3">البيان</th>
-                      <th className="p-3 text-center w-28">مدين</th>
-                      <th className="p-3 text-center w-28">دائن</th>
-                      <th className="p-3 text-center w-32">الرصيد</th>
+                      <th className="p-2.5 text-center w-28">التاريخ</th>
+                      <th className="p-2.5 w-48 text-start">المرجع</th>
+                      <th className="p-2.5 text-start">البيان</th>
+                      <th className="p-2.5 text-center w-28">مدين</th>
+                      <th className="p-2.5 text-center w-28">دائن</th>
+                      <th className="p-2.5 text-center w-32">الرصيد</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    <tr className="border-b border-slate-100 bg-slate-50/60">
-                      <td className="p-3 text-center text-slate-500">{fmtDate(statement.from)}</td>
-                      <td className="p-3">—</td>
-                      <td className="p-3 font-bold text-slate-600">رصيد مرحّل</td>
-                      <td className="p-3" />
-                      <td className="p-3" />
-                      <td className="p-3 text-center font-bold tabular-nums" dir="ltr">{formatCurrency(statement.broughtForward)}</td>
+                  <tbody className="divide-y divide-border-subtle">
+                    <tr className="bg-surface-muted/60">
+                      <td className="p-2.5 text-center text-ink-muted">{fmtDate(statement.from)}</td>
+                      <td className="p-2.5">—</td>
+                      <td className="p-2.5 font-bold text-ink-muted">رصيد مرحّل</td>
+                      <td className="p-2.5" />
+                      <td className="p-2.5" />
+                      <td className="p-2.5 text-center font-bold tabular-nums">
+                        {formatCurrency(statement.broughtForward)}
+                      </td>
                     </tr>
                     {statement.lines.map((line, i) => (
-                      <tr key={`${line.ref}-${i}`} className="border-b border-slate-100 hover:bg-slate-50">
-                        <td className="p-3 text-center text-slate-500 whitespace-nowrap">{fmtDate(line.date)}</td>
-                        <td className="p-3 font-mono text-xs break-all">{line.ref}</td>
-                        <td className="p-3">{line.description}</td>
-                        <td className="p-3 text-center tabular-nums text-slate-800" dir="ltr">{line.debit ? formatCurrency(line.debit) : ''}</td>
-                        <td className="p-3 text-center tabular-nums text-emerald-700" dir="ltr">{line.credit ? formatCurrency(line.credit) : ''}</td>
-                        <td className="p-3 text-center font-bold tabular-nums" dir="ltr">{formatCurrency(line.balance)}</td>
+                      <tr key={`${line.ref}-${i}`} className="hover:bg-surface-muted/50">
+                        <td className="p-2.5 text-center text-ink-muted whitespace-nowrap">{fmtDate(line.date)}</td>
+                        <td className="p-2.5 font-mono text-xs break-all">
+                          <bdi>{line.ref}</bdi>
+                        </td>
+                        <td className="p-2.5 text-ink">{line.description}</td>
+                        <td className="p-2.5 text-center tabular-nums text-ink">
+                          {line.debit ? formatCurrency(line.debit) : ''}
+                        </td>
+                        <td className="p-2.5 text-center tabular-nums text-success-ink">
+                          {line.credit ? formatCurrency(line.credit) : ''}
+                        </td>
+                        <td className="p-2.5 text-center font-bold tabular-nums">{formatCurrency(line.balance)}</td>
                       </tr>
                     ))}
                     {statement.lines.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="p-8 text-center text-slate-400">لا توجد حركات في هذه الفترة.</td>
+                        <td colSpan={6} className="p-8 text-center text-ink-muted">
+                          لا توجد حركات في هذه الفترة.
+                        </td>
                       </tr>
                     )}
                   </tbody>
@@ -234,7 +261,7 @@ export const StatementModal: React.FC<StatementModalProps> = ({ partyType, party
             </>
           ) : null}
         </div>
-      </div>
+      </Modal>
       {voucherDirection && (
         <VoucherFormModal
           initialDirection={voucherDirection}
@@ -246,6 +273,6 @@ export const StatementModal: React.FC<StatementModalProps> = ({ partyType, party
           }}
         />
       )}
-    </div>
+    </>
   );
 };
