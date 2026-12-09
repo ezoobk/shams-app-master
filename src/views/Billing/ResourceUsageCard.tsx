@@ -1,38 +1,48 @@
 import React from 'react';
-import { Fingerprint, HardDrive, UserCheck, Users } from 'lucide-react';
+import { Fingerprint, Gauge, HardDrive, UserCheck, Users } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import type { TenantSubscriptionStatus } from '../../api/subscriptionApi';
+import { Card, CardHeader } from '../../components/ui/Card';
 import { formatStorageMb } from './formatStorage';
 
 const BYTES_PER_MB = 1024 * 1024;
 
 interface MeterProps {
-  icon: React.ReactNode;
+  icon: LucideIcon;
   label: string;
   used: number;
   max: number | null;
   format?: (value: number) => string;
 }
 
-const UsageMeter: React.FC<MeterProps> = ({ icon, label, used, max, format = (v) => String(v) }) => {
+const UsageMeter: React.FC<MeterProps> = ({ icon: Icon, label, used, max, format = (v) => String(v) }) => {
   const ratio = max && max > 0 ? Math.min(1, used / max) : 0;
-  const tone = max === null ? 'bg-emerald-500' : ratio >= 1 ? 'bg-red-500' : ratio >= 0.8 ? 'bg-amber-500' : 'bg-blue-600';
+  const full = max !== null && ratio >= 1;
+  const tone =
+    max === null ? 'bg-success-ink/35' : full ? 'bg-danger-ink' : ratio >= 0.8 ? 'bg-warning-ink' : 'bg-brand-primary';
+  const width = max === null ? 100 : Math.max(2, ratio * 100);
   return (
-    <div className="rounded-xl border border-slate-200 p-3.5" data-testid={`usage-${label}`}>
-      <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-700">
-        <span className="inline-flex items-center gap-1.5">
-          {icon}
+    <div className="rounded-control border border-border-subtle p-3.5" data-testid={`usage-${label}`}>
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs font-semibold text-ink">
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          <Icon className="w-4 h-4 text-ink-muted shrink-0" aria-hidden="true" />
           {label}
         </span>
-        <span className="tabular-nums text-slate-600" dir="ltr">
+        <span className="tabular-nums text-ink-muted whitespace-nowrap" dir="ltr">
           {format(used)} / {max === null ? '∞' : format(max)}
         </span>
       </div>
-      <div className="mt-2 h-2 rounded-full bg-slate-100 overflow-hidden">
-        <div className={`h-full rounded-full ${tone}`} style={{ width: `${max === null ? 100 : Math.max(2, ratio * 100)}%`, opacity: max === null ? 0.35 : 1 }} />
+      <div
+        className="mt-2 h-2 rounded-full bg-surface-muted overflow-hidden"
+        role="meter"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={max ?? undefined}
+        aria-valuenow={max === null ? undefined : used}
+      >
+        <div className={`h-full rounded-full ${tone}`} style={{ width: `${width}%` }} />
       </div>
-      {max !== null && ratio >= 1 && (
-        <p className="mt-1.5 text-[11px] font-bold text-red-600">تم بلوغ الحد الأقصى في باقتك الحالية.</p>
-      )}
+      {full && <p className="mt-1.5 text-[11px] font-semibold text-danger-ink">تم بلوغ الحد الأقصى في باقتك الحالية.</p>}
     </div>
   );
 };
@@ -42,35 +52,30 @@ export const ResourceUsageCard: React.FC<{ subscription: TenantSubscriptionStatu
   if (!subscription) return null;
   const usage = subscription.usage;
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
-      <h3 className="text-base font-black text-slate-800">استهلاك موارد الباقة</h3>
+    <Card>
+      <CardHeader title="استهلاك موارد الباقة" icon={Gauge} />
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <UsageMeter icon={Users} label="المستخدمون" used={subscription.activeUsersCount} max={subscription.maxUsers} />
         <UsageMeter
-          icon={<Users className="w-4 h-4 text-blue-600" />}
-          label="المستخدمون"
-          used={subscription.activeUsersCount}
-          max={subscription.maxUsers}
-        />
-        <UsageMeter
-          icon={<UserCheck className="w-4 h-4 text-indigo-600" />}
+          icon={UserCheck}
           label="الموظفون النشطون"
           used={usage?.activeEmployeesCount ?? 0}
           max={subscription.maxEmployees ?? null}
         />
         <UsageMeter
-          icon={<Fingerprint className="w-4 h-4 text-violet-600" />}
+          icon={Fingerprint}
           label="أجهزة البصمة"
           used={usage?.activeDevicesCount ?? 0}
           max={subscription.maxDevices ?? null}
         />
         <UsageMeter
-          icon={<HardDrive className="w-4 h-4 text-emerald-600" />}
+          icon={HardDrive}
           label="مساحة التخزين"
           used={(usage?.storageBytesUsed ?? 0) / BYTES_PER_MB}
           max={subscription.maxStorageMb ?? null}
           format={formatStorageMb}
         />
       </div>
-    </div>
+    </Card>
   );
 };

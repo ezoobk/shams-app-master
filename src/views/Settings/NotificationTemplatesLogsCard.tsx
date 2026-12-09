@@ -1,14 +1,11 @@
 import React, { useState } from 'react';
 import { PLATFORM_NAME_AR } from '../../config/platformBrand';
-import {
-  CheckCircle2,
-  Clock,
-  FileText,
-  Loader2,
-  RefreshCw,
-  Send,
-  XCircle,
-} from 'lucide-react';
+import { Bell, CheckCircle2, Clock, FileText, History, RefreshCw, Save, Send, XCircle } from 'lucide-react';
+import { Badge } from '../../components/ui/Badge';
+import { Button } from '../../components/ui/Button';
+import { Card, CardHeader } from '../../components/ui/Card';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { Field, Input, Select, Textarea } from '../../components/ui/Field';
 import type {
   NotificationChannel,
   NotificationLogView,
@@ -40,27 +37,29 @@ const EVENT_LABELS: Record<string, string> = {
 function renderLogStatus(log: NotificationLogView) {
   if (log.status === 'sent') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
-        <CheckCircle2 className="h-3 w-3" />
+      <Badge tone="success">
+        <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
         مُرسَل
-      </span>
+      </Badge>
     );
   }
   if (log.status === 'failed') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700">
-        <XCircle className="h-3 w-3" />
-        تعذر ({log.attempts})
-      </span>
+      <Badge tone="danger">
+        <XCircle className="h-3 w-3" aria-hidden="true" />
+        تعذر (<span className="tabular-nums">{log.attempts}</span>)
+      </Badge>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700">
-      <Clock className="h-3 w-3" />
+    <Badge tone="warning">
+      <Clock className="h-3 w-3" aria-hidden="true" />
       قيد الانتظار
-    </span>
+    </Badge>
   );
 }
+
+const TH = 'py-2.5 px-3 text-start text-xs font-semibold text-ink-muted whitespace-nowrap';
 
 export const NotificationTemplatesLogsCard: React.FC<NotificationTemplatesLogsCardProps> = ({
   templates,
@@ -92,75 +91,61 @@ export const NotificationTemplatesLogsCard: React.FC<NotificationTemplatesLogsCa
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="mb-4 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <FileText className="h-5 w-5 text-indigo-600" />
-            <div>
-              <h3 className="text-base font-bold text-slate-800">قوالب الرسائل المخصّصة</h3>
-              <p className="text-xs text-slate-500">
-                خصص نصوص الإشعارات التلقائية باستخدام المتغيرات المتاحة لكل حدث.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            disabled={isSavingTemplates}
-            onClick={() => void onSaveTemplates()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-50"
-          >
-            {isSavingTemplates && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            حفظ القوالب
-          </button>
-        </div>
+      <Card>
+        <CardHeader
+          title="قوالب الرسائل المخصّصة"
+          description="خصص نصوص الإشعارات التلقائية باستخدام المتغيرات المتاحة لكل حدث."
+          icon={FileText}
+          actions={
+            <Button size="sm" icon={Save} loading={isSavingTemplates} onClick={() => void onSaveTemplates()}>
+              حفظ القوالب
+            </Button>
+          }
+        />
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {templates.map((tpl, idx) => (
-            <div
-              key={tpl.eventType}
-              className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5"
-            >
+            <div key={tpl.eventType} className="rounded-control border border-border-subtle bg-surface-muted p-3.5 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-bold text-slate-800">{tpl.labelAr}</span>
-                <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700">
+                <span className="text-sm font-bold text-ink">{tpl.labelAr}</span>
+                <label className="inline-flex items-center gap-1.5 text-xs font-medium text-ink cursor-pointer">
                   <input
                     type="checkbox"
                     checked={tpl.isActive}
                     onChange={(e) => updateTemplateField(idx, { isActive: e.target.checked })}
-                    className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+                    className="h-4 w-4 accent-brand-primary"
                   />
                   مُفعّل
                 </label>
               </div>
 
               <div className="flex items-center gap-2">
-                <span className="text-xs text-slate-500">القناة:</span>
-                <select
+                <span className="text-xs text-ink-muted">القناة:</span>
+                <Select
                   value={tpl.channel}
-                  onChange={(e) =>
-                    updateTemplateField(idx, {
-                      channel: e.target.value as NotificationChannel,
-                    })
-                  }
-                  className="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700"
+                  aria-label={`قناة قالب ${tpl.labelAr}`}
+                  onChange={(e) => updateTemplateField(idx, { channel: e.target.value as NotificationChannel })}
+                  className="w-auto text-xs"
                 >
                   <option value="whatsapp">WhatsApp</option>
                   <option value="sms">SMS</option>
-                </select>
+                </Select>
               </div>
 
-              <textarea
+              <Textarea
                 rows={3}
                 value={tpl.bodyTemplate}
+                aria-label={`نص قالب ${tpl.labelAr}`}
                 onChange={(e) => updateTemplateField(idx, { bodyTemplate: e.target.value })}
-                className="w-full rounded-lg border border-slate-300 bg-white p-2 text-xs leading-relaxed text-slate-800 outline-none focus:border-indigo-500"
+                className="text-xs leading-relaxed"
               />
 
               <div className="flex flex-wrap gap-1">
                 {tpl.availableVariables.map((v) => (
                   <span
                     key={v}
-                    className="rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] text-indigo-700"
+                    dir="ltr"
+                    className="rounded-control bg-brand-soft px-1.5 py-0.5 font-mono text-[11px] text-brand-ink"
                   >
                     {`{{${v}}}`}
                   </span>
@@ -169,103 +154,107 @@ export const NotificationTemplatesLogsCard: React.FC<NotificationTemplatesLogsCa
             </div>
           ))}
         </div>
-      </div>
+      </Card>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h3 className="mb-3 flex items-center gap-2 text-base font-bold text-slate-800">
-          <Send className="h-4 w-4 text-emerald-600" />
-          إرسال رسالة اختبار فورية
-        </h3>
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="flex min-w-[200px] flex-1 flex-col gap-1 text-xs font-bold text-slate-700">
-            رقم الهاتف المستلم (مثال: 091xxxxxxx أو +21891xxxxxxx)
-            <input
-              type="text"
-              dir="ltr"
-              value={testPhone}
-              onChange={(e) => setTestPhone(e.target.value)}
-              placeholder="0911234567"
-              className="rounded-lg border border-slate-300 px-3 py-2 text-end text-sm outline-none focus:border-indigo-500"
-            />
-          </label>
-          <label className="flex w-36 flex-col gap-1 text-xs font-bold text-slate-700">
-            القناة
-            <select
-              value={testChannel}
-              onChange={(e) => setTestChannel(e.target.value as NotificationChannel)}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500"
-            >
-              <option value="whatsapp">WhatsApp</option>
-              <option value="sms">SMS</option>
-            </select>
-          </label>
-          <label className="flex min-w-[240px] flex-[2] flex-col gap-1 text-xs font-bold text-slate-700">
-            نص رسالة الاختبار
-            <input
-              type="text"
-              value={testMessage}
-              onChange={(e) => setTestMessage(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500"
-            />
-          </label>
-          <button
-            type="button"
-            disabled={isTestingSend || !testPhone.trim()}
+      <Card>
+        <CardHeader title="إرسال رسالة اختبار فورية" icon={Send} />
+        <div className="flex flex-wrap items-end gap-3 sm:pb-5">
+          <Field label="رقم الهاتف المستلم" className="relative min-w-[200px] flex-1">
+            {({ id }) => (
+              <>
+                <Input
+                  id={id}
+                  aria-describedby="test-phone-hint"
+                  type="text"
+                  dir="ltr"
+                  value={testPhone}
+                  onChange={(e) => setTestPhone(e.target.value)}
+                  placeholder="0911234567"
+                />
+                <p id="test-phone-hint" className="text-xs text-ink-muted sm:absolute sm:top-full sm:mt-1">
+                  مثال: <span dir="ltr">091xxxxxxx</span> أو <span dir="ltr">+21891xxxxxxx</span>
+                </p>
+              </>
+            )}
+          </Field>
+          <Field label="القناة" className="w-36">
+            {({ id }) => (
+              <Select id={id} value={testChannel} onChange={(e) => setTestChannel(e.target.value as NotificationChannel)}>
+                <option value="whatsapp">WhatsApp</option>
+                <option value="sms">SMS</option>
+              </Select>
+            )}
+          </Field>
+          <Field label="نص رسالة الاختبار" className="min-w-[240px] flex-[2]">
+            {({ id }) => <Input id={id} type="text" value={testMessage} onChange={(e) => setTestMessage(e.target.value)} />}
+          </Field>
+          <Button
+            icon={Send}
+            loading={isTestingSend}
+            disabled={!testPhone.trim()}
             onClick={() => void onSendTest(testPhone, testMessage, testChannel)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
           >
-            {isTestingSend ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             إرسال تجريبي
-          </button>
+          </Button>
         </div>
-      </div>
+      </Card>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-base font-bold text-slate-800">سجل الإشعارات الأخيرة</h3>
-          <button
-            type="button"
-            disabled={isLoadingLogs}
-            onClick={() => void onRefreshLogs()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${isLoadingLogs ? 'animate-spin' : ''}`} />
-            تحديث السجل
-          </button>
-        </div>
+      <Card flush>
+        <CardHeader
+          divided
+          title="سجل الإشعارات الأخيرة"
+          icon={History}
+          actions={
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={RefreshCw}
+              disabled={isLoadingLogs}
+              onClick={() => void onRefreshLogs()}
+              className={isLoadingLogs ? '[&>svg]:animate-spin' : ''}
+            >
+              تحديث السجل
+            </Button>
+          }
+        />
 
         {logs.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
-            لا توجد إشعارات مسجلة حتى الآن لهذه الشركة.
+          <div className="p-4 sm:p-5">
+            <EmptyState icon={Bell} title="لا توجد إشعارات مسجلة حتى الآن لهذه الشركة." />
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-start text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 text-slate-500">
-                  <th className="py-2 px-2">الحدث</th>
-                  <th className="py-2 px-2">الهاتف</th>
-                  <th className="py-2 px-2">القناة / المزود</th>
-                  <th className="py-2 px-2">الحالة</th>
-                  <th className="py-2 px-2">المحتوى / الملاحظة</th>
+            <table className="w-full text-xs">
+              <thead className="bg-surface-muted">
+                <tr>
+                  <th className={TH}>الحدث</th>
+                  <th className={TH}>الهاتف</th>
+                  <th className={TH}>القناة / المزود</th>
+                  <th className={TH}>الحالة</th>
+                  <th className={TH}>المحتوى / الملاحظة</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-border-subtle">
                 {logs.map((log) => (
-                  <tr key={log.id} className="hover:bg-slate-50/70">
-                    <td className="py-2 px-2 font-medium text-slate-800">
+                  <tr key={log.id} className="hover:bg-surface-muted/60">
+                    <td className="py-2.5 px-3 font-semibold text-ink whitespace-nowrap">
                       {EVENT_LABELS[log.eventType] ?? log.eventType}
                     </td>
-                    <td className="py-2 px-2 font-mono text-left dir-ltr text-slate-700">
-                      {log.recipientPhone}
+                    <td className="py-2.5 px-3 font-mono text-ink whitespace-nowrap">
+                      <span dir="ltr">{log.recipientPhone}</span>
                     </td>
-                    <td className="py-2 px-2 uppercase text-slate-600">
-                      {log.channel} / {log.providerType}
+                    <td className="py-2.5 px-3 uppercase text-ink-muted whitespace-nowrap">
+                      <span dir="ltr">
+                        {log.channel} / {log.providerType}
+                      </span>
                     </td>
-                    <td className="py-2 px-2">{renderLogStatus(log)}</td>
-                    <td className="py-2 px-2 max-w-md truncate text-slate-600" title={log.errorMessage || log.renderedMessage}>
+                    <td className="py-2.5 px-3">{renderLogStatus(log)}</td>
+                    <td
+                      className="py-2.5 px-3 max-w-md truncate text-ink-muted"
+                      title={log.errorMessage || log.renderedMessage}
+                    >
                       {log.status === 'failed' && log.errorMessage ? (
-                        <span className="text-red-600">{log.errorMessage}</span>
+                        <span className="text-danger-ink">{log.errorMessage}</span>
                       ) : (
                         log.renderedMessage
                       )}
@@ -276,7 +265,7 @@ export const NotificationTemplatesLogsCard: React.FC<NotificationTemplatesLogsCa
             </table>
           </div>
         )}
-      </div>
+      </Card>
     </div>
   );
 };

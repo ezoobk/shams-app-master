@@ -4,6 +4,8 @@ import type { TenantProfile } from '../../../api/onboardingApi';
 import { CompanyPrintHeader } from '../../../components/print/CompanyPrintHeader';
 import { formatInvoiceCustomerSalutation } from '../../../components/print/printHeader';
 import { useI18n } from '../../../context/I18nContext';
+import { Card } from '../../../components/ui/Card';
+import { SegmentedControl } from '../SettingsParts';
 import type { AppSettings, PrintHeaderConfig, PrintHeaderMode } from '../../../types/index';
 
 export interface PrintHeaderLivePreviewProps {
@@ -27,30 +29,21 @@ export const PrintHeaderLivePreview: React.FC<PrintHeaderLivePreviewProps> = ({
   ];
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-slate-100 p-4 space-y-3">
+    <Card className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
-          <Eye className="w-4 h-4 text-indigo-600" />
+        <h3 className="text-base font-bold text-ink flex items-center gap-2">
+          <Eye className="w-5 h-5 text-brand-primary" aria-hidden="true" />
           <span>{t('printLayout.livePreviewTitle')}</span>
-        </div>
-
-        <div className="inline-flex rounded-lg bg-white border border-slate-200 p-0.5 gap-0.5">
-          {modes.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => setPreviewMode(m.id)}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors ${
-                previewMode === m.id ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
+        </h3>
+        <SegmentedControl<PrintHeaderMode>
+          ariaLabel={t('printLayout.livePreviewTitle')}
+          value={previewMode}
+          onChange={setPreviewMode}
+          options={modes.map((m) => ({ value: m.id, label: m.label }))}
+        />
       </div>
 
-      <div className="overflow-x-auto pb-2 flex justify-center">
+      <div className="overflow-x-auto pb-2 flex justify-center rounded-control bg-surface-muted pt-4">
         <div
           className="print-page !mb-0 !p-8 text-slate-900"
           style={{ zoom: 0.56, minHeight: '520px' }}
@@ -94,6 +87,6 @@ export const PrintHeaderLivePreview: React.FC<PrintHeaderLivePreviewProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </Card>
   );
 };

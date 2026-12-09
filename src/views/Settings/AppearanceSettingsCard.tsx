@@ -2,6 +2,8 @@ import React from 'react';
 import { Palette, Monitor, Check } from 'lucide-react';
 import type { BrandAccent } from '../../types';
 import { useI18n } from '../../context/I18nContext';
+import { Card, CardHeader } from '../../components/ui/Card';
+import { SegmentedControl } from './SettingsParts';
 import {
   BRAND_ACCENTS,
   resolveBrandAccent,
@@ -48,101 +50,70 @@ export const AppearanceSettingsCard: React.FC<AppearanceSettingsCardProps> = ({
   const brandDisabled = !canManageBrand || isReadOnly;
 
   return (
-    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm mt-6 space-y-6">
-      {/* Company Brand Accent (Synced via appSettings for admins) */}
-      <div>
-        <h3 className="text-base font-black text-slate-800 flex items-center gap-2 mb-1">
-          <Palette className="w-5 h-5 text-brand-primary" />
-          <span>{t('appearance.brandSectionTitle')}</span>
-        </h3>
-        <p className="text-xs text-slate-500 mb-3">{t('appearance.brandAccentHint')}</p>
-
-        <div className="text-xs font-bold text-slate-700 mb-2">{t('appearance.brandAccentLabel')}</div>
-        <div className="flex flex-wrap gap-2.5">
-          {BRAND_ACCENTS.map((accent) => {
-            const meta = ACCENT_META[accent];
-            const isSelected = activeAccent === accent;
-            return (
-              <button
-                key={accent}
-                type="button"
-                disabled={brandDisabled}
-                onClick={() => onChangeBrandAccent(accent)}
-                className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
-                  isSelected
-                    ? 'border-slate-800 bg-slate-50 text-slate-900 shadow-xs'
-                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                }`}
+    <Card>
+      <CardHeader title={t('appearance.brandSectionTitle')} description={t('appearance.brandAccentHint')} icon={Palette} />
+      <div className="text-sm font-medium text-ink mb-2" id="brand-accent-label">
+        {t('appearance.brandAccentLabel')}
+      </div>
+      <div className="flex flex-wrap gap-2" role="group" aria-labelledby="brand-accent-label">
+        {BRAND_ACCENTS.map((accent) => {
+          const meta = ACCENT_META[accent];
+          const isSelected = activeAccent === accent;
+          return (
+            <button
+              key={accent}
+              type="button"
+              disabled={brandDisabled}
+              aria-pressed={isSelected}
+              onClick={() => onChangeBrandAccent(accent)}
+              className={`inline-flex items-center gap-2 h-9 px-3 rounded-control border text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                isSelected
+                  ? 'border-ink bg-surface-muted text-ink'
+                  : 'border-border-subtle bg-surface-card text-ink-muted hover:border-border-strong hover:text-ink'
+              }`}
+            >
+              <span
+                className="w-4 h-4 rounded-full flex items-center justify-center text-white"
+                style={{ backgroundColor: meta.swatch }}
+                aria-hidden="true"
               >
-                <span
-                  className="w-4 h-4 rounded-full flex items-center justify-center text-white"
-                  style={{ backgroundColor: meta.swatch }}
-                >
-                  {isSelected && <Check className="w-3 h-3" />}
-                </span>
-                <span>{t(meta.labelKey)}</span>
-              </button>
-            );
-          })}
-        </div>
+                {isSelected && <Check className="w-3 h-3" />}
+              </span>
+              <span>{t(meta.labelKey)}</span>
+            </button>
+          );
+        })}
       </div>
 
-      <div className="h-px bg-slate-100" />
-
-      {/* Device-Local Display Preferences */}
-      <div>
-        <h3 className="text-base font-black text-slate-800 flex items-center gap-2 mb-1">
-          <Monitor className="w-5 h-5 text-brand-primary" />
-          <span>{t('appearance.deviceSectionTitle')}</span>
-        </h3>
-        <p className="text-xs text-slate-500 mb-4">{t('appearance.deviceLocalOnlyNote')}</p>
-
+      <div className="mt-6 pt-5 border-t border-border-subtle">
+        <CardHeader title={t('appearance.deviceSectionTitle')} description={t('appearance.deviceLocalOnlyNote')} icon={Monitor} />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <div className="text-xs font-bold text-slate-700 mb-2">{t('appearance.tableDensityLabel')}</div>
-            <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
-              {(['comfortable', 'compact'] as TableDensity[]).map((density) => {
-                const active = preferences.tableDensity === density;
-                return (
-                  <button
-                    key={density}
-                    type="button"
-                    onClick={() => updatePreferences({ tableDensity: density })}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
-                      active ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {density === 'comfortable'
-                      ? t('appearance.densityComfortable')
-                      : t('appearance.densityCompact')}
-                  </button>
-                );
-              })}
-            </div>
+            <div className="text-sm font-medium text-ink mb-2">{t('appearance.tableDensityLabel')}</div>
+            <SegmentedControl<TableDensity>
+              ariaLabel={t('appearance.tableDensityLabel')}
+              value={preferences.tableDensity}
+              onChange={(density) => updatePreferences({ tableDensity: density })}
+              options={[
+                { value: 'comfortable', label: t('appearance.densityComfortable') },
+                { value: 'compact', label: t('appearance.densityCompact') },
+              ]}
+            />
           </div>
-
           <div>
-            <div className="text-xs font-bold text-slate-700 mb-2">{t('appearance.fontScaleLabel')}</div>
-            <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
-              {(['normal', 'large'] as FontScale[]).map((scale) => {
-                const active = preferences.fontScale === scale;
-                return (
-                  <button
-                    key={scale}
-                    type="button"
-                    onClick={() => updatePreferences({ fontScale: scale })}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
-                      active ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {scale === 'normal' ? t('appearance.fontNormal') : t('appearance.fontLarge')}
-                  </button>
-                );
-              })}
-            </div>
+            <div className="text-sm font-medium text-ink mb-2">{t('appearance.fontScaleLabel')}</div>
+            <SegmentedControl<FontScale>
+              ariaLabel={t('appearance.fontScaleLabel')}
+              value={preferences.fontScale}
+              onChange={(scale) => updatePreferences({ fontScale: scale })}
+              options={[
+                { value: 'normal', label: t('appearance.fontNormal') },
+                { value: 'large', label: t('appearance.fontLarge') },
+              ]}
+            />
           </div>
         </div>
       </div>
-    </div>
+    </Card>
   );
 };

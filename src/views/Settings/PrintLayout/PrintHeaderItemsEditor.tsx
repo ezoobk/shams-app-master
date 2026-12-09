@@ -1,5 +1,7 @@
 import React from 'react';
 import { Image, Link2, Mail, Phone, Type } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { Button } from '../../../components/ui/Button';
 import { useI18n } from '../../../context/I18nContext';
 import type { PrintHeaderItem, PrintHeaderItemType } from '../../../types/index';
 import { PrintHeaderItemRow } from './PrintHeaderItemRow';
@@ -27,7 +29,7 @@ export const PrintHeaderItemsEditor: React.FC<PrintHeaderItemsEditorProps> = ({
 }) => {
   const { t } = useI18n();
 
-  const addButtons: Array<{ type: PrintHeaderItemType; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  const addButtons: Array<{ type: PrintHeaderItemType; label: string; icon: LucideIcon }> = [
     { type: 'text', label: t('printLayout.addText'), icon: Type },
     { type: 'phone', label: t('printLayout.addPhone'), icon: Phone },
     { type: 'email', label: t('printLayout.addEmail'), icon: Mail },
@@ -38,23 +40,20 @@ export const PrintHeaderItemsEditor: React.FC<PrintHeaderItemsEditorProps> = ({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="font-bold text-sm text-slate-800">{t('printLayout.itemsTitle')}</h4>
-        <div className="flex flex-wrap gap-1.5">
-          {addButtons.map((btn) => {
-            const Icon = btn.icon;
-            return (
-              <button
-                key={btn.type}
-                type="button"
-                disabled={disabled}
-                onClick={() => onAddItem(btn.type)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 disabled:opacity-45 transition-colors"
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>+ {btn.label}</span>
-              </button>
-            );
-          })}
+        <h3 className="font-bold text-base text-ink">{t('printLayout.itemsTitle')}</h3>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="إضافة عنصر">
+          {addButtons.map((btn) => (
+            <Button
+              key={btn.type}
+              variant="secondary"
+              size="sm"
+              icon={btn.icon}
+              disabled={disabled}
+              onClick={() => onAddItem(btn.type)}
+            >
+              {btn.label}
+            </Button>
+          ))}
         </div>
       </div>
 

@@ -7,41 +7,35 @@ interface BillingViewModeToggleProps {
   onChange: (mode: ResponsiveViewMode) => void;
 }
 
-/** Shared touch-friendly Table / Cards toggle for Subscription Billing cards. */
-export const BillingViewModeToggle: React.FC<BillingViewModeToggleProps> = ({
-  viewMode,
-  onChange,
-}) => (
+const VIEW_OPTIONS = [
+  { mode: 'table' as const, label: 'جدول', icon: Table2 },
+  { mode: 'cards' as const, label: 'بطاقات', icon: LayoutGrid },
+];
+
+/** Shared Table / Cards toggle for the subscription billing lists. */
+export const BillingViewModeToggle: React.FC<BillingViewModeToggleProps> = ({ viewMode, onChange }) => (
   <div
-    className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 p-1 shrink-0 print:hidden"
+    className="inline-flex items-center rounded-control bg-surface-muted p-0.5 shrink-0 print:hidden"
     role="group"
     aria-label="وضع عرض سجلات الفوترة"
   >
-    <button
-      type="button"
-      onClick={() => onChange('table')}
-      aria-pressed={viewMode === 'table'}
-      className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
-        viewMode === 'table'
-          ? 'bg-white text-blue-700 shadow-xs'
-          : 'text-slate-600 hover:text-slate-900'
-      }`}
-    >
-      <Table2 className="w-3.5 h-3.5" />
-      <span>جدول</span>
-    </button>
-    <button
-      type="button"
-      onClick={() => onChange('cards')}
-      aria-pressed={viewMode === 'cards'}
-      className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
-        viewMode === 'cards'
-          ? 'bg-white text-blue-700 shadow-xs'
-          : 'text-slate-600 hover:text-slate-900'
-      }`}
-    >
-      <LayoutGrid className="w-3.5 h-3.5" />
-      <span>بطاقات</span>
-    </button>
+    {VIEW_OPTIONS.map(({ mode, label, icon: Icon }) => {
+      const active = viewMode === mode;
+      return (
+        <button
+          key={mode}
+          type="button"
+          onClick={() => onChange(mode)}
+          aria-pressed={active}
+          aria-label={label}
+          title={label}
+          className={`h-9 w-9 inline-flex items-center justify-center rounded-control transition-colors cursor-pointer ${
+            active ? 'bg-surface-card text-brand-ink shadow-card' : 'text-ink-muted hover:text-ink'
+          }`}
+        >
+          <Icon className="w-4 h-4" aria-hidden="true" />
+        </button>
+      );
+    })}
   </div>
 );

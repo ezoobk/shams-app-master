@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { Copy, Check, Upload, Loader2 } from 'lucide-react';
+import { Copy, Check, Upload } from 'lucide-react';
 import {
   submitBankTransferReceipt,
   uploadReceiptFile,
   type BankAccountInfo,
   type BillingCycle,
 } from '../../api/subscriptionApi';
+import { Button } from '../../components/ui/Button';
+import { Field, Input, Select } from '../../components/ui/Field';
 import { useToast } from '../../context/ToastContext';
 import { processAttachmentFile, validateAttachmentFile } from '../../utils/imageCompression';
 
@@ -120,100 +122,120 @@ export const BankTransferSection: React.FC<BankTransferSectionProps> = ({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-      <div className="space-y-3">
-        <div className="text-xs font-black text-slate-700">1. الحسابات المصرفية المعتمدة للتحويل:</div>
+      <section className="space-y-3" aria-labelledby="bank-accounts-title">
+        <h3 id="bank-accounts-title" className="text-sm font-bold text-ink">
+          1. الحسابات المصرفية المعتمدة للتحويل
+        </h3>
         {bankAccounts.map((acc) => (
-          <div key={acc.id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className="font-black text-sm text-slate-800">{acc.bankName}</span>
-              <span className="text-[11px] font-bold text-slate-500">{acc.branch}</span>
+          <div key={acc.id} className="rounded-control border border-border-subtle bg-surface-muted p-3.5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold text-sm text-ink">{acc.bankName}</span>
+              <span className="text-[11px] font-semibold text-ink-muted">{acc.branch}</span>
             </div>
-            <div className="text-xs text-slate-600">باسم: {acc.accountName}</div>
-            <div className="flex items-center justify-between gap-2 bg-white rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs">
-              <span className="font-mono font-bold text-slate-800 break-all">{acc.accountNumber}</span>
-              <button
-                type="button"
+            <div className="text-xs text-ink-muted">باسم: {acc.accountName}</div>
+            <div className="flex items-center justify-between gap-2 bg-surface-card rounded-control border border-border-subtle ps-3 pe-1 py-1 text-xs">
+              <span className="font-mono font-semibold text-ink break-all" dir="ltr">
+                {acc.accountNumber}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={copiedId === acc.id ? Check : Copy}
                 onClick={() => void handleCopy(acc.id, acc.accountNumber)}
-                className="min-h-[32px] inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-800 shrink-0 cursor-pointer"
+                className="text-brand-ink"
               >
-                {copiedId === acc.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                 {copiedId === acc.id ? 'تم النسخ' : 'نسخ'}
-              </button>
+              </Button>
             </div>
             {acc.iban && (
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-                <span className="font-mono break-all">IBAN: {acc.iban}</span>
-                <button
-                  type="button"
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
+                <span className="font-mono break-all" dir="ltr">
+                  IBAN: {acc.iban}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon={copiedId === `${acc.id}_iban` ? Check : Copy}
                   onClick={() => void handleCopy(`${acc.id}_iban`, acc.iban)}
-                  className="text-blue-600 font-bold hover:underline shrink-0 cursor-pointer"
+                  className="text-brand-ink"
                 >
                   {copiedId === `${acc.id}_iban` ? 'تم' : 'نسخ الآيبان'}
-                </button>
+                </Button>
               </div>
             )}
           </div>
         ))}
-      </div>
+      </section>
 
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3.5">
-        <div className="text-xs font-black text-slate-700">2. رفع صورة إشعار التحويل وتوثيق العملية:</div>
+      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4" aria-labelledby="bank-receipt-title">
+        <h3 id="bank-receipt-title" className="text-sm font-bold text-ink">
+          2. رفع صورة إشعار التحويل وتوثيق العملية
+        </h3>
 
-        <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1">المصرف المحوّل إليه</label>
-          <select
-            value={bankName}
-            onChange={(e) => setBankName(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none"
-          >
-            {bankAccounts.map((acc) => (
-              <option key={acc.id} value={acc.bankName}>
-                {acc.bankName}
-              </option>
-            ))}
-          </select>
-        </div>
+        <Field label="المصرف المحوّل إليه">
+          {({ id }) => (
+            <Select id={id} value={bankName} onChange={(e) => setBankName(e.target.value)}>
+              {bankAccounts.map((acc) => (
+                <option key={acc.id} value={acc.bankName}>
+                  {acc.bankName}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">رقم المرجع / العملية *</label>
-            <input
-              type="text"
-              value={bankReference}
-              onChange={(e) => setBankReference(e.target.value)}
-              placeholder="مثال: TRX-892410"
-              className="w-full min-h-[38px] rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">المبلغ المحوّل ({currency})</label>
-            <input
-              type="number"
-              min="1"
-              step="0.001"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              className="w-full min-h-[38px] rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums focus:ring-2 focus:ring-blue-500 outline-none"
-              required
-            />
-          </div>
+          <Field label="رقم المرجع / العملية" required>
+            {({ id }) => (
+              <Input
+                id={id}
+                type="text"
+                value={bankReference}
+                onChange={(e) => setBankReference(e.target.value)}
+                placeholder="مثال: TRX-892410"
+                required
+              />
+            )}
+          </Field>
+          <Field label={`المبلغ المحوّل (${currency})`} required>
+            {({ id }) => (
+              <Input
+                id={id}
+                type="number"
+                min="1"
+                step="0.001"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                className="font-mono tabular-nums"
+                required
+              />
+            )}
+          </Field>
         </div>
 
-        <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1">
-            صورة إشعار التحويل (PNG/JPG/WEBP/PDF حتى 10MB) *
-          </label>
-          <label className={`flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 hover:border-blue-400 bg-slate-50 px-4 py-4 text-xs font-bold text-slate-700 transition-colors ${isSubmitting ? 'opacity-60 cursor-wait pointer-events-none' : 'cursor-pointer'}`}>
-            <Upload className="w-4 h-4 text-blue-600" />
-            <span>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium text-ink">
+            صورة إشعار التحويل
+            <span className="text-danger-ink ms-0.5" aria-hidden="true">
+              *
+            </span>
+          </span>
+          <label
+            className={`flex items-center justify-center gap-2 rounded-control border-2 border-dashed px-4 py-4 text-xs font-semibold transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-primary ${
+              receiptFile
+                ? 'border-brand-primary bg-brand-soft text-brand-ink'
+                : 'border-border-strong bg-surface-muted text-ink hover:border-brand-primary'
+            } ${isSubmitting ? 'opacity-60 cursor-wait pointer-events-none' : 'cursor-pointer'}`}
+          >
+            <Upload className="w-4 h-4 text-brand-primary shrink-0" aria-hidden="true" />
+            <span className="min-w-0 break-all">
               {receiptFile ? `${receiptFile.name} (${Math.ceil(receiptFile.size / 1024)} KB)` : 'اضغط لاختيار ملف الإشعار'}
             </span>
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp,application/pdf"
               disabled={isSubmitting}
-              className="hidden"
+              className="sr-only"
               onChange={(e) => {
                 const picked = e.target.files?.[0] ?? null;
                 if (!picked) {
@@ -233,27 +255,24 @@ export const BankTransferSection: React.FC<BankTransferSectionProps> = ({
               }}
             />
           </label>
+          <p className="text-xs text-ink-muted">PNG أو JPG أو WEBP أو PDF، حتى 10MB.</p>
         </div>
 
-        <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1">ملاحظات إضافية (اختياري)</label>
-          <input
-            type="text"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="اسم المحوّل أو أي تفاصيل إضافية..."
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
-          />
-        </div>
+        <Field label="ملاحظات إضافية (اختياري)">
+          {({ id }) => (
+            <Input
+              id={id}
+              type="text"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="اسم المحوّل أو أي تفاصيل إضافية..."
+            />
+          )}
+        </Field>
 
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold py-2.5 px-4 text-sm transition-colors shadow-sm"
-        >
-          {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+        <Button type="submit" icon={Upload} loading={isSubmitting} disabled={isSubmitting} fullWidth>
           {isSubmitting ? 'جارٍ رفع الإشعار وتسجيل الطلب...' : 'إرسال إشعار الدفع للمراجعة'}
-        </button>
+        </Button>
       </form>
     </div>
   );

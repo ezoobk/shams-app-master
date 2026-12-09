@@ -1,5 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { Factory, Loader2, PackagePlus, RotateCcw } from 'lucide-react';
+import { Factory, PackagePlus, RotateCcw } from 'lucide-react';
+import { Button } from '../../components/ui/Button';
+import { Card, CardHeader } from '../../components/ui/Card';
+import { Field, Input, Select } from '../../components/ui/Field';
 import { useSettings } from '../../context/SettingsContext';
 import { useEstimates } from '../../context/EstimatesContext';
 import { useMaterials } from '../../context/MaterialsContext';
@@ -49,7 +52,7 @@ export const IndustryProfileCard: React.FC<IndustryProfileCardProps> = ({ canMan
         const merged = { ...f, ...patch };
         if (!merged.enabled) merged.required = false;
         return merged;
-      })
+      }),
     );
   };
 
@@ -59,7 +62,8 @@ export const IndustryProfileCard: React.FC<IndustryProfileCardProps> = ({ canMan
     if (hasCustomFields) {
       const ok = await confirm({
         title: 'تغيير نوع النشاط',
-        message: 'سيتم استبدال تخصيصات حقول المنتج الحالية بالحقول الافتراضية للنشاط الجديد. البيانات المحفوظة لا تتأثر. هل تريد المتابعة؟',
+        message:
+          'سيتم استبدال تخصيصات حقول المنتج الحالية بالحقول الافتراضية للنشاط الجديد. البيانات المحفوظة لا تتأثر. هل تريد المتابعة؟',
         confirmText: 'تغيير النشاط',
       });
       if (!ok) return;
@@ -98,47 +102,72 @@ export const IndustryProfileCard: React.FC<IndustryProfileCardProps> = ({ canMan
     }
   };
 
-  return (
-    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm mt-6">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3 mb-4">
-        <div>
-          <h3 className="flex items-center gap-2 text-base font-black text-slate-900">
-            <Factory className="w-5 h-5 text-indigo-600" />
-            نوع النشاط وحقول المنتج
-          </h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            تتحكم هذه الحقول في مسميات مواصفات المنتج في التسعير وأوامر العمل والفواتير والمطبوعات.
-          </p>
-        </div>
-        <button
-          type="button"
-          disabled={!canManage || isLoadingStarter}
-          onClick={() => void loadStarterData()}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-bold disabled:opacity-50"
-        >
-          {isLoadingStarter ? <Loader2 className="w-4 h-4 animate-spin" /> : <PackagePlus className="w-4 h-4" />}
-          تحميل البيانات الأولية للنشاط
-        </button>
-      </div>
+  const check = (
+    label: string,
+    fieldLabel: string,
+    checked: boolean,
+    disabled: boolean,
+    onChange: (checked: boolean) => void,
+  ) => (
+    <label
+      className={`flex items-center justify-center gap-1.5 text-xs text-ink-muted ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+    >
+      <input
+        disabled={disabled}
+        type="checkbox"
+        checked={checked}
+        aria-label={`${label}: ${fieldLabel}`}
+        onChange={(e) => onChange(e.target.checked)}
+        className="w-4 h-4 accent-brand-primary disabled:cursor-not-allowed"
+      />
+      <span className="md:hidden" aria-hidden="true">
+        {label}
+      </span>
+    </label>
+  );
 
-      <div className="mb-5 max-w-sm">
-        <label className="block text-sm font-medium text-slate-700 mb-1">نوع النشاط</label>
-        <select
-          disabled={!canManage}
-          value={industry}
-          onChange={(e) => void handleIndustryChange(e.target.value)}
-          className="w-full p-2 border border-slate-300 rounded outline-none bg-white disabled:bg-slate-50"
-        >
-          {INDUSTRY_KEYS.map((key) => (
-            <option key={key} value={key}>
-              {INDUSTRY_PROFILES[key].labelAr}
-            </option>
-          ))}
-        </select>
-      </div>
+  return (
+    <Card>
+      <CardHeader
+        title="نوع النشاط وحقول المنتج"
+        description="تتحكم هذه الحقول في مسميات مواصفات المنتج في التسعير وأوامر العمل والفواتير والمطبوعات."
+        icon={Factory}
+        actions={
+          <Button
+            variant="soft"
+            size="sm"
+            icon={PackagePlus}
+            loading={isLoadingStarter}
+            disabled={!canManage}
+            onClick={() => void loadStarterData()}
+          >
+            تحميل البيانات الأولية للنشاط
+          </Button>
+        }
+      />
+
+      <Field label="نوع النشاط" className="mb-5 max-w-sm">
+        {({ id }) => (
+          <Select
+            id={id}
+            disabled={!canManage}
+            value={industry}
+            onChange={(e) => void handleIndustryChange(e.target.value)}
+          >
+            {INDUSTRY_KEYS.map((key) => (
+              <option key={key} value={key}>
+                {INDUSTRY_PROFILES[key].labelAr}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
 
       <div className="space-y-2">
-        <div className="hidden md:grid md:grid-cols-12 gap-2 text-[11px] font-bold text-slate-500 px-1">
+        <div
+          className="hidden md:grid md:grid-cols-12 gap-2 text-xs font-semibold text-ink-muted px-2"
+          aria-hidden="true"
+        >
           <div className="md:col-span-4">اسم الحقل</div>
           <div className="md:col-span-2">النوع</div>
           <div className="md:col-span-2 text-center">مفعّل</div>
@@ -148,68 +177,50 @@ export const IndustryProfileCard: React.FC<IndustryProfileCardProps> = ({ canMan
         {fields.map((f) => (
           <div
             key={f.key}
-            className="grid grid-cols-2 md:grid-cols-12 gap-2 items-center bg-slate-50 border border-slate-100 rounded-lg p-2"
+            className="grid grid-cols-[minmax(0,1fr)_7rem] md:grid-cols-12 gap-2 items-center rounded-control border border-border-subtle bg-surface-muted p-2"
           >
-            <input
+            <Input
               disabled={!canManage}
               type="text"
               value={f.label}
               onChange={(e) => updateField(f.key, { label: e.target.value })}
-              className="col-span-2 md:col-span-4 p-2 border border-slate-300 rounded text-sm outline-none bg-white disabled:bg-slate-50"
+              className="md:col-span-4"
               aria-label="اسم الحقل"
             />
-            <select
+            <Select
               disabled={!canManage}
               value={f.type}
               onChange={(e) => updateField(f.key, { type: e.target.value === 'number' ? 'number' : 'text' })}
-              className="col-span-2 md:col-span-2 p-2 border border-slate-300 rounded text-sm outline-none bg-white disabled:bg-slate-50"
-              aria-label="نوع الحقل"
+              className="md:col-span-2"
+              aria-label={`نوع الحقل: ${f.label}`}
             >
               <option value="text">نص</option>
               <option value="number">رقم</option>
-            </select>
-            <label className="md:col-span-2 flex items-center justify-center gap-1.5 text-xs text-slate-600">
-              <input
-                disabled={!canManage}
-                type="checkbox"
-                checked={f.enabled}
-                onChange={(e) => updateField(f.key, { enabled: e.target.checked })}
-              />
-              <span className="md:hidden">مفعّل</span>
-            </label>
-            <label className="md:col-span-2 flex items-center justify-center gap-1.5 text-xs text-slate-600">
-              <input
-                disabled={!canManage || !f.enabled}
-                type="checkbox"
-                checked={f.required}
-                onChange={(e) => updateField(f.key, { required: e.target.checked })}
-              />
-              <span className="md:hidden">إلزامي</span>
-            </label>
-            <label className="col-span-2 md:col-span-2 flex items-center justify-center gap-1.5 text-xs text-slate-600">
-              <input
-                disabled={!canManage || !f.enabled}
-                type="checkbox"
-                checked={f.showInPrint}
-                onChange={(e) => updateField(f.key, { showInPrint: e.target.checked })}
-              />
-              <span className="md:hidden">يظهر في الطباعة</span>
-            </label>
+            </Select>
+            <div className="col-span-2 grid grid-cols-3 gap-2 md:contents">
+              <div className="md:col-span-2">
+                {check('مفعّل', f.label, f.enabled, !canManage, (v) => updateField(f.key, { enabled: v }))}
+              </div>
+              <div className="md:col-span-2">
+                {check('إلزامي', f.label, f.required, !canManage || !f.enabled, (v) =>
+                  updateField(f.key, { required: v }),
+                )}
+              </div>
+              <div className="md:col-span-2">
+                {check('يظهر في الطباعة', f.label, f.showInPrint, !canManage || !f.enabled, (v) =>
+                  updateField(f.key, { showInPrint: v }),
+                )}
+              </div>
+            </div>
           </div>
         ))}
       </div>
 
       <div className="mt-3 flex justify-end">
-        <button
-          type="button"
-          disabled={!canManage}
-          onClick={resetFields}
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-800 disabled:opacity-50"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
+        <Button variant="ghost" size="sm" icon={RotateCcw} disabled={!canManage} onClick={resetFields}>
           استعادة الحقول الافتراضية للنشاط
-        </button>
+        </Button>
       </div>
-    </div>
+    </Card>
   );
 };

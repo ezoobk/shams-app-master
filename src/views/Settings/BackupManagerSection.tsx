@@ -1,5 +1,6 @@
 import React from 'react';
-import { AlertTriangle, CheckCircle2, Lock } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Lock, X } from 'lucide-react';
+import { IconButton } from '../../components/ui/Button';
 import { useResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import { BackupActionsBar } from './BackupManager/components/BackupActionsBar';
 import { BackupDestinationsSection } from './BackupManager/components/BackupDestinationsSection';
@@ -15,37 +16,30 @@ export const BackupManagerSection: React.FC = () => {
   const mgr = useBackupManager();
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="space-y-6">
       {mgr.isReadOnly && (
-        <div className="p-3.5 rounded-xl border border-amber-200 bg-amber-50 text-amber-900 flex items-center gap-2 text-xs sm:text-sm font-bold">
-          <Lock className="w-4 h-4 shrink-0 text-amber-700" />
+        <div className="flex items-start gap-2 rounded-control bg-warning-soft px-4 py-3 text-sm font-semibold text-warning-ink">
+          <Lock className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
           <span>حساب الاشتراك في وضع القراءة فقط: يمكنك تنزيل النسخ الاحتياطية الحالية، بينما تم إيقاف الإنشاء والاستعادة والحذف والتعديل.</span>
         </div>
       )}
 
       {mgr.statusMessage && (
         <div
-          className={`p-4 rounded-xl border flex items-center justify-between gap-3 shadow-md transition-all flex-wrap ${
-            mgr.statusMessage.type === 'success'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              : 'bg-red-50 border-red-200 text-red-800'
+          role={mgr.statusMessage.type === 'success' ? 'status' : 'alert'}
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-control px-4 py-3 ${
+            mgr.statusMessage.type === 'success' ? 'bg-success-soft text-success-ink' : 'bg-danger-soft text-danger-ink'
           }`}
         >
           <div className="flex items-center gap-2 min-w-0">
             {mgr.statusMessage.type === 'success' ? (
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+              <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />
             ) : (
-              <AlertTriangle className="w-5 h-5 text-red-600 shrink-0" />
+              <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" />
             )}
-            <span className="font-bold text-sm">{mgr.statusMessage.text}</span>
+            <span className="font-semibold text-sm">{mgr.statusMessage.text}</span>
           </div>
-          <button
-            type="button"
-            onClick={() => mgr.setStatusMessage(null)}
-            className="min-h-[34px] text-xs font-bold px-2.5 py-1 bg-white/70 hover:bg-white rounded border transition-colors cursor-pointer"
-          >
-            إغلاق
-          </button>
+          <IconButton icon={X} label="إغلاق" size="sm" onClick={() => mgr.setStatusMessage(null)} className="text-current" />
         </div>
       )}
 
