@@ -5,17 +5,9 @@ import { getPublicBranding } from '../../api/client';
 import { resolveUrlTenantSlug } from '../../api/onboardingApi';
 import { resolveStorageAssetUrl } from '../../api/storageApi';
 import { RegisterTenantView } from './RegisterTenantView';
-import {
-  LogIn,
-  AlertCircle,
-  Clock,
-  Sparkles,
-  ShieldCheck,
-  ArrowRight,
-  ArrowLeft,
-  Globe,
-  Factory,
-} from 'lucide-react';
+import { Button } from '../../components/ui/Button';
+import { Field, Input } from '../../components/ui/Field';
+import { LogIn, AlertCircle, Clock, Sparkles, ShieldCheck, ArrowRight, ArrowLeft, Globe, Factory } from 'lucide-react';
 
 interface LoginViewProps {
   /** Screen to open on (defaults to the `?mode=` query, then the login form). */
@@ -25,12 +17,7 @@ interface LoginViewProps {
 }
 
 export const LoginView = ({ initialMode, onShowLanding }: LoginViewProps = {}) => {
-  const {
-    login,
-    verifyTwoFactorLogin,
-    sessionExpiredNotice,
-    completeOnboardingSession,
-  } = useAuth();
+  const { login, verifyTwoFactorLogin, sessionExpiredNotice, completeOnboardingSession } = useAuth();
   const { language, isRtl, toggleLanguage, t } = useI18n();
 
   const [urlTenantSlug] = useState<string | undefined>(() => resolveUrlTenantSlug());
@@ -126,9 +113,19 @@ export const LoginView = ({ initialMode, onShowLanding }: LoginViewProps = {}) =
   const displayBrandName = branding.companyName || t('auth.loginTitle');
   const BackArrow = isRtl ? ArrowRight : ArrowLeft;
 
+  const errorBox = error ? (
+    <p
+      role="alert"
+      className="flex items-center gap-2 text-danger-ink bg-danger-soft rounded-control px-3 py-2 text-sm font-medium"
+    >
+      <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+      {error}
+    </p>
+  ) : null;
+
   return (
     <div
-      className="min-h-screen bg-slate-900 flex items-center justify-center p-4 relative"
+      className="min-h-screen bg-surface-app flex items-center justify-center p-4 relative"
       dir={isRtl ? 'rtl' : 'ltr'}
     >
       {LANGUAGE_SWITCHER_ENABLED && (
@@ -136,175 +133,155 @@ export const LoginView = ({ initialMode, onShowLanding }: LoginViewProps = {}) =
           type="button"
           onClick={toggleLanguage}
           aria-label={t('app.switchLangAria')}
-          className="absolute top-4 end-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-100 text-xs font-bold border border-white/15 transition"
+          className="absolute top-4 end-4 inline-flex items-center gap-1.5 px-3 h-9 rounded-control bg-surface-card border border-border-subtle text-ink text-xs font-bold hover:bg-surface-muted transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
         >
-          <Globe className="w-3.5 h-3.5 text-sky-300" />
+          <Globe className="w-3.5 h-3.5 text-brand-ink" aria-hidden="true" />
           <span>{language === 'ar' ? 'EN' : 'AR'}</span>
         </button>
       )}
 
-      <div className="w-full max-w-sm">
-        <div className="text-center mb-7">
+      <main className="w-full max-w-sm">
+        <div className="text-center mb-6">
           {branding.logoUrl ? (
             <img
               src={branding.logoUrl}
               crossOrigin="anonymous"
               alt={displayBrandName}
-              className="w-20 h-20 mx-auto mb-4 rounded-2xl shadow-lg object-contain bg-white/5 p-1"
+              className="w-20 h-20 mx-auto mb-4 rounded-card shadow-card object-contain bg-surface-card p-1"
             />
           ) : (
             <div
               aria-hidden="true"
-              className="w-20 h-20 mx-auto mb-4 rounded-2xl shadow-lg bg-white/10 border border-white/15 flex items-center justify-center"
+              className="w-20 h-20 mx-auto mb-4 rounded-card bg-brand-soft flex items-center justify-center"
             >
-              <Factory className="w-10 h-10 text-sky-300" />
+              <Factory className="w-10 h-10 text-brand-ink" />
             </div>
           )}
-          <h1 className="text-2xl font-black text-white">{displayBrandName}</h1>
-          <p className="text-slate-400 text-sm mt-1">
+          <h1 className="text-2xl font-bold text-ink">{displayBrandName}</h1>
+          <p className="text-ink-muted text-sm mt-1">
             {challengeToken ? t('auth.twoFactorTitle') : t('auth.loginSubtitle')}
           </p>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-2xl p-7">
+        <div className="bg-surface-card border border-border-subtle rounded-card shadow-overlay p-6 sm:p-7">
           {sessionExpiredNotice && !challengeToken && (
-            <div className="mb-5 flex items-start gap-2.5 text-amber-800 bg-amber-50 border border-amber-300 rounded-xl p-3.5 text-sm font-bold shadow-sm">
-              <Clock className="w-5 h-5 flex-shrink-0 text-amber-600 mt-0.5" />
-              <div className="flex-1 leading-relaxed">{sessionExpiredNotice}</div>
-            </div>
+            <p
+              role="status"
+              className="mb-5 flex items-start gap-2.5 text-warning-ink bg-warning-soft rounded-control p-3 text-sm font-medium leading-relaxed"
+            >
+              <Clock className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+              <span className="flex-1">{sessionExpiredNotice}</span>
+            </p>
           )}
 
           {challengeToken ? (
             <form onSubmit={handleTwoFactorSubmit} className="space-y-4">
-              <div className="flex items-start gap-2.5 bg-indigo-50 border border-indigo-200 rounded-xl p-3 text-indigo-900 text-xs leading-relaxed">
-                <ShieldCheck className="w-5 h-5 flex-shrink-0 text-indigo-600 mt-0.5" />
+              <p className="flex items-start gap-2.5 bg-brand-soft rounded-control p-3 text-brand-ink text-xs leading-relaxed">
+                <ShieldCheck className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>{t('auth.twoFactorSubtitle')}</span>
-              </div>
+              </p>
 
-              <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1.5">
-                  {t('auth.twoFactorCodeLabel')}
-                </label>
-                <input
-                  type="text"
-                  dir="ltr"
-                  value={twoFactorCode}
-                  onChange={(e) => setTwoFactorCode(e.target.value)}
-                  className="w-full p-3 border border-slate-300 rounded-xl outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 transition text-sm font-mono text-center tracking-widest"
-                  placeholder={t('auth.twoFactorCodePlaceholder')}
-                  autoFocus
-                  autoComplete="one-time-code"
-                />
-              </div>
-
-              {error && (
-                <div className="flex items-center gap-2 text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2 text-sm font-bold">
-                  <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                  {error}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={loading || !twoFactorCode.trim()}
-                className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300 text-white py-3 rounded-xl font-bold text-sm transition-colors flex items-center justify-center gap-2"
-              >
-                {loading ? (
-                  <span className="animate-spin inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full" />
-                ) : (
-                  <ShieldCheck className="w-4 h-4" />
+              <Field label={t('auth.twoFactorCodeLabel')}>
+                {({ id }) => (
+                  <Input
+                    id={id}
+                    type="text"
+                    dir="ltr"
+                    inputMode="numeric"
+                    value={twoFactorCode}
+                    onChange={(e) => setTwoFactorCode(e.target.value)}
+                    className="font-mono text-center tracking-widest"
+                    placeholder={t('auth.twoFactorCodePlaceholder')}
+                    autoFocus
+                    autoComplete="one-time-code"
+                  />
                 )}
-                {loading ? t('auth.verifying') : t('auth.twoFactorVerifyBtn')}
-              </button>
+              </Field>
 
-              <button
-                type="button"
+              {errorBox}
+
+              <Button
+                type="submit"
+                size="lg"
+                fullWidth
+                icon={ShieldCheck}
+                loading={loading}
+                disabled={loading || !twoFactorCode.trim()}
+              >
+                {loading ? t('auth.verifying') : t('auth.twoFactorVerifyBtn')}
+              </Button>
+
+              <Button
+                variant="ghost"
+                size="sm"
+                fullWidth
+                icon={BackArrow}
                 onClick={() => {
                   setChallengeToken(null);
                   setTwoFactorCode('');
                   setError('');
                 }}
-                className="w-full py-2 text-xs font-bold text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5 transition"
               >
-                <BackArrow className="w-3.5 h-3.5" />
-                <span>{t('auth.twoFactorBackBtn')}</span>
-              </button>
+                {t('auth.twoFactorBackBtn')}
+              </Button>
             </form>
           ) : (
             <>
               <form onSubmit={handleSubmit} className="space-y-4">
-                <div>
-                  <label className="block text-sm font-bold text-slate-700 mb-1.5">
-                    {t('auth.username')}
-                  </label>
-                  <input
-                    type="text"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    className="w-full p-3 border border-slate-300 rounded-xl outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition text-sm"
-                    placeholder={t('auth.usernamePlaceholder')}
-                    autoFocus
-                    autoComplete="username"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-bold text-slate-700 mb-1.5">
-                    {t('auth.password')}
-                  </label>
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="w-full p-3 border border-slate-300 rounded-xl outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition text-sm"
-                    placeholder={t('auth.passwordPlaceholder')}
-                    autoComplete="current-password"
-                  />
-                </div>
-
-                {error && (
-                  <div className="flex items-center gap-2 text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2 text-sm font-bold">
-                    <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                    {error}
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={loading || !username || !password}
-                  className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white py-3 rounded-xl font-bold text-sm transition-colors flex items-center justify-center gap-2"
-                >
-                  {loading ? (
-                    <span className="animate-spin inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full" />
-                  ) : (
-                    <LogIn className="w-4 h-4" />
+                <Field label={t('auth.username')}>
+                  {({ id }) => (
+                    <Input
+                      id={id}
+                      type="text"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      placeholder={t('auth.usernamePlaceholder')}
+                      autoFocus
+                      autoComplete="username"
+                    />
                   )}
+                </Field>
+                <Field label={t('auth.password')}>
+                  {({ id }) => (
+                    <Input
+                      id={id}
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={t('auth.passwordPlaceholder')}
+                      autoComplete="current-password"
+                    />
+                  )}
+                </Field>
+
+                {errorBox}
+
+                <Button
+                  type="submit"
+                  size="lg"
+                  fullWidth
+                  icon={LogIn}
+                  loading={loading}
+                  disabled={loading || !username || !password}
+                >
                   {loading ? t('auth.verifying') : t('auth.submitLogin')}
-                </button>
+                </Button>
               </form>
 
-              <div className="mt-5 pt-4 border-t border-slate-200 text-center">
-                <button
-                  type="button"
-                  onClick={() => setMode('register')}
-                  className="w-full py-2.5 px-3 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>{t('auth.registerCompanyPrompt')}</span>
-                </button>
+              <div className="mt-5 pt-4 border-t border-border-subtle text-center space-y-2">
+                <Button variant="soft" fullWidth icon={Sparkles} onClick={() => setMode('register')}>
+                  {t('auth.registerCompanyPrompt')}
+                </Button>
                 {onShowLanding && (
-                  <button
-                    type="button"
-                    onClick={onShowLanding}
-                    className="mt-3 text-xs font-bold text-slate-500 hover:text-slate-800 transition"
-                  >
+                  <Button variant="ghost" size="sm" onClick={onShowLanding}>
                     {t('auth.aboutPlatform')}
-                  </button>
+                  </Button>
                 )}
               </div>
             </>
           )}
         </div>
-      </div>
+      </main>
     </div>
   );
 };
