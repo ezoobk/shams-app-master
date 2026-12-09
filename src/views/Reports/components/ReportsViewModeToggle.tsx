@@ -7,41 +7,32 @@ interface ReportsViewModeToggleProps {
   onChange: (mode: ResponsiveViewMode) => void;
 }
 
-/** Unified touch-friendly Table / Cards toggle for Reports tables. */
-export const ReportsViewModeToggle: React.FC<ReportsViewModeToggleProps> = ({
-  viewMode,
-  onChange,
-}) => (
+const OPTIONS: { mode: ResponsiveViewMode; label: string; icon: typeof Table2 }[] = [
+  { mode: 'table', label: 'عرض جدول', icon: Table2 },
+  { mode: 'cards', label: 'عرض بطاقات', icon: LayoutGrid },
+];
+
+/** Unified Table / Cards toggle for Reports tables. */
+export const ReportsViewModeToggle: React.FC<ReportsViewModeToggleProps> = ({ viewMode, onChange }) => (
   <div
-    className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 p-1 print:hidden"
+    className="flex shrink-0 items-center gap-0.5 rounded-control bg-surface-muted p-0.5 print:hidden"
     role="group"
     aria-label="وضع عرض الجداول"
   >
-    <button
-      type="button"
-      onClick={() => onChange('table')}
-      aria-pressed={viewMode === 'table'}
-      className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
-        viewMode === 'table'
-          ? 'bg-white text-blue-700 shadow-xs'
-          : 'text-slate-600 hover:text-slate-900'
-      }`}
-    >
-      <Table2 className="h-3.5 w-3.5" />
-      <span>جدول</span>
-    </button>
-    <button
-      type="button"
-      onClick={() => onChange('cards')}
-      aria-pressed={viewMode === 'cards'}
-      className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
-        viewMode === 'cards'
-          ? 'bg-white text-blue-700 shadow-xs'
-          : 'text-slate-600 hover:text-slate-900'
-      }`}
-    >
-      <LayoutGrid className="h-3.5 w-3.5" />
-      <span>بطاقات</span>
-    </button>
+    {OPTIONS.map(({ mode, label, icon: Icon }) => (
+      <button
+        key={mode}
+        type="button"
+        onClick={() => onChange(mode)}
+        aria-pressed={viewMode === mode}
+        aria-label={label}
+        title={label}
+        className={`flex h-9 w-9 items-center justify-center rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft-strong ${
+          viewMode === mode ? 'bg-surface-card text-brand-ink shadow-card' : 'text-ink-muted hover:text-ink'
+        }`}
+      >
+        <Icon className="h-4 w-4" aria-hidden />
+      </button>
+    ))}
   </div>
 );

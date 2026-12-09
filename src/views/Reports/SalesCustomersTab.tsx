@@ -7,6 +7,7 @@ import { getSafeAmount, isWithinDateRange } from './reportUtils';
 import { CustomersPerformanceSection } from './components/CustomersPerformanceSection';
 import { PartyBalancesSection } from './components/PartyBalancesSection';
 import type { Estimate, EstimateCategory, Invoice } from '../../types';
+import { SERIES_COLORS } from './chartPalette';
 
 interface SalesCustomersTabProps {
   invoices: Invoice[];
@@ -194,15 +195,15 @@ export const SalesCustomersTab: React.FC<SalesCustomersTabProps> = ({
 
       {/* Revenue Mix & Estimates by Category */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-          <h3 className="font-black text-slate-900 text-base mb-1">مصادر إيرادات المبيعات</h3>
-          <p className="text-xs text-slate-500 mb-4">توزيع بنود الفواتير النهائية بين المنتجات المصنّعة، البنود المخصصة، والمواد</p>
+        <div className="rounded-card border border-border-subtle bg-surface-card p-5 shadow-card">
+          <h3 className="font-black text-ink text-base mb-1">مصادر إيرادات المبيعات</h3>
+          <p className="text-xs text-ink-muted mb-4">توزيع بنود الفواتير النهائية بين المنتجات المصنّعة، البنود المخصصة، والمواد</p>
           {canViewFinancials ? (
             <DonutBreakdownChart
               slices={[
-                { label: 'منتجات مصنّعة (برقم تسلسلي)', value: data.productRev, displayValue: `${formatCurrency(data.productRev)} د.ل`, color: '#2563eb' },
-                { label: 'بنود مخصصة / خدمات', value: data.customRev, displayValue: `${formatCurrency(data.customRev)} د.ل`, color: '#8b5cf6' },
-                { label: 'مواد خام وقطع', value: data.materialRev, displayValue: `${formatCurrency(data.materialRev)} د.ل`, color: '#10b981' },
+                { label: 'منتجات مصنّعة (برقم تسلسلي)', value: data.productRev, displayValue: `${formatCurrency(data.productRev)} د.ل`, color: SERIES_COLORS[0] },
+                { label: 'بنود مخصصة / خدمات', value: data.customRev, displayValue: `${formatCurrency(data.customRev)} د.ل`, color: SERIES_COLORS[1] },
+                { label: 'مواد خام وقطع', value: data.materialRev, displayValue: `${formatCurrency(data.materialRev)} د.ل`, color: SERIES_COLORS[2] },
               ]}
               centerLabel="إجمالي البنود"
               centerValue={formatCurrency(data.productRev + data.customRev + data.materialRev)}
@@ -212,9 +213,9 @@ export const SalesCustomersTab: React.FC<SalesCustomersTabProps> = ({
           )}
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-          <h3 className="font-black text-slate-900 text-base mb-1">المقايسات حسب الفئة</h3>
-          <p className="text-xs text-slate-500 mb-4">أكثر تصنيفات المقايسات طلباً ومتوسط هامش الربح المستهدف فيها</p>
+        <div className="rounded-card border border-border-subtle bg-surface-card p-5 shadow-card">
+          <h3 className="font-black text-ink text-base mb-1">المقايسات حسب الفئة</h3>
+          <p className="text-xs text-ink-muted mb-4">أكثر تصنيفات المقايسات طلباً ومتوسط هامش الربح المستهدف فيها</p>
           <HorizontalBarList
             items={data.categoryStats.slice(0, 6).map(cat => ({
               id: cat.name,
@@ -223,8 +224,7 @@ export const SalesCustomersTab: React.FC<SalesCustomersTabProps> = ({
               displayValue: canViewFinancials
                 ? `${cat.count} مقايسة (${(cat.avgProfitSum / cat.count).toFixed(1)}% ربح)`
                 : `${cat.count} مقايسة`,
-              subLabel: canViewFinancials ? `إجمالي البيع: ${formatCurrency(cat.totalSell)}` : undefined,
-              colorClass: 'bg-emerald-600'
+              subLabel: canViewFinancials ? `إجمالي البيع: ${formatCurrency(cat.totalSell)}` : undefined
             }))}
             emptyMessage="لا توجد مقايسات في هذه الفترة"
           />

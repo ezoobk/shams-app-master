@@ -25,11 +25,11 @@ export const TechniciansPerformanceSection: React.FC<TechniciansPerformanceSecti
   viewMode,
   onViewModeChange,
 }) => (
-  <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-    <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+  <div className="bg-surface-card rounded-card border border-border-subtle shadow-card overflow-hidden">
+    <div className="p-4 sm:p-5 border-b border-border-subtle flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h3 className="font-black text-slate-900 text-base">أداء ومستحقات الفنيين</h3>
-        <p className="text-xs text-slate-500">عدد الوحدات المنجزة والتخصصات من واقع فواتير الإنتاجية</p>
+        <h3 className="font-black text-ink text-base">أداء ومستحقات الفنيين</h3>
+        <p className="text-xs text-ink-muted">عدد الوحدات المنجزة والتخصصات من واقع فواتير الإنتاجية</p>
       </div>
       <ReportsViewModeToggle viewMode={viewMode} onChange={onViewModeChange} />
     </div>
@@ -37,7 +37,7 @@ export const TechniciansPerformanceSection: React.FC<TechniciansPerformanceSecti
     {viewMode === 'table' ? (
       <div className="overflow-x-auto">
         <table className="w-full text-start text-xs sm:text-sm">
-          <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+          <thead className="bg-surface-muted text-ink-muted border-b border-border-subtle">
             <tr>
               <th className="p-3.5 font-bold">اسم الفني</th>
               <th className="p-3.5 font-bold">التخصصات</th>
@@ -46,22 +46,22 @@ export const TechniciansPerformanceSection: React.FC<TechniciansPerformanceSecti
               {canViewFinancials && <th className="p-3.5 font-bold">متوسط/وحدة</th>}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-border-subtle">
             {technicians.length === 0 ? (
               <tr>
-                <td colSpan={canViewFinancials ? 5 : 3} className="p-8 text-center text-slate-400">
+                <td colSpan={canViewFinancials ? 5 : 3} className="p-8 text-center text-ink-muted">
                   لا توجد فواتير إنتاجية في هذه الفترة
                 </td>
               </tr>
             ) : (
               technicians.map(t => (
-                <tr key={t.name} className="hover:bg-slate-50">
-                  <td className="p-3.5 font-bold text-slate-900">{t.name}</td>
-                  <td className="p-3.5 text-xs text-slate-600">{Array.from(t.specialties).join('، ') || '--'}</td>
-                  <td className="p-3.5 text-center font-bold tabular-nums text-teal-700">{t.unitCount}</td>
-                  {canViewFinancials && <td className="p-3.5 font-mono tabular-nums font-black">{formatCurrency(t.totalCost)} د.ل</td>}
+                <tr key={t.name} className="hover:bg-surface-muted">
+                  <td className="p-3.5 font-bold text-ink">{t.name}</td>
+                  <td className="p-3.5 text-xs text-ink-muted">{Array.from(t.specialties).join('، ') || '--'}</td>
+                  <td className="p-3.5 text-center font-bold tabular-nums text-info-ink">{t.unitCount}</td>
+                  {canViewFinancials && <td className="whitespace-nowrap p-3.5 font-mono tabular-nums font-black">{formatCurrency(t.totalCost)} د.ل</td>}
                   {canViewFinancials && (
-                    <td className="p-3.5 font-mono tabular-nums text-slate-600">
+                    <td className="whitespace-nowrap p-3.5 font-mono tabular-nums text-ink-muted">
                       {t.unitCount > 0 ? formatCurrency(t.totalCost / t.unitCount) : '0.00'} د.ل
                     </td>
                   )}
@@ -72,34 +72,34 @@ export const TechniciansPerformanceSection: React.FC<TechniciansPerformanceSecti
         </table>
       </div>
     ) : technicians.length === 0 ? (
-      <div className="p-8 text-center text-slate-400 text-xs sm:text-sm">
+      <div className="p-8 text-center text-ink-muted text-xs sm:text-sm">
         لا توجد فواتير إنتاجية في هذه الفترة
       </div>
     ) : (
       <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
         {technicians.map(t => (
-          <div key={t.name} className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-2.5">
+          <div key={t.name} className="rounded-control border border-border-subtle bg-surface-muted p-3.5 space-y-2.5">
             <div className="flex items-start justify-between gap-2">
-              <h4 className="font-bold text-slate-900 text-sm break-words">{t.name}</h4>
-              <span className="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-100 font-bold text-xs tabular-nums flex-shrink-0">
+              <h4 className="font-bold text-ink text-sm break-words">{t.name}</h4>
+              <span className="px-2.5 py-0.5 rounded-full bg-info-soft text-info-ink border border-info-soft font-bold text-xs tabular-nums flex-shrink-0">
                 الوحدات: {t.unitCount}
               </span>
             </div>
-            <div className="text-xs text-slate-600">
-              <span className="text-slate-400 font-bold me-1">التخصصات:</span>
+            <div className="text-xs text-ink-muted">
+              <span className="text-ink-muted font-bold me-1">التخصصات:</span>
               {Array.from(t.specialties).join('، ') || '--'}
             </div>
             {canViewFinancials && (
-              <div className="pt-2 border-t border-slate-200/80 grid grid-cols-2 gap-2 text-xs">
+              <div className="pt-2 border-t border-border-subtle grid grid-cols-2 gap-2 text-xs">
                 <div>
-                  <div className="text-[11px] text-slate-500">الإجمالي</div>
-                  <div className="font-mono tabular-nums font-black text-slate-900 mt-0.5">
+                  <div className="text-[11px] text-ink-muted">الإجمالي</div>
+                  <div className="whitespace-nowrap font-mono tabular-nums font-black text-ink mt-0.5">
                     {formatCurrency(t.totalCost)} د.ل
                   </div>
                 </div>
                 <div>
-                  <div className="text-[11px] text-slate-500">متوسط/وحدة</div>
-                  <div className="font-mono tabular-nums font-bold text-slate-700 mt-0.5">
+                  <div className="text-[11px] text-ink-muted">متوسط/وحدة</div>
+                  <div className="whitespace-nowrap font-mono tabular-nums font-bold text-ink mt-0.5">
                     {t.unitCount > 0 ? formatCurrency(t.totalCost / t.unitCount) : '0.00'} د.ل
                   </div>
                 </div>

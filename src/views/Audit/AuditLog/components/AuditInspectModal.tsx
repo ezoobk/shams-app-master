@@ -1,12 +1,11 @@
 import React from 'react';
-import { CheckCircle2, RotateCcw, ShieldCheck, X } from 'lucide-react';
+import { CheckCircle2, RotateCcw } from 'lucide-react';
 import type { AuditLogEntry } from '../../../../context/AuditLogContext';
-import {
-  canRevertAuditLog,
-  computeAuditStateDiff,
-  formatAuditDateTime,
-} from '../utils/auditLogHelpers';
+import { Modal } from '../../../../components/ui/Modal';
+import { Button } from '../../../../components/ui/Button';
+import { canRevertAuditLog, computeAuditStateDiff, formatAuditDateTime } from '../utils/auditLogHelpers';
 import { AuditActionBadge } from './AuditActionBadge';
+import { AuditEntity, AuditRef } from './AuditLogParts';
 
 export interface AuditInspectModalProps {
   log: AuditLogEntry;
@@ -15,155 +14,161 @@ export interface AuditInspectModalProps {
   onRevertClick: (log: AuditLogEntry) => void;
 }
 
-export const AuditInspectModal: React.FC<AuditInspectModalProps> = ({
-  log,
-  isAdmin,
-  onClose,
-  onRevertClick,
-}) => {
+const Label: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <span className="mb-1 block text-[11px] font-semibold text-ink-muted">{children}</span>
+);
+
+export const AuditInspectModal: React.FC<AuditInspectModalProps> = ({ log, isAdmin, onClose, onRevertClick }) => {
   const { date, time } = formatAuditDateTime(log.timestamp);
   const diffs =
     log.previousState !== undefined || log.nextState !== undefined
       ? computeAuditStateDiff(log.previousState, log.nextState)
       : [];
+  const name = log.userDisplayName || log.userName;
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90dvh] overflow-y-auto border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
-        <div className="p-5 bg-slate-800 text-white flex justify-between items-center">
-          <div className="flex items-center gap-2.5">
-            <ShieldCheck className="w-5 h-5 text-blue-400" />
-            <h3 className="font-bold text-base">تفاصيل حركة النظام</h3>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1 rounded-lg hover:bg-slate-700 text-slate-400 hover:text-white transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="p-6 space-y-4 text-sm bg-white max-h-[75vh] overflow-y-auto">
-          {log.isReverted && (
-            <div className="bg-slate-100 border border-slate-300 p-3.5 rounded-xl flex items-center justify-between text-xs">
-              <div className="flex items-center gap-2 text-slate-700 font-bold">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                <span>تم التراجع عن هذه الحركة وإلغاء أثرها في النظام</span>
-              </div>
-              <div className="text-slate-500 font-medium">
-                بواسطة: <span className="font-bold text-slate-700">{log.revertedBy || '--'}</span>
-                {log.revertedAt && (
-                  <span className="font-mono ms-1 tabular-nums">({formatAuditDateTime(log.revertedAt).date})</span>
-                )}
-              </div>
-            </div>
-          )}
-
-          <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
-            <div>
-              <span className="text-[11px] uppercase font-bold text-slate-400 block mb-0.5">نوع العملية</span>
-              <div>
-                <AuditActionBadge action={log.actionType} />
-              </div>
-            </div>
-            <div>
-              <span className="text-[11px] uppercase font-bold text-slate-400 block mb-0.5">القسم / الكيان</span>
-              <span className="font-bold text-slate-800 text-xs bg-white border border-slate-200 px-2 py-1 rounded inline-block">
-                {log.entityType || '--'}
-              </span>
-            </div>
-            <div>
-              <span className="text-[11px] uppercase font-bold text-slate-400 block mb-0.5">التاريخ والوقت</span>
-              <div className="font-mono text-xs font-bold text-slate-700 tabular-nums">
-                {date} - {time}
-              </div>
-            </div>
-            <div>
-              <span className="text-[11px] uppercase font-bold text-slate-400 block mb-0.5">الرقم المرجعي</span>
-              <div className="font-mono text-xs font-bold text-blue-700 tabular-nums">{log.entityId || '--'}</div>
-            </div>
-          </div>
-
-          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200/80">
-            <span className="text-[11px] uppercase font-bold text-slate-400 block mb-1">المستخدم المنفذ</span>
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-blue-600 text-white font-black text-sm flex items-center justify-center">
-                {(log.userDisplayName || log.userName || 'U').charAt(0)}
-              </div>
-              <div>
-                <div className="font-bold text-slate-800 text-sm">{log.userDisplayName || log.userName}</div>
-                <div className="text-xs text-slate-500 font-mono">
-                  {log.userName ? `@${log.userName}` : ''} ({log.userRole === 'admin' ? 'مدير نظام' : 'مستخدم'})
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <span className="text-[11px] uppercase font-bold text-slate-400 block mb-1">بيان الحركة</span>
-            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 font-bold text-slate-800 text-sm">
-              {log.title}
-            </div>
-          </div>
-
-          {log.details && (
-            <div>
-              <span className="text-[11px] uppercase font-bold text-slate-400 block mb-1">التفاصيل الكاملة</span>
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-slate-700 text-xs leading-relaxed whitespace-pre-wrap">
-                {log.details}
-              </div>
-            </div>
-          )}
-
-          {diffs.length > 0 && (
-            <div>
-              <span className="text-[11px] uppercase font-bold text-slate-400 block mb-1">
-                مقارنة القيم (قبل / بعد)
-              </span>
-              <div className="rounded-xl border border-slate-200 overflow-hidden text-xs">
-                <table className="w-full text-start border-collapse">
-                  <thead className="bg-slate-100 text-slate-600">
-                    <tr>
-                      <th className="p-2 text-start">الحقل</th>
-                      <th className="p-2 text-start">قبل</th>
-                      <th className="p-2 text-start">بعد</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {diffs.slice(0, 12).map((d) => (
-                      <tr key={d.field}>
-                        <td className="p-2 font-mono font-bold text-slate-700">{d.field}</td>
-                        <td className="p-2 text-red-600 font-mono break-all">{d.before}</td>
-                        <td className="p-2 text-emerald-700 font-mono break-all">{d.after}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="p-4 bg-slate-50 border-t border-slate-200 flex justify-between items-center">
+    <Modal
+      isOpen
+      onClose={onClose}
+      title="تفاصيل حركة النظام"
+      size="md"
+      footer={
+        <div className="flex w-full items-center justify-between gap-2">
           <div>
             {!log.isReverted && isAdmin && canRevertAuditLog(log) && (
-              <button
-                onClick={() => onRevertClick(log)}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-xs transition-colors"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>التراجع عن هذه الحركة</span>
-              </button>
+              <Button variant="soft" icon={RotateCcw} onClick={() => onRevertClick(log)}>
+                التراجع عن هذه الحركة
+              </Button>
             )}
           </div>
-          <button
-            onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs transition-colors"
-          >
+          <Button variant="secondary" onClick={onClose}>
             إغلاق
-          </button>
+          </Button>
         </div>
+      }
+    >
+      <div className="space-y-4 text-sm">
+        {log.isReverted && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-success-soft p-3 text-xs">
+            <div className="flex items-center gap-2 font-bold text-success-ink">
+              <CheckCircle2 className="h-4 w-4" aria-hidden />
+              تم التراجع عن هذه الحركة وإلغاء أثرها في النظام
+            </div>
+            <div className="text-ink-muted">
+              بواسطة: <span className="font-bold text-ink">{log.revertedBy || '--'}</span>
+              {log.revertedAt && (
+                <span dir="ltr" className="ms-1 font-mono tabular-nums">
+                  ({formatAuditDateTime(log.revertedAt).date})
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        <dl className="grid grid-cols-2 gap-4 rounded-control bg-surface-muted p-4">
+          <div>
+            <dt>
+              <Label>نوع العملية</Label>
+            </dt>
+            <dd>
+              <AuditActionBadge action={log.actionType} />
+            </dd>
+          </div>
+          <div>
+            <dt>
+              <Label>القسم / الكيان</Label>
+            </dt>
+            <dd>
+              <AuditEntity log={log} />
+            </dd>
+          </div>
+          <div>
+            <dt>
+              <Label>التاريخ والوقت</Label>
+            </dt>
+            <dd className="font-mono text-xs font-bold tabular-nums text-ink">
+              <span dir="ltr">{date}</span> - <span className="whitespace-nowrap">{time}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>
+              <Label>الرقم المرجعي</Label>
+            </dt>
+            <dd>
+              <AuditRef log={log} />
+            </dd>
+          </div>
+        </dl>
+
+        <div className="rounded-control bg-surface-muted p-4">
+          <Label>المستخدم المنفذ</Label>
+          <div className="flex items-center gap-3">
+            <span
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-primary text-sm font-black text-white"
+              aria-hidden
+            >
+              {(name || 'U').charAt(0)}
+            </span>
+            <div className="min-w-0">
+              <div className="truncate text-sm font-bold text-ink">{name}</div>
+              <div className="text-xs text-ink-muted">
+                {log.userName && (
+                  <span dir="ltr" className="font-mono">
+                    @{log.userName}
+                  </span>
+                )}{' '}
+                ({log.userRole === 'admin' ? 'مدير نظام' : 'مستخدم'})
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <Label>بيان الحركة</Label>
+          <div className="rounded-control border border-border-subtle p-3 text-sm font-bold text-ink">{log.title}</div>
+        </div>
+
+        {log.details && (
+          <div>
+            <Label>التفاصيل الكاملة</Label>
+            <div className="whitespace-pre-wrap rounded-control border border-border-subtle p-3 text-xs leading-relaxed text-ink">
+              {log.details}
+            </div>
+          </div>
+        )}
+
+        {diffs.length > 0 && (
+          <div>
+            <Label>مقارنة القيم (قبل / بعد)</Label>
+            <div className="overflow-x-auto rounded-control border border-border-subtle text-xs">
+              <table className="w-full text-start">
+                <thead className="bg-surface-muted text-ink-muted">
+                  <tr>
+                    <th scope="col" className="p-2 text-start font-semibold">
+                      الحقل
+                    </th>
+                    <th scope="col" className="p-2 text-start font-semibold">
+                      قبل
+                    </th>
+                    <th scope="col" className="p-2 text-start font-semibold">
+                      بعد
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-subtle">
+                  {diffs.slice(0, 12).map((d) => (
+                    <tr key={d.field}>
+                      <td className="p-2 font-mono font-bold text-ink">{d.field}</td>
+                      <td className="break-all p-2 font-mono text-danger-ink">{d.before}</td>
+                      <td className="break-all p-2 font-mono text-success-ink">{d.after}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </div>
-    </div>
+    </Modal>
   );
 };

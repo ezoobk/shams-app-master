@@ -1,14 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  CheckCircle2,
-  Clock,
-  Download,
-  FileSpreadsheet,
-  Loader2,
-  Lock,
-  RefreshCw,
-  XCircle,
-} from 'lucide-react';
+import { CheckCircle2, Clock, Download, FileSpreadsheet, Loader2, Lock, RefreshCw, XCircle } from 'lucide-react';
+import { Card, CardHeader } from '../../components/ui/Card';
+import { Badge } from '../../components/ui/Badge';
+import { Button } from '../../components/ui/Button';
+import { Field, Select } from '../../components/ui/Field';
 import {
   downloadBackgroundJobFile,
   enqueueReportExportJob,
@@ -47,33 +42,33 @@ function mergeJobUpdate(prev: BackgroundJobItem[], incoming: BackgroundJobItem):
 function renderStatusBadge(job: BackgroundJobItem) {
   if (job.status === 'completed') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-        <CheckCircle2 className="h-3.5 w-3.5" />
+      <Badge tone="success">
+        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
         مكتمل ({job.progress}%)
-      </span>
+      </Badge>
     );
   }
   if (job.status === 'failed') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-red-500/15 px-2.5 py-0.5 text-xs font-medium text-red-700 dark:text-red-300">
-        <XCircle className="h-3.5 w-3.5" />
+      <Badge tone="danger">
+        <XCircle className="h-3.5 w-3.5" aria-hidden />
         فشل
-      </span>
+      </Badge>
     );
   }
   if (job.status === 'processing') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-blue-500/15 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300">
-        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+      <Badge tone="info">
+        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
         قيد المعالجة ({job.progress}%)
-      </span>
+      </Badge>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">
-      <Clock className="h-3.5 w-3.5" />
+    <Badge tone="warning">
+      <Clock className="h-3.5 w-3.5" aria-hidden />
       في الطابور
-    </span>
+    </Badge>
   );
 }
 
@@ -187,138 +182,95 @@ export const AsyncExportPanel: React.FC<AsyncExportPanelProps> = ({
   const isHrBlocked = category === 'hr_payroll_monthly' && !hasHrFeature;
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700/70 dark:bg-slate-800/80">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
-            <FileSpreadsheet className="h-5 w-5" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-              التصدير الخلفي للتقارير (Queue &amp; Signed Export)
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              جهّز ملفات CSV / JSON كبيرة في الخلفية مع روابط تنزيل موقّعة ومعزولة لكل شركة.
-            </p>
-          </div>
-        </div>
+    <Card as="section">
+      <CardHeader
+        icon={FileSpreadsheet}
+        title="التصدير الخلفي للتقارير (Queue & Signed Export)"
+        description="جهّز ملفات CSV / JSON كبيرة في الخلفية مع روابط تنزيل موقّعة ومعزولة لكل شركة."
+        actions={
+          <Button variant="secondary" size="sm" icon={RefreshCw} loading={isLoadingList} onClick={() => void fetchJobs()}>
+            تحديث القائمة
+          </Button>
+        }
+      />
 
-        <button
-          type="button"
-          onClick={() => void fetchJobs()}
-          disabled={isLoadingList}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${isLoadingList ? 'animate-spin' : ''}`} />
-          تحديث القائمة
-        </button>
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-end gap-3">
-        <label className="flex min-w-[210px] flex-1 flex-col gap-1 text-xs font-medium text-slate-600 dark:text-slate-300">
-          نوع التقرير
-          <select
-            value={category}
-            onChange={(e) => setCategory(e.target.value as ReportJobCategory)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
-          >
-            {canViewFinancials && (
-              <option value="financial_summary">الملخص المالي الشهري</option>
-            )}
-            <option value="sales_invoices">سجل فواتير المبيعات</option>
-            <option value="purchase_invoices">سجل فواتير المشتريات</option>
-            {canViewFinancials && (
-              <option value="hr_payroll_monthly">
-                {hasHrFeature
-                  ? 'كشوفات الرواتب الشهرية'
-                  : 'كشوفات الرواتب الشهرية (تتطلب باقة أعلى)'}
-              </option>
-            )}
-          </select>
-        </label>
-
-        <label className="flex w-44 flex-col gap-1 text-xs font-medium text-slate-600 dark:text-slate-300">
-          صيغة الملف
-          <select
-            value={format}
-            onChange={(e) => setFormat(e.target.value as ReportExportFormat)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
-          >
-            <option value="csv">CSV (متوافق مع Excel)</option>
-            <option value="json">JSON مهيكَل</option>
-          </select>
-        </label>
-
-        <button
-          type="button"
-          onClick={() => void handleRequestExport()}
-          disabled={isSubmitting || isHrBlocked}
-          className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {isSubmitting ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : isHrBlocked ? (
-            <Lock className="h-4 w-4" />
-          ) : (
-            <Download className="h-4 w-4" />
+      <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_12rem_auto]">
+        <Field label="نوع التقرير">
+          {({ id }) => (
+            <Select id={id} value={category} onChange={e => setCategory(e.target.value as ReportJobCategory)}>
+              {canViewFinancials && <option value="financial_summary">الملخص المالي الشهري</option>}
+              <option value="sales_invoices">سجل فواتير المبيعات</option>
+              <option value="purchase_invoices">سجل فواتير المشتريات</option>
+              {canViewFinancials && (
+                <option value="hr_payroll_monthly">
+                  {hasHrFeature ? 'كشوفات الرواتب الشهرية' : 'كشوفات الرواتب الشهرية (تتطلب باقة أعلى)'}
+                </option>
+              )}
+            </Select>
           )}
+        </Field>
+        <Field label="صيغة الملف">
+          {({ id }) => (
+            <Select id={id} value={format} onChange={e => setFormat(e.target.value as ReportExportFormat)}>
+              <option value="csv">CSV (متوافق مع Excel)</option>
+              <option value="json">JSON مهيكَل</option>
+            </Select>
+          )}
+        </Field>
+        <Button
+          icon={isHrBlocked ? Lock : Download}
+          loading={isSubmitting}
+          disabled={isHrBlocked}
+          onClick={() => void handleRequestExport()}
+        >
           تجهيز التقرير في الخلفية
-        </button>
+        </Button>
       </div>
 
       {isHrBlocked && (
-        <div className="mt-3 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-700/60 dark:bg-amber-900/20 dark:text-amber-300">
+        <p className="mt-3 rounded-control bg-warning-soft px-3 py-2 text-xs text-warning-ink">
           تصدير كشوفات الرواتب غير مشمول في باقة البداية (starter). قم بالترقية إلى الباقة الاحترافية أو الشركات.
-        </div>
+        </p>
       )}
 
       {feedbackError && (
-        <div className="mt-3 rounded-lg border border-red-300/70 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-800/60 dark:bg-red-900/20 dark:text-red-300">
+        <p role="alert" className="mt-3 rounded-control bg-danger-soft px-3 py-2 text-xs text-danger-ink">
           {feedbackError}
-        </div>
+        </p>
       )}
 
       {jobs.length > 0 && (
-        <div className="mt-4 space-y-2 border-t border-slate-200 pt-3 dark:border-slate-700/70">
-          {jobs.slice(0, 6).map((job) => (
-            <div
+        <ul className="mt-4 space-y-2 border-t border-border-subtle pt-3">
+          {jobs.slice(0, 6).map(job => (
+            <li
               key={job.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2 text-xs dark:border-slate-700/50 dark:bg-slate-900/50"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-surface-muted px-3 py-2 text-xs"
             >
               <div className="flex flex-wrap items-center gap-2.5">
-                <span className="font-medium text-slate-800 dark:text-slate-200">
-                  {CATEGORY_LABELS[job.params.category] ?? job.params.category}
-                </span>
-                <span className="rounded bg-slate-200/80 px-1.5 py-0.5 font-mono text-[11px] uppercase text-slate-700 dark:bg-slate-700 dark:text-slate-300">
-                  {job.params.format}
-                </span>
+                <span className="font-semibold text-ink">{CATEGORY_LABELS[job.params.category] ?? job.params.category}</span>
+                <Badge tone="neutral">
+                  <span className="font-mono uppercase">{job.params.format}</span>
+                </Badge>
                 {renderStatusBadge(job)}
                 {job.status === 'failed' && job.errorMessage && (
-                  <span className="text-red-600 dark:text-red-400">{job.errorMessage}</span>
+                  <span className="text-danger-ink">{job.errorMessage}</span>
                 )}
               </div>
-
-              <div className="flex items-center gap-2">
-                {job.status === 'completed' && (
-                  <button
-                    type="button"
-                    onClick={() => void handleDownload(job)}
-                    disabled={downloadingId === job.id}
-                    className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
-                  >
-                    {downloadingId === job.id ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Download className="h-3.5 w-3.5" />
-                    )}
-                    تنزيل الملف
-                  </button>
-                )}
-              </div>
-            </div>
+              {job.status === 'completed' && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={Download}
+                  loading={downloadingId === job.id}
+                  onClick={() => void handleDownload(job)}
+                >
+                  تنزيل الملف
+                </Button>
+              )}
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-    </div>
+    </Card>
   );
 };

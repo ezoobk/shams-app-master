@@ -13,6 +13,7 @@ import type {
   HRPayrollRecord,
   HRTransaction,
 } from '../../types';
+import { colorSlices } from './chartPalette';
 
 interface HRAuditTabProps {
   employees: HREmployee[];
@@ -152,9 +153,6 @@ export const HRAuditTab: React.FC<HRAuditTabProps> = ({
     };
   }, [auditLogs, printStats, startDate, endDate]);
 
-  const leaveColors = ['#2563eb', '#f59e0b', '#e11d48', '#10b981'];
-  const actColors = ['#10b981', '#2563eb', '#f59e0b', '#7c3aed', '#e11d48', '#0d9488', '#64748b'];
-
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -191,31 +189,28 @@ export const HRAuditTab: React.FC<HRAuditTabProps> = ({
 
       {/* Payroll Evolution & Departments / Leaves */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-          <h3 className="font-black text-slate-900 text-base mb-1">توزيع الموظفين حسب الأقسام</h3>
-          <p className="text-xs text-slate-500 mb-4">عدد الموظفين النشطين حالياً في كل قسم</p>
+        <div className="rounded-card border border-border-subtle bg-surface-card p-5 shadow-card">
+          <h3 className="font-black text-ink text-base mb-1">توزيع الموظفين حسب الأقسام</h3>
+          <p className="text-xs text-ink-muted mb-4">عدد الموظفين النشطين حالياً في كل قسم</p>
           <HorizontalBarList
             items={hr.deptList.map(d => ({
               id: d.name,
               label: d.name,
               value: d.count,
-              displayValue: `${d.count} موظف`,
-              colorClass: 'bg-blue-600'
+              displayValue: `${d.count} موظف`
             }))}
             emptyMessage="لا يوجد موظفون مسجلون"
           />
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-          <h3 className="font-black text-slate-900 text-base mb-1">توزيع الإجازات المعتمدة</h3>
-          <p className="text-xs text-slate-500 mb-4">حسب نوع الإجازة خلال الفترة المختارة</p>
+        <div className="rounded-card border border-border-subtle bg-surface-card p-5 shadow-card">
+          <h3 className="font-black text-ink text-base mb-1">توزيع الإجازات المعتمدة</h3>
+          <p className="text-xs text-ink-muted mb-4">حسب نوع الإجازة خلال الفترة المختارة</p>
           <DonutBreakdownChart
-            slices={hr.leaveBreakdown.map((l, idx) => ({
-              label: l.label,
-              value: l.count,
-              displayValue: `${l.count} طلب`,
-              color: leaveColors[idx % leaveColors.length]
-            }))}
+            slices={colorSlices(
+              hr.leaveBreakdown.map(l => ({ label: l.label, value: l.count, displayValue: `${l.count} طلب` })),
+              total => `${total} طلب`
+            )}
             centerLabel="الإجازات"
             centerValue={String(hr.filteredLeavesCount)}
             emptyMessage="لا توجد إجازات مسجلة في هذه الفترة"
@@ -236,36 +231,33 @@ export const HRAuditTab: React.FC<HRAuditTabProps> = ({
 
       {/* User Activity & Print Stats */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+        <div className="rounded-card border border-border-subtle bg-surface-card p-5 shadow-card">
           <div className="flex items-center gap-2 mb-1">
-            <Clock className="w-4 h-4 text-slate-600" />
-            <h3 className="font-black text-slate-900 text-base">نشاط المستخدمين في النظام</h3>
+            <Clock className="w-4 h-4 text-ink-muted" />
+            <h3 className="font-black text-ink text-base">نشاط المستخدمين في النظام</h3>
           </div>
-          <p className="text-xs text-slate-500 mb-4">أكثر المستخدمين تفاعلاً من واقع سجل حركات النظام</p>
+          <p className="text-xs text-ink-muted mb-4">أكثر المستخدمين تفاعلاً من واقع سجل حركات النظام</p>
           <HorizontalBarList
             items={audit.topUsers.slice(0, 7).map(u => ({
               id: u.name,
               label: u.name,
               value: u.total,
               displayValue: `${u.total} حركة`,
-              subLabel: `إنشاء ${u.creates} | تعديل ${u.edits} | طباعة ${u.prints}`,
-              colorClass: 'bg-slate-700'
+              subLabel: `إنشاء ${u.creates} | تعديل ${u.edits} | طباعة ${u.prints}`
             }))}
             emptyMessage="لا توجد حركات مسجلة في سجل النظام لهذه الفترة"
           />
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-5">
+        <div className="rounded-card border border-border-subtle bg-surface-card p-5 shadow-card space-y-5">
           <div>
-            <h3 className="font-black text-slate-900 text-base mb-1">توزيع أنواع العمليات</h3>
-            <p className="text-xs text-slate-500 mb-4">نسبة عمليات الإنشاء، التعديل، الطباعة، والحذف</p>
+            <h3 className="font-black text-ink text-base mb-1">توزيع أنواع العمليات</h3>
+            <p className="text-xs text-ink-muted mb-4">نسبة عمليات الإنشاء، التعديل، الطباعة، والحذف</p>
             <DonutBreakdownChart
-              slices={audit.actionBreakdown.map((a, idx) => ({
-                label: a.label,
-                value: a.count,
-                displayValue: `${a.count}`,
-                color: actColors[idx % actColors.length]
-              }))}
+              slices={colorSlices(
+                audit.actionBreakdown.map(a => ({ label: a.label, value: a.count, displayValue: `${a.count}` })),
+                total => `${total}`
+              )}
               centerLabel="الحركات"
               centerValue={String(audit.totalLogs)}
               emptyMessage="لا توجد عمليات مسجلة في هذه الفترة"
@@ -273,15 +265,15 @@ export const HRAuditTab: React.FC<HRAuditTabProps> = ({
           </div>
 
           {audit.topPrinted.length > 0 && (
-            <div className="pt-4 border-t border-slate-100">
-              <div className="flex items-center gap-1.5 text-xs font-black text-slate-700 mb-2">
-                <Printer className="w-3.5 h-3.5 text-blue-600" />
+            <div className="pt-4 border-t border-border-subtle">
+              <div className="flex items-center gap-1.5 text-xs font-black text-ink mb-2">
+                <Printer className="w-3.5 h-3.5 text-brand-ink" />
                 <span>أكثر المستندات طباعة (إجمالاً):</span>
               </div>
               <div className="flex flex-wrap gap-2">
                 {audit.topPrinted.slice(0, 6).map(p => (
-                  <span key={p.docId} className="text-[11px] font-bold bg-slate-50 text-slate-700 px-2.5 py-1 rounded-lg border border-slate-200 font-mono">
-                    {p.docId} <span className="text-blue-600">({p.count}×)</span>
+                  <span key={p.docId} className="whitespace-nowrap text-[11px] font-bold bg-surface-muted text-ink px-2.5 py-1 rounded-lg border border-border-subtle font-mono">
+                    {p.docId} <span className="text-brand-ink">({p.count}×)</span>
                   </span>
                 ))}
               </div>

@@ -7,6 +7,7 @@ import { getItemLeadTimeDays, getWorkOrderItemCompletionDate, isWithinDateRange 
 import { TechniciansPerformanceSection } from './components/TechniciansPerformanceSection';
 import { ReadyUnsoldInventorySection } from './components/ReadyUnsoldInventorySection';
 import type { Invoice, WorkOrder, WorksOf } from '../../types';
+import { colorSlices } from './chartPalette';
 
 interface ProductionTechniciansTabProps {
   workOrders: WorkOrder[];
@@ -217,7 +218,6 @@ export const ProductionTechniciansTab: React.FC<ProductionTechniciansTabProps> =
     };
   }, [workOrders, invoices, worksOf, startDate, endDate]);
 
-  const specColors = ['#2563eb', '#059669', '#d97706', '#7c3aed', '#0d9488', '#e11d48'];
 
   return (
     <div className="space-y-6">
@@ -255,12 +255,12 @@ export const ProductionTechniciansTab: React.FC<ProductionTechniciansTabProps> =
 
       {/* Section Bottlenecks + Productivity by Specialty */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+        <div className="rounded-card border border-border-subtle bg-surface-card p-5 shadow-card">
           <div className="flex items-center gap-2 mb-1">
-            <Layers className="w-4 h-4 text-indigo-600" />
-            <h3 className="font-black text-slate-900 text-base">متوسط مدة الإنجاز حسب القسم (اختناقات الإنتاج)</h3>
+            <Layers className="w-4 h-4 text-brand-ink" />
+            <h3 className="font-black text-ink text-base">متوسط مدة الإنجاز حسب القسم (اختناقات الإنتاج)</h3>
           </div>
-          <p className="text-xs text-slate-500 mb-4">الأقسام التي تستغرق أطول وقت لإتمام مهامها داخل أوامر التصنيع</p>
+          <p className="text-xs text-ink-muted mb-4">الأقسام التي تستغرق أطول وقت لإتمام مهامها داخل أوامر التصنيع</p>
           <HorizontalBarList
             items={prod.sectionStats.map(s => ({
               id: s.name,
@@ -270,22 +270,28 @@ export const ProductionTechniciansTab: React.FC<ProductionTechniciansTabProps> =
                 ? `${s.avgDays.toFixed(1)} يوم (${s.completedCount} منجز)`
                 : `${s.completedCount} منجز / ${s.pendingCount} معلق`,
               subLabel: `معلق: ${s.pendingCount}`,
-              colorClass: s.avgDays >= 7 ? 'bg-rose-500' : 'bg-indigo-600'
+              colorClass: s.avgDays >= 7 ? 'bg-danger-ink' : undefined
             }))}
             emptyMessage="لا توجد بيانات مراحل أقسام مسجلة في هذه الفترة"
           />
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-          <h3 className="font-black text-slate-900 text-base mb-1">توزيع الإنتاجية حسب التخصص الفني</h3>
-          <p className="text-xs text-slate-500 mb-4">حصة كل تخصص فني من فواتير الإنتاجية خلال الفترة</p>
+        <div className="rounded-card border border-border-subtle bg-surface-card p-5 shadow-card">
+          <h3 className="font-black text-ink text-base mb-1">توزيع الإنتاجية حسب التخصص الفني</h3>
+          <p className="text-xs text-ink-muted mb-4">حصة كل تخصص فني من فواتير الإنتاجية خلال الفترة</p>
           <DonutBreakdownChart
-            slices={prod.specialties.map((sp, idx) => ({
-              label: sp.name,
-              value: canViewFinancials ? sp.totalCost : sp.unitCount,
-              displayValue: canViewFinancials ? `${formatCurrency(sp.totalCost)} د.ل (${sp.unitCount})` : `${sp.unitCount} وحدة`,
-              color: specColors[idx % specColors.length]
-            }))}
+            slices={colorSlices(
+              prod.specialties.map(sp => ({
+                label: sp.name,
+                value: canViewFinancials ? sp.totalCost : sp.unitCount,
+                displayValue: canViewFinancials ? `${formatCurrency(sp.totalCost)} د.ل (${sp.unitCount})` : `${sp.unitCount} وحدة`,
+                units: sp.unitCount,
+              })),
+              (total, rest) => {
+                const units = rest.reduce((a, sp) => a + sp.units, 0);
+                return canViewFinancials ? `${formatCurrency(total)} د.ل (${units})` : `${units} وحدة`;
+              }
+            )}
             centerLabel={canViewFinancials ? 'الإجمالي' : 'الوحدات'}
             centerValue={canViewFinancials ? formatCurrency(prod.totalProdCost) : String(prod.totalProdUnits)}
             emptyMessage="لا توجد فواتير إنتاجية مسجلة في هذه الفترة"

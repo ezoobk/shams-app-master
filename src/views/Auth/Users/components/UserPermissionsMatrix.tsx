@@ -1,6 +1,8 @@
 import React from 'react';
 import { Check, KeyRound, Layers, LayoutDashboard, Zap } from 'lucide-react';
 import { ACTION_LABELS, PAGE_PERMISSIONS } from '../../../../context/AuthContext';
+import { Badge } from '../../../../components/ui/Badge';
+import { Button } from '../../../../components/ui/Button';
 
 interface UserPermissionsMatrixProps {
   role: 'admin' | 'user';
@@ -28,6 +30,49 @@ const DASHBOARD_SHORTCUT_ACTIONS = [
   'view_hr_shortcuts',
 ];
 
+interface PermChipProps {
+  label: string;
+  selected: boolean;
+  locked: boolean;
+  onToggle: () => void;
+}
+
+/** One permission toggle. Admins see every chip selected and locked. */
+const PermChip: React.FC<PermChipProps> = ({ label, selected, locked, onToggle }) => (
+  <button
+    type="button"
+    aria-pressed={selected}
+    disabled={locked}
+    onClick={onToggle}
+    className={`flex min-h-9 items-center gap-1.5 rounded-control border px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft-strong ${
+      selected
+        ? locked
+          ? 'cursor-default border-transparent bg-brand-soft text-brand-ink'
+          : 'border-brand-primary bg-brand-primary text-white'
+        : 'border-border-strong bg-surface-card text-ink-muted hover:text-ink'
+    }`}
+  >
+    <span
+      className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border ${
+        selected ? 'border-transparent' : 'border-border-strong'
+      }`}
+      aria-hidden
+    >
+      {selected && <Check className="h-2.5 w-2.5" />}
+    </span>
+    {label}
+  </button>
+);
+
+const groupBox = (isAdmin: boolean, hasAny: boolean) =>
+  `rounded-control border p-4 transition-colors ${
+    isAdmin
+      ? 'border-border-subtle bg-surface-muted'
+      : hasAny
+        ? 'border-brand-primary/40 bg-brand-soft/30'
+        : 'border-border-subtle bg-surface-card'
+  }`;
+
 /** Granular mobile-friendly permission toggles for Dashboard cards/shortcuts and every application module. */
 export const UserPermissionsMatrix: React.FC<UserPermissionsMatrixProps> = ({
   role,
@@ -37,205 +82,103 @@ export const UserPermissionsMatrix: React.FC<UserPermissionsMatrixProps> = ({
 }) => {
   const isAdmin = role === 'admin';
 
-  return (
-    <div className="mb-6">
-      <label className="block text-sm font-bold text-slate-800 mb-3 flex flex-wrap items-center gap-2">
-        <KeyRound className="w-5 h-5 text-indigo-600 shrink-0" />
-        <span>صلاحيات الصفحات والإجراءات</span>
-        {isAdmin && (
-          <span className="text-indigo-600 text-xs font-bold ms-1">
-            (المدير يملك كافة الصلاحيات تلقائياً)
-          </span>
-        )}
-      </label>
+  const chips = (pageId: string, actions: string[], activeActions: string[]) =>
+    actions.map((action) => (
+      <PermChip
+        key={action}
+        label={ACTION_LABELS[action] || action}
+        selected={isAdmin || activeActions.includes(action)}
+        locked={isAdmin}
+        onToggle={() => onToggleAction(pageId, action)}
+      />
+    ));
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+  return (
+    <section className="mt-6 mb-6" aria-labelledby="user-perms-title">
+      <h4 id="user-perms-title" className="mb-3 flex flex-wrap items-center gap-2 text-sm font-bold text-ink">
+        <KeyRound className="h-4 w-4 shrink-0 text-brand-ink" aria-hidden />
+        صلاحيات الصفحات والإجراءات
+        {isAdmin && <Badge tone="brand">المدير يملك كافة الصلاحيات تلقائياً</Badge>}
+      </h4>
+
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         {Object.entries(PAGE_PERMISSIONS).map(([pageId, config]) => {
           const activeActions = permissions[pageId] || [];
-          const allSelected =
-            config.actions.length > 0 && config.actions.every((a) => activeActions.includes(a));
+          const allSelected = config.actions.length > 0 && config.actions.every((a) => activeActions.includes(a));
           const hasAny = activeActions.length > 0;
 
           if (pageId === 'dashboard') {
             return (
-              <div
-                key={pageId}
-                className={`lg:col-span-2 border rounded-2xl p-4 sm:p-5 transition-all shadow-xs ${
-                  isAdmin
-                    ? 'bg-slate-50 border-slate-200 opacity-70'
-                    : hasAny
-                      ? 'bg-gradient-to-br from-indigo-50/40 via-white to-blue-50/30 border-indigo-200 ring-2 ring-indigo-100/60'
-                      : 'bg-white border-slate-200'
-                }`}
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3.5 mb-4 border-b border-slate-200/80 gap-3">
-                  <div className="flex items-start sm:items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold shadow-sm shrink-0">
-                      <LayoutDashboard className="w-5 h-5" />
-                    </div>
+              <div key={pageId} className={`lg:col-span-2 ${groupBox(isAdmin, hasAny)}`}>
+                <div className="mb-4 flex flex-col justify-between gap-3 border-b border-border-subtle pb-3.5 sm:flex-row sm:items-center">
+                  <div className="flex min-w-0 items-start gap-3 sm:items-center">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-brand-soft text-brand-ink">
+                      <LayoutDashboard className="h-5 w-5" aria-hidden />
+                    </span>
                     <div className="min-w-0">
-                      <div className="font-bold text-slate-900 text-base flex flex-wrap items-center gap-2">
-                        <span>{config.label}</span>
-                        <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full">
-                          تخصيص البطاقات والاختصارات
-                        </span>
+                      <div className="flex flex-wrap items-center gap-2 text-base font-bold text-ink">
+                        {config.label}
+                        <Badge tone="brand">تخصيص البطاقات والاختصارات</Badge>
                       </div>
-                      <p className="text-xs text-slate-500 mt-0.5">
+                      <p className="mt-0.5 text-xs text-ink-muted">
                         اختر بدقة بطاقات المعلومات والإجماليات وأزرار الاختصارات التي تظهر لهذا المستخدم في لوحة التحكم
                       </p>
                     </div>
                   </div>
-
                   {!isAdmin && (
-                    <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => onToggleAllPageActions(pageId, !allSelected)}
-                        className="text-xs font-bold text-indigo-700 hover:bg-indigo-100/70 bg-indigo-50 px-3 py-2 min-h-[38px] rounded-lg transition-colors border border-indigo-200 cursor-pointer shadow-xs"
-                      >
-                        {allSelected ? 'إلغاء تحديد لوحة التحكم' : 'تحديد كافة بطاقات واختصارات لوحة التحكم'}
-                      </button>
-                    </div>
+                    <Button
+                      variant="soft"
+                      size="sm"
+                      onClick={() => onToggleAllPageActions(pageId, !allSelected)}
+                      className="shrink-0 self-start sm:self-auto"
+                    >
+                      {allSelected ? 'إلغاء تحديد لوحة التحكم' : 'تحديد كافة بطاقات واختصارات لوحة التحكم'}
+                    </Button>
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-xs">
-                    <div className="text-xs font-black text-slate-800 mb-3 flex items-center gap-2 pb-2.5 border-b border-slate-100">
-                      <div className="w-6 h-6 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                        <Layers className="w-3.5 h-3.5" />
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  {[
+                    {
+                      title: '1. بطاقات المعلومات والإجماليات المعروضة',
+                      icon: Layers,
+                      actions: DASHBOARD_INFO_ACTIONS,
+                    },
+                    { title: '2. أزرار واختصارات الإجراءات السريعة', icon: Zap, actions: DASHBOARD_SHORTCUT_ACTIONS },
+                  ].map(({ title, icon: Icon, actions }) => (
+                    <div
+                      key={title}
+                      className="rounded-control border border-border-subtle bg-surface-card p-3.5 sm:p-4"
+                    >
+                      <div className="mb-3 flex items-center gap-2 border-b border-border-subtle pb-2.5 text-xs font-black text-ink">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface-muted text-brand-ink">
+                          <Icon className="h-3.5 w-3.5" aria-hidden />
+                        </span>
+                        {title}
                       </div>
-                      <span>1. بطاقات المعلومات والإجماليات المعروضة</span>
+                      <div className="flex flex-wrap gap-2">{chips(pageId, actions, activeActions)}</div>
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      {DASHBOARD_INFO_ACTIONS.map((action) => {
-                        const isSelected = isAdmin || activeActions.includes(action);
-                        return (
-                          <button
-                            key={action}
-                            type="button"
-                            disabled={isAdmin}
-                            onClick={() => onToggleAction(pageId, action)}
-                            className={`px-3 py-2 min-h-[38px] rounded-lg text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${
-                              isSelected
-                                ? isAdmin
-                                  ? 'bg-indigo-100 text-indigo-700 border-indigo-200 cursor-default'
-                                  : 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                                : 'bg-white text-slate-500 border-slate-300 hover:border-indigo-400'
-                            }`}
-                          >
-                            <div
-                              className={`w-3.5 h-3.5 rounded flex items-center justify-center border shrink-0 ${
-                                isSelected ? 'border-transparent' : 'border-slate-400'
-                              }`}
-                            >
-                              {isSelected && <Check className="w-2.5 h-2.5 text-current" />}
-                            </div>
-                            <span>{ACTION_LABELS[action] || action}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-xs">
-                    <div className="text-xs font-black text-slate-800 mb-3 flex items-center gap-2 pb-2.5 border-b border-slate-100">
-                      <div className="w-6 h-6 rounded-md bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                        <Zap className="w-3.5 h-3.5" />
-                      </div>
-                      <span>2. أزرار واختصارات الإجراءات السريعة</span>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {DASHBOARD_SHORTCUT_ACTIONS.map((action) => {
-                        const isSelected = isAdmin || activeActions.includes(action);
-                        return (
-                          <button
-                            key={action}
-                            type="button"
-                            disabled={isAdmin}
-                            onClick={() => onToggleAction(pageId, action)}
-                            className={`px-3 py-2 min-h-[38px] rounded-lg text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${
-                              isSelected
-                                ? isAdmin
-                                  ? 'bg-indigo-100 text-indigo-700 border-indigo-200 cursor-default'
-                                  : 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                                : 'bg-white text-slate-500 border-slate-300 hover:border-emerald-400'
-                            }`}
-                          >
-                            <div
-                              className={`w-3.5 h-3.5 rounded flex items-center justify-center border shrink-0 ${
-                                isSelected ? 'border-transparent' : 'border-slate-400'
-                              }`}
-                            >
-                              {isSelected && <Check className="w-2.5 h-2.5 text-current" />}
-                            </div>
-                            <span>{ACTION_LABELS[action] || action}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                  ))}
                 </div>
               </div>
             );
           }
 
           return (
-            <div
-              key={pageId}
-              className={`border rounded-xl p-4 transition-colors ${
-                isAdmin
-                  ? 'bg-slate-50 border-slate-200 opacity-70'
-                  : hasAny
-                    ? 'bg-blue-50/30 border-blue-200'
-                    : 'bg-white border-slate-200'
-              }`}
-            >
-              <div className="flex flex-wrap justify-between items-center gap-2 mb-3 pb-2 border-b border-slate-100">
-                <div className="font-bold text-slate-800">{config.label}</div>
+            <div key={pageId} className={groupBox(isAdmin, hasAny)}>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-2">
+                <div className="font-bold text-ink">{config.label}</div>
                 {!isAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => onToggleAllPageActions(pageId, !allSelected)}
-                    className="text-xs font-bold text-blue-600 hover:bg-blue-50 px-2.5 py-1.5 min-h-[38px] rounded-lg"
-                  >
+                  <Button variant="ghost" size="sm" onClick={() => onToggleAllPageActions(pageId, !allSelected)}>
                     {allSelected ? 'إلغاء الكل' : 'تحديد الكل'}
-                  </button>
+                  </Button>
                 )}
               </div>
-              <div className="flex flex-wrap gap-2">
-                {config.actions.map((action) => {
-                  const isSelected = isAdmin || activeActions.includes(action);
-                  return (
-                    <button
-                      key={action}
-                      type="button"
-                      disabled={isAdmin}
-                      onClick={() => onToggleAction(pageId, action)}
-                      className={`px-3 py-2 min-h-[38px] rounded-lg text-xs font-bold border transition-all flex items-center gap-1.5 ${
-                        isSelected
-                          ? isAdmin
-                            ? 'bg-indigo-100 text-indigo-700 border-indigo-200 cursor-default'
-                            : 'bg-blue-600 text-white border-blue-600 shadow-sm'
-                          : 'bg-white text-slate-500 border-slate-300 hover:border-blue-400'
-                      }`}
-                    >
-                      <div
-                        className={`w-3.5 h-3.5 rounded flex items-center justify-center border shrink-0 ${
-                          isSelected ? 'border-transparent' : 'border-slate-400'
-                        }`}
-                      >
-                        {isSelected && <Check className="w-2.5 h-2.5 text-current" />}
-                      </div>
-                      <span>{ACTION_LABELS[action] || action}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              <div className="flex flex-wrap gap-2">{chips(pageId, config.actions, activeActions)}</div>
             </div>
           );
         })}
       </div>
-    </div>
+    </section>
   );
 };

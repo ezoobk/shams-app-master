@@ -1,9 +1,11 @@
 import React from 'react';
-import {
-  BarChart3, TrendingUp, Factory, ShoppingBag, Users, Calendar, Download, Printer, Filter,
-} from 'lucide-react';
+import { BarChart3, Factory, Filter, Printer, ShoppingBag, TrendingUp, Users, Download } from 'lucide-react';
 import { SubTabNav } from '../../components/ui/SubTabNav';
 import { PageContainer } from '../../components/ui/PageContainer';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { Card } from '../../components/ui/Card';
+import { Button } from '../../components/ui/Button';
+import { controlClasses } from '../../components/ui/uiClasses';
 import type { DatePreset } from './reportUtils';
 import { useReportsData } from './hooks/useReportsData';
 import { ExecutiveTab } from './ExecutiveTab';
@@ -72,92 +74,77 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ setActiveTab, printSta
 
   return (
     <PageContainer>
-      <div className="space-y-6">
-        {/* Page Header & Unified Filters */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-md flex-shrink-0">
-                <BarChart3 className="w-6 h-6" />
-              </div>
-              <div className="min-w-0">
-                <h1 className="text-lg sm:text-xl font-black text-slate-900">التقارير وتحليل الأداء</h1>
-                <p className="text-xs text-slate-500">تحليلات شاملة للمبيعات، الإنتاج، الفنيين، المشتريات، الشحن، والموارد البشرية</p>
-              </div>
-            </div>
-
+      <div className="space-y-4">
+        <PageHeader
+          title="التقارير وتحليل الأداء"
+          subtitle="تحليلات شاملة للمبيعات، الإنتاج، الفنيين، المشتريات، الشحن، والموارد البشرية"
+          icon={BarChart3}
+          actions={
             <div className="flex flex-wrap items-center gap-2 print:hidden">
               {canExport && (
-                <button
-                  type="button"
-                  onClick={handleExportAll}
-                  className="inline-flex min-h-[38px] items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>تصدير Excel شامل</span>
-                </button>
+                <Button variant="secondary" icon={Download} onClick={handleExportAll}>
+                  تصدير Excel شامل
+                </Button>
               )}
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex min-h-[38px] items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
-              >
-                <Printer className="w-4 h-4" />
-                <span>طباعة التقرير</span>
-              </button>
+              <Button icon={Printer} onClick={() => window.print()}>
+                طباعة التقرير
+              </Button>
             </div>
-          </div>
+          }
+        />
 
-          {/* Date Filter Bar */}
-          <div className="pt-3 border-t border-slate-100 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="flex items-center gap-1 text-xs font-bold text-slate-500 me-1">
-                <Filter className="w-3.5 h-3.5" />
-                الفترة:
-              </span>
-              {PRESET_OPTIONS.map(opt => (
+        <Card className="flex flex-col justify-between gap-3 !p-3 xl:flex-row xl:items-center">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="الفترة">
+            <span className="me-1 flex items-center gap-1 text-xs font-semibold text-ink-muted">
+              <Filter className="h-3.5 w-3.5" aria-hidden />
+              الفترة:
+            </span>
+            {PRESET_OPTIONS.map(opt => {
+              const active = preset === opt.id;
+              return (
                 <button
                   type="button"
                   key={opt.id}
+                  aria-pressed={active}
                   onClick={() => handlePresetChange(opt.id)}
-                  className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    preset === opt.id
-                      ? 'bg-blue-600 text-white shadow-xs'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  className={`min-h-8 rounded-control px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft-strong ${
+                    active ? 'bg-brand-primary text-white' : 'bg-surface-muted text-ink-muted hover:text-ink'
                   }`}
                 >
                   {opt.label}
                 </button>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex min-h-[38px] items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 flex-1 sm:flex-initial">
-                <Calendar className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-                <span className="text-[11px] font-bold text-slate-500">من</span>
-                <input
-                  type="date"
-                  value={startDate}
-                  onChange={e => { setPreset('custom'); setStartDate(e.target.value); }}
-                  className="bg-transparent text-xs font-bold text-slate-800 focus:outline-none w-full min-w-[115px]"
-                />
-              </div>
-              <div className="flex min-h-[38px] items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 flex-1 sm:flex-initial">
-                <Calendar className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-                <span className="text-[11px] font-bold text-slate-500">إلى</span>
-                <input
-                  type="date"
-                  value={endDate}
-                  onChange={e => { setPreset('custom'); setEndDate(e.target.value); }}
-                  className="bg-transparent text-xs font-bold text-slate-800 focus:outline-none w-full min-w-[115px]"
-                />
-              </div>
-              {subTab !== 'executive' && (
-                <ReportsViewModeToggle viewMode={viewMode} onChange={setViewMode} />
-              )}
-            </div>
+              );
+            })}
           </div>
-        </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex flex-1 items-center gap-1.5 sm:flex-none">
+              <span className="text-xs font-semibold text-ink-muted">من</span>
+              <input
+                type="date"
+                value={startDate}
+                onChange={e => {
+                  setPreset('custom');
+                  setStartDate(e.target.value);
+                }}
+                className={controlClasses({ className: 'w-full font-mono sm:w-40' })}
+              />
+            </label>
+            <label className="flex flex-1 items-center gap-1.5 sm:flex-none">
+              <span className="text-xs font-semibold text-ink-muted">إلى</span>
+              <input
+                type="date"
+                value={endDate}
+                onChange={e => {
+                  setPreset('custom');
+                  setEndDate(e.target.value);
+                }}
+                className={controlClasses({ className: 'w-full font-mono sm:w-40' })}
+              />
+            </label>
+            {subTab !== 'executive' && <ReportsViewModeToggle viewMode={viewMode} onChange={setViewMode} />}
+          </div>
+        </Card>
 
         {/* Phase 4.1: Asynchronous Background Report Exports (Queue / SSE / Signed Download) */}
         <AsyncExportPanel

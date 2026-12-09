@@ -206,46 +206,44 @@ export const PurchasesLogisticsTab: React.FC<PurchasesLogisticsTabProps> = ({
 
       {/* Suppliers & Shipping Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-          <h3 className="font-black text-slate-900 text-base mb-1">كبار الموردين</h3>
-          <p className="text-xs text-slate-500 mb-4">أكثر الموردين تعاملاً من حيث القيمة وعدد فواتير الشراء</p>
+        <div className="rounded-card border border-border-subtle bg-surface-card p-5 shadow-card">
+          <h3 className="font-black text-ink text-base mb-1">كبار الموردين</h3>
+          <p className="text-xs text-ink-muted mb-4">أكثر الموردين تعاملاً من حيث القيمة وعدد فواتير الشراء</p>
           <HorizontalBarList
             items={data.suppliersList.slice(0, 7).map(s => ({
               id: s.name,
               label: s.name,
               value: canViewFinancials ? s.totalNet : s.count,
               displayValue: canViewFinancials ? `${formatCurrency(s.totalNet)} د.ل (${s.count})` : `${s.count} فاتورة`,
-              subLabel: `آخر فاتورة: ${s.lastDate || '--'}`,
-              colorClass: 'bg-amber-500'
+              subLabel: `آخر فاتورة: ${s.lastDate || '--'}`
             }))}
             emptyMessage="لا توجد فواتير مشتريات معتمدة في هذه الفترة"
           />
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-6">
+        <div className="rounded-card border border-border-subtle bg-surface-card p-5 shadow-card space-y-6">
           <div>
-            <h3 className="font-black text-slate-900 text-base mb-1">أداء السائقين وأوامر النقل</h3>
-            <p className="text-xs text-slate-500 mb-4">عدد الرحلات والوحدات المنقولة لكل سائق</p>
+            <h3 className="font-black text-ink text-base mb-1">أداء السائقين وأوامر النقل</h3>
+            <p className="text-xs text-ink-muted mb-4">عدد الرحلات والوحدات المنقولة لكل سائق</p>
             <HorizontalBarList
               items={data.driversRanking.slice(0, 5).map(d => ({
                 id: d.name,
                 label: d.name,
                 value: d.trips,
                 displayValue: `${d.trips} رحلة (${d.itemsShipped} بند)`,
-                subLabel: d.truckNumber !== '--' ? `شاحنة: ${d.truckNumber}` : undefined,
-                colorClass: 'bg-blue-600'
+                subLabel: d.truckNumber !== '--' ? `شاحنة: ${d.truckNumber}` : undefined
               }))}
               emptyMessage="لا توجد أوامر نقل مسجلة في هذه الفترة"
             />
           </div>
 
           {data.destinationsRanking.length > 0 && (
-            <div className="pt-4 border-t border-slate-100">
-              <div className="text-xs font-black text-slate-700 mb-2">أهم الوجهات:</div>
+            <div className="pt-4 border-t border-border-subtle">
+              <div className="text-xs font-black text-ink mb-2">أهم الوجهات:</div>
               <div className="flex flex-wrap gap-2">
                 {data.destinationsRanking.slice(0, 8).map(d => (
-                  <span key={d.dest} className="text-xs font-bold bg-slate-100 text-slate-700 px-3 py-1 rounded-full border border-slate-200">
-                    {d.dest} <span className="text-blue-600 font-mono ms-1">({d.count})</span>
+                  <span key={d.dest} className="text-xs font-bold bg-surface-muted text-ink px-3 py-1 rounded-full border border-border-subtle">
+                    {d.dest} <span className="whitespace-nowrap text-brand-ink font-mono ms-1">({d.count})</span>
                   </span>
                 ))}
               </div>

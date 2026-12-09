@@ -5,6 +5,7 @@ import {
 import { formatCurrency } from '../../utils/formatters';
 import { KpiCard, MonthlyComparisonChart, DonutBreakdownChart, HorizontalBarList } from './ReportCharts';
 import type { MonthlySeriesPoint } from './reportUtils';
+import { FLOW_COLORS } from './chartPalette';
 
 interface ExecutiveTabProps {
   canViewFinancials: boolean;
@@ -95,34 +96,34 @@ export const ExecutiveTab: React.FC<ExecutiveTabProps> = ({
 
       {/* Monthly Chart + Cost Structure Donut */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+        <div className="lg:col-span-2 rounded-card border border-border-subtle bg-surface-card p-5 shadow-card">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h3 className="font-black text-slate-900 text-base">المقارنة الشهرية للتدفقات المالية</h3>
-              <p className="text-xs text-slate-500">مقارنة المبيعات النهائية مع المشتريات والرواتب وفواتير الإنتاجية (آخر 12 شهراً في النطاق)</p>
+              <h3 className="font-black text-ink text-base">المقارنة الشهرية للتدفقات المالية</h3>
+              <p className="text-xs text-ink-muted">مقارنة المبيعات النهائية مع المشتريات والرواتب وفواتير الإنتاجية (آخر 12 شهراً في النطاق)</p>
             </div>
           </div>
           <MonthlyComparisonChart data={monthlySeries} canViewFinancials={canViewFinancials} />
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between">
+        <div className="rounded-card border border-border-subtle bg-surface-card p-5 shadow-card flex flex-col justify-between">
           <div>
-            <h3 className="font-black text-slate-900 text-base mb-1">هيكل التكاليف والمصروفات</h3>
-            <p className="text-xs text-slate-500 mb-5">توزيع المصروفات التشغيلية المسجلة خلال الفترة</p>
+            <h3 className="font-black text-ink text-base mb-1">هيكل التكاليف والمصروفات</h3>
+            <p className="text-xs text-ink-muted mb-5">توزيع المصروفات التشغيلية المسجلة خلال الفترة</p>
           </div>
           {canViewFinancials ? (
             <DonutBreakdownChart
               slices={[
-                { label: 'فواتير المشتريات المعتمدة', value: totalPurchases, displayValue: `${formatCurrency(totalPurchases)} د.ل`, color: '#f59e0b' },
-                { label: 'الرواتب والمخالصات', value: totalPayrollAndSettlements, displayValue: `${formatCurrency(totalPayrollAndSettlements)} د.ل`, color: '#7c3aed' },
-                { label: 'إنتاجية الفنيين', value: totalProductivityCost, displayValue: `${formatCurrency(totalProductivityCost)} د.ل`, color: '#14b8a6' },
+                { label: 'فواتير المشتريات المعتمدة', value: totalPurchases, displayValue: `${formatCurrency(totalPurchases)} د.ل`, color: FLOW_COLORS.purchases },
+                { label: 'الرواتب والمخالصات', value: totalPayrollAndSettlements, displayValue: `${formatCurrency(totalPayrollAndSettlements)} د.ل`, color: FLOW_COLORS.payroll },
+                { label: 'إنتاجية الفنيين', value: totalProductivityCost, displayValue: `${formatCurrency(totalProductivityCost)} د.ل`, color: FLOW_COLORS.productivity },
               ]}
               centerLabel="الإجمالي"
               centerValue={`${formatCurrency(totalOutflows)}`}
               emptyMessage="لا توجد مصروفات مسجلة في هذه الفترة"
             />
           ) : (
-            <div className="text-xs text-slate-400 text-center py-10">يتطلب صلاحية عرض البيانات المالية</div>
+            <div className="text-xs text-ink-muted text-center py-10">يتطلب صلاحية عرض البيانات المالية</div>
           )}
         </div>
       </div>
@@ -130,16 +131,16 @@ export const ExecutiveTab: React.FC<ExecutiveTabProps> = ({
       {/* Operational Insights & Monthly Net Table */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Smart Operational Alerts */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-          <h3 className="font-black text-slate-900 text-base mb-1">تنبيهات ومؤشرات ذكية</h3>
-          <p className="text-xs text-slate-500 mb-4">ملخص تلقائي للنقاط التي تستحق المتابعة من بيانات النظام الحالية</p>
+        <div className="rounded-card border border-border-subtle bg-surface-card p-5 shadow-card">
+          <h3 className="font-black text-ink text-base mb-1">تنبيهات ومؤشرات ذكية</h3>
+          <p className="text-xs text-ink-muted mb-4">ملخص تلقائي للنقاط التي تستحق المتابعة من بيانات النظام الحالية</p>
 
           <div className="space-y-3">
-            <div className="flex items-start gap-3 p-3 rounded-xl bg-amber-50/70 border border-amber-200/80">
-              <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+            <div className="flex items-start gap-3 p-3 rounded-control bg-warning-soft border border-warning-soft">
+              <AlertTriangle className="w-5 h-5 text-warning-ink flex-shrink-0 mt-0.5" />
               <div className="text-xs">
-                <div className="font-bold text-slate-900">فواتير مبدئية معلّقة: {preliminaryInvoicesCount} فاتورة</div>
-                <div className="text-slate-600 mt-0.5">
+                <div className="font-bold text-ink">فواتير مبدئية معلّقة: {preliminaryInvoicesCount} فاتورة</div>
+                <div className="text-ink-muted mt-0.5">
                   {canViewFinancials
                     ? `بقيمة إجمالية قدرها ${formatCurrency(preliminaryTotal)} د.ل بانتظار التحويل إلى نهائية.`
                     : 'توجد فواتير مبدئية بانتظار المراجعة والتحويل.'}
@@ -147,15 +148,15 @@ export const ExecutiveTab: React.FC<ExecutiveTabProps> = ({
               </div>
             </div>
 
-            <div className="flex items-start gap-3 p-3 rounded-xl bg-blue-50/70 border border-blue-200/80">
-              <Factory className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
+            <div className="flex items-start gap-3 p-3 rounded-control bg-brand-soft border border-brand-soft">
+              <Factory className="w-5 h-5 text-brand-ink flex-shrink-0 mt-0.5" />
               <div className="text-xs">
-                <div className="font-bold text-slate-900">
+                <div className="font-bold text-ink">
                   {bottleneckSectionName
                     ? `أطول مرحلة تصنيع: قسم "${bottleneckSectionName}"`
                     : 'كفاءة خط التصنيع'}
                 </div>
-                <div className="text-slate-600 mt-0.5">
+                <div className="text-ink-muted mt-0.5">
                   {bottleneckSectionName && bottleneckAvgDays !== null
                     ? `بمتوسط ${bottleneckAvgDays.toFixed(1)} يوم للإنجاز. المخزون الجاهز غير المباع حالياً: ${readyUnsoldCount} وحدة.`
                     : `المخزون الجاهز غير المباع: ${readyUnsoldCount} وحدة | قيد التصنيع: ${inProgressWorkOrdersCount} وحدة.`}
@@ -163,13 +164,13 @@ export const ExecutiveTab: React.FC<ExecutiveTabProps> = ({
               </div>
             </div>
 
-            <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <FileWarning className="w-5 h-5 text-slate-600 flex-shrink-0 mt-0.5" />
+            <div className="flex items-start gap-3 p-3 rounded-control bg-surface-muted border border-border-subtle">
+              <FileWarning className="w-5 h-5 text-ink-muted flex-shrink-0 mt-0.5" />
               <div className="text-xs">
-                <div className="font-bold text-slate-900">
+                <div className="font-bold text-ink">
                   المسودات والمحذوفات والخصومات
                 </div>
-                <div className="text-slate-600 mt-0.5">
+                <div className="text-ink-muted mt-0.5">
                   مشتريات مسودة: <span className="font-bold">{draftPurchasesCount}</span> | فواتير مبيعات محذوفة: <span className="font-bold">{deletedInvoicesCount}</span>
                   {canViewFinancials && ` | إجمالي الخصومات الممنوحة: ${formatCurrency(totalDiscounts)} د.ل`}
                 </div>
@@ -177,11 +178,11 @@ export const ExecutiveTab: React.FC<ExecutiveTabProps> = ({
             </div>
 
             {canViewFinancials && (
-              <div className="flex items-start gap-3 p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80">
-                <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
+              <div className="flex items-start gap-3 p-3 rounded-control bg-success-soft border border-success-soft">
+                <CheckCircle2 className="w-5 h-5 text-success-ink flex-shrink-0 mt-0.5" />
                 <div className="text-xs">
-                  <div className="font-bold text-slate-900">توزيع التكلفة المباشرة</div>
-                  <div className="text-slate-600 mt-0.5">
+                  <div className="font-bold text-ink">توزيع التكلفة المباشرة</div>
+                  <div className="text-ink-muted mt-0.5">
                     فواتير إنتاجية الفنيين: {formatCurrency(totalProductivityCost)} د.ل | الرواتب والمخالصات: {formatCurrency(totalPayrollAndSettlements)} د.ل
                   </div>
                 </div>
@@ -191,9 +192,9 @@ export const ExecutiveTab: React.FC<ExecutiveTabProps> = ({
         </div>
 
         {/* Monthly Breakdown Summary List */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-          <h3 className="font-black text-slate-900 text-base mb-1">أفضل الأشهر مبيعاً</h3>
-          <p className="text-xs text-slate-500 mb-4">ترتيب الأشهر الأعلى تحقيقاً للمبيعات النهائية ضمن الفترة</p>
+        <div className="rounded-card border border-border-subtle bg-surface-card p-5 shadow-card">
+          <h3 className="font-black text-ink text-base mb-1">أفضل الأشهر مبيعاً</h3>
+          <p className="text-xs text-ink-muted mb-4">ترتيب الأشهر الأعلى تحقيقاً للمبيعات النهائية ضمن الفترة</p>
           {canViewFinancials ? (
             <HorizontalBarList
               items={[...monthlySeries]
@@ -204,13 +205,12 @@ export const ExecutiveTab: React.FC<ExecutiveTabProps> = ({
                   label: m.label,
                   value: m.sales,
                   displayValue: `${formatCurrency(m.sales)} د.ل`,
-                  subLabel: `صافي التدفق: ${formatCurrency(m.netCashFlow)}`,
-                  colorClass: 'bg-blue-600'
+                  subLabel: `صافي التدفق: ${formatCurrency(m.netCashFlow)}`
                 }))}
               emptyMessage="لا توجد مبيعات شهرية مسجلة في الفترة المختارة"
             />
           ) : (
-            <div className="text-xs text-slate-400 text-center py-10">يتطلب صلاحية عرض البيانات المالية</div>
+            <div className="text-xs text-ink-muted text-center py-10">يتطلب صلاحية عرض البيانات المالية</div>
           )}
         </div>
       </div>
