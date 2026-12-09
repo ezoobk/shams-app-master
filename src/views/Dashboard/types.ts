@@ -1,3 +1,4 @@
+import type { BadgeTone } from '../../components/ui/uiClasses';
 import type React from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type {
@@ -28,7 +29,7 @@ export interface WorkOrderMovement {
   timestamp: string;
   actionCategory: 'create' | 'status_change' | 'sale' | 'shipping' | 'delete' | 'other';
   actionLabel: string;
-  badgeClass: string;
+  tone: BadgeTone;
   icon: LucideIcon;
   title: string;
   details?: string;

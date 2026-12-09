@@ -16,13 +16,12 @@ import {
 import type { AuditLogEntry, Invoice, ShippingOrder, WorkOrder } from '../../../types';
 import { formatCurrency } from '../../../utils/formatters';
 import type { WorkOrderMovement } from '../types';
+import type { BadgeTone } from '../../../components/ui/uiClasses';
 
 export interface ActivityTypeVisualConfig {
   label: string;
   icon: LucideIcon;
-  badgeClass: string;
-  gradientBar: string;
-  hoverBg: string;
+  tone: BadgeTone;
 }
 
 export function formatDashboardDate(dateStr: string): string {
@@ -68,65 +67,49 @@ export function getActivityTypeConfig(type: string): ActivityTypeVisualConfig {
       return {
         label: 'أمر تصنيع',
         icon: Factory,
-        badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
-        gradientBar: 'from-blue-500 to-indigo-500',
-        hoverBg: 'hover:bg-blue-50/40',
+        tone: 'brand',
       };
     case 'فاتورة مبدئية':
       return {
         label: 'فاتورة مبدئية',
         icon: FileText,
-        badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
-        gradientBar: 'from-amber-500 to-orange-500',
-        hoverBg: 'hover:bg-amber-50/40',
+        tone: 'warning',
       };
     case 'فاتورة نهائية':
       return {
         label: 'فاتورة نهائية',
         icon: FileCheck2,
-        badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-        gradientBar: 'from-emerald-500 to-teal-500',
-        hoverBg: 'hover:bg-emerald-50/40',
+        tone: 'success',
       };
     case 'فاتورة مشتريات':
       return {
         label: 'فاتورة مشتريات',
         icon: ShoppingBag,
-        badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-        gradientBar: 'from-indigo-500 to-violet-500',
-        hoverBg: 'hover:bg-indigo-50/40',
+        tone: 'info',
       };
     case 'أمر نقل':
       return {
         label: 'أمر نقل',
         icon: Truck,
-        badgeClass: 'bg-cyan-50 text-cyan-700 border-cyan-200',
-        gradientBar: 'from-cyan-500 to-sky-500',
-        hoverBg: 'hover:bg-cyan-50/40',
+        tone: 'info',
       };
     case 'مراسلة':
       return {
         label: 'مراسلة',
         icon: Mail,
-        badgeClass: 'bg-purple-50 text-purple-700 border-purple-200',
-        gradientBar: 'from-purple-500 to-pink-500',
-        hoverBg: 'hover:bg-purple-50/40',
+        tone: 'neutral',
       };
     case 'تقدير سعر':
       return {
         label: 'تقدير سعر',
         icon: Calculator,
-        badgeClass: 'bg-sky-50 text-sky-700 border-sky-200',
-        gradientBar: 'from-sky-500 to-blue-500',
-        hoverBg: 'hover:bg-sky-50/40',
+        tone: 'brand',
       };
     default:
       return {
         label: type,
         icon: FileText,
-        badgeClass: 'bg-slate-50 text-slate-700 border-slate-200',
-        gradientBar: 'from-slate-400 to-slate-500',
-        hoverBg: 'hover:bg-slate-50/40',
+        tone: 'neutral',
       };
   }
 }
@@ -135,7 +118,7 @@ export function buildLatestWorkOrderMovements(
   logs: ReadonlyArray<AuditLogEntry>,
   workOrders: ReadonlyArray<WorkOrder>,
   shippingOrders: ReadonlyArray<ShippingOrder>,
-  finalInvoices: ReadonlyArray<Invoice>
+  finalInvoices: ReadonlyArray<Invoice>,
 ): WorkOrderMovement[] {
   const movements: WorkOrderMovement[] = [];
   const seenKeys = new Set<string>();
@@ -152,46 +135,41 @@ export function buildLatestWorkOrderMovements(
 
     let actionCategory: WorkOrderMovement['actionCategory'] = 'other';
     let actionLabel = 'حركة تصنيع';
-    let badgeClass = 'bg-slate-50 text-slate-700 border-slate-200';
+    let tone: BadgeTone = 'neutral';
     let icon = Factory;
 
     if (isWO) {
       if (log.actionType === 'create') {
         actionCategory = 'create';
         actionLabel = 'إنشاء أمر تصنيع';
-        badgeClass = 'bg-blue-50 text-blue-700 border-blue-200';
+        tone = 'brand';
         icon = PlusCircle;
       } else if (log.actionType === 'status_change') {
         actionCategory = 'status_change';
         const isReady = log.title?.includes('جاهز') || log.details?.includes('جاهز');
         actionLabel = isReady ? 'جاهز للبيع' : 'قيد التصنيع';
-        badgeClass = isReady
-          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-          : 'bg-amber-50 text-amber-700 border-amber-200';
+        tone = isReady ? 'success' : 'warning';
         icon = isReady ? CheckCircle2 : RefreshCw;
       } else if (log.actionType === 'delete') {
         actionCategory = 'delete';
         actionLabel = 'إلغاء أمر تصنيع';
-        badgeClass = 'bg-rose-50 text-rose-700 border-rose-200';
+        tone = 'danger';
         icon = Trash2;
       } else {
         actionCategory = 'other';
         actionLabel = 'تعديل أمر تصنيع';
-        badgeClass = 'bg-indigo-50 text-indigo-700 border-indigo-200';
+        tone = 'info';
         icon = Edit;
       }
     } else if (isShipping) {
       actionCategory = 'shipping';
       actionLabel = log.actionType === 'delete' ? 'إلغاء نقل منتج' : 'أمر نقل وشحن';
-      badgeClass =
-        log.actionType === 'delete'
-          ? 'bg-rose-50 text-rose-700 border-rose-200'
-          : 'bg-cyan-50 text-cyan-700 border-cyan-200';
+      tone = log.actionType === 'delete' ? 'danger' : 'info';
       icon = Truck;
     } else if (isFinalInvoiceSale) {
       actionCategory = 'sale';
       actionLabel = 'بيع واعتماد منتج';
-      badgeClass = 'bg-purple-50 text-purple-700 border-purple-200';
+      tone = 'success';
       icon = FileCheck2;
     }
 
@@ -204,7 +182,7 @@ export function buildLatestWorkOrderMovements(
       timestamp: log.timestamp || new Date().toISOString(),
       actionCategory,
       actionLabel,
-      badgeClass,
+      tone,
       icon,
       title: log.title || 'حركة في خط الإنتاج',
       details: log.details,
@@ -224,7 +202,7 @@ export function buildLatestWorkOrderMovements(
         timestamp: wo.date || new Date().toISOString(),
         actionCategory: 'create',
         actionLabel: 'إنشاء أمر تصنيع',
-        badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
+        tone: 'brand',
         icon: PlusCircle,
         title: `أمر تصنيع: ${wo.customerName || 'عميل عام'}`,
         details: wo.items?.length
@@ -249,7 +227,7 @@ export function buildLatestWorkOrderMovements(
             timestamp: itemDate || new Date().toISOString(),
             actionCategory: 'status_change',
             actionLabel: 'جاهز للبيع',
-            badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+            tone: 'success',
             icon: CheckCircle2,
             title: `اكتمال تصنيع: ${item.desc || 'منتج جاهز'}`,
             details: `الرقم التسلسلي: ${item.serialNumber || '--'} | أمر تصنيع: ${wo.id}`,
@@ -270,7 +248,7 @@ export function buildLatestWorkOrderMovements(
         timestamp: so.date || new Date().toISOString(),
         actionCategory: 'shipping',
         actionLabel: 'أمر نقل وشحن',
-        badgeClass: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+        tone: 'info',
         icon: Truck,
         title: `أمر نقل إلى: ${so.destination || 'وجهة التسليم'}`,
         details: `السائق: ${so.driver?.name || so.driverName || '--'} | عدد البنود: ${so.items?.length || 0}`,
@@ -289,7 +267,7 @@ export function buildLatestWorkOrderMovements(
         timestamp: inv.date || new Date().toISOString(),
         actionCategory: 'sale',
         actionLabel: 'بيع واعتماد منتج',
-        badgeClass: 'bg-purple-50 text-purple-700 border-purple-200',
+        tone: 'success',
         icon: FileCheck2,
         title: `فاتورة بيع نهائية: ${inv.customerName || 'عميل'}`,
         details: `رقم الفاتورة: ${inv.id} | القيمة: ${inv.netTotal ? formatCurrency(inv.netTotal) : '--'} د.ل`,

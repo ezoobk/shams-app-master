@@ -1,3 +1,4 @@
+import { BADGE_TONE } from '../../../components/ui/uiClasses';
 import React from 'react';
 import { Activity, ChevronLeft, Clock, Coins, Factory } from 'lucide-react';
 import { formatCurrency, numberToArabicWords } from '../../../utils/formatters';
@@ -23,13 +24,8 @@ export const DashboardWorkOrdersSection: React.FC<DashboardWorkOrdersSectionProp
   onGoToWorkOrders,
   onMovementClick,
 }) => {
-  const {
-    activeWorkOrdersCount,
-    readyWorkOrdersCount,
-    thisYearWorkOrders,
-    thisYearWOTotalCost,
-    thisYearWOItemsCount,
-  } = metrics;
+  const { activeWorkOrdersCount, readyWorkOrdersCount, thisYearWorkOrders, thisYearWOTotalCost, thisYearWOItemsCount } =
+    metrics;
 
   return (
     <Card as="section">
@@ -98,14 +94,14 @@ export const DashboardWorkOrdersSection: React.FC<DashboardWorkOrdersSectionProp
                   onClick={() => onMovementClick(movement)}
                   className="w-full flex items-center gap-3 px-3.5 py-3 text-start bg-surface-card hover:bg-surface-app transition-colors group focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-primary"
                 >
-                  <span className={`w-9 h-9 rounded-control flex items-center justify-center shrink-0 border ${movement.badgeClass}`}>
+                  <span
+                    className={`w-9 h-9 rounded-control flex items-center justify-center shrink-0 ${BADGE_TONE[movement.tone].badge}`}
+                  >
                     <IconComponent className="w-4 h-4" aria-hidden="true" />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2 mb-0.5">
-                      <span className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border ${movement.badgeClass}`}>
-                        {movement.actionLabel}
-                      </span>
+                      <Badge tone={movement.tone}>{movement.actionLabel}</Badge>
                       {movement.entityId && (
                         <span className="text-xs font-semibold text-ink tabular-nums" dir="ltr">
                           {movement.entityId}
@@ -126,7 +122,10 @@ export const DashboardWorkOrdersSection: React.FC<DashboardWorkOrdersSectionProp
                     <Clock className="w-3.5 h-3.5" aria-hidden="true" />
                     {formatDashboardTimeAgo(movement.timestamp)}
                   </span>
-                  <ChevronLeft className="w-4 h-4 text-ink-muted group-hover:text-brand-primary shrink-0 rtl:rotate-0 ltr:rotate-180" aria-hidden="true" />
+                  <ChevronLeft
+                    className="w-4 h-4 text-ink-muted group-hover:text-brand-primary shrink-0 rtl:rotate-0 ltr:rotate-180"
+                    aria-hidden="true"
+                  />
                 </button>
               </li>
             );
@@ -134,7 +133,7 @@ export const DashboardWorkOrdersSection: React.FC<DashboardWorkOrdersSectionProp
         </ul>
       ) : (
         <div className="mt-2 py-8 text-center rounded-control border border-dashed border-border-strong bg-surface-app">
-          <Factory className="w-8 h-8 mx-auto mb-2 text-slate-300" aria-hidden="true" />
+          <Factory className="w-8 h-8 mx-auto mb-2 text-ink-muted" aria-hidden="true" />
           <p className="text-sm text-ink-muted">لا توجد حركات مسجلة في أوامر التصنيع حتى الآن.</p>
         </div>
       )}
