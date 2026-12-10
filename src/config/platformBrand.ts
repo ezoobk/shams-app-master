@@ -5,8 +5,8 @@
  * Tenant-facing screens, prints and notifications must fall back to these values (or to the
  * tenant's own name), never to a specific customer's company name.
  */
-export const PLATFORM_NAME_AR = 'منصة إدارة الورش والمصانع';
-export const PLATFORM_NAME_EN = 'Workshop & Factory Manager';
+export const PLATFORM_NAME_AR = 'ضُحى';
+export const PLATFORM_NAME_EN = 'Duha';
 
 /** Short description shown next to the name (titles, login, landing). */
 export const PLATFORM_TAGLINE_AR = 'منصة إدارة الورش والمصانع';

@@ -4,6 +4,7 @@ import { isValidUuid } from '../db/tenantContext';
 import { requireFeature } from '../middleware/quotaGuard';
 import { withTenantTxRoute } from '../middleware/routeHelpers';
 import { buildNotificationTestRateLimiter } from '../middleware/security';
+import { PLATFORM_NAME_AR } from '../../src/config/platformBrand';
 import { queueNotificationInTxAndSchedule } from '../services/notifications/notificationDispatcher';
 import {
   getNotificationSettingsInTx,
@@ -163,7 +164,7 @@ export function createNotificationRouter(): Router {
 
       const message =
         parsed.data.message ||
-        'رسالة اختبار من منصة شمس: تم ربط خدمة إشعارات WhatsApp / SMS لشركتك بنجاح.';
+        `رسالة اختبار من ${PLATFORM_NAME_AR}: تم ربط خدمة إشعارات WhatsApp / SMS لشركتك بنجاح.`;
 
       const queued = await queueNotificationInTxAndSchedule(
         {

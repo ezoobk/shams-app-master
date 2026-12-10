@@ -1,10 +1,10 @@
 import type { TranslationDictionary } from './i18nTypes';
 
 export const AR_TRANSLATIONS: TranslationDictionary = {
-  'app.title': 'منصة إدارة الورش والمصانع',
+  'app.title': 'ضُحى',
   'app.languageLabel': 'اللغة',
   'app.switchLangAria': 'تبديل اللغة إلى الإنجليزية',
-  'auth.loginTitle': 'منصة إدارة الورش والمصانع',
+  'auth.loginTitle': 'ضُحى | منصة إدارة الورش والمصانع',
   'auth.loginSubtitle': 'سجّل دخولك للمتابعة',
   'auth.username': 'اسم المستخدم',
   'auth.usernamePlaceholder': 'أدخل اسم المستخدم',

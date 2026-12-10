@@ -1,10 +1,10 @@
 import type { TranslationDictionary } from './i18nTypes';
 
 export const EN_TRANSLATIONS: TranslationDictionary = {
-  'app.title': 'Workshop & Factory Manager',
+  'app.title': 'Duha',
   'app.languageLabel': 'Language',
   'app.switchLangAria': 'Switch language to Arabic',
-  'auth.loginTitle': 'Workshop & Factory Manager',
+  'auth.loginTitle': 'Duha | Workshop & Factory Management',
   'auth.loginSubtitle': 'Sign in to continue',
   'auth.username': 'Username',
   'auth.usernamePlaceholder': 'Enter your username',
