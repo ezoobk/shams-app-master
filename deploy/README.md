@@ -1,5 +1,7 @@
 # دليل النشر والتأمين الميداني على خادم VPS (Ubuntu 24.04 LTS)
 
+> للإطلاق التجريبي من جهاز Windows عبر Cloudflare Tunnel، راجع [windows/README.md](windows/README.md).
+
 يوضّح هذا الدليل خطوات تجهيز الخادم، وتشغيل حاويات الإنتاج (`docker-compose.prod.yml`)، وتفعيل شهادة HTTPS مجانية مع التجديد التلقائي عبر Let's Encrypt.
 
 ---

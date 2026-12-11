@@ -32,7 +32,7 @@ function timingSafeHexEquals(provided: string, expected: string): boolean {
 /**
  * Local development storage driver storing tenant objects under `./storage/tenants/{tenant_id}/...`
  * with HMAC-SHA256 expiring URLs checked via `crypto.timingSafeEqual`.
- * Disabled in `NODE_ENV=production` by `storageService.ts` (Fail-Closed).
+ * Disabled in `NODE_ENV=production` by `storageService.ts` unless explicitly allowed (Fail-Closed).
  */
 export class LocalStorageDriver implements StorageDriver {
   public readonly driverName = 'local' as const;

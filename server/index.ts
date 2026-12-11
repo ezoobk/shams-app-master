@@ -18,9 +18,11 @@ async function startStandaloneServer(): Promise<void> {
 
   const serveStatic = process.env.SERVE_STATIC !== 'false';
   const app = createServerApp({ serveStatic });
-  const server = app.listen(port, '0.0.0.0', () => {
+  // Behind a tunnel or proxy on the same machine, SERVER_HOST=127.0.0.1 keeps the API off the local network.
+  const host = process.env.SERVER_HOST?.trim() || '0.0.0.0';
+  const server = app.listen(port, host, () => {
     logger.info(
-      { port, serveStatic, engine: 'postgresql17-force-rls' },
+      { port, host, serveStatic, engine: 'postgresql17-force-rls' },
       'shams_api_listening'
     );
   });

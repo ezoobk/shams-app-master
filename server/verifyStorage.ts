@@ -185,7 +185,17 @@ export async function verifyStorage(): Promise<void> {
       delete process.env.STORAGE_DRIVER;
       resetStorageDriverCache();
       assert.throws(() => getStorageDriver(), /التخزين المحلي محظور/);
+      // Asking for local storage is not enough: production needs the explicit opt-in as well.
+      process.env.STORAGE_DRIVER = 'local';
+      assert.throws(() => getStorageDriver(), /التخزين المحلي محظور/);
+      process.env.ALLOW_LOCAL_STORAGE_IN_PRODUCTION = 'true';
+      const absoluteDir = process.env.LOCAL_STORAGE_DIR;
+      process.env.LOCAL_STORAGE_DIR = 'relative/storage';
+      assert.throws(() => getStorageDriver(), /التخزين المحلي محظور/);
+      process.env.LOCAL_STORAGE_DIR = path.resolve(absoluteDir ?? 'storage');
+      assert.equal(getStorageDriver().driverName, 'local');
     } finally {
+      delete process.env.ALLOW_LOCAL_STORAGE_IN_PRODUCTION;
       if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
       else process.env.NODE_ENV = prevNodeEnv;
       if (prevDriver === undefined) delete process.env.STORAGE_DRIVER;
