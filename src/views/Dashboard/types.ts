@@ -40,9 +40,8 @@ export interface WorkOrderMovement {
 
 export interface DashboardViewProps {
   setActiveTab: (tab: string) => void;
-  setEditingInvoice?: (inv: Partial<Invoice> | null) => void;
-  setViewState?: (state: string, targetTab?: string) => void;
-  setTabStates?: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+  setEditingInvoice: (inv: Invoice | null) => void;
+  setTabStates: React.Dispatch<React.SetStateAction<Record<string, string>>>;
 }
 
 export interface DashboardAttendanceTodayStats {
