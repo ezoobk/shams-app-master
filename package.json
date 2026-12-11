@@ -5,7 +5,7 @@
   "author": "Duha",
   "description": "Duha - Workshop & Factory Management",
   "type": "module",
-  "main": "electron/main.cjs",
+  "main": "electron/index.cjs",
   "build": {
     "appId": "com.shams.app",
     "productName": "Shams App",
@@ -34,6 +34,7 @@
   "scripts": {
     "dev": "vite",
     "start": "electron .",
+    "start:local": "electron . --local",
     "build": "vite build",
     "typecheck": "tsc -b --noEmit",
     "lint": "oxlint src server tests agent/src",
