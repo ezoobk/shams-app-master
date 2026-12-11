@@ -182,10 +182,12 @@ export async function verifyBilling(): Promise<void> {
     assert.equal((rejRes.body.data as { status: string }).status, 'rejected');
 
     // Phase 3: semi-annual receipt is invoiced at plans.price_semiannual and extends the period ~180 days
+    // Prices are editable from the admin panel, so compare with the current one.
+    const semiPrice = Number((await ownerPool.query<{ price: string }>("SELECT price_semiannual AS price FROM public.plans WHERE code = 'pro'")).rows[0].price);
     const semiSubmit = await httpJson(
       baseUrl,
       '/api/subscription/receipts',
-      { method: 'POST', body: JSON.stringify({ planCode: 'pro', billingCycle: 'semiannual', bankName: 'مصرف الجمهورية', bankReference: `SEMI-${runSuffix}`, amount: 1890, receiptStorageKey: uploaded.storageKey }) },
+      { method: 'POST', body: JSON.stringify({ planCode: 'pro', billingCycle: 'semiannual', bankName: 'مصرف الجمهورية', bankReference: `SEMI-${runSuffix}`, amount: semiPrice, receiptStorageKey: uploaded.storageKey }) },
       tokenA
     );
     assert.equal(semiSubmit.status, 201);
@@ -197,7 +199,7 @@ export async function verifyBilling(): Promise<void> {
     const semiInvoices = (await httpJson(baseUrl, '/api/subscription/invoices', {}, tokenA)).body.data as Array<{ billingCycle: string; subtotal: number }>;
     const semiInvoice = semiInvoices.find((inv) => inv.billingCycle === 'semiannual');
     assert.ok(semiInvoice, 'approved semi-annual receipt issues an invoice');
-    assert.equal(Number(semiInvoice.subtotal), 1890);
+    assert.equal(Number(semiInvoice.subtotal), semiPrice);
 
     // (e) Super-admin generates vouchers, Tenant B redeems + cumulative extension + replay blocked
     const genVoucherRes = await httpJson(

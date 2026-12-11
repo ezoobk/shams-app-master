@@ -62,7 +62,9 @@ export const SubscriptionBillingView: React.FC = () => {
 
   useEffect(() => {
     void loadBillingData();
-  }, [loadBillingData]);
+    // Plans were loaded at sign-in; the platform owner may have changed prices or modules since.
+    void refreshSubscription();
+  }, [loadBillingData, refreshSubscription]);
 
   useEffect(() => {
     if (subscription?.planCode && plans.some((p) => p.code === subscription.planCode)) {

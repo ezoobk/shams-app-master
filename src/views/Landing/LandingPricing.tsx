@@ -9,7 +9,7 @@ import {
   priceForCycle,
   type BillingCycle,
 } from '../../config/billingCycles';
-import { planFeatureLines, planQuotaLines } from '../../config/planMarketing';
+import { planFeatureLines, planQuotaLines, TRIAL_PLAN_CODE } from '../../config/planMarketing';
 import { formatStorageMb } from '../Billing/formatStorage';
 import { Button } from '../../components/ui/Button';
 
@@ -41,6 +41,7 @@ export function LandingPricing({ onStart }: { onStart: () => void }) {
     };
   }, []);
 
+  const trialPlanName = plans?.find((p) => p.code === TRIAL_PLAN_CODE)?.nameAr;
   const highlighted = plans && plans.length >= 3 ? plans[1].code : null;
 
   return (
@@ -49,7 +50,7 @@ export function LandingPricing({ onStart }: { onStart: () => void }) {
         <div className="text-center max-w-2xl mx-auto mb-8">
           <h2 className="text-2xl sm:text-3xl font-bold text-ink">باقات تناسب حجم عملك</h2>
           <p className="mt-3 text-ink-muted">
-            جرّب الباقة الاحترافية 14 يوماً مجاناً، ثم اختر الباقة ومدة الاشتراك. كلما طالت المدة زاد التوفير.
+            {trialPlanName ? `جرّب «${trialPlanName}» 14 يوماً مجاناً` : 'جرّب المنصة 14 يوماً مجاناً'}، ثم اختر الباقة ومدة الاشتراك. كلما طالت المدة زاد التوفير.
           </p>
         </div>
 

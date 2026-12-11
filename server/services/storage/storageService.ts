@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { LocalStorageDriver } from './localStorageDriver';
 import { S3StorageDriver } from './s3StorageDriver';
 import {
@@ -26,7 +27,8 @@ function resolveSignedTtl(): number {
 
 /**
  * Resolves active storage backend: S3 (R2/MinIO) when configured or mandatory in `production`;
- * local HMAC-signed driver strictly allowed outside `production` when `S3_*` is unset.
+ * local HMAC-signed driver outside `production` when `S3_*` is unset, or in production only with the
+ * explicit `STORAGE_DRIVER=local` + `ALLOW_LOCAL_STORAGE_IN_PRODUCTION=true` + absolute `LOCAL_STORAGE_DIR`.
  */
 export function getStorageDriver(): StorageDriver {
   const configuredMode = process.env.STORAGE_DRIVER?.trim().toLowerCase() ?? '';
@@ -39,7 +41,7 @@ export function getStorageDriver(): StorageDriver {
   const localDir = process.env.LOCAL_STORAGE_DIR?.trim() ?? '';
   const isProd = process.env.NODE_ENV === 'production';
 
-  const sig = `${configuredMode}|${bucket}|${accessKeyId}|${endpoint}|${region}|${forcePathStyle}|${localDir}|${isProd}`;
+  const sig = `${configuredMode}|${bucket}|${accessKeyId}|${endpoint}|${region}|${forcePathStyle}|${localDir}|${isProd}|${process.env.ALLOW_LOCAL_STORAGE_IN_PRODUCTION ?? ''}`;
   if (cachedDriver && cachedEnvSignature === sig) {
     return cachedDriver;
   }
@@ -64,7 +66,12 @@ export function getStorageDriver(): StorageDriver {
     return cachedDriver;
   }
 
-  if (isProd) {
+  // A single server that backs up its own disk may opt in; containers must not, their disk is disposable.
+  const localAllowedInProd =
+    configuredMode === 'local' &&
+    process.env.ALLOW_LOCAL_STORAGE_IN_PRODUCTION === 'true' &&
+    path.isAbsolute(localDir);
+  if (isProd && !localAllowedInProd) {
     throw new TenantStorageError(
       '[FATAL Storage] التخزين المحلي محظور في بيئة الإنتاج؛ يجب ضبط متغيرات S3/R2.',
       500

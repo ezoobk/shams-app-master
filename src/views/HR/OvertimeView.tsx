@@ -43,8 +43,8 @@ export const OvertimeView: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
   const [minMinutesFilter, setMinMinutesFilter] = useState<'all' | '5' | '10' | '15' | '30'>('5');
 
-  // Modal / Prompt for rejection reason
-  const [rejectingPeriod, setRejectingPeriod] = useState<HRDetectedOvertimePeriod | null>(null);
+  // Periods in the rejection dialog
+  const [rejectingPeriods, setRejectingPeriods] = useState<HRDetectedOvertimePeriod[]>([]);
   const [rejectionReasonInput, setRejectionReasonInput] = useState('');
 
   // Date Navigation Helpers
@@ -194,37 +194,43 @@ export const OvertimeView: React.FC = () => {
 
   // Action: Open Reject Modal
   const handleOpenReject = (period: HRDetectedOvertimePeriod) => {
-    setRejectingPeriod(period);
+    setRejectingPeriods([period]);
     setRejectionReasonInput(period.rejectionReason || period.existingRecord?.rejectionReason || '');
   };
 
-  // Action: Confirm Rejection
-  const handleConfirmReject = async () => {
-    if (!rejectingPeriod) return;
-    const record: HROvertimeRecord = {
-      id: rejectingPeriod.id,
-      employeeId: rejectingPeriod.employee.id,
-      employeeName: rejectingPeriod.employee.name,
-      badgeNumber: rejectingPeriod.employee.badgeNumber,
-      date: rejectingPeriod.date,
-      periodType: rejectingPeriod.periodType,
-      periodLabel: rejectingPeriod.periodLabel,
-      punchRange: rejectingPeriod.punchRange,
-      actualMinutes: rejectingPeriod.actualMinutes,
-      hours: rejectingPeriod.hours,
-      hourlyRate: rejectingPeriod.hourlyRate,
-      overtimeRate: rejectingPeriod.overtimeRate,
-      amount: rejectingPeriod.amount,
-      status: 'rejected',
-      reason: rejectingPeriod.reason || rejectingPeriod.existingRecord?.reason,
-      rejectionReason: rejectionReasonInput.trim() || 'غير معتمد / بدون تكليف رسمي',
-      notes: rejectingPeriod.notes || rejectingPeriod.existingRecord?.notes,
-      reviewedBy: currentUser?.displayName || 'المسؤول',
-      reviewedAt: new Date().toISOString()
-    };
-    await saveOvertimeRecord(record);
-    setRejectingPeriod(null);
+  const closeReject = () => {
+    setRejectingPeriods([]);
     setRejectionReasonInput('');
+  };
+
+  // Action: Confirm Rejection (one period, or all pending ones together)
+  const handleConfirmReject = async () => {
+    if (rejectingPeriods.length === 0) return;
+    const reviewedAt = new Date().toISOString();
+    const records: HROvertimeRecord[] = rejectingPeriods.map(p => ({
+      id: p.id,
+      employeeId: p.employee.id,
+      employeeName: p.employee.name,
+      badgeNumber: p.employee.badgeNumber,
+      date: p.date,
+      periodType: p.periodType,
+      periodLabel: p.periodLabel,
+      punchRange: p.punchRange,
+      actualMinutes: p.actualMinutes,
+      hours: p.hours,
+      hourlyRate: p.hourlyRate,
+      overtimeRate: p.overtimeRate,
+      amount: p.amount,
+      status: 'rejected',
+      reason: p.reason || p.existingRecord?.reason,
+      rejectionReason: rejectionReasonInput.trim() || 'غير معتمد / بدون تكليف مسبق',
+      notes: p.notes || p.existingRecord?.notes,
+      reviewedBy: currentUser?.displayName || 'المسؤول',
+      reviewedAt
+    }));
+    if (records.length === 1) await saveOvertimeRecord(records[0]);
+    else await saveOvertimeRecordsBulk(records);
+    closeReject();
   };
 
   // Action: Reset Period to Pending
@@ -276,39 +282,14 @@ export const OvertimeView: React.FC = () => {
   };
 
   // Action: Bulk Reject All Pending
-  const handleBulkReject = async () => {
+  const handleBulkReject = () => {
     const pendings = detectedPeriods.filter(p => p.status === 'pending');
     if (pendings.length === 0) {
       toast.info('لا توجد فترات إضافي معلقة للرفض');
       return;
     }
-    const reason = window.prompt(
-      `هل أنت متأكد من رفض جميع فترات الإضافي المعلقة (${pendings.length} فترة)؟\nسيتم استبعادها تماماً من مسير الرواتب وحفظها للأرشيف.\n\nأدخل سبب الرفض الجماعي (اختياري):`,
-      'غير معتمد / بدون تكليف مسبق'
-    );
-    if (reason === null) return;
-
-    const records: HROvertimeRecord[] = pendings.map(p => ({
-      id: p.id,
-      employeeId: p.employee.id,
-      employeeName: p.employee.name,
-      badgeNumber: p.employee.badgeNumber,
-      date: p.date,
-      periodType: p.periodType,
-      periodLabel: p.periodLabel,
-      punchRange: p.punchRange,
-      actualMinutes: p.actualMinutes,
-      hours: p.hours,
-      hourlyRate: p.hourlyRate,
-      overtimeRate: p.overtimeRate,
-      amount: p.amount,
-      status: 'rejected',
-      rejectionReason: reason.trim() || 'غير معتمد / بدون تكليف مسبق',
-      reviewedBy: currentUser?.displayName || 'المسؤول',
-      reviewedAt: new Date().toISOString()
-    }));
-
-    await saveOvertimeRecordsBulk(records);
+    setRejectingPeriods(pendings);
+    setRejectionReasonInput('غير معتمد / بدون تكليف مسبق');
   };
 
   // Action: Print Daily Overtime Sheet
@@ -563,10 +544,10 @@ export const OvertimeView: React.FC = () => {
       </div>
 
       <OvertimeRejectModal
-        period={rejectingPeriod}
+        periods={rejectingPeriods}
         reason={rejectionReasonInput}
         onReasonChange={setRejectionReasonInput}
-        onCancel={() => setRejectingPeriod(null)}
+        onCancel={closeReject}
         onConfirm={handleConfirmReject}
       />
     </div>

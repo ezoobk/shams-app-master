@@ -223,7 +223,7 @@ export const RegisterTenantView: React.FC<RegisterTenantViewProps> = ({ onBackTo
             </span>
             <div>
               <h1 className="text-lg font-bold text-ink">تسجيل شركة جديدة</h1>
-              <p className="text-xs text-ink-muted">14 يوماً مجاناً على الباقة الاحترافية — الخطوة {step} من 2</p>
+              <p className="text-xs text-ink-muted">تجربة مجانية 14 يوماً · الخطوة {step} من 2</p>
             </div>
           </div>
           {step === 1 && (

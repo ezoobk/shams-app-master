@@ -7,25 +7,26 @@ import { Button } from '../../../../components/ui/Button';
 import { Field, Textarea } from '../../../../components/ui/Field';
 
 interface OvertimeRejectModalProps {
-  period: HRDetectedOvertimePeriod | null;
+  /** Empty when the dialog is closed; several when rejecting all pending periods at once. */
+  periods: HRDetectedOvertimePeriod[];
   reason: string;
   onReasonChange: (val: string) => void;
   onCancel: () => void;
   onConfirm: () => void;
 }
 
-/** Asks for a rejection reason before an overtime period is excluded from payroll. */
+/** Asks for a rejection reason before overtime periods are excluded from payroll. */
 export const OvertimeRejectModal: React.FC<OvertimeRejectModalProps> = ({
-  period,
+  periods,
   reason,
   onReasonChange,
   onCancel,
   onConfirm,
 }) => (
   <Modal
-    isOpen={period !== null}
+    isOpen={periods.length > 0}
     onClose={onCancel}
-    title="تأكيد رفض العمل الإضافي"
+    title={periods.length > 1 ? 'رفض جميع الفترات المعلقة' : 'تأكيد رفض العمل الإضافي'}
     closeOnBackdrop={false}
     footer={
       <>
@@ -38,16 +39,28 @@ export const OvertimeRejectModal: React.FC<OvertimeRejectModalProps> = ({
       </>
     }
   >
-    {period && (
+    {periods.length > 0 && (
       <div className="space-y-4 text-xs">
         <div className="space-y-1 rounded-control bg-danger-soft p-3 text-danger-ink">
-          <div className="text-sm font-bold">{period.employee.name}</div>
-          <div className="tabular-nums">
-            {period.periodLabel} ({period.hours} ساعة - {formatCurrency(period.amount)} د.ل)
-          </div>
-          <div className="text-[11px] tabular-nums">
-            توقيت البصمة: <span dir="ltr">{period.punchRange}</span>
-          </div>
+          {periods.length === 1 ? (
+            <>
+              <div className="text-sm font-bold">{periods[0].employee.name}</div>
+              <div className="tabular-nums">
+                {periods[0].periodLabel} ({periods[0].hours} ساعة - {formatCurrency(periods[0].amount)} د.ل)
+              </div>
+              <div className="text-[11px] tabular-nums">
+                توقيت البصمة: <span dir="ltr">{periods[0].punchRange}</span>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="text-sm font-bold tabular-nums">عدد الفترات: {periods.length}</div>
+              <div className="tabular-nums">
+                عدد الموظفين: {new Set(periods.map(p => p.employee.id)).size}، وإجمالي القيمة:{' '}
+                {formatCurrency(periods.reduce((sum, p) => sum + p.amount, 0))} د.ل
+              </div>
+            </>
+          )}
         </div>
 
         <Field label="سبب الرفض (يُحفظ للمراجعة الإدارية والتدقيق)">
@@ -68,7 +81,11 @@ export const OvertimeRejectModal: React.FC<OvertimeRejectModalProps> = ({
             <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
             <span>تأثير هذا الإجراء على الراتب:</span>
           </div>
-          سيتم حفظ هذه الفترة في سجل الإضافي كفترة <strong>مرفوضة</strong> للمراجعة،{' '}
+          {periods.length > 1 ? (
+            <>ستُحفظ هذه الفترات في سجل الإضافي <strong>مرفوضة</strong> للمراجعة،</>
+          ) : (
+            <>سيتم حفظ هذه الفترة في سجل الإضافي كفترة <strong>مرفوضة</strong> للمراجعة،</>
+          )}{' '}
           <strong>ولن يتم احتسابها إطلاقاً</strong> في مسير الرواتب الشهري أو بطاقة الحضور.
         </div>
       </div>
