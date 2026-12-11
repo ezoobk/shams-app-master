@@ -124,7 +124,13 @@ export const AppRouter: React.FC<AppRouterProps> = ({
     <ErrorBoundary>
       <>
         {/* 1. Dashboard */}
-        {activeTab === 'dashboard' && <DashboardView setActiveTab={setActiveTab} />}
+        {activeTab === 'dashboard' && (
+          <DashboardView
+            setActiveTab={setActiveTab}
+            setEditingInvoice={setEditingInvoice}
+            setTabStates={setTabStates}
+          />
+        )}
 
         {/* 2. Estimates & Categories */}
         {activeTab === 'estimates' && viewState !== 'calculator' && (

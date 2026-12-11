@@ -23,7 +23,6 @@ const TODAY_FORMATTER = new Intl.DateTimeFormat('ar-LY-u-nu-latn', {
 export const DashboardView: React.FC<DashboardViewProps> = ({
   setActiveTab,
   setEditingInvoice,
-  setViewState,
   setTabStates,
 }) => {
   const {
@@ -54,7 +53,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   } = useDashboardData({
     setActiveTab,
     setEditingInvoice,
-    setViewState,
     setTabStates,
   });
 

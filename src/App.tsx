@@ -128,7 +128,7 @@ export default function App() {
         onSelect={(item) => nav.openTab(item.id, item.params)}
       />
 
-      <main className="flex-1 min-w-0 md:ms-64 min-h-screen pt-16 md:pt-0">
+      <main data-app-main className="flex-1 min-w-0 md:ms-64 min-h-screen pt-16 md:pt-0">
         <AppTopbar
           currentUser={currentUser}
           serverOnline={realtime.serverOnline}

@@ -10,6 +10,7 @@ import { useHR } from '../../../context/HRContext';
 import { useAuth } from '../../../context/AuthContext';
 import { useAuditLog } from '../../../context/AuditLogContext';
 import { useSubscription } from '../../../context/SubscriptionContext';
+import { useToast } from '../../../context/ToastContext';
 import { useNavigation } from '../../../context/NavigationContext';
 import { useResponsiveViewMode } from '../../../hooks/useResponsiveViewMode';
 import type { HRDayAttendanceAnalysis, Invoice } from '../../../types';
@@ -26,7 +27,6 @@ import { buildLatestWorkOrderMovements } from '../utils/dashboardMovements';
 export function useDashboardData({
   setActiveTab,
   setEditingInvoice,
-  setViewState,
   setTabStates,
 }: DashboardViewProps) {
   const { workOrders } = useWorkOrders();
@@ -41,6 +41,7 @@ export function useDashboardData({
   const { logs } = useAuditLog();
   const { isLoading: subLoading, hasFeature } = useSubscription();
   const { navigate } = useNavigation();
+  const toast = useToast();
   const hrFeatureAllowed = !subLoading && hasFeature('hr');
 
   // Granular dashboard permissions
@@ -207,7 +208,13 @@ export function useDashboardData({
 
   const handleCreateInvoice = useCallback(
     (type: 'مبدئية' | 'نهائية') => {
-      const newInvoice: Partial<Invoice> = {
+      if (!hasPermission('invoices', 'create')) {
+        toast.error('ليس لديك صلاحية لإنشاء الفواتير.');
+        return;
+      }
+      const newInvoice: Invoice = {
+        id: '',
+        date: new Date().toISOString(),
         isDraft: true,
         type,
         customerName: '',
@@ -228,12 +235,13 @@ export function useDashboardData({
             }
           : undefined,
       };
-      if (setEditingInvoice) setEditingInvoice(newInvoice);
-      if (setViewState) setViewState('edit_invoice');
-      if (setTabStates) setTabStates((prev) => ({ ...prev, dashboard: 'edit_invoice' }));
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      // The editor is rendered on the invoices tab; `sourceTab` brings the user back here on close.
+      setEditingInvoice(newInvoice);
+      setTabStates((prev) => ({ ...prev, invoices: 'edit_invoice' }));
+      setActiveTab('invoices');
+      window.scrollTo(0, 0);
     },
-    [currentUser, setEditingInvoice, setTabStates, setViewState]
+    [currentUser, hasPermission, setActiveTab, setEditingInvoice, setTabStates, toast]
   );
 
   const handleGoToEstimates = useCallback(() => {

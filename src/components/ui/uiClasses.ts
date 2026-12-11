@@ -7,8 +7,12 @@ export type ButtonVariant = 'primary' | 'secondary' | 'soft' | 'ghost' | 'danger
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 const BUTTON_VARIANT: Record<ButtonVariant, string> = {
-  primary: 'bg-brand-primary text-white shadow-card hover:bg-brand-primary-hover',
-  secondary: 'bg-surface-card text-ink border border-border-subtle hover:bg-surface-muted hover:border-border-strong',
+  // `btn-primary` (index.css): on app pages it rests white and takes the brand colour on hover/press.
+  primary:
+    'btn-primary border border-transparent bg-brand-primary text-white shadow-card hover:bg-brand-primary-hover active:bg-brand-primary-hover',
+  // `btn-secondary` (index.css): same brand hover/press as `btn-primary` on app pages.
+  secondary:
+    'btn-secondary bg-surface-card text-ink border border-border-subtle hover:bg-surface-muted hover:border-border-strong',
   soft: 'bg-brand-soft text-brand-ink hover:bg-brand-soft-strong',
   ghost: 'bg-transparent text-ink-muted hover:bg-surface-muted hover:text-ink',
   danger: 'bg-red-600 text-white shadow-card hover:bg-red-700',

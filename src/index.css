@@ -194,6 +194,38 @@ body {
   color: var(--color-ink);
 }
 
+/*
+ * Buttons that sit on a page rest white like the surface and take the brand colour on hover/press.
+ * Dialogs (confirm/save) and the public pages keep the filled button, as does an open toggle.
+ */
+@media (hover: hover) {
+  [data-app-main] .btn-primary:not(:hover, :active, [aria-expanded="true"], [role="dialog"] *) {
+    background-color: var(--color-surface-card);
+    color: var(--color-ink);
+    border-color: var(--color-border-subtle);
+  }
+}
+@media (hover: none) {
+  [data-app-main] .btn-primary:not(:active, [aria-expanded="true"], [role="dialog"] *) {
+    background-color: var(--color-surface-card);
+    color: var(--color-ink);
+    border-color: var(--color-border-subtle);
+  }
+}
+/* White buttons on a page take the same brand colour on hover/press; in dialogs they stay quiet, and red (reject) ones stay red. */
+@media (hover: hover) {
+  [data-app-main] .btn-secondary:hover:not(.text-danger-ink, [role="dialog"] *) {
+    background-color: var(--color-brand-primary-hover);
+    color: #ffffff;
+    border-color: transparent;
+  }
+}
+[data-app-main] .btn-secondary:active:not(.text-danger-ink, [role="dialog"] *) {
+  background-color: var(--color-brand-primary-hover);
+  color: #ffffff;
+  border-color: transparent;
+}
+
 /* Device-Local Font Scale & Table Density (Screen Only - Isolated from Print) */
 @media screen {
   :root[data-font-scale="large"] {
