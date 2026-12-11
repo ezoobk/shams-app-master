@@ -1,4 +1,5 @@
 import bcrypt from 'bcrypt';
+import type { PoolClient } from 'pg';
 import { loadLocalEnvIfPresent } from './migrate';
 import { createPool } from './pool';
 
@@ -15,6 +16,26 @@ export interface SeedSuperAdminResult {
   username: string;
   tenantId: string;
   tenantSlug: string;
+}
+
+/**
+ * Returns the platform tenant `shams`, creating it on a fresh database. Nothing else creates it there:
+ * only the SQLite import does, so a new server could otherwise never get its first super admin.
+ */
+export async function ensurePlatformTenant(client: Pick<PoolClient, 'query'>): Promise<{ id: string; slug: string }> {
+  await client.query(
+    `INSERT INTO public.tenants (name, slug, plan, status, max_users)
+     VALUES ('إدارة المنصة', 'shams', 'enterprise', 'active', 100)
+     ON CONFLICT (slug) DO NOTHING`
+  );
+  const res = await client.query<{ id: string; slug: string }>(
+    "SELECT id, slug FROM public.tenants WHERE slug = 'shams' LIMIT 1"
+  );
+  const platform = res.rows[0];
+  if (!platform) {
+    throw new Error("[SeedSuperAdmin] لم يتم العثور على مستأجر المنصة الأساسي ('shams').");
+  }
+  return platform;
 }
 
 /**
@@ -53,13 +74,7 @@ export async function seedSuperAdmin(options: SeedSuperAdminOptions = {}): Promi
   try {
     await client.query('BEGIN');
 
-    const platformRes = await client.query<{ id: string; slug: string }>(
-      "SELECT id, slug FROM public.tenants WHERE slug = 'shams' LIMIT 1"
-    );
-    const platform = platformRes.rows[0];
-    if (!platform) {
-      throw new Error("[SeedSuperAdmin] لم يتم العثور على مستأجر المنصة الأساسي ('shams').");
-    }
+    const platform = await ensurePlatformTenant(client);
 
     const collisionRes = await client.query<{
       uid: string;

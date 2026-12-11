@@ -5,7 +5,7 @@ import bcrypt from 'bcrypt';
 import { createServerApp } from './app';
 import { loadLocalEnvIfPresent } from './db/migrate';
 import { closePool, createPool } from './db/pool';
-import { seedSuperAdmin } from './db/seedSuperAdmin';
+import { ensurePlatformTenant, seedSuperAdmin } from './db/seedSuperAdmin';
 import { signAuthToken } from './middleware/auth';
 import { closeSseHub } from './routes/eventsRoutes';
 import { uploadTenantFileBuffer } from './services/storage/storageService';
@@ -56,11 +56,10 @@ export async function verifySuperAdmin(): Promise<void> {
     const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
     // 1) Resolve `shams` platform tenant & verify seedSuperAdmin safety guards
-    const shamsId = (await ownerPool.query<{ id: string }>("SELECT id FROM public.tenants WHERE slug = 'shams' LIMIT 1")).rows[0]?.id;
-    assert.ok(shamsId, 'Platform tenant shams must exist');
+    // (on a fresh database the seeder itself creates the platform tenant)
+    const shamsId = (await ensurePlatformTenant(ownerPool)).id;
 
     await assert.rejects(() => seedSuperAdmin({ username: `sa_${runSuffix}`, password: 'short123' }), /12/);
-    await assert.rejects(() => seedSuperAdmin({ username: 'admin', password: 'StrongSuperPass#2026!' }), /محجوز بالفعل/);
 
     const existingSuper = await ownerPool.query<{ uid: string }>("SELECT uid FROM public.users WHERE role = 'super_admin' LIMIT 1");
     const superUsername = `sa_verify_${runSuffix}`;
@@ -93,13 +92,19 @@ export async function verifySuperAdmin(): Promise<void> {
 
     // Confirm admin-root on shams stays is_owner = TRUE
     const ownerRow = (await ownerPool.query<{ is_owner: boolean; role: string }>("SELECT is_owner, role FROM public.users WHERE tenant_id = $1 AND id = 'admin-root' LIMIT 1", [shamsId])).rows[0];
-    assert.equal(ownerRow?.is_owner, true);
-    assert.equal(ownerRow?.role, 'admin');
+    if (ownerRow) {
+      assert.equal(ownerRow.is_owner, true);
+      assert.equal(ownerRow.role, 'admin');
+    }
 
     // 2) Provision Tenant B & Tenant C
     const tenantB = await registerTestTenant(baseUrl, 'B', runSuffix, 'TenantBPass#2026');
     const tenantC = await registerTestTenant(baseUrl, 'C', runSuffix, 'TenantCPass#2026');
     createdTenantIds.push(tenantB.tenant.id, tenantC.tenant.id);
+
+    // The seeder never takes over a username that belongs to a company account
+    const takenName = (await ownerPool.query<{ username: string }>('SELECT username FROM public.users WHERE tenant_id = $1 LIMIT 1', [tenantB.tenant.id])).rows[0].username;
+    await assert.rejects(() => seedSuperAdmin({ username: takenName, password: 'StrongSuperPass#2026!' }), /محجوز بالفعل/);
 
     // 3) Strict 403 SUPER_ADMIN_REQUIRED across all `/api/admin/*` endpoints for tenant admin
     for (const ep of ['/api/admin/tenants', '/api/admin/agents', '/api/admin/system-health', '/api/admin/audit-logs', '/api/admin/billing/receipts', '/api/admin/vouchers', '/api/admin/password-resets']) {
