@@ -2,7 +2,7 @@
   "name": "shams-zk-agent",
   "version": "1.0.0",
   "private": true,
-  "description": "Standalone Windows background local agent syncing ZKTeco biometric devices to Shams SaaS Cloud.",
+  "description": "Standalone Windows background local agent syncing ZKTeco biometric devices to the Duha cloud.",
   "type": "module",
   "main": "dist/index.js",
   "scripts": {

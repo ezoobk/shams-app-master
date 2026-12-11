@@ -94,10 +94,10 @@ export const NotificationSettingsPanel: React.FC = () => {
         </div>
         <div>
           <h3 className="text-base font-bold text-ink">
-            إشعارات WhatsApp و SMS التلقائية متاحة في الباقة الاحترافية والشركات
+            إشعارات WhatsApp و SMS التلقائية غير مشمولة في باقتك
           </h3>
           <p className="mt-1 text-sm text-ink-muted">
-            باقة البداية الحالية (<span className="font-bold">starter</span>) لا تشمل خدمة إرسال إشعارات الفواتير وتنبيهات الاشتراك وسندات الصرف عبر WhatsApp و SMS. قم بالترقية من تبويب الفوترة والاشتراكات لتفعيل الربط فوراً.
+            باقتك الحالية لا تشمل إرسال إشعارات الفواتير وتنبيهات الاشتراك وسندات الصرف عبر WhatsApp و SMS. راجع صفحة الاشتراك والفوترة لمعرفة الباقات التي تشملها.
           </p>
         </div>
       </Card>
@@ -307,7 +307,7 @@ export const NotificationSettingsPanel: React.FC = () => {
                     dir="ltr"
                     value={settings.smsSenderId ?? ''}
                     onChange={(e) => setSettings({ ...settings, smsSenderId: e.target.value })}
-                    placeholder="SHAMS"
+                    placeholder="MyCompany"
                   />
                 )}
               </Field>

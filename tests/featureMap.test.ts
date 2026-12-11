@@ -59,10 +59,11 @@ describe('Phase 2: shared feature map', () => {
     expect(normalizeFeatureOverrides(undefined)).toEqual({ add: [], remove: [] });
   });
 
-  it('labels every feature and builds upgrade hints', () => {
+  it('labels every feature and explains a locked module without naming a plan', () => {
     for (const k of FEATURE_KEYS) expect(FEATURE_LABELS_AR[k]).toBeTruthy();
     expect(SELLABLE_FEATURES).not.toContain('core');
-    expect(featureLockedMessageAr('hr')).toContain('Pro');
+    expect(featureLockedMessageAr('hr')).toContain(FEATURE_LABELS_AR.hr);
+    expect(featureLockedMessageAr('hr')).not.toMatch(/Pro|الاحترافية/);
     expect(featureLockedMessageAr('invoices')).toContain('غير مفعّلة');
   });
 });

@@ -55,7 +55,7 @@ interface TenantSummaryDbRow {
 }
 
 function mapTenantRow(r: TenantSummaryDbRow): AdminTenantSummary {
-  const effectiveMax = r.plan_code === 'enterprise' ? null : (r.plan_max_users ?? r.tenant_max_users);
+  const effectiveMax = r.plan_name_ar === null ? r.tenant_max_users : r.plan_max_users;
   const planFeatures = Array.isArray(r.plan_features) ? r.plan_features.map(String) : [];
   return {
     id: r.id,

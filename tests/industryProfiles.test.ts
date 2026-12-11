@@ -131,7 +131,7 @@ describe('Phase 1: neutral tenant branding defaults', () => {
           walk(full);
         } else if (/\.(tsx?|html)$/.test(entry.name)) {
           const content = fs.readFileSync(full, 'utf8');
-          if (content.includes('شمس') || /assets\/shamsLogo/.test(content) || /Shams (Co|Metal|SaaS)/.test(content)) {
+          if (content.includes('شمس') || /كرفان|[A-Z]:\\{1,2}shams/i.test(content) || /assets\/shamsLogo/.test(content) || /Shams (Co|Metal|SaaS)/.test(content)) {
             offenders.push(path.relative(root, full));
           }
         }

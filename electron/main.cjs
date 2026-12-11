@@ -5,11 +5,15 @@ const { initDatabase } = require('./database/index.cjs');
 const { registerIpcHandlers } = require('./database/ipcHandlers.cjs');
 const { createApiServer } = require('./server.cjs');
 
+// Shown in the tray only. `productName`/`appId` in package.json keep their original values: changing them
+// would break updates and the data folder of installed copies.
+const PRODUCT_NAME = 'ضُحى';
+
 // Enforce single instance lock so running in background won't be duplicated
 const gotTheLock = app.requestSingleInstanceLock();
 
 if (!gotTheLock) {
-  console.log('[main] Another instance of Shams App is already running. Quitting duplicate instance.');
+  console.log('[main] Another instance of the app is already running. Quitting duplicate instance.');
   app.quit();
 } else {
   const configPath = path.join(app.getPath('userData'), app.isPackaged ? 'db_config.json' : 'db_config_dev.json');
@@ -65,7 +69,7 @@ if (!gotTheLock) {
       try {
         tray.displayBalloon({
           iconType: 'info',
-          title: 'منظومة الشمس للمقطورات',
+          title: PRODUCT_NAME,
           content: 'المنظومة مستمرة في العمل في الخلفية لخدمة الأجهزة المتصلة على الشبكة. يمكنك فتح النافذة في أي وقت من شريط المهام.'
         });
       } catch (e) {
@@ -92,11 +96,11 @@ if (!gotTheLock) {
 
     try {
       tray = new Tray(icon);
-      tray.setToolTip('منظومة الشمس للمقطورات - الخادم نشط في الخلفية');
+      tray.setToolTip(`${PRODUCT_NAME} - الخادم نشط في الخلفية`);
 
       const contextMenu = Menu.buildFromTemplate([
         {
-          label: 'فتح منظومة الشمس',
+          label: `فتح ${PRODUCT_NAME}`,
           click: () => showAndFocusWindow()
         },
         { type: 'separator' },

@@ -80,7 +80,7 @@ export const DestinationModal: React.FC<DestinationModalProps> = ({
               type="text"
               dir="ltr"
               className="font-mono text-xs"
-              placeholder="E:\ShamsBackups أو G:\My Drive\ShamsBackups"
+              placeholder="E:\DuhaBackups أو G:\My Drive\DuhaBackups"
               value={editingDest.path || ''}
               onChange={(e) => onChangeDest({ ...editingDest, path: e.target.value })}
             />

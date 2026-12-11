@@ -390,7 +390,7 @@ function createApiServer() {
       const db = getDb();
       const row = await db.get("SELECT value FROM store WHERE key = 'shams_appSettings'");
       let branding = {
-        companyName: 'شمس للأعمال المعدنية',
+        companyName: 'ضُحى',
         logoUrl: null,
         phone: null,
         address: null

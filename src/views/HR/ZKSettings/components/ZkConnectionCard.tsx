@@ -117,9 +117,9 @@ export const ZkConnectionCard: React.FC<ZkConnectionCardProps> = ({
           label="مسار ملف قاعدة بيانات البصمة على القرص المحلي أو الشبكة"
           hint={
             <>
-              المسار الافتراضي:{' '}
+              مثال:{' '}
               <code dir="ltr" className="rounded bg-surface-muted px-1 py-0.5 font-mono">
-                K:\shams\55\ZKTeco\att2000.mdb
+                C:\ZKTeco\att2000.mdb
               </code>
             </>
           }

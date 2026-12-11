@@ -1,5 +1,6 @@
 import { API_BASE_URL, getAuthToken, type ApiResult } from './client';
-import type { BillingCycle, PaymentReceiptView, SubscriptionInvoiceView } from './subscriptionApi';
+import type { BillingCycle, PlanCatalogItem, PaymentReceiptView, SubscriptionInvoiceView } from './subscriptionApi';
+import type { PlanLimits, PlanUsage } from '../config/planEditing';
 import type { FeatureKey } from '../config/featureMap';
 
 export type TenantStatusType = 'trial' | 'active' | 'past_due' | 'suspended' | 'cancelled';
@@ -198,6 +199,31 @@ export function generateAdminVouchers(payload: {
   expiresAt?: string | null;
 }) {
   return adminRequest<IssuedVoucherResult[]>('/api/admin/vouchers', 'POST', payload);
+}
+
+export interface AdminPlanView extends PlanCatalogItem {
+  updatedAt: string;
+  usage: PlanUsage;
+}
+
+export interface AdminPlanUpdate extends PlanLimits {
+  nameAr: string;
+  nameEn: string;
+  priceMonthly: number;
+  priceQuarterly: number;
+  priceSemiannual: number;
+  priceYearly: number;
+  /** Version the editor was opened on; the server refuses the save when the plan changed since. */
+  updatedAt: string;
+  reason?: string;
+}
+
+export function fetchAdminPlans() {
+  return adminRequest<AdminPlanView[]>('/api/admin/plans');
+}
+
+export function updateAdminPlan(code: string, payload: AdminPlanUpdate) {
+  return adminRequest<AdminPlanView>(`/api/admin/plans/${encodeURIComponent(code)}`, 'POST', payload);
 }
 
 export interface AdminPasswordResetView {

@@ -1,8 +1,8 @@
 @echo off
-title Shams App - Standalone Exporter
+title Duha - Standalone Exporter
 color 0B
 echo ===================================================
-echo     Shams App - Standalone File Generator
+echo     Duha - Standalone File Generator
 echo ===================================================
 echo.
 echo This tool will package your ENTIRE application into ONE single 

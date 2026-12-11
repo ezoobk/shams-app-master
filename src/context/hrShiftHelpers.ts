@@ -4,7 +4,7 @@ export const DEFAULT_HR_SETTINGS: HRSettings = {
   zkConnectionMode: 'direct',
   zkDeviceIp: '192.168.16.200',
   zkDevicePort: 4370,
-  zktecoDbPath: 'K:\\shams\\55\\ZKTeco\\att2000.mdb',
+  zktecoDbPath: '',
   defaultShiftId: '5',
   generalOvertimeMode: 'percent',
   generalOvertimePercent: 125,

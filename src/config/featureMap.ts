@@ -117,22 +117,9 @@ export function applyFeatureOverrides(planFeatures: readonly string[], rawOverri
   return Array.from(result);
 }
 
-/** Lowest standard plan that includes a feature (for upgrade hints); `null` for starter features. */
-export const FEATURE_MIN_PLAN: Partial<Record<FeatureKey, 'Pro' | 'Enterprise'>> = {
-  estimates: 'Pro',
-  hr: 'Pro',
-  zkteco: 'Pro',
-  shipping: 'Pro',
-  notifications: 'Pro',
-  priority_support: 'Enterprise',
-  executive_reports: 'Enterprise',
-};
-
 /** User-facing Arabic message shown when a locked module is opened. */
 export function featureLockedMessageAr(feature: string): string {
   const label = isFeatureKey(feature) ? FEATURE_LABELS_AR[feature] : feature;
-  const minPlan = isFeatureKey(feature) ? FEATURE_MIN_PLAN[feature] : undefined;
-  return minPlan
-    ? `وحدة «${label}» متاحة بدءاً من الباقة ${minPlan === 'Pro' ? 'الاحترافية (Pro)' : 'المؤسسية (Enterprise)'}. يرجى ترقية الباقة لتفعيلها.`
-    : `وحدة «${label}» غير مفعّلة في اشتراكك الحالي. تواصل مع إدارة المنصة لتفعيلها.`;
+  // No plan name here: which plans include a module is editable by the platform owner.
+  return `وحدة «${label}» غير مفعّلة في اشتراكك الحالي. راجع صفحة الاشتراك لمعرفة الباقات التي تشملها.`;
 }

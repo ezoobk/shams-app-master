@@ -3,7 +3,7 @@ import { Ban, Save } from 'lucide-react';
 import { Modal } from '../../../components/ui/Modal';
 import { Button } from '../../../components/ui/Button';
 import { Field, Input, Select, Textarea } from '../../../components/ui/Field';
-import type { AdminTenantSummary } from '../../../api/superAdminApi';
+import type { AdminPlanView, AdminTenantSummary } from '../../../api/superAdminApi';
 import type { BillingCycle } from '../../../api/subscriptionApi';
 
 interface TenantsActionModalsProps {
@@ -13,6 +13,7 @@ interface TenantsActionModalsProps {
   onCloseFreeze: () => void;
   onConfirmFreeze: (e: React.FormEvent) => void;
   planTarget: AdminTenantSummary | null;
+  plans: AdminPlanView[];
   nextPlan: 'starter' | 'pro' | 'enterprise';
   onNextPlanChange: (val: 'starter' | 'pro' | 'enterprise') => void;
   nextCycle: BillingCycle;
@@ -36,6 +37,7 @@ export const TenantsActionModals: React.FC<TenantsActionModalsProps> = ({
   onCloseFreeze,
   onConfirmFreeze,
   planTarget,
+  plans,
   nextPlan,
   onNextPlanChange,
   nextCycle,
@@ -123,9 +125,11 @@ export const TenantsActionModals: React.FC<TenantsActionModalsProps> = ({
                   value={nextPlan}
                   onChange={(e) => onNextPlanChange(e.target.value as 'starter' | 'pro' | 'enterprise')}
                 >
-                  <option value="starter">Starter (3 مستخدمين)</option>
-                  <option value="pro">Pro (10 مستخدمين)</option>
-                  <option value="enterprise">Enterprise (غير محدود)</option>
+                  {plans.map((p) => (
+                    <option key={p.code} value={p.code}>
+                      {p.nameAr} ({p.maxUsers === null ? 'مستخدمون بلا حد' : `المستخدمون: ${p.maxUsers}`})
+                    </option>
+                  ))}
                 </Select>
               )}
             </Field>

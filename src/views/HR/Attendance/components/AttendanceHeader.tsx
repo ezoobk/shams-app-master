@@ -87,10 +87,15 @@ export const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <span className="w-2 h-2 rounded-full bg-success-ink animate-pulse shrink-0" aria-hidden="true" />
           <span className="break-all">
-            قاعدة بيانات ZKTeco متصلة:{' '}
-            <code dir="ltr" className="bg-surface-card/70 px-1 py-0.5 rounded font-mono break-all">
-              {syncStats.path || 'K:\\shams\\55\\ZKTeco\\att2000.mdb'}
-            </code>
+            قاعدة بيانات ZKTeco متصلة
+            {syncStats.path && (
+              <>
+                :{' '}
+                <code dir="ltr" className="bg-surface-card/70 px-1 py-0.5 rounded font-mono break-all">
+                  {syncStats.path}
+                </code>
+              </>
+            )}
           </span>
           {isLoadingAttendance && (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-brand-primary text-white rounded-full text-[11px] font-bold">

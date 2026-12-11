@@ -4,6 +4,7 @@ import {
   updateAdminTenantFeatures,
   updateAdminTenantPlan,
   updateAdminTenantStatus,
+  type AdminPlanView,
   type AdminTenantSummary,
 } from '../../api/superAdminApi';
 import type { BillingCycle } from '../../api/subscriptionApi';
@@ -20,6 +21,7 @@ import type { FeatureKey } from '../../config/featureMap';
 
 interface TenantsManagerTabProps {
   tenants: AdminTenantSummary[];
+  plans: AdminPlanView[];
   currentTenantId: string | null;
   viewMode: ResponsiveViewMode;
   onViewModeChange: (mode: ResponsiveViewMode) => void;
@@ -29,6 +31,7 @@ interface TenantsManagerTabProps {
 
 export const TenantsManagerTab: React.FC<TenantsManagerTabProps> = ({
   tenants,
+  plans,
   currentTenantId,
   viewMode,
   onViewModeChange,
@@ -277,6 +280,7 @@ export const TenantsManagerTab: React.FC<TenantsManagerTabProps> = ({
         onCloseFreeze={() => setFreezeTarget(null)}
         onConfirmFreeze={(e) => void handleConfirmFreeze(e)}
         planTarget={planTarget}
+        plans={plans}
         nextPlan={nextPlan}
         onNextPlanChange={setNextPlan}
         nextCycle={nextCycle}
