@@ -271,7 +271,8 @@ export async function verifyPayments(): Promise<void> {
     assert.equal((await httpJson(baseUrl, `/api/payments/${encodeURIComponent(spread1Data.id)}`, { method: 'DELETE' }, token)).status, 200);
     assert.deepEqual(await paidOf(['INV-D1', 'INV-D2', 'INV-D3']), { 'INV-D1': 100, 'INV-D2': 100, 'INV-D3': 300 });
 
-    // 6h. Stored credit settles invoices saved later; a plain on-account payment (no spreading) never does
+    // 6h. Stored credit settles invoices saved later, including a plain on-account payment (no autoAllocate):
+    // the invoices archive must agree with the account statement
     assert.equal((await httpJson(baseUrl, '/api/collection/customers/upsert', post([{ id: 'C4', name: 'عميل الرصيد المقدم' }]), token)).status, 200);
     const advance = (await httpJson(baseUrl, '/api/payments', post({ partyType: 'customer', partyId: 'C4', amount: 300, autoAllocate: true, date: '2026-05-01' }), token)).body.data as { allocations: unknown[] };
     assert.equal(advance.allocations.length, 0, 'nothing open yet: the whole amount is stored as credit');
@@ -282,13 +283,13 @@ export async function verifyPayments(): Promise<void> {
     assert.equal((await httpJson(baseUrl, '/api/collection/invoices/upsert', post([
       { id: 'INV-L2', type: 'نهائية', date: '2026-05-06', customerName: 'عميل الرصيد المقدم', items: [], total: 150, discount: 0, netTotal: 150 },
     ]), token)).status, 200);
-    assert.deepEqual(await paidOf(['INV-L1', 'INV-L2']), { 'INV-L1': 200, 'INV-L2': 100 });
+    assert.deepEqual(await paidOf(['INV-L1', 'INV-L2']), { 'INV-L1': 200, 'INV-L2': 150 });
     // Re-saving an invoice does not allocate twice
     assert.equal((await httpJson(baseUrl, '/api/collection/invoices/upsert', post([
       { id: 'INV-L2', type: 'نهائية', date: '2026-05-06', customerName: 'عميل الرصيد المقدم', items: [], total: 150, discount: 0, netTotal: 150, notes: 'edit' },
     ]), token)).status, 200);
-    assert.deepEqual(await paidOf(['INV-L1', 'INV-L2']), { 'INV-L1': 200, 'INV-L2': 100 });
-    // Balance: 350 invoiced - 300 - 80 = -30 (the 80 on-account payment stays unallocated but counts)
+    assert.deepEqual(await paidOf(['INV-L1', 'INV-L2']), { 'INV-L1': 200, 'INV-L2': 150 });
+    // Balance: 350 invoiced - 300 - 80 = -30 (30 is left as credit on the account)
     assert.equal(((await httpJson(baseUrl, '/api/statements/customer/C4', {}, token)).body.data as StatementBody).closingBalance, -30);
     // Lowering an invoice's total gives the excess share back as credit, which settles the next open invoice
     assert.equal((await httpJson(baseUrl, '/api/collection/invoices/upsert', post([
@@ -324,10 +325,10 @@ export async function verifyPayments(): Promise<void> {
     const pi2 = await ownerPool.query<{ paid_amount: string }>("SELECT paid_amount::text FROM public.purchase_invoices WHERE tenant_id = $1 AND id = 'PI-2'", [tenantId]);
     assert.equal(Number(pi2.rows[0]?.paid_amount), 70);
 
-    // 7. Deleting a payment re-opens the invoice
+    // 7. Deleting a payment re-opens the invoice; only C1's 50 on-account receipt stays on it
     assert.equal((await httpJson(baseUrl, `/api/payments/${encodeURIComponent(pay1Data.id)}`, { method: 'DELETE' }, token)).status, 200);
     const reopened = await ownerPool.query<{ paid_amount: string }>("SELECT paid_amount::text FROM public.invoices WHERE tenant_id = $1 AND id = 'INV-F1'", [tenantId]);
-    assert.equal(Number(reopened.rows[0]?.paid_amount), 0);
+    assert.equal(Number(reopened.rows[0]?.paid_amount), 50);
 
     // 8. Permissions: staff without `payments` permission get 403; with view they can read only
     const staffNoPerm = signAuthToken({ id: `staff-${runSuffix}`, username: `staff_${runSuffix}`, role: 'user', tenantId, permissions: { invoices: ['view'] } });

@@ -58,7 +58,7 @@ export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
   return (
     <>
       <PrintPageWrapper id="main-invoice" title="الفاتورة الرئيسية" isExcluded={excludedPages.includes('main-invoice')}>
-        <PrintInvoiceHeader docId={data.id} date={data.date} customer={data.customerName} type={data.type} appSettings={appSettings} />
+        <PrintInvoiceHeader docId={data.id} date={data.date} customer={data.customerName} customerId={data.customerId} type={data.type} appSettings={appSettings} />
         <table className="w-full text-right border-collapse mb-8">
           <thead>
             <tr className="bg-slate-200 border-y border-slate-800">

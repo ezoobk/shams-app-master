@@ -382,6 +382,8 @@ export interface PrintHeaderConfig {
   preprintedTopMarginMm: number;
   defaultMode: PrintHeaderMode;
   customerSalutationStyle: CustomerSalutationStyle;
+  /** Show the customer's phone number beside their name on invoices (on unless turned off). */
+  showCustomerPhone: boolean;
   showDivider: boolean;
   logoPosition: 'start' | 'center' | 'end';
   items: PrintHeaderItem[];

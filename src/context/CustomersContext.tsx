@@ -19,6 +19,9 @@ export const CustomersProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   );
 };
 
+/** Customers when a provider is mounted, otherwise an empty list (print templates can render outside it). */
+export const useOptionalCustomers = (): Customer[] => useContext(CustomersContext)?.customers ?? [];
+
 export const useCustomers = () => {
   const context = useContext(CustomersContext);
   if (context === undefined) {

@@ -89,6 +89,7 @@ export function sanitizePrintHeaderConfig(
       config.customerSalutationStyle && VALID_SALUTATIONS.has(config.customerSalutationStyle)
         ? config.customerSalutationStyle
         : 'formal_sada',
+    showCustomerPhone: config.showCustomerPhone !== false,
     showDivider: config.showDivider !== false,
     logoPosition: config.logoPosition && VALID_ALIGNS.has(config.logoPosition) ? config.logoPosition : 'center',
     items: sanitizedItems,
@@ -215,6 +216,7 @@ export function resolvePrintHeaderConfig(
       preprintedTopMarginMm: DEFAULT_PREPRINTED_MARGIN_MM,
       defaultMode: 'standard',
       customerSalutationStyle: 'formal_sada',
+      showCustomerPhone: true,
       showDivider: true,
       logoPosition: 'center',
       items: defaultItems,
