@@ -99,7 +99,7 @@ export const LetterEditorForm: React.FC<LetterEditorFormProps> = ({
               id={id}
               type="text"
               className="font-bold"
-              placeholder="مثال: عرض سعر لتصنيع كرفان..."
+              placeholder="مثال: عرض سعر لأعمال التصنيع"
               value={letterForm.subject}
               onChange={(e) => setLetterForm((prev) => ({ ...prev, subject: e.target.value }))}
             />

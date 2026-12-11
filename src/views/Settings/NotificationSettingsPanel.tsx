@@ -307,7 +307,7 @@ export const NotificationSettingsPanel: React.FC = () => {
                     dir="ltr"
                     value={settings.smsSenderId ?? ''}
                     onChange={(e) => setSettings({ ...settings, smsSenderId: e.target.value })}
-                    placeholder="SHAMS"
+                    placeholder="MyCompany"
                   />
                 )}
               </Field>

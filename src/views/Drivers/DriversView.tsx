@@ -100,6 +100,8 @@ export const DriversView = ({ embedded = false }: { embedded?: boolean }) => {
     toast.success('تم حذف السائق');
   };
 
+  // Most companies deliver without a towed trailer, so the column shows only when someone uses it.
+  const hasTrailers = drivers.some((d) => d.trailerNumber);
   const canEdit = hasPermission('drivers', 'edit');
   const canDelete = hasPermission('drivers', 'delete');
   const formField = (label: string, value: string, set: (v: string) => void, required = false, mono = false) => (
@@ -178,7 +180,7 @@ export const DriversView = ({ embedded = false }: { embedded?: boolean }) => {
             {formField('الاسم الكامل', dName, setDName, true)}
             {formField('رقم الرخصة', dLicense, setDLicense, false, true)}
             {formField('رقم المركبة', dTruck, setDTruck, true, true)}
-            {formField('رقم المقطورة (اختياري)', dTrailer, setDTrailer, false, true)}
+            {formField('لوحة المقطورة المسحوبة (إن وجدت)', dTrailer, setDTrailer, false, true)}
             <div className="flex gap-2 w-full md:w-auto">
               <Button icon={editingId ? Save : Plus} className="flex-1 md:flex-none" onClick={handleSaveDriver}>
                 {editingId ? 'حفظ التعديلات' : 'إضافة سائق'}
@@ -205,7 +207,7 @@ export const DriversView = ({ embedded = false }: { embedded?: boolean }) => {
                     <th className="p-3 text-start">اسم السائق</th>
                     <th className="p-3 text-center">رقم الرخصة</th>
                     <th className="p-3 text-center">رقم المركبة</th>
-                    <th className="p-3 text-center">رقم المقطورة</th>
+                    {hasTrailers && <th className="p-3 text-center">لوحة المقطورة</th>}
                     <th className="p-3 text-center">الإجراءات</th>
                   </tr>
                 </thead>
@@ -222,9 +224,11 @@ export const DriversView = ({ embedded = false }: { embedded?: boolean }) => {
                       <td className="p-3 text-center font-mono font-bold text-ink">
                         <bdi>{d.truckNumber}</bdi>
                       </td>
-                      <td className="p-3 text-center font-mono text-ink-muted">
-                        <bdi>{d.trailerNumber || '-'}</bdi>
-                      </td>
+                      {hasTrailers && (
+                        <td className="p-3 text-center font-mono text-ink-muted">
+                          <bdi>{d.trailerNumber || '-'}</bdi>
+                        </td>
+                      )}
                       <td className="p-3">
                         <div className="flex gap-1 justify-center">
                           {canEdit && (
@@ -286,12 +290,14 @@ export const DriversView = ({ embedded = false }: { embedded?: boolean }) => {
                       <bdi>{d.license || '—'}</bdi>
                     </dd>
                   </div>
-                  <div className="flex justify-between items-center gap-2 px-1">
-                    <dt className="text-xs text-ink-muted">رقم المقطورة</dt>
-                    <dd className="font-mono text-ink">
-                      <bdi>{d.trailerNumber || '—'}</bdi>
-                    </dd>
-                  </div>
+                  {d.trailerNumber && (
+                    <div className="flex justify-between items-center gap-2 px-1">
+                      <dt className="text-xs text-ink-muted">لوحة المقطورة</dt>
+                      <dd className="font-mono text-ink">
+                        <bdi>{d.trailerNumber}</bdi>
+                      </dd>
+                    </div>
+                  )}
                 </dl>
                 {(canEdit || canDelete) && (
                   <div className="flex gap-2 pt-3 border-t border-border-subtle mt-auto">

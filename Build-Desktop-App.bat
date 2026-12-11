@@ -1,8 +1,8 @@
 @echo off
-title Shams App - Smart Desktop App Builder
+title Duha - Smart Desktop App Builder
 color 0B
 echo ===================================================
-echo     Shams App - Smart Application Builder
+echo     Duha - Smart Application Builder
 echo ===================================================
 echo.
 echo This tool will automatically:

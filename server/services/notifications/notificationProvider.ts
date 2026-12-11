@@ -5,6 +5,7 @@ import {
 } from './notificationCrypto';
 import type { NotificationChannel, NotificationProviderType } from './notificationTypes';
 import { assertSafeExternalUrl } from './ssrfGuard';
+import { PLATFORM_NAME_EN } from '../../../src/config/platformBrand';
 
 export interface NotificationDispatchRequest {
   providerType: NotificationProviderType;
@@ -117,7 +118,7 @@ export async function dispatchViaNotificationProvider(
     {
       to: req.recipientPhone,
       channel: req.channel,
-      sender: req.smsSenderId || 'SHAMS',
+      sender: req.smsSenderId || PLATFORM_NAME_EN,
       message: req.message,
       eventType: req.eventType,
     },

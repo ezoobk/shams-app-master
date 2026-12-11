@@ -2,8 +2,8 @@
   "name": "shams-app",
   "private": true,
   "version": "0.0.41",
-  "author": "Shams App",
-  "description": "Shams App",
+  "author": "Duha",
+  "description": "Duha - Workshop & Factory Management",
   "type": "module",
   "main": "electron/main.cjs",
   "build": {
@@ -27,7 +27,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Shams App",
+      "shortcutName": "Duha",
       "runAfterFinish": true
     }
   },

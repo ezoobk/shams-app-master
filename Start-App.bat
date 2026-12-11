@@ -1,8 +1,8 @@
 @echo off
-title Shams App Launcher
+title Duha Launcher
 color 0B
 echo ===================================================
-echo         Shams App - Setup and Launcher
+echo         Duha - Setup and Launcher
 echo ===================================================
 echo.
 

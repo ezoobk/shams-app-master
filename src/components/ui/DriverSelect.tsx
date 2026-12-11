@@ -250,7 +250,7 @@ export const DriverSelect = ({
         <div className="space-y-4">
           {driverField('name', 'اسم السائق / الناقل', true, true)}
           {driverField('truckNumber', 'رقم المركبة / اللوحة', true)}
-          {driverField('trailerNumber', 'رقم المقطورة (اختياري)')}
+          {driverField('trailerNumber', 'لوحة المقطورة المسحوبة (إن وجدت)')}
           {driverField('license', 'رقم الرخصة (اختياري)')}
         </div>
       </Modal>
