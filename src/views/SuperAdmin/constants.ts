@@ -16,6 +16,7 @@ export const ADMIN_ACTION_LABELS: Record<string, { label: string; tone: BadgeTon
   TENANT_STATUS_CHANGED: { label: 'تعديل حالة شركة', tone: 'warning' },
   TENANT_PLAN_CHANGED: { label: 'تعديل باقة شركة', tone: 'info' },
   TENANT_FEATURES_CHANGED: { label: 'تعديل وحدات شركة', tone: 'neutral' },
+  PLAN_UPDATED: { label: 'تعديل باقة المنصة', tone: 'warning' },
   ACCOUNT_RECOVERY_ISSUED: { label: 'إصدار رابط استعادة', tone: 'warning' },
   ACCOUNT_RECOVERY_DISMISSED: { label: 'إغلاق طلب استعادة', tone: 'neutral' },
 };

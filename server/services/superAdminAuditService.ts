@@ -10,6 +10,7 @@ export interface SuperAdminAuditEntryInput {
     | 'TENANT_STATUS_CHANGED'
     | 'TENANT_PLAN_CHANGED'
     | 'TENANT_FEATURES_CHANGED'
+    | 'PLAN_UPDATED'
     | 'ACCOUNT_RECOVERY_ISSUED'
     | 'ACCOUNT_RECOVERY_DISMISSED';
   targetTenantId?: string | null;

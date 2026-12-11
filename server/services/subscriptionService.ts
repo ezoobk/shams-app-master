@@ -51,7 +51,7 @@ export interface TenantSubscriptionStatus {
   expiryAlertMessage: string | null;
 }
 
-interface PlanDbRow {
+export interface PlanDbRow {
   code: string;
   name_ar: string;
   name_en: string;
@@ -229,19 +229,13 @@ function evaluateSubscriptionHealth(
   };
 }
 
-/**
- * Returns the public catalog of active subscription plans (`plans` is read-only for `shams_app`).
- */
-export async function getPublicPlans(): Promise<PlanCatalogItem[]> {
-  const pool = getPool();
-  const res = await pool.query<PlanDbRow>(
-    `SELECT code, name_ar, name_en, price_monthly, price_quarterly, price_semiannual, price_yearly,
-            currency, max_users, max_devices, max_employees, max_storage_mb, features, sort_order
-     FROM public.plans
-     WHERE is_active = TRUE
-     ORDER BY sort_order ASC, code ASC`
-  );
-  return res.rows.map((row) => ({
+/** Catalog columns read into `PlanDbRow`. */
+export const PLAN_COLUMNS_SQL =
+  'code, name_ar, name_en, price_monthly, price_quarterly, price_semiannual, price_yearly, ' +
+  'currency, max_users, max_devices, max_employees, max_storage_mb, features, sort_order';
+
+export function mapPlanRow(row: PlanDbRow): PlanCatalogItem {
+  return {
     code: row.code,
     nameAr: row.name_ar,
     nameEn: row.name_en,
@@ -256,7 +250,21 @@ export async function getPublicPlans(): Promise<PlanCatalogItem[]> {
     maxStorageMb: nullableInt(row.max_storage_mb),
     features: parseFeaturesList(row.features),
     sortOrder: Number(row.sort_order) || 0,
-  }));
+  };
+}
+
+/**
+ * Returns the public catalog of active subscription plans.
+ */
+export async function getPublicPlans(): Promise<PlanCatalogItem[]> {
+  const pool = getPool();
+  const res = await pool.query<PlanDbRow>(
+    `SELECT ${PLAN_COLUMNS_SQL}
+     FROM public.plans
+     WHERE is_active = TRUE
+     ORDER BY sort_order ASC, code ASC`
+  );
+  return res.rows.map(mapPlanRow);
 }
 
 /**

@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
 import { Ticket, Copy, Check, AlertTriangle, PlusCircle } from 'lucide-react';
-import { generateAdminVouchers, type IssuedVoucherResult, type VoucherRecordView } from '../../api/superAdminApi';
+import {
+  generateAdminVouchers,
+  type AdminPlanView,
+  type IssuedVoucherResult,
+  type VoucherRecordView,
+} from '../../api/superAdminApi';
 import type { BillingCycle } from '../../api/subscriptionApi';
 import type { ResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import { SuperAdminViewModeToggle } from './components/SuperAdminViewModeToggle';
@@ -12,6 +17,7 @@ import { Field, Input, Select } from '../../components/ui/Field';
 
 interface VouchersManagerTabProps {
   vouchers: VoucherRecordView[];
+  plans: AdminPlanView[];
   viewMode: ResponsiveViewMode;
   onViewModeChange: (mode: ResponsiveViewMode) => void;
   onRefresh: () => Promise<void>;
@@ -20,6 +26,7 @@ interface VouchersManagerTabProps {
 
 export const VouchersManagerTab: React.FC<VouchersManagerTabProps> = ({
   vouchers,
+  plans,
   viewMode,
   onViewModeChange,
   onRefresh,
@@ -85,9 +92,11 @@ export const VouchersManagerTab: React.FC<VouchersManagerTabProps> = ({
                   value={planCode}
                   onChange={(e) => setPlanCode(e.target.value as 'starter' | 'pro' | 'enterprise')}
                 >
-                  <option value="starter">Starter</option>
-                  <option value="pro">Pro</option>
-                  <option value="enterprise">Enterprise</option>
+                  {plans.map((p) => (
+                    <option key={p.code} value={p.code}>
+                      {p.nameAr}
+                    </option>
+                  ))}
                 </Select>
               )}
             </Field>

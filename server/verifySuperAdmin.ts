@@ -107,7 +107,7 @@ export async function verifySuperAdmin(): Promise<void> {
     await assert.rejects(() => seedSuperAdmin({ username: takenName, password: 'StrongSuperPass#2026!' }), /محجوز بالفعل/);
 
     // 3) Strict 403 SUPER_ADMIN_REQUIRED across all `/api/admin/*` endpoints for tenant admin
-    for (const ep of ['/api/admin/tenants', '/api/admin/agents', '/api/admin/system-health', '/api/admin/audit-logs', '/api/admin/billing/receipts', '/api/admin/vouchers', '/api/admin/password-resets']) {
+    for (const ep of ['/api/admin/tenants', '/api/admin/agents', '/api/admin/system-health', '/api/admin/audit-logs', '/api/admin/billing/receipts', '/api/admin/vouchers', '/api/admin/password-resets', '/api/admin/plans']) {
       const r = await httpJson(baseUrl, ep, {}, tenantB.token);
       assert.equal(r.status, 403, `Expected 403 on GET ${ep}`);
       assert.equal(r.body.code, 'SUPER_ADMIN_REQUIRED');
@@ -117,6 +117,7 @@ export async function verifySuperAdmin(): Promise<void> {
       [`/api/admin/tenants/${tenantB.tenant.id}/plan`, { planCode: 'pro' }],
       [`/api/admin/tenants/${tenantB.tenant.id}/features`, { add: ['hr'] }],
       ['/api/admin/vouchers', { planCode: 'pro', count: 1 }],
+      ['/api/admin/plans/pro', { priceMonthly: 1 }],
     ];
     for (const [ep, payload] of guardedPosts) {
       assert.equal((await httpJson(baseUrl, ep, { method: 'POST', body: JSON.stringify(payload) }, tenantB.token)).status, 403);
@@ -168,6 +169,54 @@ export async function verifySuperAdmin(): Promise<void> {
     assert.ok(tenantBStatus.features.includes('executive_reports') && !tenantBStatus.features.includes('shipping'));
     assert.equal((await httpJson(baseUrl, `/api/admin/tenants/${tenantB.tenant.id}/features`, { method: 'POST', body: JSON.stringify({}) }, superToken)).status, 200);
     assert.equal((await httpJson(baseUrl, '/api/collection/invoices', {}, tenantB.token)).status, 200);
+
+    // 5b) Plan editor: validated, versioned, applied to subscribers at once, audited; the original plan is put back
+    const planBefore = (await ownerPool.query("SELECT * FROM public.plans WHERE code = 'enterprise'")).rows[0];
+    const seatsBefore = (await ownerPool.query<{ id: string; max_users: number }>("SELECT id, max_users FROM public.tenants")).rows;
+    try {
+      const readPlans = async () => (await httpJson(baseUrl, '/api/admin/plans', {}, superToken)).body.data as Array<Record<string, unknown> & { code: string; features: string[]; updatedAt: string; usage: { tenantsCount: number; peakUsers: number } }>;
+      const original = (await readPlans()).find((p) => p.code === 'enterprise')!;
+      assert.ok(original.usage.tenantsCount >= 1 && original.usage.peakUsers >= 4);
+      const savePlan = (patch: Record<string, unknown>) => {
+        const { nameAr, nameEn, priceMonthly, priceQuarterly, priceSemiannual, priceYearly, maxUsers, maxEmployees, maxDevices, maxStorageMb, updatedAt } = original;
+        const features = original.features.filter((f) => !['core', 'customers', 'suppliers', 'executive_reports'].includes(f));
+        const body = { nameAr, nameEn, priceMonthly, priceQuarterly, priceSemiannual, priceYearly, maxUsers, maxEmployees, maxDevices, maxStorageMb, updatedAt, features, ...patch };
+        return httpJson(baseUrl, '/api/admin/plans/enterprise', { method: 'POST', body: JSON.stringify(body) }, superToken);
+      };
+      for (const bad of [{ priceMonthly: 0 }, { priceMonthly: 10.1234 }, { maxUsers: 0 }, { features: ['bogus'] }, { features: ['zkteco'] }]) {
+        assert.equal((await savePlan(bad)).status, 400, `must reject ${JSON.stringify(bad)}`);
+      }
+      const edited = await savePlan({ priceMonthly: 765.125, maxUsers: 4, features: ['invoices', 'hr', 'zkteco'] });
+      assert.equal(edited.status, 200, String(edited.body.error));
+      const stale = await savePlan({ priceMonthly: 999 });
+      assert.equal(stale.status, 409);
+      assert.equal(stale.body.code, 'PLAN_CHANGED');
+
+      const published = ((await httpJson(baseUrl, '/api/plans')).body.data as Array<{ code: string; priceMonthly: number }>).find((p) => p.code === 'enterprise');
+      assert.equal(published?.priceMonthly, 765.125);
+      const subB = (await httpJson(baseUrl, '/api/subscription/status', {}, tenantB.token)).body.data as { features: string[]; maxUsers: number };
+      assert.equal(subB.maxUsers, 4);
+      assert.ok(subB.features.includes('core') && subB.features.includes('executive_reports') && !subB.features.includes('shipping'));
+      const rowB = ((await httpJson(baseUrl, '/api/admin/tenants', {}, superToken)).body.data as Array<{ id: string; maxUsers: number }>).find((t) => t.id === tenantB.tenant.id);
+      assert.equal(rowB?.maxUsers, 4);
+      const planAudit = (await httpJson(baseUrl, '/api/admin/audit-logs?actionType=PLAN_UPDATED&limit=1', {}, superToken)).body.data as Array<{ details: { changes: Record<string, { from: unknown; to: unknown }> } }>;
+      assert.deepEqual(planAudit[0].details.changes.maxUsers, { from: original.maxUsers, to: 4 });
+
+      // Without a super admin transaction the application role cannot change a plan
+      const appPool = createPool(appUrl);
+      try {
+        assert.equal((await appPool.query("UPDATE public.plans SET price_monthly = 1 WHERE code = 'enterprise'")).rowCount, 0);
+        await assert.rejects(() => appPool.query("UPDATE public.plans SET is_active = FALSE WHERE code = 'enterprise'"), (err: unknown) => (err as { code?: string })?.code === '42501');
+      } finally {
+        await appPool.end();
+      }
+    } finally {
+      await ownerPool.query(
+        `UPDATE public.plans SET name_ar = $1, name_en = $2, price_monthly = $3, max_users = $4, features = $5::jsonb, updated_at = $6 WHERE code = 'enterprise'`,
+        [planBefore.name_ar, planBefore.name_en, planBefore.price_monthly, planBefore.max_users, JSON.stringify(planBefore.features), planBefore.updated_at]
+      );
+      for (const t of seatsBefore) await ownerPool.query('UPDATE public.tenants SET max_users = $2 WHERE id = $1 AND max_users <> $2', [t.id, t.max_users]);
+    }
 
     // 6) Cross-tenant PNG & PDF receipt inspection + approve/reject + isolation preserved
     const upPng = await uploadTenantFileBuffer(tenantB.tenant.id, 'receipts', PNG_1X1_BYTES, 'image/png');
@@ -271,7 +320,7 @@ export async function verifySuperAdmin(): Promise<void> {
     await assert.rejects(() => ownerPool.query("UPDATE public.super_admin_audit_logs SET reason = 'owner_tamper'"), (err: unknown) => (err as { code?: string })?.code === '42501');
     await assert.rejects(() => ownerPool.query('DELETE FROM public.super_admin_audit_logs'), (err: unknown) => (err as { code?: string })?.code === '42501');
 
-    console.log('[superadmin:verify] PASS: 403 RBAC, append-only 42501, CLI seeder, 409 self-lockout/seats, cross-tenant PNG/PDF preview, password recovery links, secret-free health/agents & audit verified.');
+    console.log('[superadmin:verify] PASS: 403 RBAC, append-only 42501, CLI seeder, 409 self-lockout/seats, cross-tenant PNG/PDF preview, plan editor, password recovery links, secret-free health/agents & audit verified.');
   } finally {
     server.closeAllConnections();
     await new Promise<void>((r) => server.close(() => r()));

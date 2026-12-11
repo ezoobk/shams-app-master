@@ -81,7 +81,6 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
               {group.items.map((item) => {
                 const isActive = nav.activeTab === item.id;
                 const lockedFeature = nav.lockedFeatureFor(item.id);
-                const minPlan = nav.minPlanFor(lockedFeature);
                 const badgeCount = getNewCount(item.id);
                 const Icon = item.icon;
                 return (
@@ -112,7 +111,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                     {lockedFeature ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft text-warning-ink px-2 py-0.5 text-[10px] font-bold">
                         <Lock className="w-2.5 h-2.5" aria-hidden="true" />
-                        {minPlan ?? 'مقفلة'}
+                        مقفلة
                       </span>
                     ) : (
                       badgeCount > 0 && (

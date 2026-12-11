@@ -229,7 +229,7 @@ export const AsyncExportPanel: React.FC<AsyncExportPanelProps> = ({
 
       {isHrBlocked && (
         <p className="mt-3 rounded-control bg-warning-soft px-3 py-2 text-xs text-warning-ink">
-          تصدير كشوفات الرواتب غير مشمول في باقة البداية (starter). قم بالترقية إلى الباقة الاحترافية أو الشركات.
+          تصدير كشوفات الرواتب غير مشمول في باقتك الحالية. راجع صفحة الاشتراك لمعرفة الباقات التي تشمله.
         </p>
       )}
 

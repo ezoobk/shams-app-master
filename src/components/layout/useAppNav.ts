@@ -4,7 +4,7 @@ import { useSubscription } from '../../context/SubscriptionContext';
 import { useToast } from '../../context/ToastContext';
 import { useNavigation } from '../../context/NavigationContext';
 import type { NavigationParams, PermissionCheckFn } from '../../context/navigationHelpers';
-import { featureLockedMessageAr, FEATURE_MIN_PLAN, isFeatureKey, resolveViewFeature } from '../../config/featureMap';
+import { featureLockedMessageAr, resolveViewFeature } from '../../config/featureMap';
 import { buildCommandItems, buildNavGroups } from './navItems';
 
 export interface AppNavOptions {
@@ -35,10 +35,6 @@ export function useAppNav({ hasPermission, role, onRefreshHr }: AppNavOptions) {
     [hasFeature, subLoading]
   );
 
-  const minPlanFor = useCallback((feature: string | null) => {
-    return feature && isFeatureKey(feature) ? FEATURE_MIN_PLAN[feature] : undefined;
-  }, []);
-
   /** Opens a page; returns false when the plan blocks it (a toast explains why). */
   const openTab = useCallback(
     (tabId: string, params?: NavigationParams): boolean => {
@@ -55,5 +51,5 @@ export function useAppNav({ hasPermission, role, onRefreshHr }: AppNavOptions) {
     [lockedFeatureFor, navigate, onRefreshHr, toast]
   );
 
-  return { activeTab, groups, commands, lockedFeatureFor, minPlanFor, openTab };
+  return { activeTab, groups, commands, lockedFeatureFor, openTab };
 }
