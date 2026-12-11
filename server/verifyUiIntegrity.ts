@@ -80,7 +80,11 @@ export function verifyUiIntegrityCLI(): void {
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/\/\/.*$/gm, '');
     const aMatches = codeOnly.match(/(?<![.\w])(?:window\.)?alert\s*\(/g);
-    const cMatches = codeOnly.match(/\bwindow\.confirm\s*\(|(?<!await\s+)(?<![.\w])confirm\s*\(/g);
+    // A bare `confirm(` is the in-app dialog, not the browser's, when the file binds it from useConfirm().
+    const usesAppConfirm = /\bconst\s+confirm\s*=\s*useConfirm\s*\(/.test(codeOnly);
+    const cMatches = codeOnly.match(
+      usesAppConfirm ? /\bwindow\.confirm\s*\(/g : /\bwindow\.confirm\s*\(|(?<!await\s+)(?<![.\w])confirm\s*\(/g
+    );
     if (aMatches) alertCount += aMatches.length;
     if (cMatches) confirmCount += cMatches.length;
   }
