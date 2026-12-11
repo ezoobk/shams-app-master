@@ -11,6 +11,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useAuditLog } from '../../../context/AuditLogContext';
 import { useSubscription } from '../../../context/SubscriptionContext';
 import { useNavigation } from '../../../context/NavigationContext';
+import { useResponsiveViewMode } from '../../../hooks/useResponsiveViewMode';
 import type { HRDayAttendanceAnalysis, Invoice } from '../../../types';
 import type { DashboardViewProps, RecentActivityItem, WorkOrderMovement } from '../types';
 import {
@@ -43,10 +44,12 @@ export function useDashboardData({
   const hrFeatureAllowed = !subLoading && hasFeature('hr');
 
   // Granular dashboard permissions
-  const canQaEstimates = hasPermission('dashboard', 'qa_estimates');
-  const canQaFinalInvoices = hasPermission('dashboard', 'qa_final_invoices');
-  const canQaWorkOrders = hasPermission('dashboard', 'qa_work_orders');
-  const canQaShipping = hasPermission('dashboard', 'qa_shipping');
+  // Quick actions need both the permission and the module in the tenant's plan/overrides.
+  const moduleOn = (feature: string) => subLoading || hasFeature(feature);
+  const canQaEstimates = hasPermission('dashboard', 'qa_estimates') && moduleOn('estimates');
+  const canQaFinalInvoices = hasPermission('dashboard', 'qa_final_invoices') && moduleOn('invoices');
+  const canQaWorkOrders = hasPermission('dashboard', 'qa_work_orders') && moduleOn('work_orders');
+  const canQaShipping = hasPermission('dashboard', 'qa_shipping') && moduleOn('shipping');
   const canQaLetters = hasPermission('dashboard', 'qa_letters');
   const hasAnyQuickAction =
     canQaEstimates || canQaFinalInvoices || canQaWorkOrders || canQaShipping || canQaLetters;
@@ -69,22 +72,8 @@ export function useDashboardData({
     canViewHRCard ||
     canViewRecentActivity;
 
-  // Persistent view mode (Table vs Cards)
-  const [viewMode, setViewMode] = useState<'table' | 'cards'>(() => {
-    try {
-      const saved = localStorage.getItem('shams_dashboard_view_mode');
-      return saved === 'cards' ? 'cards' : 'table';
-    } catch {
-      return 'table';
-    }
-  });
-
-  const handleSetViewMode = useCallback((mode: 'table' | 'cards') => {
-    setViewMode(mode);
-    try {
-      localStorage.setItem('shams_dashboard_view_mode', mode);
-    } catch {}
-  }, []);
+  // Persistent view mode (Table vs Cards, mobile defaults to 'cards')
+  const [viewMode, handleSetViewMode] = useResponsiveViewMode('shams_dashboard_view_mode', 'table');
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');

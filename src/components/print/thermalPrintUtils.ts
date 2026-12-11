@@ -1,5 +1,7 @@
 import { numberToArabicWords } from '../../utils/formatters';
+import { FALLBACK_COMPANY_NAME_AR } from '../../config/platformBrand';
 import type { AppSettings, Invoice, InvoiceItem } from '../../types';
+import { RECEIVABLE_INVOICE_TYPE, remainingAmount as remainingAmountOf } from '../../config/payments';
 
 export interface ThermalReceiptLineItem {
   desc: string;
@@ -88,7 +90,7 @@ function buildGroupedItems(rawItems: InvoiceItem[]): ThermalReceiptLineItem[] {
   return Array.from(grouped.values());
 }
 
-/** Transforms a Shams invoice + appSettings snapshot into normalized 80mm POS receipt data. */
+/** Transforms an invoice + appSettings snapshot into normalized 80mm POS receipt data. */
 export function buildThermalReceiptData(
   invoice: Partial<Invoice> & { isDraft?: boolean },
   appSettings: Partial<AppSettings>
@@ -99,7 +101,12 @@ export function buildThermalReceiptData(
   const discount = Number(Math.max(0, toSafeNumber(invoice.discount, 0)).toFixed(3));
   const netFallback = Math.max(0, subtotal - discount);
   const netTotal = Number(toSafeNumber(invoice.netTotal ?? invoice.totalAmount, netFallback).toFixed(3));
-  const remainingAmount = Number(Math.max(0, toSafeNumber(invoice.remainingAmount, 0)).toFixed(3));
+  // Final invoices carry a server-maintained paidAmount; legacy snapshots may still hold remainingAmount.
+  const typeForBalance = String(invoice.type || 'نهائية').trim();
+  const remainingAmount =
+    typeForBalance === RECEIVABLE_INVOICE_TYPE && invoice.paidAmount !== undefined && invoice.paidAmount !== null
+      ? remainingAmountOf(netTotal, toSafeNumber(invoice.paidAmount, 0))
+      : Number(Math.max(0, toSafeNumber(invoice.remainingAmount, 0)).toFixed(3));
   const { dateStr, timeStr } = resolveDateAndTime(invoice.date);
 
   const typeRaw = String(invoice.type || 'نهائية').trim();
@@ -116,7 +123,7 @@ export function buildThermalReceiptData(
     timeStr,
     invoiceTypeLabel,
     customerName: String(invoice.customerName || 'زبون نقدي').trim(),
-    companyNameAr: String(appSettings.companyNameAr || 'شركة شمس').split('\n')[0].trim(),
+    companyNameAr: String(appSettings.companyNameAr || FALLBACK_COMPANY_NAME_AR).split('\n')[0].trim(),
     companySubtitle: String(appSettings.address || '').trim(),
     companyPhones: String(appSettings.phones || '').trim(),
     items,

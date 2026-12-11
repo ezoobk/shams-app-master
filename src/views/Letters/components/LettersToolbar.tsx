@@ -1,5 +1,6 @@
 import React from 'react';
 import { Database, Grid, List, Plus } from 'lucide-react';
+import { Button } from '../../../components/ui/Button';
 import type { LetterViewMode } from '../types';
 
 interface LettersToolbarProps {
@@ -20,48 +21,38 @@ export const LettersToolbar: React.FC<LettersToolbarProps> = ({
 }) => {
   return (
     <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
-      <div className="flex bg-slate-200 p-1 rounded-lg">
-        <button
-          onClick={() => onChangeViewMode('table')}
-          className={`p-1.5 rounded-md transition-colors ${
-            viewMode === 'table'
-              ? 'bg-white shadow-sm text-blue-600'
-              : 'text-slate-500 hover:text-slate-700'
-          }`}
-          title="عرض كجدول"
-        >
-          <List className="w-4 h-4" />
-        </button>
-        <button
-          onClick={() => onChangeViewMode('grid')}
-          className={`p-1.5 rounded-md transition-colors ${
-            viewMode === 'grid'
-              ? 'bg-white shadow-sm text-blue-600'
-              : 'text-slate-500 hover:text-slate-700'
-          }`}
-          title="عرض كبطاقات"
-        >
-          <Grid className="w-4 h-4" />
-        </button>
+      <div role="group" aria-label="طريقة العرض" className="flex items-center p-0.5 rounded-control bg-surface-muted">
+        {(
+          [
+            ['table', List, 'عرض كجدول'],
+            ['cards', Grid, 'عرض كبطاقات'],
+          ] as const
+        ).map(([mode, Icon, label]) => (
+          <button
+            key={mode}
+            type="button"
+            aria-pressed={viewMode === mode}
+            aria-label={label}
+            title={label}
+            onClick={() => onChangeViewMode(mode)}
+            className={`h-9 w-9 flex items-center justify-center rounded-[calc(var(--radius-control)-2px)] transition-colors ${
+              viewMode === mode ? 'bg-surface-card text-brand-primary shadow-card' : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            <Icon className="w-4 h-4" aria-hidden="true" />
+          </button>
+        ))}
       </div>
-      <div className="flex justify-end gap-2">
-        {canCreate && (
-          <>
-            <button
-              onClick={onOpenLegacyImport}
-              className="bg-slate-800 text-white px-4 py-2 rounded-lg font-bold hover:bg-slate-900 text-sm flex items-center gap-2"
-            >
-              <Database className="w-4 h-4" /> إدراج سجل خارجي
-            </button>
-            <button
-              onClick={onCreateNew}
-              className="bg-blue-600 text-white px-4 py-2 rounded-lg font-bold hover:bg-blue-700 text-sm flex items-center gap-2"
-            >
-              <Plus className="w-4 h-4" /> إنشاء رسالة جديدة
-            </button>
-          </>
-        )}
-      </div>
+      {canCreate && (
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="secondary" icon={Database} onClick={onOpenLegacyImport}>
+            إدراج سجل خارجي
+          </Button>
+          <Button icon={Plus} onClick={onCreateNew}>
+            رسالة جديدة
+          </Button>
+        </div>
+      )}
     </div>
   );
 };

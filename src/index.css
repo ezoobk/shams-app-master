@@ -4,13 +4,71 @@
 @import "@fontsource/ibm-plex-sans-arabic/600.css";
 @import "@fontsource/ibm-plex-sans-arabic/700.css";
 
-@theme {
+/*
+ * ضُحى design tokens.
+ *
+ * Two raw scales drive the whole UI:
+ *   --neutral-*  warm neutrals. Tailwind's `slate-*` utilities read from them, so the ~6k existing
+ *                slate classes pick up the Duha look without touching each view.
+ *   --brand-*    the tenant accent (data-accent on <html>). Tailwind's `blue-*` utilities, which the
+ *                app has always used for primary actions, read from them, so the accent setting now
+ *                reaches every primary button, link and focus ring, not only the few brand-primary uses.
+ * `inline` makes utilities reference the raw variables directly, so a subtree (print pages) can
+ * redefine them and get its own palette.
+ */
+@theme inline {
   --font-sans: "IBM Plex Sans Arabic", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --color-brand-primary: #2563eb;
-  --color-brand-primary-hover: #1d4ed8;
-  --color-surface-app: #f8fafc;
+
+  --color-slate-50: var(--neutral-50);
+  --color-slate-100: var(--neutral-100);
+  --color-slate-200: var(--neutral-200);
+  --color-slate-300: var(--neutral-300);
+  --color-slate-400: var(--neutral-400);
+  --color-slate-500: var(--neutral-500);
+  --color-slate-600: var(--neutral-600);
+  --color-slate-700: var(--neutral-700);
+  --color-slate-800: var(--neutral-800);
+  --color-slate-900: var(--neutral-900);
+  --color-slate-950: var(--neutral-950);
+
+  --color-blue-50: var(--brand-50);
+  --color-blue-100: var(--brand-100);
+  --color-blue-200: var(--brand-200);
+  --color-blue-300: var(--brand-300);
+  --color-blue-400: var(--brand-400);
+  --color-blue-500: var(--brand-500);
+  --color-blue-600: var(--brand-600);
+  --color-blue-700: var(--brand-700);
+  --color-blue-800: var(--brand-800);
+  --color-blue-900: var(--brand-900);
+  --color-blue-950: var(--brand-950);
+
+  /* Semantic tokens for the shared components in src/components/ui. */
+  --color-brand-primary: var(--brand-600);
+  --color-brand-primary-hover: var(--brand-700);
+  --color-brand-soft: var(--brand-50);
+  --color-brand-soft-strong: var(--brand-100);
+  --color-brand-ink: var(--brand-800);
+  --color-surface-app: var(--neutral-50);
   --color-surface-card: #ffffff;
-  --color-border-subtle: #e2e8f0;
+  --color-surface-muted: var(--neutral-100);
+  --color-border-subtle: var(--neutral-200);
+  --color-border-strong: var(--neutral-300);
+  --color-ink: var(--neutral-900);
+  --color-ink-muted: var(--neutral-500);
+  --color-success-soft: #ddf3e6;
+  --color-success-ink: #1f6b43;
+  --color-warning-soft: #fdf0d5;
+  --color-warning-ink: #8a4b06;
+  --color-danger-soft: #fbe3e1;
+  --color-danger-ink: #a1291d;
+  --color-info-soft: #e0ecfb;
+  --color-info-ink: #1e4e8c;
+
+  --radius-control: 0.625rem;
+  --radius-card: 0.875rem;
+  --shadow-card: 0 1px 2px rgb(28 25 23 / 0.04), 0 1px 3px rgb(28 25 23 / 0.06);
+  --shadow-overlay: 0 24px 48px -12px rgb(28 25 23 / 0.28);
 }
 
 @layer utilities {
@@ -19,26 +77,121 @@
   }
 }
 
-/* Tenant Brand Accent Tokens */
-:root[data-accent="blue"] {
-  --color-brand-primary: #2563eb;
-  --color-brand-primary-hover: #1d4ed8;
+/* Warm neutrals (ضُحى) */
+:root {
+  --neutral-50: #faf8f4;
+  --neutral-100: #f4f0ea;
+  --neutral-200: #eae5dd;
+  --neutral-300: #d9d2c7;
+  --neutral-400: #a8a097;
+  --neutral-500: #7a7269;
+  --neutral-600: #5c554d;
+  --neutral-700: #45403a;
+  --neutral-800: #2b2723;
+  --neutral-900: #1c1917;
+  --neutral-950: #12100e;
+}
+
+/* Tenant brand accent scales. "duha" (amber) is the default when no accent is chosen. */
+:root,
+:root[data-accent="duha"] {
+  --brand-50: #fdf7ee;
+  --brand-100: #faebd5;
+  --brand-200: #f4d3a6;
+  --brand-300: #ecb46e;
+  --brand-400: #de8f3a;
+  --brand-500: #c9711c;
+  --brand-600: #b45309;
+  --brand-700: #93430a;
+  --brand-800: #76370e;
+  --brand-900: #5f2e0f;
+  --brand-950: #361705;
+}
+:root[data-accent="blue"],
+.print-page {
+  --brand-50: #eff6ff;
+  --brand-100: #dbeafe;
+  --brand-200: #bfdbfe;
+  --brand-300: #93c5fd;
+  --brand-400: #60a5fa;
+  --brand-500: #3b82f6;
+  --brand-600: #2563eb;
+  --brand-700: #1d4ed8;
+  --brand-800: #1e40af;
+  --brand-900: #1e3a8a;
+  --brand-950: #172554;
 }
 :root[data-accent="indigo"] {
-  --color-brand-primary: #4f46e5;
-  --color-brand-primary-hover: #4338ca;
+  --brand-50: #eef2ff;
+  --brand-100: #e0e7ff;
+  --brand-200: #c7d2fe;
+  --brand-300: #a5b4fc;
+  --brand-400: #818cf8;
+  --brand-500: #6366f1;
+  --brand-600: #4f46e5;
+  --brand-700: #4338ca;
+  --brand-800: #3730a3;
+  --brand-900: #312e81;
+  --brand-950: #1e1b4b;
 }
 :root[data-accent="emerald"] {
-  --color-brand-primary: #059669;
-  --color-brand-primary-hover: #047857;
+  --brand-50: #ecfdf5;
+  --brand-100: #d1fae5;
+  --brand-200: #a7f3d0;
+  --brand-300: #6ee7b7;
+  --brand-400: #34d399;
+  --brand-500: #10b981;
+  --brand-600: #059669;
+  --brand-700: #047857;
+  --brand-800: #065f46;
+  --brand-900: #064e3b;
+  --brand-950: #022c22;
 }
 :root[data-accent="slate"] {
-  --color-brand-primary: #334155;
-  --color-brand-primary-hover: #1e293b;
+  --brand-50: #f8fafc;
+  --brand-100: #f1f5f9;
+  --brand-200: #e2e8f0;
+  --brand-300: #cbd5e1;
+  --brand-400: #64748b;
+  --brand-500: #475569;
+  --brand-600: #334155;
+  --brand-700: #1e293b;
+  --brand-800: #0f172a;
+  --brand-900: #0b1220;
+  --brand-950: #020617;
 }
 :root[data-accent="teal"] {
-  --color-brand-primary: #0d9488;
-  --color-brand-primary-hover: #0f766e;
+  --brand-50: #f0fdfa;
+  --brand-100: #ccfbf1;
+  --brand-200: #99f6e4;
+  --brand-300: #5eead4;
+  --brand-400: #2dd4bf;
+  --brand-500: #14b8a6;
+  --brand-600: #0d9488;
+  --brand-700: #0f766e;
+  --brand-800: #115e59;
+  --brand-900: #134e4a;
+  --brand-950: #042f2e;
+}
+
+/* Printed documents keep their original cool greys and blue, whatever the screen theme is. */
+.print-page {
+  --neutral-50: #f8fafc;
+  --neutral-100: #f1f5f9;
+  --neutral-200: #e2e8f0;
+  --neutral-300: #cbd5e1;
+  --neutral-400: #94a3b8;
+  --neutral-500: #64748b;
+  --neutral-600: #475569;
+  --neutral-700: #334155;
+  --neutral-800: #1e293b;
+  --neutral-900: #0f172a;
+  --neutral-950: #020617;
+}
+
+body {
+  background-color: var(--color-surface-app);
+  color: var(--color-ink);
 }
 
 /* Device-Local Font Scale & Table Density (Screen Only - Isolated from Print) */
@@ -153,4 +306,24 @@
 
   /* Fix attachment max heights */
   .print-page .h-\[95vh\] { height: 80vh !important; }
+}
+
+/* Mobile Safari Auto-Zoom Prevention & Overflow Protection (Screen Only - Print Isolated) */
+@media screen and (max-width: 767px) {
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  .print-page input,
+  .print-page select,
+  .print-page textarea {
+    font-size: inherit;
+  }
 }

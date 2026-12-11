@@ -1,11 +1,17 @@
 import React from 'react';
-import { Download, Printer, FileEdit, Trash2 } from 'lucide-react';
+import { RefText } from '../../../components/ui/RefText';
+import { Printer, FileEdit, Trash2 } from 'lucide-react';
+import { Button, IconButton } from '../../../components/ui/Button';
+import { Badge, type BadgeTone } from '../../../components/ui/Badge';
+import { Card } from '../../../components/ui/Card';
+import { OutboundTableFooter, RefChip, SortableTh } from './OutboundTableParts';
+import type { ResponsiveViewMode } from '../../../hooks/useResponsiveViewMode';
 import type { OutboundGeneralRecord, Invoice, ShippingOrder, Letter } from '../types';
 import { useConfirm } from '../../../context/ConfirmContext';
 import { useToast } from '../../../context/ToastContext';
 
 export interface GeneralOutboundTableProps {
-  viewMode: 'table' | 'grid';
+  viewMode: ResponsiveViewMode;
   paginatedGeneral: OutboundGeneralRecord[];
   filteredGeneral: OutboundGeneralRecord[];
   currentPage: number;
@@ -79,111 +85,78 @@ export const GeneralOutboundTable: React.FC<GeneralOutboundTableProps> = ({
     }
   };
 
+  const SOURCE_TONE: Record<OutboundGeneralRecord['sourceType'], BadgeTone> = {
+    tech_invoice: 'neutral',
+    invoice: 'brand',
+    shipping: 'success',
+    letter: 'info',
+  };
+  const canEdit = (record: OutboundGeneralRecord) =>
+    hasPermission('invoices', 'edit') && record.sourceType !== 'letter';
+  const editRecord = (record: OutboundGeneralRecord) => {
+    if (record.sourceType === 'shipping') {
+      openEditShippingOrder(record.original);
+    } else if (record.sourceType === 'invoice' || record.sourceType === 'tech_invoice') {
+      setEditingInvoice(record.original);
+      setViewState('edit_invoice');
+      window.scrollTo(0, 0);
+    }
+  };
+  const editLabel = (record: OutboundGeneralRecord) => (record.sourceType === 'shipping' ? 'تعديل أمر النقل' : 'تعديل الفاتورة');
+  const deleteButton = (record: OutboundGeneralRecord) =>
+    hasPermission('invoices', 'delete') ? (
+      <IconButton
+        icon={Trash2}
+        label="حذف السجل"
+        size="sm"
+        className="text-danger-ink hover:bg-danger-soft hover:text-danger-ink"
+        onClick={() => handleDeleteRecord(record)}
+      />
+    ) : null;
+
   return (
-    <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <Card flush>
       {viewMode === 'table' ? (
         <div className="overflow-x-auto w-full">
           <table className="w-full text-start text-sm">
-            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+            <thead className="bg-surface-muted text-ink-muted text-xs border-b border-border-subtle">
               <tr>
-                <th
-                  className="p-4 cursor-pointer group select-none hover:bg-slate-100 transition-colors"
-                  onClick={() => handleSort('id')}
-                >
-                  الرقم الإشاري {getSortIcon('id')}
-                </th>
-                <th
-                  className="p-4 text-center cursor-pointer group select-none hover:bg-slate-100 transition-colors"
-                  onClick={() => handleSort('date')}
-                >
-                  التاريخ {getSortIcon('date')}
-                </th>
-                <th
-                  className="p-4 cursor-pointer group select-none hover:bg-slate-100 transition-colors"
-                  onClick={() => handleSort('customerName')}
-                >
-                  العميل / الجهة {getSortIcon('customerName')}
-                </th>
-                <th
-                  className="p-4 cursor-pointer group select-none hover:bg-slate-100 transition-colors"
-                  onClick={() => handleSort('subject')}
-                >
-                  الموضوع {getSortIcon('subject')}
-                </th>
-                <th className="p-4 text-center">الإجراءات</th>
+                <SortableTh label="الرقم الإشاري" sortKey="id" handleSort={handleSort} getSortIcon={getSortIcon} className="text-start" />
+                <SortableTh label="التاريخ" sortKey="date" handleSort={handleSort} getSortIcon={getSortIcon} className="text-center" />
+                <SortableTh label="العميل / الجهة" sortKey="customerName" handleSort={handleSort} getSortIcon={getSortIcon} className="text-start" />
+                <SortableTh label="الموضوع" sortKey="subject" handleSort={handleSort} getSortIcon={getSortIcon} className="text-start" />
+                <th scope="col" className="px-4 py-3 font-semibold text-center">الإجراءات</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-border-subtle">
               {paginatedGeneral.map((record, idx) => (
-                <tr key={`general-${record.id}-${idx}`} className="border-b border-slate-100 hover:bg-slate-50">
-                  <td className="p-4 font-mono font-bold text-slate-800 break-words whitespace-normal leading-relaxed max-w-xs md:max-w-sm lg:max-w-md">
-                    {record.id}
+                <tr key={`general-${record.id}-${idx}`} className="hover:bg-surface-muted/60 transition-colors">
+                  <td className="px-4 py-3 font-mono font-semibold text-ink break-words whitespace-normal leading-relaxed max-w-xs md:max-w-sm lg:max-w-md">
+                    <RefText value={record.id} />
                   </td>
-                  <td className="p-4 text-center whitespace-nowrap">
+                  <td className="px-4 py-3 text-center whitespace-nowrap text-ink-muted tabular-nums">
                     {new Date(record.date).toLocaleDateString('ar-LY')}
                   </td>
-                  <td className="p-4 font-bold">{record.customerName}</td>
-                  <td className="p-4">
-                    <span
-                      className={`px-3 py-1 rounded-full text-xs font-bold ${
-                        record.sourceType === 'tech_invoice'
-                          ? 'bg-amber-100 text-amber-800 border border-amber-300'
-                          : record.sourceType === 'invoice'
-                          ? 'bg-indigo-100 text-indigo-700'
-                          : record.sourceType === 'shipping'
-                          ? 'bg-emerald-100 text-emerald-700'
-                          : 'bg-blue-100 text-blue-700'
-                      }`}
-                    >
-                      {record.subject}
-                    </span>
+                  <td className="px-4 py-3 font-semibold text-ink">{record.customerName}</td>
+                  <td className="px-4 py-3">
+                    <Badge tone={SOURCE_TONE[record.sourceType]}>{record.subject}</Badge>
                   </td>
-                  <td className="p-4 text-center">
-                    <div className="flex gap-2 justify-center">
-                      <button
-                        onClick={() => handlePrintRecord(record)}
-                        className="text-slate-600 hover:text-blue-600 bg-slate-100 hover:bg-blue-50 p-2 rounded flex items-center gap-1 font-bold text-xs"
-                      >
-                        <Printer className="w-4 h-4" /> طباعة
-                      </button>
-                      {hasPermission('invoices', 'edit') && record.sourceType === 'shipping' && (
-                        <button
-                          onClick={() => openEditShippingOrder(record.original)}
-                          className="text-slate-600 hover:text-orange-600 bg-slate-100 hover:bg-orange-50 p-2 rounded flex items-center gap-1 font-bold text-xs"
-                          title="تعديل أمر النقل"
-                        >
-                          <FileEdit className="w-4 h-4" />
-                        </button>
+                  <td className="px-4 py-3 text-center">
+                    <div className="flex gap-1 justify-center">
+                      <Button variant="ghost" size="sm" icon={Printer} onClick={() => handlePrintRecord(record)}>
+                        طباعة
+                      </Button>
+                      {canEdit(record) && (
+                        <IconButton icon={FileEdit} label={editLabel(record)} size="sm" onClick={() => editRecord(record)} />
                       )}
-                      {hasPermission('invoices', 'edit') &&
-                        (record.sourceType === 'invoice' || record.sourceType === 'tech_invoice') && (
-                          <button
-                            onClick={() => {
-                              setEditingInvoice(record.original);
-                              setViewState('edit_invoice');
-                              window.scrollTo(0, 0);
-                            }}
-                            className="text-slate-600 hover:text-orange-600 bg-slate-100 hover:bg-orange-50 p-2 rounded flex items-center gap-1 font-bold text-xs"
-                            title="تعديل الفاتورة"
-                          >
-                            <FileEdit className="w-4 h-4" />
-                          </button>
-                        )}
-                      {hasPermission('invoices', 'delete') && (
-                        <button
-                          onClick={() => handleDeleteRecord(record)}
-                          className="text-red-500 hover:bg-red-50 p-2 rounded"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
+                      {deleteButton(record)}
                     </div>
                   </td>
                 </tr>
               ))}
               {paginatedGeneral.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="p-8 text-center text-slate-400">
+                  <td colSpan={5} className="p-10 text-center text-ink-muted">
                     لا توجد سجلات مطابقة.
                   </td>
                 </tr>
@@ -192,78 +165,38 @@ export const GeneralOutboundTable: React.FC<GeneralOutboundTableProps> = ({
           </table>
         </div>
       ) : (
-        <div className="p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 bg-slate-50/50">
+        <div className="p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3 sm:gap-4 bg-surface-app">
           {paginatedGeneral.length === 0 ? (
-            <div className="col-span-full p-10 text-center text-slate-400">لا توجد سجلات.</div>
+            <div className="col-span-full p-10 text-center text-ink-muted">لا توجد سجلات.</div>
           ) : (
             paginatedGeneral.map((record, idx) => (
               <div
                 key={`general-card-${record.id}-${idx}`}
-                className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 transition-shadow hover:shadow-md flex flex-col"
+                className="bg-surface-card p-4 rounded-card shadow-card border border-border-subtle flex flex-col"
               >
-                <div className="flex justify-between items-start mb-3 border-b border-slate-100 pb-3">
-                  <div>
-                    <span className="font-mono text-xs font-bold text-slate-700 bg-slate-100 px-2 py-1 rounded inline-block mb-2 break-words whitespace-normal max-w-full leading-relaxed">
-                      {record.id}
-                    </span>
-                    <div className="text-xs text-slate-500 flex items-center gap-1 font-bold">
-                      {new Date(record.date).toLocaleDateString('ar-LY')}
-                    </div>
+                <div className="flex flex-wrap justify-between items-start gap-2 mb-3 border-b border-border-subtle pb-3">
+                  <div className="min-w-0 flex-1">
+                    <RefChip value={record.id} className="mb-1.5" />
+                    <div className="text-xs text-ink-muted tabular-nums">{new Date(record.date).toLocaleDateString('ar-LY')}</div>
                   </div>
-                  <span
-                    className={`px-3 py-1 rounded-full text-xs font-bold ${
-                      record.sourceType === 'tech_invoice'
-                        ? 'bg-amber-100 text-amber-800 border border-amber-300'
-                        : record.sourceType === 'invoice'
-                        ? 'bg-indigo-100 text-indigo-700'
-                        : record.sourceType === 'shipping'
-                        ? 'bg-emerald-100 text-emerald-700'
-                        : 'bg-blue-100 text-blue-700'
-                    }`}
-                  >
+                  <Badge tone={SOURCE_TONE[record.sourceType]} className="shrink-0">
                     {record.subject}
-                  </span>
+                  </Badge>
                 </div>
                 <div className="flex-1 mb-4">
-                  <div className="text-xs uppercase font-bold text-slate-400 mb-1">العميل / الجهة</div>
-                  <div className="font-black text-slate-800">{record.customerName}</div>
+                  <div className="text-xs text-ink-muted mb-1">العميل / الجهة</div>
+                  <div className="font-bold text-ink">{record.customerName}</div>
                 </div>
-                <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
-                  <button
-                    onClick={() => handlePrintRecord(record)}
-                    className="text-slate-600 hover:text-blue-600 bg-slate-100 hover:bg-blue-50 p-2 rounded flex items-center gap-1 font-bold text-xs"
-                  >
-                    <Printer className="w-4 h-4" /> طباعة
-                  </button>
-                  {hasPermission('invoices', 'edit') && record.sourceType === 'shipping' && (
-                    <button
-                      onClick={() => openEditShippingOrder(record.original)}
-                      className="text-slate-600 hover:text-orange-600 bg-slate-100 hover:bg-orange-50 p-2 rounded flex items-center gap-1 font-bold text-xs"
-                    >
-                      <FileEdit className="w-4 h-4" /> تعديل
-                    </button>
+                <div className="flex flex-wrap justify-end gap-1.5 border-t border-border-subtle pt-3">
+                  <Button variant="secondary" size="sm" icon={Printer} onClick={() => handlePrintRecord(record)}>
+                    طباعة
+                  </Button>
+                  {canEdit(record) && (
+                    <Button variant="secondary" size="sm" icon={FileEdit} onClick={() => editRecord(record)}>
+                      تعديل
+                    </Button>
                   )}
-                  {hasPermission('invoices', 'edit') &&
-                    (record.sourceType === 'invoice' || record.sourceType === 'tech_invoice') && (
-                      <button
-                        onClick={() => {
-                          setEditingInvoice(record.original);
-                          setViewState('edit_invoice');
-                          window.scrollTo(0, 0);
-                        }}
-                        className="text-slate-600 hover:text-orange-600 bg-slate-100 hover:bg-orange-50 p-2 rounded flex items-center gap-1 font-bold text-xs"
-                      >
-                        <FileEdit className="w-4 h-4" /> تعديل
-                      </button>
-                    )}
-                  {hasPermission('invoices', 'delete') && (
-                    <button
-                      onClick={() => handleDeleteRecord(record)}
-                      className="text-red-500 hover:text-red-600 bg-red-50 hover:bg-red-100 p-2 rounded font-bold text-xs"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
+                  {deleteButton(record)}
                 </div>
               </div>
             ))
@@ -271,43 +204,15 @@ export const GeneralOutboundTable: React.FC<GeneralOutboundTableProps> = ({
         </div>
       )}
 
-      {filteredGeneral.length > 0 && (
-        <div className="p-4 border-t border-slate-200 bg-slate-50 flex flex-col md:flex-row gap-4 items-center justify-between">
-          <div className="flex items-center gap-4">
-            <button
-              onClick={() => setExportModalTarget('general')}
-              className="flex items-center gap-2 bg-emerald-50 text-emerald-600 hover:bg-emerald-100 px-4 py-2 rounded-lg font-bold transition-colors"
-            >
-              <Download className="w-4 h-4" /> تصدير Excel
-            </button>
-            <span className="text-sm text-slate-500 font-medium">
-              عرض {(currentPage - 1) * rowsPerPage + 1} إلى{' '}
-              {Math.min(currentPage * rowsPerPage, filteredGeneral.length)} من {filteredGeneral.length} سجل
-            </span>
-          </div>
-          {totalGeneralPages > 1 && (
-            <div className="flex gap-2">
-              <button
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
-                className="px-3 py-1.5 rounded bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium transition-colors"
-              >
-                السابق
-              </button>
-              <div className="flex gap-1 items-center px-4 font-mono text-sm text-slate-600 font-bold bg-white border border-slate-200 rounded">
-                {currentPage} / {totalGeneralPages}
-              </div>
-              <button
-                onClick={() => setCurrentPage((p) => Math.min(totalGeneralPages, p + 1))}
-                disabled={currentPage === totalGeneralPages}
-                className="px-3 py-1.5 rounded bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium transition-colors"
-              >
-                التالي
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
+      <OutboundTableFooter
+        onExport={() => setExportModalTarget('general')}
+        total={filteredGeneral.length}
+        noun="سجل"
+        currentPage={currentPage}
+        rowsPerPage={rowsPerPage}
+        totalPages={totalGeneralPages}
+        setCurrentPage={setCurrentPage}
+      />
+    </Card>
   );
 };

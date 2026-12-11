@@ -17,6 +17,7 @@ import {
 import { createAttendanceRouter } from './routes/attendanceRoutes';
 import { createAuthRouter } from './routes/authRoutes';
 import { createTwoFactorRouter } from './routes/twoFactorRoutes';
+import { createPasswordResetRouter } from './routes/passwordResetRoutes';
 import { createCollectionRouter } from './routes/collectionRoutes';
 import { createDesktopBridgeRouter } from './routes/desktopBridgeRoutes';
 import { createEstimateRouter } from './routes/estimateRoutes';
@@ -34,6 +35,7 @@ import { createAdminBillingRouter } from './routes/adminBillingRoutes';
 import { createSuperAdminRouter } from './routes/superAdminRoutes';
 import { createAgentRouter } from './routes/agentRoutes';
 import { createSystemRouter } from './routes/systemRoutes';
+import { createPaymentRouter } from './routes/paymentRoutes';
 
 export interface CreateServerAppOptions {
   serveStatic?: boolean;
@@ -83,6 +85,7 @@ export function createServerApp(options: CreateServerAppOptions = {}): Express {
   app.use('/api', createSystemRouter());
   app.use('/api', createAuthRouter());
   app.use('/api', createTwoFactorRouter());
+  app.use('/api', createPasswordResetRouter());
   app.use('/api', createOnboardingRouter());
   app.use('/api', createSubscriptionRouter());
   app.use('/api', createAdminBillingRouter());
@@ -116,8 +119,12 @@ export function createServerApp(options: CreateServerAppOptions = {}): Express {
     requireFeature('hr'),
     createPayrollRouter({ reader: pgHrReader, wrapRoute: withTenantTxRoute })
   );
-  app.use('/api/invoices', createInvoiceRouter());
-  app.use('/api/estimates', createEstimateRouter());
+  app.use('/api/invoices', requireFeature('invoices'), createInvoiceRouter());
+  // The cost calculator is shared by the estimates and work-order screens.
+  app.use('/api/estimates', requireFeature(['estimates', 'work_orders']), createEstimateRouter());
+
+  // Payments ledger, account statements and balances (Phase 4)
+  app.use('/api', createPaymentRouter());
 
   // RLS-protected generic collections, store, and document lookups
   app.use('/api', createCollectionRouter());

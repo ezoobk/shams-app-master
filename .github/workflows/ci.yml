@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Types, lint, tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx tsc -p tsconfig.server.json --noEmit
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npm run ui:verify
+      - run: npm run vps:verify
+
+  database:
+    name: API and tenant isolation on PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_postgres
+          POSTGRES_DB: shams_saas
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d shams_saas"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      # Throwaway values for the database that lives only as long as this job.
+      MIGRATION_DATABASE_URL: postgresql://postgres:ci_postgres@127.0.0.1:5432/shams_saas
+      DATABASE_URL: postgresql://shams_app:ci_app@127.0.0.1:5432/shams_saas
+      APP_DB_PASSWORD: ci_app
+      JWT_SECRET: ci-only-jwt-secret-not-used-anywhere-else-0123456789
+      VOUCHER_PEPPER: ci-only-voucher-pepper-0123456789
+      AGENT_KEY_PEPPER: ci-only-agent-key-pepper-0123456789
+      NOTIFICATIONS_ENCRYPTION_KEY: ci-only-notifications-key-0123456789abcdef
+      TOTP_ENCRYPTION_KEY: ci-only-totp-key-0123456789abcdef
+      STORAGE_DRIVER: local
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run db:migrate
+      - name: Verification scripts
+        run: |
+          failed=()
+          for script in \
+            db:verify-rls db:verify-tenant-tx db:verify-repos server:verify storage:verify \
+            onboarding:verify quotas:verify payments:verify billing:verify invoices-sub:verify \
+            agent:verify agent-local:verify superadmin:verify jobs:verify notifications:verify \
+            print-bridge:verify auth2fa:verify ops:verify docker:verify
+          do
+            echo "::group::$script"
+            npm run "$script" || failed+=("$script")
+            echo "::endgroup::"
+          done
+          if [ ${#failed[@]} -gt 0 ]; then
+            echo "::error::Failed: ${failed[*]}"
+            exit 1
+          fi

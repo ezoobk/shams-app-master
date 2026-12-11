@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useLocalStorage } from '../../../hooks/useLocalStorage';
+import { useResponsiveViewMode } from '../../../hooks/useResponsiveViewMode';
 import { useNavigation } from '../../../context/NavigationContext';
 import type { WorkOrder, Invoice, ShippingOrder } from '../../../types';
 import type { FlattenedWorkOrderItem, WorkOrderSortConfig } from '../types';
@@ -53,7 +54,7 @@ export function useWorkOrdersFilter({
   const [filterLength, setFilterLength] = useLocalStorage('wo_filterLen', '');
   const [filterWidth, setFilterWidth] = useLocalStorage('wo_filterWid', '');
   const [filterHeight, setFilterHeight] = useLocalStorage('wo_filterHei', '');
-  const [viewMode, setViewMode] = useLocalStorage<'table' | 'grid'>('wo_viewMode', 'table');
+  const [viewMode, setViewMode] = useResponsiveViewMode('wo_viewMode', 'table');
   const [sortConfig, setSortConfig] = useLocalStorage<WorkOrderSortConfig>('wo_sortConfig', {
     key: 'sn',
     direction: 'desc',

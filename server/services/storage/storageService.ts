@@ -101,17 +101,24 @@ export async function uploadTenantFileBuffer(
   };
 }
 
+/** Decodes a `data:<mime>;base64,...` URL into its bytes and declared MIME type. */
+export function decodeBase64DataUrl(dataUrl: string): { buffer: Buffer; declaredMime: string } {
+  const match = dataUrl.trim().match(BASE64_DATA_URL_REGEX);
+  if (!match) {
+    throw new TenantStorageError('صيغة Base64 Data URL غير صالحة.', 400);
+  }
+  return {
+    declaredMime: match[1].trim().toLowerCase(),
+    buffer: Buffer.from(match[2].replace(/\s+/g, ''), 'base64'),
+  };
+}
+
 export async function uploadBase64DataUrl(
   tenantId: string,
   category: string,
   dataUrl: string
 ): Promise<StoragePutResult & { url: string }> {
-  const match = dataUrl.trim().match(BASE64_DATA_URL_REGEX);
-  if (!match) {
-    throw new TenantStorageError('صيغة Base64 Data URL غير صالحة.', 400);
-  }
-  const declaredMime = match[1].trim().toLowerCase();
-  const buffer = Buffer.from(match[2].replace(/\s+/g, ''), 'base64');
+  const { buffer, declaredMime } = decodeBase64DataUrl(dataUrl);
   return uploadTenantFileBuffer(tenantId, category, buffer, declaredMime);
 }
 
@@ -247,14 +254,18 @@ export function dehydrateSignedUrlsDeep<T>(tenantId: string, value: T): T {
 export async function prepareStorageRefsForSave<T>(
   tenantId: string,
   category: string,
-  value: T
+  value: T,
+  /** Called with each embedded file's size before it is written (e.g. to reserve storage quota). */
+  beforeUpload?: (bytes: number) => Promise<void>
 ): Promise<T> {
   const dehydrated = dehydrateSignedUrlsDeep(tenantId, value);
 
   const walk = async (node: unknown): Promise<unknown> => {
     if (typeof node === 'string') {
       if (BASE64_DATA_URL_REGEX.test(node.trim())) {
-        const uploaded = await uploadBase64DataUrl(tenantId, category, node);
+        const { buffer, declaredMime } = decodeBase64DataUrl(node);
+        if (beforeUpload) await beforeUpload(buffer.length);
+        const uploaded = await uploadTenantFileBuffer(tenantId, category, buffer, declaredMime);
         return uploaded.storageUri;
       }
       return node;

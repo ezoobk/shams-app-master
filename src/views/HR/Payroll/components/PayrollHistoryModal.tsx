@@ -1,9 +1,12 @@
 import React from 'react';
-import { History, X, Trash2 } from 'lucide-react';
+import { FolderOpen, History, Trash2 } from 'lucide-react';
 import type { HRPayrollRecord } from '../../../../types';
 import { formatCurrency } from '../../../../utils/formatters';
 import { formatMonthArabic } from '../utils/payrollCalculations';
 import { useConfirm } from '../../../../context/ConfirmContext';
+import { Modal } from '../../../../components/ui/Modal';
+import { Button, IconButton } from '../../../../components/ui/Button';
+import { EmptyState } from '../../../../components/ui/EmptyState';
 
 export interface PayrollHistoryModalProps {
   payrollRecords: HRPayrollRecord[];
@@ -22,89 +25,84 @@ export const PayrollHistoryModal: React.FC<PayrollHistoryModalProps> = ({
 }) => {
   const confirm = useConfirm();
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-xs">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl overflow-hidden animate-in zoom-in-95">
-        <div className="p-4 bg-slate-900 text-white flex justify-between items-center">
-          <h3 className="font-bold text-base flex items-center gap-2">
-            <History className="w-5 h-5 text-blue-400" />
-            سجل مسيرات الرواتب المعتمدة
-          </h3>
-          <button
-            onClick={onClose}
-            className="p-1 text-slate-400 hover:text-white rounded-lg"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="p-5 max-h-[70vh] overflow-y-auto space-y-3">
-          {payrollRecords.map((rec) => (
-            <div
+    <Modal
+      isOpen
+      onClose={onClose}
+      size="lg"
+      title={
+        <span className="flex items-center gap-2">
+          <History className="h-5 w-5 text-brand-primary" aria-hidden />
+          سجل مسيرات الرواتب المعتمدة
+        </span>
+      }
+    >
+      {payrollRecords.length === 0 ? (
+        <EmptyState icon={History} title="لم يتم اعتماد أي مسير رواتب سابق حتى الآن." />
+      ) : (
+        <ul className="space-y-2.5">
+          {payrollRecords.map(rec => (
+            <li
               key={rec.id}
-              className="p-4 bg-slate-50 hover:bg-blue-50/50 border border-slate-200 rounded-xl flex items-center justify-between transition-colors"
+              className="flex flex-col justify-between gap-3 rounded-control border border-border-subtle bg-surface-muted p-3.5 sm:flex-row sm:items-center"
             >
-              <div>
-                <div className="font-bold text-slate-900 text-base font-mono flex items-center gap-2">
-                  <span>{formatMonthArabic(rec.month)}</span>
-                  <span className="text-xs text-slate-400">({rec.month})</span>
-                </div>
-                <div className="text-xs text-slate-500 mt-1">
-                  <span>
-                    معتمد بتاريخ:{' '}
-                    {new Date(rec.approvedAt || rec.generatedAt).toLocaleDateString('ar-LY')}
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2 text-base font-bold text-ink">
+                  {formatMonthArabic(rec.month)}
+                  <span dir="ltr" className="font-mono text-xs tabular-nums text-ink-muted">
+                    ({rec.month})
                   </span>
-                  <span> • {rec.data?.length || 0} موظف</span>
+                </div>
+                <div className="mt-1 text-xs text-ink-muted">
+                  معتمد بتاريخ: {new Date(rec.approvedAt || rec.generatedAt).toLocaleDateString('ar-LY')}
+                  <span className="tabular-nums"> • {rec.data?.length || 0} موظف</span>
                   {rec.approvedBy && <span> • بواسطة: {rec.approvedBy}</span>}
                 </div>
                 {rec.notes && (
-                  <div className="text-xs text-slate-600 italic mt-1 bg-white p-1.5 rounded border border-slate-100">
+                  <div className="mt-1.5 rounded-control bg-surface-card px-2 py-1.5 text-xs italic text-ink">
                     &quot;{rec.notes}&quot;
                   </div>
                 )}
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
-                <div className="text-left font-mono font-black text-blue-700 text-sm dir-ltr">
+              <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border-subtle pt-2 sm:justify-end sm:border-t-0 sm:pt-0">
+                <span dir="ltr" className="font-mono text-sm font-black tabular-nums text-brand-ink">
                   {formatCurrency(rec.totalNet)} د.ل
-                </div>
-                <button
-                  onClick={() => {
-                    onSelectMonth(rec.month);
-                    onClose();
-                  }}
-                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg transition-colors"
-                >
-                  فتح الشهر
-                </button>
-                {hasDeletePermission && (
-                  <button
-                    onClick={async () => {
-                      const ok = await confirm({
-                        title: 'حذف سجل اعتماد المسير',
-                        message: `هل أنت متأكد من حذف سجل اعتماد شهر (${rec.month})؟`,
-                        confirmLabel: 'حذف',
-                        variant: 'danger',
-                      });
-                      if (!ok) return;
-                      await onDeleteRecord(rec.month);
+                </span>
+                <div className="flex items-center gap-1">
+                  <Button
+                    size="sm"
+                    icon={FolderOpen}
+                    onClick={() => {
+                      onSelectMonth(rec.month);
+                      onClose();
                     }}
-                    className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                    title="حذف هذا السجل"
                   >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                )}
+                    فتح الشهر
+                  </Button>
+                  {hasDeletePermission && (
+                    <IconButton
+                      icon={Trash2}
+                      size="sm"
+                      label={`حذف سجل اعتماد ${formatMonthArabic(rec.month)}`}
+                      className="text-danger-ink hover:bg-danger-soft hover:text-danger-ink"
+                      onClick={async () => {
+                        const ok = await confirm({
+                          title: 'حذف سجل اعتماد المسير',
+                          message: `هل أنت متأكد من حذف سجل اعتماد شهر (${rec.month})؟`,
+                          confirmLabel: 'حذف',
+                          variant: 'danger',
+                        });
+                        if (!ok) return;
+                        await onDeleteRecord(rec.month);
+                      }}
+                    />
+                  )}
+                </div>
               </div>
-            </div>
+            </li>
           ))}
-
-          {payrollRecords.length === 0 && (
-            <div className="p-8 text-center text-slate-400">
-              لم يتم اعتماد أي مسير رواتب سابق حتى الآن.
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+        </ul>
+      )}
+    </Modal>
   );
 };

@@ -1,9 +1,12 @@
 import React from 'react';
-import { List, Grid, Database } from 'lucide-react';
+import { List, Grid, Database, Factory } from 'lucide-react';
+import type { ResponsiveViewMode } from '../../../hooks/useResponsiveViewMode';
+import { PageHeader } from '../../../components/ui/PageHeader';
+import { Button } from '../../../components/ui/Button';
 
 export interface WorkOrdersHeaderProps {
-  viewMode: 'table' | 'grid';
-  onViewModeChange: (mode: 'table' | 'grid') => void;
+  viewMode: ResponsiveViewMode;
+  onViewModeChange: (mode: ResponsiveViewMode) => void;
   onOpenLegacyImportModal: () => void;
 }
 
@@ -13,40 +16,40 @@ export const WorkOrdersHeader: React.FC<WorkOrdersHeaderProps> = ({
   onOpenLegacyImportModal,
 }) => {
   return (
-    <div className="flex justify-between items-center mb-6">
-      <h1 className="text-2xl font-bold text-slate-800">أوامر التصنيع النشطة</h1>
-      <div className="flex items-center gap-3">
-        <div className="flex bg-slate-200 p-1 rounded-lg">
-          <button
-            onClick={() => onViewModeChange('table')}
-            className={`p-1.5 rounded-md transition-colors ${
-              viewMode === 'table'
-                ? 'bg-white shadow-sm text-blue-600'
-                : 'text-slate-500 hover:text-slate-700'
-            }`}
-            title="عرض كجدول"
-          >
-            <List className="w-4 h-4" />
-          </button>
-          <button
-            onClick={() => onViewModeChange('grid')}
-            className={`p-1.5 rounded-md transition-colors ${
-              viewMode === 'grid'
-                ? 'bg-white shadow-sm text-blue-600'
-                : 'text-slate-500 hover:text-slate-700'
-            }`}
-            title="عرض كبطاقات"
-          >
-            <Grid className="w-4 h-4" />
-          </button>
-        </div>
-        <button
-          onClick={onOpenLegacyImportModal}
-          className="bg-slate-800 text-white px-4 py-2 rounded-lg font-bold hover:bg-slate-900 text-sm flex items-center gap-2"
-        >
-          <Database className="w-4 h-4" /> إدخال أرصدة سابقة (جرد)
-        </button>
-      </div>
-    </div>
+    <PageHeader
+      icon={Factory}
+      title="أوامر التصنيع النشطة"
+      subtitle="تتبع المنتجات من التصنيع إلى البيع والنقل، وحدد منتجات لإصدار الفواتير أو أوامر النقل"
+      className="mb-5"
+      actions={
+        <>
+          <div role="group" aria-label="طريقة العرض" className="flex items-center p-0.5 rounded-control bg-surface-muted">
+            {(
+              [
+                ['table', List, 'عرض كجدول'],
+                ['cards', Grid, 'عرض كبطاقات'],
+              ] as const
+            ).map(([mode, Icon, label]) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={viewMode === mode}
+                aria-label={label}
+                title={label}
+                onClick={() => onViewModeChange(mode)}
+                className={`h-9 w-9 flex items-center justify-center rounded-[calc(var(--radius-control)-2px)] transition-colors ${
+                  viewMode === mode ? 'bg-surface-card text-brand-primary shadow-card' : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                <Icon className="w-4 h-4" aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+          <Button variant="secondary" icon={Database} onClick={onOpenLegacyImportModal}>
+            إدخال أرصدة سابقة (جرد)
+          </Button>
+        </>
+      }
+    />
   );
 };

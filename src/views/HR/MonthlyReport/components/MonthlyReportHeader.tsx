@@ -1,6 +1,8 @@
 import React from 'react';
-import { Calendar } from 'lucide-react';
+import { Calendar, CalendarDays, Table2, UserSquare2 } from 'lucide-react';
 import type { ActiveSubTab } from '../types';
+import { PageHeader } from '../../../../components/ui/PageHeader';
+import { Input } from '../../../../components/ui/Field';
 
 export interface MonthlyReportHeaderProps {
   selectedMonth: string;
@@ -9,56 +11,61 @@ export interface MonthlyReportHeaderProps {
   setActiveSubTab: (tab: ActiveSubTab) => void;
 }
 
+const SUB_TABS: { id: ActiveSubTab; label: string; icon: typeof Table2 }[] = [
+  { id: 'matrix', label: 'الكشف الشهري العام', icon: Table2 },
+  { id: 'timecard', label: 'بطاقة الموظف الفردية', icon: UserSquare2 },
+];
+
 export const MonthlyReportHeader: React.FC<MonthlyReportHeaderProps> = ({
   selectedMonth,
   setSelectedMonth,
   activeSubTab,
   setActiveSubTab,
-}) => {
-  return (
-    <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-      <div>
-        <h2 className="text-xl font-black text-slate-800 flex items-center gap-2.5">
-          <Calendar className="w-6 h-6 text-blue-600" />
-          التقارير الشهرية وبطاقات الحضور
-        </h2>
-        <p className="text-xs text-slate-500 mt-1">
-          كشوفات الحضور الشهرية الإجمالية وبطاقة الحضور والانصراف الفردية لكل موظف
-        </p>
-      </div>
+}) => (
+  <div className="space-y-3">
+    <PageHeader
+      title="التقارير الشهرية وبطاقات الحضور"
+      subtitle="كشوفات الحضور الشهرية الإجمالية وبطاقة الحضور والانصراف الفردية لكل موظف"
+      icon={Calendar}
+    />
 
-      <div className="flex items-center flex-wrap gap-2.5 w-full md:w-auto">
-        {/* Month selector */}
-        <div className="flex items-center gap-2 bg-slate-100 p-1.5 rounded-xl border border-slate-200">
-          <span className="text-xs font-bold text-slate-600">الشهر:</span>
-          <input
-            type="month"
-            value={selectedMonth}
-            onChange={(e) => setSelectedMonth(e.target.value)}
-            className="bg-transparent text-sm font-bold text-slate-800 outline-none font-mono"
-          />
-        </div>
+    <div className="flex flex-wrap items-center gap-2">
+      <label className="flex items-center gap-2">
+        <span className="flex items-center gap-1.5 text-sm font-semibold text-ink-muted">
+          <CalendarDays className="h-4 w-4" aria-hidden />
+          الشهر
+        </span>
+        <Input
+          type="month"
+          value={selectedMonth}
+          onChange={e => setSelectedMonth(e.target.value)}
+          className="w-44 font-mono font-bold"
+        />
+      </label>
 
-        {/* Sub tab switcher */}
-        <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200">
-          <button
-            onClick={() => setActiveSubTab('matrix')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-              activeSubTab === 'matrix' ? 'bg-white text-blue-600 shadow-xs' : 'text-slate-600'
-            }`}
-          >
-            الكشف الشهري العام
-          </button>
-          <button
-            onClick={() => setActiveSubTab('timecard')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-              activeSubTab === 'timecard' ? 'bg-white text-blue-600 shadow-xs' : 'text-slate-600'
-            }`}
-          >
-            بطاقة الموظف الفردية
-          </button>
-        </div>
+      <div
+        role="group"
+        aria-label="نوع التقرير"
+        className="flex w-full items-center gap-0.5 rounded-control bg-surface-muted p-0.5 sm:ms-auto sm:w-auto"
+      >
+        {SUB_TABS.map(({ id, label, icon: Icon }) => {
+          const active = activeSubTab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setActiveSubTab(id)}
+              className={`flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-control px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft-strong sm:flex-none ${
+                active ? 'bg-surface-card text-brand-ink shadow-card' : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              <Icon className="h-4 w-4" aria-hidden />
+              {label}
+            </button>
+          );
+        })}
       </div>
     </div>
-  );
-};
+  </div>
+);

@@ -1,8 +1,12 @@
 import React from 'react';
-import { FileCheck, X, Printer, Trash2 } from 'lucide-react';
+import { FileCheck, Printer, Trash2 } from 'lucide-react';
 import type { HREndOfServiceSettlement } from '../../../../types';
 import { formatCurrency } from '../../../../utils/formatters';
 import { useConfirm } from '../../../../context/ConfirmContext';
+import { Modal } from '../../../../components/ui/Modal';
+import { Button, IconButton } from '../../../../components/ui/Button';
+import { Badge } from '../../../../components/ui/Badge';
+import { EmptyState } from '../../../../components/ui/EmptyState';
 
 export interface SettlementsHistoryModalProps {
   settlements: HREndOfServiceSettlement[];
@@ -11,6 +15,13 @@ export interface SettlementsHistoryModalProps {
   onDeleteSettlement: (id: string) => Promise<unknown>;
   onClose: () => void;
 }
+
+const REASON_LABEL: Record<string, string> = {
+  resignation: 'استقالة',
+  termination: 'فصل / إنهاء خدمة',
+  contract_end: 'انتهاء عقد',
+  mutual_agreement: 'تسوية ودية',
+};
 
 export const SettlementsHistoryModal: React.FC<SettlementsHistoryModalProps> = ({
   settlements,
@@ -21,112 +32,99 @@ export const SettlementsHistoryModal: React.FC<SettlementsHistoryModalProps> = (
 }) => {
   const confirm = useConfirm();
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-xs">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-3xl overflow-hidden animate-in zoom-in-95 flex flex-col max-h-[85vh]">
-        <div className="p-4 bg-slate-900 text-white flex justify-between items-center shrink-0">
-          <div className="flex items-center gap-2">
-            <FileCheck className="w-5 h-5 text-amber-400" />
-            <h3 className="font-bold text-base">سجل مخالصات نهاية الخدمة وإبراء الذمة</h3>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1 text-slate-400 hover:text-white rounded-lg transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="p-5 max-h-[70vh] overflow-y-auto space-y-3 flex-1 text-xs">
-          {settlements.map((s) => (
-            <div
+    <Modal
+      isOpen
+      onClose={onClose}
+      size="xl"
+      title={
+        <span className="flex items-center gap-2">
+          <FileCheck className="h-5 w-5 text-warning-ink" aria-hidden />
+          سجل مخالصات نهاية الخدمة وإبراء الذمة
+        </span>
+      }
+    >
+      {settlements.length === 0 ? (
+        <EmptyState icon={FileCheck} title="لا توجد أي مخالصات نهاية خدمة مسجلة حتى الآن." />
+      ) : (
+        <ul className="space-y-2.5 text-xs">
+          {settlements.map(s => (
+            <li
               key={s.id}
-              className="p-4 bg-slate-50 hover:bg-amber-50/40 border border-slate-200 rounded-xl flex items-center justify-between transition-colors"
+              className="flex flex-col justify-between gap-3 rounded-control border border-border-subtle bg-surface-muted p-3.5 sm:flex-row sm:items-center"
             >
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-black text-slate-900 text-sm">{s.employeeName}</span>
-                  <span className="font-mono text-[10px] text-slate-500 bg-white px-1.5 py-0.5 rounded border border-slate-200">
-                    #{s.badgeNumber || s.employeeId}
-                  </span>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
-                    {s.reason === 'resignation'
-                      ? 'استقالة'
-                      : s.reason === 'termination'
-                        ? 'فصل / إنهاء خدمة'
-                        : s.reason === 'contract_end'
-                          ? 'انتهاء عقد'
-                          : s.reason === 'mutual_agreement'
-                            ? 'تسوية ودية'
-                            : s.reasonDetails || s.reason}
-                  </span>
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-black text-ink">{s.employeeName}</span>
+                  <Badge tone="neutral">
+                    <span dir="ltr" className="font-mono tabular-nums">
+                      #{s.badgeNumber || s.employeeId}
+                    </span>
+                  </Badge>
+                  <Badge tone="warning">{REASON_LABEL[s.reason] || s.reasonDetails || s.reason}</Badge>
                 </div>
-                <div className="text-[11px] text-slate-500 flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-muted">
                   <span>
-                    تاريخ المخالصة: <strong className="font-mono text-slate-800">{s.settlementDate}</strong>
+                    تاريخ المخالصة:{' '}
+                    <strong dir="ltr" className="font-mono tabular-nums text-ink">
+                      {s.settlementDate}
+                    </strong>
                   </span>
-                  <span>•</span>
                   <span>
-                    عن شهر: <strong className="font-mono text-slate-800">{s.month}</strong>
+                    عن شهر:{' '}
+                    <strong dir="ltr" className="font-mono tabular-nums text-ink">
+                      {s.month}
+                    </strong>
                   </span>
-                  <span>•</span>
                   <span>
-                    أيام العمل: <strong className="font-mono text-emerald-700">{s.actualWorkDays}</strong>
+                    أيام العمل: <strong className="tabular-nums text-success-ink">{s.actualWorkDays}</strong>
                   </span>
-                  {s.approvedBy && (
-                    <>
-                      <span>•</span>
-                      <span>بواسطة: {s.approvedBy}</span>
-                    </>
-                  )}
+                  {s.approvedBy && <span>بواسطة: {s.approvedBy}</span>}
                 </div>
                 {s.notes && (
-                  <div className="text-[11px] text-slate-600 italic bg-white p-1 rounded border border-slate-200">
+                  <div className="break-words rounded-control bg-surface-card px-2 py-1.5 text-[11px] italic text-ink">
                     &quot;{s.notes}&quot;
                   </div>
                 )}
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
-                <div className="text-left font-mono font-black text-amber-900 text-base dir-ltr bg-white px-3 py-1.5 rounded-lg border border-amber-200">
+              <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border-subtle pt-2 sm:justify-end sm:border-t-0 sm:pt-0">
+                <span dir="ltr" className="font-mono text-sm font-black tabular-nums text-warning-ink sm:text-base">
                   {formatCurrency(s.netPayable)} د.ل
-                </div>
-                <button
-                  onClick={() => onPrintSettlement(s)}
-                  className="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs rounded-lg transition-colors flex items-center gap-1 shadow-xs"
-                  title="طباعة وثيقة المخالصة الرسمية وإبراء الذمة"
-                >
-                  <Printer className="w-3.5 h-3.5 text-amber-400" />
-                  <span>طباعة المخالصة</span>
-                </button>
-                {hasDeletePermission && (
-                  <button
-                    onClick={async () => {
-                      const ok = await confirm({
-                        title: 'حذف مخالصة نهاية الخدمة',
-                        message: `هل أنت متأكد من حذف مخالصة الموظف (${s.employeeName})؟\nسيتم إعادة تنشيط الموظف وإعادة فتح حركاته المالية المعلقة.`,
-                        confirmLabel: 'حذف المخالصة',
-                        variant: 'danger',
-                      });
-                      if (!ok) return;
-                      await onDeleteSettlement(s.id);
-                    }}
-                    className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                    title="حذف هذه المخالصة وإلغاء التسوية"
+                </span>
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={Printer}
+                    onClick={() => onPrintSettlement(s)}
+                    title="طباعة وثيقة المخالصة الرسمية وإبراء الذمة"
                   >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                )}
+                    طباعة المخالصة
+                  </Button>
+                  {hasDeletePermission && (
+                    <IconButton
+                      icon={Trash2}
+                      size="sm"
+                      label={`حذف مخالصة ${s.employeeName} وإلغاء التسوية`}
+                      className="text-danger-ink hover:bg-danger-soft hover:text-danger-ink"
+                      onClick={async () => {
+                        const ok = await confirm({
+                          title: 'حذف مخالصة نهاية الخدمة',
+                          message: `هل أنت متأكد من حذف مخالصة الموظف (${s.employeeName})؟\nسيتم إعادة تنشيط الموظف وإعادة فتح حركاته المالية المعلقة.`,
+                          confirmLabel: 'حذف المخالصة',
+                          variant: 'danger',
+                        });
+                        if (!ok) return;
+                        await onDeleteSettlement(s.id);
+                      }}
+                    />
+                  )}
+                </div>
               </div>
-            </div>
+            </li>
           ))}
-
-          {settlements.length === 0 && (
-            <div className="p-8 text-center text-slate-400">
-              لا توجد أي مخالصات نهاية خدمة مسجلة حتى الآن.
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+        </ul>
+      )}
+    </Modal>
   );
 };

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { PLATFORM_NAME_EN } from '../../../src/config/platformBrand';
 
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 const BACKUP_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -167,7 +168,7 @@ export function verifyTotpCode(
 export function buildOtpAuthUrl(
   accountLabel: string,
   base32Secret: string,
-  issuer = 'Shams SaaS'
+  issuer = PLATFORM_NAME_EN
 ): string {
   const safeIssuer = encodeURIComponent(issuer);
   const safeLabel = encodeURIComponent(accountLabel);

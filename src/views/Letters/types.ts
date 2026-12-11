@@ -1,3 +1,4 @@
+import type { ResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import type { LetterBlock } from '../../types';
 
 export type LetterSortKey = 'id' | 'date' | 'customerName' | 'subject';
@@ -7,7 +8,7 @@ export interface LetterSortConfig {
   direction: 'asc' | 'desc';
 }
 
-export type LetterViewMode = 'table' | 'grid';
+export type LetterViewMode = ResponsiveViewMode;
 
 export interface LetterFormState {
   subject: string;

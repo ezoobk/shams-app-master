@@ -1,5 +1,6 @@
 import { API_BASE_URL, getAuthToken, type ApiResult } from './client';
 import type { BillingCycle, PaymentReceiptView, SubscriptionInvoiceView } from './subscriptionApi';
+import type { FeatureKey } from '../config/featureMap';
 
 export type TenantStatusType = 'trial' | 'active' | 'past_due' | 'suspended' | 'cancelled';
 
@@ -19,6 +20,11 @@ export interface AdminTenantSummary {
   trialEndsAt: string | null;
   currentPeriodStart: string | null;
   currentPeriodEnd: string | null;
+  /** Plan features before per-tenant overrides. */
+  planFeatures: string[];
+  featureOverrides: { add: FeatureKey[]; remove: FeatureKey[] };
+  /** Effective entitlements (plan + overrides). */
+  features: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -161,6 +167,13 @@ export function updateAdminTenantPlan(
   return adminRequest<AdminTenantSummary>(`/api/admin/tenants/${encodeURIComponent(tenantId)}/plan`, 'POST', payload);
 }
 
+export function updateAdminTenantFeatures(
+  tenantId: string,
+  payload: { add: FeatureKey[]; remove: FeatureKey[]; reason?: string }
+) {
+  return adminRequest<AdminTenantSummary>(`/api/admin/tenants/${encodeURIComponent(tenantId)}/features`, 'POST', payload);
+}
+
 export function fetchAdminReceipts(status = 'all') {
   return adminRequest<AdminReceiptView[]>(`/api/admin/billing/receipts?status=${encodeURIComponent(status)}`);
 }
@@ -185,6 +198,40 @@ export function generateAdminVouchers(payload: {
   expiresAt?: string | null;
 }) {
   return adminRequest<IssuedVoucherResult[]>('/api/admin/vouchers', 'POST', payload);
+}
+
+export interface AdminPasswordResetView {
+  id: string;
+  tenantId: string;
+  tenantName: string;
+  tenantSlug: string;
+  username: string;
+  displayName: string;
+  isOwner: boolean;
+  /** Typed by whoever filed the request: unverified. */
+  contact: string;
+  registeredPhones: string;
+  registeredEmail: string;
+  status: 'pending' | 'issued' | 'completed' | 'dismissed';
+  linkExpiresAt: string | null;
+  handledBy: string | null;
+  createdAt: string;
+}
+
+export function fetchAdminPasswordResets() {
+  return adminRequest<AdminPasswordResetView[]>('/api/admin/password-resets');
+}
+
+export function issueAdminPasswordReset(requestId: string) {
+  return adminRequest<{ token: string; expiresAt: string }>(
+    `/api/admin/password-resets/${encodeURIComponent(requestId)}/issue`,
+    'POST',
+    {}
+  );
+}
+
+export function dismissAdminPasswordReset(requestId: string) {
+  return adminRequest<void>(`/api/admin/password-resets/${encodeURIComponent(requestId)}/dismiss`, 'POST', {});
 }
 
 export function fetchAdminAgents() {

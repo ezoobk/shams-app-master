@@ -89,7 +89,7 @@ export const LettersView = ({ searchTerm = '' }: { searchTerm?: string }) => {
         onOpenLegacyImport={() => legacy.setShowLegacyImport(true)}
         onCreateNew={actions.openNewLetterForm}
       />
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+      <div className="bg-surface-card rounded-card shadow-card border border-border-subtle overflow-hidden">
         {list.viewMode === 'table' ? (
           <LettersTable
             letters={list.paginatedLetters}

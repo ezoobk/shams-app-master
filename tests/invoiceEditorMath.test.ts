@@ -4,6 +4,7 @@ import {
   calculateInvoiceTotalsLocal,
   filterAvailableEstimatesOrProducts,
   filterAvailableInvoiceMaterials,
+  copyableInvoiceItems,
 } from '../src/views/Invoices/InvoiceEditor/utils/invoiceEditorMath';
 import type {
   Estimate,
@@ -112,7 +113,7 @@ describe('InvoiceEditor pure math & filtering helpers', () => {
     });
   });
 
-  it('excludes already added materials and sold/shipped serial numbers in final invoices', () => {
+  it('keeps materials re-addable and excludes sold/shipped serial numbers in final invoices', () => {
     const masterMaterials: MasterMaterial[] = [
       { id: 1, name: 'صاج 2مم', defaultPrice: 100, unit: 'لوح' },
       { id: 2, name: 'زاوية حديد', defaultPrice: 60, unit: 'متر' },
@@ -120,7 +121,7 @@ describe('InvoiceEditor pure math & filtering helpers', () => {
     const items: InvoiceItem[] = [
       { isMaterial: true, materialId: 1, desc: 'صاج 2مم', requestedQty: 1, sellPrice: 100 },
     ];
-    expect(filterAvailableInvoiceMaterials(masterMaterials, items).map((m) => m.id)).toEqual([2]);
+    expect(filterAvailableInvoiceMaterials(masterMaterials, items).map((m) => m.id)).toEqual([1, 2]);
 
     const workOrders: WorkOrder[] = [
       {
@@ -170,5 +171,15 @@ describe('InvoiceEditor pure math & filtering helpers', () => {
       shippingOrders,
     });
     expect(available.map((x) => x.serialNumber)).toEqual(['SN-AVAIL']);
+  });
+
+  it('save-as-new copies every line except serial-numbered products', () => {
+    const items: InvoiceItem[] = [
+      { desc: 'مقطورة', serialNumber: 'SN-1', requestedQty: 1, sellPrice: 9000 },
+      { isMaterial: true, materialId: 1, desc: 'صاج', requestedQty: 2, sellPrice: 100 },
+      { isCustom: true, desc: 'تركيب', serialNumber: 'X', requestedQty: 1, sellPrice: 50 },
+      { desc: 'تقدير بدون رقم', requestedQty: 1, sellPrice: 500 },
+    ];
+    expect(copyableInvoiceItems(items).map((i) => i.desc)).toEqual(['صاج', 'تركيب', 'تقدير بدون رقم']);
   });
 });

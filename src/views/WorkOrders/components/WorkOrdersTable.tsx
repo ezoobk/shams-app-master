@@ -50,122 +50,48 @@ export const WorkOrdersTable: React.FC<WorkOrdersTableProps> = ({
   onPrintShippingOrder,
   onOpenMaterials,
 }) => {
+  const sortIcon = (key: string) =>
+    sortConfig.key === key ? (
+      sortConfig.direction === 'asc' ? (
+        <ChevronUp className="w-3.5 h-3.5 text-brand-primary" aria-hidden="true" />
+      ) : (
+        <ChevronDown className="w-3.5 h-3.5 text-brand-primary" aria-hidden="true" />
+      )
+    ) : (
+      <ChevronsUpDown className="w-3.5 h-3.5 text-ink-muted/50" aria-hidden="true" />
+    );
+  const sortableTh = (key: string, label: string, centered = true) => (
+    <th scope="col" className={`px-4 py-3 font-semibold ${centered ? 'text-center' : 'text-start'}`}>
+      <button
+        type="button"
+        onClick={() => onSort(key)}
+        className="inline-flex items-center gap-1 rounded-sm hover:text-ink transition-colors focus-visible:outline-2 focus-visible:outline-brand-primary"
+      >
+        {label} {sortIcon(key)}
+      </button>
+    </th>
+  );
+
   return (
-    <div className="overflow-x-auto bg-white rounded-xl shadow-sm border border-slate-200">
-      <table className="w-full text-start border-collapse">
+    <div className="overflow-x-auto bg-surface-card rounded-card shadow-card border border-border-subtle">
+      <table className="w-full text-start text-sm border-collapse">
         <thead>
-          <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 text-sm">
-            <th className="p-4 w-12 text-center">اختيار</th>
-            <th
-              className="p-4 cursor-pointer hover:bg-slate-100 transition-colors"
-              onClick={() => onSort('woId')}
-            >
-              <div className="flex items-center gap-1">
-                <span>أمر التصنيع</span>
-                {sortConfig.key === 'woId' ? (
-                  sortConfig.direction === 'asc' ? (
-                    <ChevronUp className="w-4 h-4 text-blue-600" />
-                  ) : (
-                    <ChevronDown className="w-4 h-4 text-blue-600" />
-                  )
-                ) : (
-                  <ChevronsUpDown className="w-4 h-4 text-slate-400" />
-                )}
-              </div>
-            </th>
-            <th className="p-4">المنتج / الوصف</th>
-            <th
-              className="p-4 text-center cursor-pointer hover:bg-slate-100 transition-colors"
-              onClick={() => onSort('sn')}
-            >
-              <div className="flex items-center justify-center gap-1">
-                <span>رقم التصنيع (SN)</span>
-                {sortConfig.key === 'sn' ? (
-                  sortConfig.direction === 'asc' ? (
-                    <ChevronUp className="w-4 h-4 text-blue-600" />
-                  ) : (
-                    <ChevronDown className="w-4 h-4 text-blue-600" />
-                  )
-                ) : (
-                  <ChevronsUpDown className="w-4 h-4 text-slate-400" />
-                )}
-              </div>
-            </th>
-            <th
-              className="p-4 text-center cursor-pointer hover:bg-slate-100 transition-colors"
-              onClick={() => onSort('cost')}
-            >
-              <div className="flex items-center justify-center gap-1">
-                <span>التكلفة التقديرية</span>
-                {sortConfig.key === 'cost' ? (
-                  sortConfig.direction === 'asc' ? (
-                    <ChevronUp className="w-4 h-4 text-blue-600" />
-                  ) : (
-                    <ChevronDown className="w-4 h-4 text-blue-600" />
-                  )
-                ) : (
-                  <ChevronsUpDown className="w-4 h-4 text-slate-400" />
-                )}
-              </div>
-            </th>
-            <th
-              className="p-4 text-center cursor-pointer hover:bg-slate-100 transition-colors"
-              onClick={() => onSort('mfgStatus')}
-            >
-              <div className="flex items-center justify-center gap-1">
-                <span>حالة التصنيع</span>
-                {sortConfig.key === 'mfgStatus' ? (
-                  sortConfig.direction === 'asc' ? (
-                    <ChevronUp className="w-4 h-4 text-blue-600" />
-                  ) : (
-                    <ChevronDown className="w-4 h-4 text-blue-600" />
-                  )
-                ) : (
-                  <ChevronsUpDown className="w-4 h-4 text-slate-400" />
-                )}
-              </div>
-            </th>
-            <th
-              className="p-4 text-center cursor-pointer hover:bg-slate-100 transition-colors"
-              onClick={() => onSort('saleStatus')}
-            >
-              <div className="flex items-center justify-center gap-1">
-                <span>حالة البيع والزبون</span>
-                {sortConfig.key === 'saleStatus' ? (
-                  sortConfig.direction === 'asc' ? (
-                    <ChevronUp className="w-4 h-4 text-blue-600" />
-                  ) : (
-                    <ChevronDown className="w-4 h-4 text-blue-600" />
-                  )
-                ) : (
-                  <ChevronsUpDown className="w-4 h-4 text-slate-400" />
-                )}
-              </div>
-            </th>
-            <th
-              className="p-4 text-center cursor-pointer hover:bg-slate-100 transition-colors"
-              onClick={() => onSort('shippingStatus')}
-            >
-              <div className="flex items-center justify-center gap-1">
-                <span>حالة النقل</span>
-                {sortConfig.key === 'shippingStatus' ? (
-                  sortConfig.direction === 'asc' ? (
-                    <ChevronUp className="w-4 h-4 text-blue-600" />
-                  ) : (
-                    <ChevronDown className="w-4 h-4 text-blue-600" />
-                  )
-                ) : (
-                  <ChevronsUpDown className="w-4 h-4 text-slate-400" />
-                )}
-              </div>
-            </th>
-            <th className="p-4 text-center">إجراءات</th>
+          <tr className="bg-surface-muted border-b border-border-subtle text-ink-muted text-xs">
+            <th scope="col" className="px-4 py-3 w-12 text-center font-semibold">اختيار</th>
+            {sortableTh('woId', 'أمر التصنيع', false)}
+            <th scope="col" className="px-4 py-3 font-semibold text-start">المنتج / الوصف</th>
+            {sortableTh('sn', 'رقم التصنيع (SN)')}
+            {sortableTh('cost', 'التكلفة التقديرية')}
+            {sortableTh('mfgStatus', 'حالة التصنيع')}
+            {sortableTh('saleStatus', 'حالة البيع والزبون')}
+            {sortableTh('shippingStatus', 'حالة النقل')}
+            <th scope="col" className="px-4 py-3 text-center font-semibold">إجراءات</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className="divide-y divide-border-subtle">
           {paginatedItems.length === 0 ? (
             <tr>
-              <td colSpan={9} className="p-8 text-center text-slate-400">
+              <td colSpan={9} className="p-10 text-center text-ink-muted">
                 لا توجد أوامر عمل تطابق البحث.
               </td>
             </tr>

@@ -2,7 +2,8 @@ import { API_BASE_URL, getAuthToken, type ApiResult } from './client';
 import { formatNetworkError, getPayloadTimeoutMs, parseApiErrorMessage } from './networkResilience';
 import { uploadStorageFile, type UploadedStorageFile } from './storageApi';
 
-export type BillingCycle = 'monthly' | 'quarterly' | 'yearly';
+import type { BillingCycle } from '../config/billingCycles';
+export type { BillingCycle };
 
 export interface PlanCatalogItem {
   code: string;
@@ -10,11 +11,23 @@ export interface PlanCatalogItem {
   nameEn: string;
   priceMonthly: number;
   priceQuarterly: number;
+  priceSemiannual: number;
   priceYearly: number;
   currency: string;
   maxUsers: number | null;
+  /** Resource quotas (`null` = unlimited). */
+  maxDevices: number | null;
+  maxEmployees: number | null;
+  maxStorageMb: number | null;
   features: string[];
   sortOrder: number;
+}
+
+export interface TenantResourceUsage {
+  activeDevicesCount: number;
+  activeEmployeesCount: number;
+  storageBytesUsed: number;
+  storedFilesCount: number;
 }
 
 export interface TenantSubscriptionStatus {
@@ -30,6 +43,10 @@ export interface TenantSubscriptionStatus {
   maxUsers: number | null;
   activeUsersCount: number;
   remainingSeats: number | null;
+  maxDevices?: number | null;
+  maxEmployees?: number | null;
+  maxStorageMb?: number | null;
+  usage?: TenantResourceUsage;
   features: string[];
   isReadOnly: boolean;
   readOnlyReason: 'trial_expired' | 'subscription_expired' | 'past_due' | 'suspended' | 'cancelled' | null;

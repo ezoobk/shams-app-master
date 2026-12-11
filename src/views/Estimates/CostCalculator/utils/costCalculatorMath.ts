@@ -9,6 +9,11 @@ import type {
   WorksOf,
 } from '../../../../types';
 import type { SectionViewItem } from '../types';
+import {
+  getIndustryProfile,
+  LEGACY_INDUSTRY,
+  type ProductFieldConfig,
+} from '../../../../config/industryProfiles';
 
 export interface LocalPricingInput {
   materials: ReadonlyArray<{ qty?: number | string; price?: number | string }>;
@@ -207,14 +212,22 @@ export function findMasterMaterialMatch(
   return null;
 }
 
-export function areCalculatorSpecsValid(specs: EstimateSpecsDraft): boolean {
-  return (
-    (specs.desc?.trim() ?? '') !== '' &&
-    (specs.chassis?.trim() ?? '') !== '' &&
-    Number(specs.length) > 0 &&
-    Number(specs.width) > 0 &&
-    Number(specs.height) > 0
-  );
+/**
+ * Validates the calculator specs: the description is always required, then every enabled required
+ * product field (per the tenant's industry profile) must be filled — numbers must be > 0.
+ * Defaults to the legacy trailers layout (all four slots required).
+ */
+export function areCalculatorSpecsValid(
+  specs: EstimateSpecsDraft,
+  fields: ProductFieldConfig[] = getIndustryProfile(LEGACY_INDUSTRY).productFields
+): boolean {
+  if ((specs.desc?.trim() ?? '') === '') return false;
+  return fields
+    .filter((f) => f.enabled && f.required)
+    .every((f) => {
+      const raw = specs[f.key];
+      return f.type === 'number' ? Number(raw) > 0 : String(raw ?? '').trim() !== '';
+    });
 }
 
 export function hasDuplicateEstimateSpecs(

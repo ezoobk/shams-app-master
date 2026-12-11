@@ -1,7 +1,10 @@
 import React from 'react';
+import { RefText } from '../../../components/ui/RefText';
 import { Calendar, Edit, Printer, Trash2 } from 'lucide-react';
 import type { Letter } from '../../../types';
 import { formatLetterDateDisplay } from '../utils/lettersHelpers';
+import { IconButton } from '../../../components/ui/Button';
+import { Badge } from '../../../components/ui/Badge';
 
 interface LettersGridProps {
   letters: Letter[];
@@ -22,61 +25,41 @@ export const LettersGrid: React.FC<LettersGridProps> = ({
   onDelete,
 }) => {
   return (
-    <div className="p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 bg-slate-50/50">
+    <div className="p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4 bg-surface-app">
       {letters.length === 0 ? (
-        <div className="col-span-full p-10 text-center text-slate-400">لا توجد رسائل مطابقة.</div>
+        <div className="col-span-full p-10 text-center text-ink-muted">لا توجد رسائل مطابقة.</div>
       ) : (
         letters.map((letter) => (
-          <div
-            key={letter.id}
-            className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 transition-shadow hover:shadow-md flex flex-col"
-          >
-            <div className="flex justify-between items-start mb-3 border-b border-slate-100 pb-3">
-              <div>
-                <span className="font-mono tabular-nums text-xs font-bold text-slate-700 bg-slate-100 px-2 py-1 rounded inline-block mb-2 break-words whitespace-normal max-w-full leading-relaxed">
-                  {letter.id}
-                </span>
-                <div className="text-xs text-slate-500 flex items-center gap-1 font-bold tabular-nums">
-                  <Calendar className="w-3 h-3" /> {formatLetterDateDisplay(letter.date)}
+          <div key={letter.id} className="bg-surface-card p-4 rounded-card shadow-card border border-border-subtle flex flex-col">
+            <div className="flex justify-between items-start gap-2 mb-3 border-b border-border-subtle pb-3">
+              <div className="min-w-0 flex-1">
+                <RefText value={letter.id} className="font-mono tabular-nums text-xs font-semibold text-ink bg-surface-muted px-2 py-1 rounded-md mb-1.5 break-words whitespace-normal max-w-full leading-relaxed" />
+                <div className="text-xs text-ink-muted flex items-center gap-1 tabular-nums">
+                  <Calendar className="w-3 h-3 shrink-0" aria-hidden="true" /> {formatLetterDateDisplay(letter.date)}
                 </div>
               </div>
-              <div className="flex gap-1">
-                <button
-                  onClick={() => onPrint(letter)}
-                  className="text-blue-600 hover:bg-blue-50 p-1.5 rounded transition-colors"
-                  title="طباعة / تصدير PDF"
-                >
-                  <Printer className="w-4 h-4" />
-                </button>
-                {canEdit && (
-                  <button
-                    onClick={() => onEdit(letter)}
-                    className="text-orange-500 hover:bg-orange-50 p-1.5 rounded transition-colors"
-                    title="تعديل"
-                  >
-                    <Edit className="w-4 h-4" />
-                  </button>
-                )}
-                {canDelete && (
-                  <button
-                    onClick={() => onDelete(letter.id)}
-                    className="text-red-500 hover:bg-red-50 p-1.5 rounded transition-colors"
-                    title="حذف"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
+              <Badge tone="info" className="shrink-0">
+                مراسلة
+              </Badge>
             </div>
-            <div className="flex-1">
-              <div className="text-xs uppercase font-bold text-slate-400 mb-1">إلى السادة</div>
-              <div className="font-black text-slate-800 mb-3">
-                {letter.customerName || letter.to || '—'}
-              </div>
-              <div className="text-xs uppercase font-bold text-slate-400 mb-1">الموضوع</div>
-              <div className="font-medium text-slate-700 text-sm leading-snug">
-                {letter.subject || '—'}
-              </div>
+            <div className="flex-1 mb-3">
+              <div className="text-xs text-ink-muted mb-1">إلى السادة</div>
+              <div className="font-bold text-ink mb-3">{letter.customerName || letter.to || '—'}</div>
+              <div className="text-xs text-ink-muted mb-1">الموضوع</div>
+              <div className="text-ink text-sm leading-snug">{letter.subject || '—'}</div>
+            </div>
+            <div className="flex flex-wrap justify-end gap-1 border-t border-border-subtle pt-3">
+              <IconButton icon={Printer} label="طباعة / تصدير PDF" size="sm" onClick={() => onPrint(letter)} />
+              {canEdit && <IconButton icon={Edit} label="تعديل" size="sm" onClick={() => onEdit(letter)} />}
+              {canDelete && (
+                <IconButton
+                  icon={Trash2}
+                  label="حذف"
+                  size="sm"
+                  className="text-danger-ink hover:bg-danger-soft hover:text-danger-ink"
+                  onClick={() => onDelete(letter.id)}
+                />
+              )}
             </div>
           </div>
         ))

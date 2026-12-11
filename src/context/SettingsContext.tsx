@@ -1,6 +1,8 @@
-import React, { createContext, useContext, useRef } from 'react';
+import React, { createContext, useContext, useMemo, useRef } from 'react';
 import { useDatabaseObject } from '../hooks/useDatabaseObject';
 import { useSubscription } from './SubscriptionContext';
+import { useAuth } from './AuthContext';
+import { EMPTY_APP_SETTINGS, resolveAppSettingsWithTenantFallback } from './settingsDefaults';
 import type { AppSettings, PurchaseInvoice, Invoice, Letter, ShippingOrder, WorkOrder } from '../types';
 
 import { getCollection, requestNextId } from '../api/client';
@@ -28,18 +30,13 @@ const DEFAULT_COUNTERS = {
 };
 
 export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [appSettings, setAppSettings] = useDatabaseObject<AppSettings>('shams_appSettings', {
-    companyNameAr: 'شمس للأعمال المعدنية\nوالبيوت المتنقلة',
-    companyNameEn: 'Shams Co.\nFor Metal Fabrication',
-    address: 'الزاوية - ليبيا',
-    cr: 'السجل التجاري: 20181',
-    phones: '0912139543 - 0912122870',
-    email: 'Email: shams@smf.com.ly',
-    website: 'Web: smf.com.ly',
-    logoBase64: null,
-    outboundLogPath: null,
-    printScale: 90
-  });
+  const { tenantProfile } = useAuth();
+  const [storedAppSettings, setAppSettings] = useDatabaseObject<AppSettings>('shams_appSettings', EMPTY_APP_SETTINGS);
+  // A tenant that has not saved company details yet sees its own registered name, never another company's.
+  const appSettings = useMemo(
+    () => resolveAppSettingsWithTenantFallback(storedAppSettings, tenantProfile),
+    [storedAppSettings, tenantProfile]
+  );
 
   const [idCounters, setIdCounters, isCountersLoading] = useDatabaseObject<Record<string, number>>('shams_idCounters', DEFAULT_COUNTERS);
   const { isLoading: subLoading, hasFeature } = useSubscription();

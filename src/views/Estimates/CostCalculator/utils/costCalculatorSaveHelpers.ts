@@ -1,3 +1,4 @@
+import { isCompositeKind } from '../../../../config/compositeMaterials';
 import type {
   EditableEstimateItem,
   Estimate,
@@ -68,6 +69,8 @@ export function reconcileSavedMastersAndItems(params: {
 }): { updatedMasters: MasterMaterial[]; updatedMasterItems: MasterItem[] } {
   const { finalMaterials, resolvedChanges, masterMaterials, masterItems, itemsToNotSave } = params;
   const updatedMasters = masterMaterials.map((m) => ({ ...m }));
+  // Composite (kit) prices are server-maintained from their components: never write them back.
+  const isWritableMaster = (idx: number) => idx !== -1 && !isCompositeKind(updatedMasters[idx].kind);
   const updatedMasterItems = [...masterItems];
 
   resolvedChanges.forEach((change) => {
@@ -77,14 +80,14 @@ export function reconcileSavedMastersAndItems(params: {
       const masterIdx = updatedMasters.findIndex(
         (m) => String(m.id).replace(/\.0$/, '').trim() === cleanChangeId
       );
-      if (masterIdx !== -1) {
+      if (isWritableMaster(masterIdx)) {
         updatedMasters[masterIdx].defaultPrice = change.modifiedPrice;
       }
     } else if (change.action === 'update') {
       const masterIdx = updatedMasters.findIndex(
         (m) => String(m.id).replace(/\.0$/, '').trim() === cleanChangeId
       );
-      if (masterIdx !== -1) {
+      if (isWritableMaster(masterIdx)) {
         updatedMasters[masterIdx].defaultPrice = change.newPrice;
       }
     } else if (change.action === 'revert') {

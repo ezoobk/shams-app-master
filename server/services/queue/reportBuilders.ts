@@ -1,6 +1,7 @@
 import { txQuery } from '../../db/tenantContext';
 import { QuotaGuardError } from '../../middleware/quotaGuard';
 import type { ReportJobParams } from './jobQueueTypes';
+import { fetchTenantSubscriptionStatusInTx } from '../subscriptionService';
 
 export interface ReportArtifact {
   headers: string[];
@@ -155,17 +156,7 @@ async function generatePurchaseInvoicesArtifact(params: ReportJobParams): Promis
   };
 }
 
-async function generateHrPayrollArtifact(tenantId: string, params: ReportJobParams): Promise<ReportArtifact> {
-  const planCheck = await txQuery<{ features: unknown }>(
-    `SELECT p.features FROM public.subscriptions s JOIN public.plans p ON p.code = s.plan_code WHERE s.tenant_id = $1 LIMIT 1`,
-    [tenantId]
-  );
-  const rawFeatures = planCheck.rows[0]?.features;
-  const featureList = Array.isArray(rawFeatures) ? rawFeatures.map(String) : [];
-  if (!featureList.includes('hr')) {
-    throw new QuotaGuardError(403, 'FEATURE_NOT_IN_PLAN', 'باقتك الحالية لا تدعم تصدير تقارير الموارد البشرية والرواتب.');
-  }
-
+async function generateHrPayrollArtifact(params: ReportJobParams): Promise<ReportArtifact> {
   const res = await txQuery<{
     id: string; month: string; total_base: string; total_overtime: string; total_bonuses: string;
     total_advances: string; total_delay_deductions: string; total_net: string; is_approved: boolean; payout_str: string | null; payment_method: string | null;
@@ -204,17 +195,30 @@ async function generateHrPayrollArtifact(tenantId: string, params: ReportJobPara
   };
 }
 
+/** Module each export category belongs to; exports are refused when the tenant lacks it. */
+const REPORT_CATEGORY_FEATURES: Record<string, { feature: string; message: string }> = {
+  sales_invoices: { feature: 'invoices', message: 'باقتك الحالية لا تدعم تصدير تقارير الفواتير.' },
+  purchase_invoices: { feature: 'purchases', message: 'باقتك الحالية لا تدعم تصدير تقارير المشتريات.' },
+  hr_payroll_monthly: { feature: 'hr', message: 'باقتك الحالية لا تدعم تصدير تقارير الموارد البشرية والرواتب.' },
+  financial_summary: { feature: 'reports', message: 'باقتك الحالية لا تدعم تصدير التقارير.' },
+};
+
 export async function buildReportArtifactInTx(
   tenantId: string,
   params: ReportJobParams
 ): Promise<ReportArtifact> {
+  const gate = REPORT_CATEGORY_FEATURES[params.category] ?? REPORT_CATEGORY_FEATURES.financial_summary;
+  const sub = await fetchTenantSubscriptionStatusInTx(tenantId);
+  if (!sub || !sub.features.includes(gate.feature)) {
+    throw new QuotaGuardError(403, 'FEATURE_NOT_IN_PLAN', gate.message);
+  }
   switch (params.category) {
     case 'sales_invoices':
       return generateSalesInvoicesArtifact(params);
     case 'purchase_invoices':
       return generatePurchaseInvoicesArtifact(params);
     case 'hr_payroll_monthly':
-      return generateHrPayrollArtifact(tenantId, params);
+      return generateHrPayrollArtifact(params);
     case 'financial_summary':
     default:
       return generateFinancialSummaryArtifact(params);

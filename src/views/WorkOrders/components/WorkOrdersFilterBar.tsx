@@ -1,5 +1,10 @@
 import React from 'react';
 import { Search, FilterX, X } from 'lucide-react';
+import { useProductFields } from '../../../hooks/useProductFields';
+import { getPrimaryFieldLabel, type ProductFieldKey } from '../../../config/industryProfiles';
+import { Button } from '../../../components/ui/Button';
+import { Card } from '../../../components/ui/Card';
+import { Input, Select } from '../../../components/ui/Field';
 
 export interface WorkOrdersFilterBarProps {
   searchTerm: string;
@@ -52,6 +57,13 @@ export const WorkOrdersFilterBar: React.FC<WorkOrdersFilterBarProps> = ({
   onHeightChange,
   onClearFilters,
 }) => {
+  const { fields } = useProductFields();
+  const primaryLabel = getPrimaryFieldLabel(fields);
+  // Quick numeric filters only make sense for enabled numeric spec fields.
+  const numericFilterLabel = (key: ProductFieldKey): string => {
+    const field = fields.find((f) => f.key === key);
+    return field?.enabled && field.type === 'number' ? field.label : '';
+  };
   const isFiltered = Boolean(
     searchTerm ||
       filterMfgStatus !== 'الكل' ||
@@ -64,61 +76,74 @@ export const WorkOrdersFilterBar: React.FC<WorkOrdersFilterBarProps> = ({
       filterHeight
   );
 
+  const quickFilter = (label: string, control: React.ReactNode, value: string, onClear: () => void) => (
+    <label className="flex items-center gap-2 h-10 bg-surface-card border border-border-subtle rounded-control px-3 focus-within:border-brand-primary focus-within:ring-2 focus-within:ring-brand-soft transition-colors">
+      <span className="text-sm text-ink-muted whitespace-nowrap">{label}:</span>
+      {control}
+      {value && (
+        <button
+          type="button"
+          onClick={onClear}
+          aria-label={`مسح ${label}`}
+          title={`مسح ${label}`}
+          className="text-ink-muted hover:text-danger-ink p-0.5 rounded-sm"
+        >
+          <X className="w-4 h-4" aria-hidden="true" />
+        </button>
+      )}
+    </label>
+  );
+  const quickInputClass = 'outline-none bg-transparent font-semibold text-ink text-sm';
+  const numericQuick = (key: ProductFieldKey, value: string, onChange: (v: string) => void) => {
+    const label = numericFilterLabel(key);
+    if (!label) return null;
+    return quickFilter(
+      label,
+      <input type="number" className={`w-16 text-center tabular-nums ${quickInputClass}`} value={value} onChange={(e) => onChange(e.target.value)} />,
+      value,
+      () => onChange('')
+    );
+  };
+
   return (
     <>
-      <div className="flex flex-wrap gap-4 mb-6 bg-white p-3 rounded-lg border border-slate-200 shadow-sm">
-        <div className="relative flex-1 min-w-[250px]">
-          <Search className="absolute right-3 top-2.5 text-slate-400 w-5 h-5" />
-          <input
-            type="text"
-            placeholder="بحث برقم التسلسل، الشاصية، الفاتورة، العميل، أمر العمل، النقل، أو التاريخ..."
-            className="w-full pe-4 ps-10 py-2 bg-slate-50 border border-slate-200 rounded outline-none focus:border-blue-500"
+      <Card className="mb-4 flex flex-wrap gap-3 items-center !p-3">
+        <div className="relative flex-1 min-w-0 sm:min-w-[250px] w-full sm:w-auto">
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 text-ink-muted w-4 h-4 pointer-events-none" aria-hidden="true" />
+          <Input
+            type="search"
+            aria-label="بحث في أوامر التصنيع"
+            placeholder={`بحث برقم التسلسل${primaryLabel ? `، ${primaryLabel}` : ''}، الفاتورة، العميل، أمر العمل، النقل، أو التاريخ...`}
+            className="ps-9"
             value={searchTerm}
             onChange={(e) => onSearchChange(e.target.value)}
           />
         </div>
-        <select
-          className="border border-slate-200 rounded p-2 bg-slate-50 outline-none w-40 shrink-0"
-          value={filterMfgStatus}
-          onChange={(e) => onMfgStatusChange(e.target.value)}
-        >
+        <Select aria-label="حالة التصنيع" className="w-full sm:w-44 shrink-0" value={filterMfgStatus} onChange={(e) => onMfgStatusChange(e.target.value)}>
           <option value="الكل">حالة التصنيع (الكل)</option>
           <option value="قيد التصنيع">قيد التصنيع</option>
           <option value="جاهز">جاهز</option>
-        </select>
-        <select
-          className="border border-slate-200 rounded p-2 bg-slate-50 outline-none w-40 shrink-0"
-          value={filterSaleStatus}
-          onChange={(e) => onSaleStatusChange(e.target.value)}
-        >
+        </Select>
+        <Select aria-label="حالة البيع" className="w-full sm:w-44 shrink-0" value={filterSaleStatus} onChange={(e) => onSaleStatusChange(e.target.value)}>
           <option value="الكل">حالة البيع (الكل)</option>
           <option value="مباع">مباع / مفوتر</option>
           <option value="غير مباعة">غير مباعة</option>
-        </select>
-        <select
-          className="border border-slate-200 rounded p-2 bg-slate-50 outline-none w-40 shrink-0"
-          value={filterShipping}
-          onChange={(e) => onShippingChange(e.target.value)}
-        >
+        </Select>
+        <Select aria-label="حالة النقل" className="w-full sm:w-44 shrink-0" value={filterShipping} onChange={(e) => onShippingChange(e.target.value)}>
           <option value="الكل">حالة النقل (الكل)</option>
           <option value="منقولة">منقولة</option>
           <option value="غير منقولة">غير منقولة</option>
-        </select>
+        </Select>
 
-        {/* Productivity filter */}
-        <select
-          className="border border-amber-200 rounded p-2 bg-amber-50/70 text-amber-900 font-bold outline-none w-48 shrink-0 text-xs"
+        <Select
+          aria-label="فواتير الإنتاجية"
+          className="w-full sm:w-52 shrink-0"
           value={filterProductivity}
           onChange={(e) => {
             const val = e.target.value;
             onProductivityChange(val);
-            if (
-              (val === 'صرفت_في_مجال' || val === 'لم_تصرف_في_مجال') &&
-              !filterProductivitySpecialty
-            ) {
-              onProductivitySpecialtyChange(
-                availableProductivitySpecialties[0] || 'أعمال كهرباء'
-              );
+            if ((val === 'صرفت_في_مجال' || val === 'لم_تصرف_في_مجال') && !filterProductivitySpecialty) {
+              onProductivitySpecialtyChange(availableProductivitySpecialties[0] || 'أعمال كهرباء');
             }
           }}
         >
@@ -127,118 +152,56 @@ export const WorkOrdersFilterBar: React.FC<WorkOrdersFilterBarProps> = ({
           <option value="مفوتر">صُرفت له أي فاتورة</option>
           <option value="لم_تصرف_في_مجال">لم تصرف له فاتورة في مجال...</option>
           <option value="صرفت_في_مجال">صُرفت له فاتورة في مجال...</option>
-        </select>
+        </Select>
 
-        {/* Secondary specialty filter */}
-        {(filterProductivity === 'صرفت_في_مجال' ||
-          filterProductivity === 'لم_تصرف_في_مجال') && (
-          <select
-            className="border border-amber-300 rounded p-2 bg-amber-100/60 text-amber-950 font-bold outline-none w-44 shrink-0 text-xs animate-in fade-in"
+        {(filterProductivity === 'صرفت_في_مجال' || filterProductivity === 'لم_تصرف_في_مجال') && (
+          <Select
+            aria-label="تحديد المجال المستهدف"
+            title="تحديد المجال المستهدف"
+            className="w-full sm:w-44 shrink-0"
             value={filterProductivitySpecialty}
             onChange={(e) => onProductivitySpecialtyChange(e.target.value)}
-            title="تحديد المجال المستهدف"
           >
             {availableProductivitySpecialties.map((spec) => (
               <option key={spec} value={spec}>
                 {spec}
               </option>
             ))}
-          </select>
+          </Select>
         )}
 
         {isFiltered && (
-          <button
-            onClick={onClearFilters}
-            className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg flex items-center gap-2 font-bold transition-colors shrink-0"
-            title="تفريغ التصفية والترتيب"
-          >
-            <FilterX className="w-4 h-4" /> تصفية البحث
-          </button>
+          <Button variant="ghost" icon={FilterX} onClick={onClearFilters} title="تفريغ التصفية والترتيب" className="shrink-0">
+            مسح التصفية
+          </Button>
         )}
-      </div>
+      </Card>
 
-      {/* Quick Dimension Filters */}
-      <div className="mb-6 flex flex-wrap gap-4 items-center">
-        <span className="text-sm font-bold text-slate-700">تصفية سريعة:</span>
-
-        <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg p-1.5 px-3 shadow-sm focus-within:border-blue-400 transition-colors">
-          <label className="text-sm font-medium text-slate-500">المنتج:</label>
-          <input
-            type="text"
-            list="desc-filters-wo"
-            placeholder="اختر للتصفية..."
-            className="w-32 outline-none bg-transparent font-bold text-slate-800 text-sm"
-            value={filterDesc}
-            onChange={(e) => onDescChange(e.target.value)}
-          />
-          <datalist id="desc-filters-wo">
-            {uniqueDescriptions.map((desc, i) => (
-              <option key={i} value={desc} />
-            ))}
-          </datalist>
-          {filterDesc && (
-            <button
-              onClick={() => onDescChange('')}
-              className="text-slate-300 hover:text-red-500 p-0.5"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg p-1.5 px-3 shadow-sm focus-within:border-blue-400 transition-colors">
-          <label className="text-sm font-medium text-slate-500">الطول (م):</label>
-          <input
-            type="number"
-            className="w-16 outline-none bg-transparent text-center font-bold text-slate-800"
-            value={filterLength}
-            onChange={(e) => onLengthChange(e.target.value)}
-          />
-          {filterLength && (
-            <button
-              onClick={() => onLengthChange('')}
-              className="text-slate-300 hover:text-red-500 p-0.5"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg p-1.5 px-3 shadow-sm focus-within:border-blue-400 transition-colors">
-          <label className="text-sm font-medium text-slate-500">العرض (م):</label>
-          <input
-            type="number"
-            className="w-16 outline-none bg-transparent text-center font-bold text-slate-800"
-            value={filterWidth}
-            onChange={(e) => onWidthChange(e.target.value)}
-          />
-          {filterWidth && (
-            <button
-              onClick={() => onWidthChange('')}
-              className="text-slate-300 hover:text-red-500 p-0.5"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg p-1.5 px-3 shadow-sm focus-within:border-blue-400 transition-colors">
-          <label className="text-sm font-medium text-slate-500">الارتفاع (م):</label>
-          <input
-            type="number"
-            className="w-16 outline-none bg-transparent text-center font-bold text-slate-800"
-            value={filterHeight}
-            onChange={(e) => onHeightChange(e.target.value)}
-          />
-          {filterHeight && (
-            <button
-              onClick={() => onHeightChange('')}
-              className="text-slate-300 hover:text-red-500 p-0.5"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </div>
+      <div className="mb-5 flex flex-wrap gap-2 sm:gap-3 items-center">
+        <span className="text-sm font-semibold text-ink">تصفية سريعة:</span>
+        {quickFilter(
+          'المنتج',
+          <>
+            <input
+              type="text"
+              list="desc-filters-wo"
+              placeholder="اختر للتصفية..."
+              className={`w-32 ${quickInputClass} placeholder:text-ink-muted/70`}
+              value={filterDesc}
+              onChange={(e) => onDescChange(e.target.value)}
+            />
+            <datalist id="desc-filters-wo">
+              {uniqueDescriptions.map((desc, i) => (
+                <option key={i} value={desc} />
+              ))}
+            </datalist>
+          </>,
+          filterDesc,
+          () => onDescChange('')
+        )}
+        {numericQuick('length', filterLength, onLengthChange)}
+        {numericQuick('width', filterWidth, onWidthChange)}
+        {numericQuick('height', filterHeight, onHeightChange)}
       </div>
     </>
   );

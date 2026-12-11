@@ -1,20 +1,23 @@
 import React from 'react';
 import {
-  FileText,
-  Calendar,
-  History,
-  UserX,
-  FileCheck,
-  Download,
-  Printer,
-  ChevronDown,
-  ShieldCheck,
   CheckCircle2,
-  Sparkles,
+  ChevronDown,
+  Download,
+  FileCheck,
+  FileText,
+  History,
   Layers,
+  Printer,
+  ShieldCheck,
+  Sparkles,
+  UserX,
 } from 'lucide-react';
 import type { HRPayrollRecord } from '../../../../types';
 import { formatMonthArabic } from '../utils/payrollCalculations';
+import { PageHeader } from '../../../../components/ui/PageHeader';
+import { Badge } from '../../../../components/ui/Badge';
+import { Button } from '../../../../components/ui/Button';
+import { Select } from '../../../../components/ui/Field';
 
 export interface PayrollHeaderProps {
   selectedMonth: string;
@@ -61,180 +64,149 @@ export const PayrollHeader: React.FC<PayrollHeaderProps> = ({
   onPrintPayslips,
   onOpenApproveModal,
 }) => {
+  const isApproved = Boolean(existingFinalized) && !isLiveMode;
+
   return (
-    <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-      <div>
-        <div className="flex items-center gap-2">
-          <h2 className="text-xl font-black text-slate-800 flex items-center gap-2.5">
-            <FileText className="w-6 h-6 text-blue-600" />
-            مسير الرواتب والمستحقات الشهرية
-          </h2>
-          {selectedMonth && existingFinalized && !isLiveMode && (
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1">
-              <CheckCircle2 className="w-3.5 h-3.5" />
+    <div className="space-y-3">
+      <PageHeader
+        title="مسير الرواتب والمستحقات الشهرية"
+        subtitle="احتساب دقيق للرواتب بربط أيام الحضور، وساعات العمل الإضافي، والتأخير، والغياب، والسلفيات والبدلات"
+        icon={FileText}
+      />
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Select
+          aria-label="شهر المسير"
+          value={selectedMonth}
+          onChange={e => onSelectMonth(e.target.value)}
+          className="w-full font-bold sm:w-72"
+        >
+          <option value="">-- اختر شهر المسير --</option>
+          {availableMonths.map(ym => (
+            <option key={ym} value={ym}>
+              {ym === currentYearMonth ? `★ ${formatMonthArabic(ym)} - الشهر الحالي` : formatMonthArabic(ym)}
+            </option>
+          ))}
+        </Select>
+
+        {selectedMonth &&
+          (isApproved ? (
+            <Badge tone="success">
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
               معتمد رسمياً
-            </span>
-          )}
-          {selectedMonth && (!existingFinalized || isLiveMode) && (
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300 flex items-center gap-1">
-              <Sparkles className="w-3.5 h-3.5" />
+            </Badge>
+          ) : (
+            <Badge tone="warning">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden />
               مسودة احتساب مباشر
-            </span>
+            </Badge>
+          ))}
+
+        <div className="flex w-full flex-wrap items-center gap-2 sm:ms-auto sm:w-auto">
+          <Button variant="ghost" icon={History} onClick={onOpenHistoryModal} title="استعراض المسيرات السابقة المعتمدة">
+            السجلات ({payrollRecordsCount})
+          </Button>
+          <Button
+            variant="ghost"
+            icon={FileCheck}
+            onClick={onOpenSettlementsHistoryModal}
+            title="استعراض سجل المخالصات وتصفية المستحقات السابقة"
+          >
+            المخالصات ({settlementsCount})
+          </Button>
+          <Button
+            variant="secondary"
+            icon={UserX}
+            onClick={onOpenCreateSettlementModal}
+            title="إجراء تسوية ومخالصة نهاية خدمة فردية لموظف (إبراء ذمة مالي وقانوني)"
+          >
+            مخالصة نهاية خدمة
+          </Button>
+
+          {selectedMonth && (
+            <>
+              <Button variant="secondary" icon={Download} onClick={onExportExcel} title="تصدير كشف المسير لملف Excel">
+                Excel
+              </Button>
+
+              {hasPrintPermission && (
+                <div className="relative">
+                  <Button
+                    variant="secondary"
+                    icon={Printer}
+                    iconEnd={ChevronDown}
+                    aria-haspopup="menu"
+                    aria-expanded={showPrintDropdown}
+                    onClick={onTogglePrintDropdown}
+                  >
+                    طباعة
+                  </Button>
+
+                  {showPrintDropdown && (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={onClosePrintDropdown} aria-hidden />
+                      <div
+                        role="menu"
+                        className="absolute end-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-card border border-border-subtle bg-surface-card py-1.5 text-start shadow-overlay"
+                      >
+                        <div className="flex items-center justify-between border-b border-border-subtle px-4 py-2">
+                          <span className="text-xs font-bold text-ink">مستندات وخيارات الطباعة</span>
+                          <span className="text-[10px] text-ink-muted">{formatMonthArabic(selectedMonth)}</span>
+                        </div>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            onClosePrintDropdown();
+                            onPrintMaster();
+                          }}
+                          className="flex w-full items-start gap-3 px-4 py-3 text-start transition-colors hover:bg-surface-muted"
+                        >
+                          <span className="mt-0.5 rounded-control bg-info-soft p-2 text-info-ink">
+                            <FileText className="h-4 w-4" aria-hidden />
+                          </span>
+                          <span>
+                            <span className="block text-xs font-bold text-ink">كشف مسير الرواتب العام (الإجمالي)</span>
+                            <span className="mt-0.5 block text-[11px] leading-snug text-ink-muted">
+                              جدول إجمالي شامل لجميع العاملين للاعتماد وتوقيع الاستلام
+                            </span>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            onClosePrintDropdown();
+                            onPrintPayslips();
+                          }}
+                          className="flex w-full items-start gap-3 px-4 py-3 text-start transition-colors hover:bg-surface-muted"
+                        >
+                          <span className="mt-0.5 rounded-control bg-success-soft p-2 text-success-ink">
+                            <Layers className="h-4 w-4" aria-hidden />
+                          </span>
+                          <span>
+                            <span className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-ink">
+                              قسائم الرواتب الفردية <Badge tone="success">ورقة منفصلة لكل موظف</Badge>
+                            </span>
+                            <span className="mt-0.5 block text-[11px] leading-snug text-ink-muted">
+                              طباعة ورقة منفصلة لكل موظف تشمل الراتب والاستقطاعات والبدلات وكشف الحضور
+                            </span>
+                          </span>
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {hasPayrollPermission && (
+                <Button icon={ShieldCheck} onClick={onOpenApproveModal}>
+                  {isApproved ? 'تعديل الاعتماد' : 'اعتماد المسير'}
+                </Button>
+              )}
+            </>
           )}
         </div>
-        <p className="text-xs text-slate-500 mt-1">
-          احتساب دقيق للرواتب بربط أيام الحضور، وساعات العمل الإضافي، والتأخير، والغياب، والسلفيات والبدلات
-        </p>
-      </div>
-
-      <div className="flex items-center flex-wrap gap-2.5 w-full md:w-auto">
-        {/* Month Selector Dropdown */}
-        <div className="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-300 shadow-xs">
-          <Calendar className="w-4 h-4 text-blue-600 shrink-0" />
-          <select
-            value={selectedMonth}
-            onChange={(e) => onSelectMonth(e.target.value)}
-            className="bg-transparent text-sm font-bold text-slate-800 outline-none cursor-pointer"
-          >
-            <option value="">-- اختر الشهر المطلوب لعرض أو إعداد المسير --</option>
-            {availableMonths.map((ym) => (
-              <option key={ym} value={ym} className="font-sans font-bold">
-                {ym === currentYearMonth
-                  ? `★ ${formatMonthArabic(ym)} (${ym}) - الشهر الحالي`
-                  : `${formatMonthArabic(ym)} (${ym})`}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Past payroll records history button */}
-        <button
-          onClick={onOpenHistoryModal}
-          className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl transition-colors"
-          title="استعراض المسيرات السابقة المعتمدة"
-        >
-          <History className="w-4 h-4 text-slate-500" />
-          <span>السجلات ({payrollRecordsCount})</span>
-        </button>
-
-        {/* End of Service Settlement Button */}
-        <button
-          onClick={onOpenCreateSettlementModal}
-          className="flex items-center gap-1.5 px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-sm font-bold rounded-xl transition-colors shadow-2xs"
-          title="إجراء تسوية ومخالصة نهاية خدمة فردية لموظف (إبراء ذمة مالي وقانوني)"
-        >
-          <UserX className="w-4 h-4 text-amber-700" />
-          <span>مخالصة نهاية خدمة</span>
-        </button>
-
-        {/* Past Settlements History Button */}
-        <button
-          onClick={onOpenSettlementsHistoryModal}
-          className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl transition-colors"
-          title="استعراض سجل المخالصات وتصفية المستحقات السابقة"
-        >
-          <FileCheck className="w-4 h-4 text-slate-500" />
-          <span>المخالصات ({settlementsCount})</span>
-        </button>
-
-        {selectedMonth && (
-          <>
-            {/* Export Excel */}
-            <button
-              onClick={onExportExcel}
-              className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl transition-colors"
-              title="تصدير كشف المسير لملف Excel"
-            >
-              <Download className="w-4 h-4 text-emerald-600" />
-              <span>Excel</span>
-            </button>
-
-            {/* Print Options Dropdown */}
-            {hasPrintPermission && (
-              <div className="relative">
-                <button
-                  onClick={onTogglePrintDropdown}
-                  className="flex items-center gap-2 px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm rounded-xl transition-all shadow-xs"
-                  title="خيارات الطباعة"
-                >
-                  <Printer className="w-4 h-4" />
-                  <span>خيارات الطباعة</span>
-                  <ChevronDown className="w-3.5 h-3.5" />
-                </button>
-
-                {showPrintDropdown && (
-                  <>
-                    <div className="fixed inset-0 z-40" onClick={onClosePrintDropdown} />
-                    <div className="absolute left-0 mt-2 w-84 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 text-start animate-in fade-in zoom-in-95">
-                      <div className="px-4 py-2 border-b border-slate-100 flex items-center justify-between">
-                        <span className="text-xs font-black text-slate-800">مستندات وخيارات الطباعة</span>
-                        <span className="text-[10px] text-slate-500 font-mono">شهر {selectedMonth}</span>
-                      </div>
-
-                      {/* Option 1: Master Payroll Sheet */}
-                      <button
-                        onClick={() => {
-                          onClosePrintDropdown();
-                          onPrintMaster();
-                        }}
-                        className="w-full px-4 py-3 text-start hover:bg-slate-50 transition-colors flex items-start gap-3 border-b border-slate-100 group"
-                      >
-                        <div className="p-2 bg-blue-50 text-blue-600 rounded-xl shrink-0 mt-0.5 group-hover:bg-blue-600 group-hover:text-white transition-colors">
-                          <FileText className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="text-xs font-bold text-slate-900">كشف مسير الرواتب العام (الإجمالي)</div>
-                          <div className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-                            جدول إجمالي شامل لجميع العاملين للاعتماد وتوقيع الاستلام
-                          </div>
-                        </div>
-                      </button>
-
-                      {/* Option 2: Individual Employee Payslips */}
-                      <button
-                        onClick={() => {
-                          onClosePrintDropdown();
-                          onPrintPayslips();
-                        }}
-                        className="w-full px-4 py-3 text-start hover:bg-emerald-50/50 transition-colors flex items-start gap-3 group"
-                      >
-                        <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl shrink-0 mt-0.5 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
-                          <Layers className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                            <span>قسائم الرواتب الفردية</span>
-                            <span className="text-[10px] font-bold px-1.5 py-0.2 bg-emerald-100 text-emerald-800 rounded">
-                              ورقة منفصلة لكل موظف
-                            </span>
-                          </div>
-                          <div className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-                            طباعة ورقة منفصلة لكل موظف تشمل الراتب والاستقطاعات والبدلات وكشف الحضور
-                          </div>
-                        </div>
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-
-            {/* Finalize / Update Button */}
-            {hasPayrollPermission && (
-              <button
-                onClick={onOpenApproveModal}
-                className={`flex items-center gap-2 px-4 py-2 font-bold text-sm rounded-xl transition-all shadow-xs text-white ${
-                  existingFinalized && !isLiveMode
-                    ? 'bg-blue-600 hover:bg-blue-700'
-                    : 'bg-emerald-600 hover:bg-emerald-700'
-                }`}
-              >
-                <ShieldCheck className="w-4 h-4" />
-                <span>{existingFinalized && !isLiveMode ? 'تعديل الاعتماد' : 'اعتماد المسير'}</span>
-              </button>
-            )}
-          </>
-        )}
       </div>
     </div>
   );

@@ -10,3 +10,5 @@ export * from './HRTimecardPrintTemplate';
 export * from './HRPayslipsPrintTemplate';
 export * from './HRSettlementPrintTemplate';
 export * from './HROvertimePrintTemplate';
+export * from './StatementPrintTemplate';
+export * from './PaymentVoucherPrintTemplate';

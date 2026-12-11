@@ -1,16 +1,5 @@
 import React, { Suspense, lazy } from 'react';
-import {
-  FileText,
-  Tags,
-  ShoppingBag,
-  Building2,
-  Users,
-  Truck,
-  Package,
-  Layers,
-  ShieldOff,
-  Lock,
-} from 'lucide-react';
+import { FileText, Tags, Building2, Users, BookOpen, LayoutDashboard, Package, Layers, ShieldOff } from 'lucide-react';
 import { ErrorBoundary } from '../common/ErrorBoundary';
 import { SubTabNav } from '../ui/SubTabNav';
 import { LoadingSkeleton } from '../ui/LoadingSkeleton';
@@ -27,7 +16,9 @@ import { InvoiceEditorView } from '../../views/Invoices/InvoiceEditorView';
 import { PurchasesView } from '../../views/Purchases/PurchasesView';
 import { SuppliersView } from '../../views/Suppliers/SuppliersView';
 import { CustomersView } from '../../views/Customers/CustomersView';
-import { DriversView } from '../../views/Drivers/DriversView';
+import { PaymentsView } from '../../views/Payments/PaymentsView';
+import { GeneralAccountsView } from '../../views/GeneralAccounts/GeneralAccountsView';
+import { AccountsOverview } from '../../views/Accounts/AccountsOverview';
 import { MaterialsView } from '../../views/Materials/MaterialsView';
 import { WorksOfView } from '../../views/WorksOf/WorksOfView';
 import { SettingsView } from '../../views/Settings/SettingsView';
@@ -38,17 +29,18 @@ import { SubscriptionBillingView } from '../../views/Billing/SubscriptionBilling
 const HRView = lazy(() => import('../../views/HR/HRView').then((m) => ({ default: m.HRView })));
 const ReportsView = lazy(() => import('../../views/Reports/ReportsView').then((m) => ({ default: m.ReportsView })));
 const SuperAdminDashboardView = lazy(() =>
-  import('../../views/SuperAdmin/SuperAdminDashboardView').then((m) => ({ default: m.SuperAdminDashboardView }))
+  import('../../views/SuperAdmin/SuperAdminDashboardView').then((m) => ({ default: m.SuperAdminDashboardView })),
 );
 
 import { useCustomers } from '../../context/CustomersContext';
-import { useDrivers } from '../../context/DriversContext';
 import { useSuppliers } from '../../context/SuppliersContext';
-import { usePurchases } from '../../context/PurchasesContext';
 import { useMaterials } from '../../context/MaterialsContext';
 import { useEstimates } from '../../context/EstimatesContext';
 import type { PrintStatsRecord } from '../../hooks/usePrintManager';
 import type { Invoice } from '../../types';
+import { resolveViewFeature } from '../../config/featureMap';
+import type { AccountsSubTab } from '../../context/navigationHelpers';
+import { PlanLockedScreen } from './PlanLockedScreen';
 
 export interface AppRouterProps {
   isPermitted: boolean;
@@ -79,16 +71,13 @@ export const AppRouter: React.FC<AppRouterProps> = ({
 }) => {
   const { activeTab, navParams, navigate, updateNavParams } = useNavigation();
   const setActiveTab = React.useCallback((tab: string) => navigate(tab), [navigate]);
-  const purchasesSubTab = navParams.purchasesSubTab ?? 'invoices';
-  const customersSubTab = navParams.customersSubTab ?? 'customers';
+  const customersSubTab = navParams.customersSubTab ?? 'overview';
   const estimatesSubTab = navParams.estimatesSubTab ?? 'estimates';
   const materialsSubTab = navParams.materialsSubTab ?? 'materials';
   const purchasesSupplierFilter = navParams.supplierFilter ?? '';
 
   const { customers } = useCustomers();
-  const { drivers } = useDrivers();
   const { suppliers } = useSuppliers();
-  const { purchaseInvoices } = usePurchases();
   const { masterMaterials, worksOf } = useMaterials();
   const { estimates, estimateCategories } = useEstimates();
   const { hasFeature, isLoading: subLoading, subscription } = useSubscription();
@@ -96,16 +85,40 @@ export const AppRouter: React.FC<AppRouterProps> = ({
   if (!isPermitted) {
     return (
       <div className="flex flex-col items-center justify-center h-[60vh] text-center animate-in fade-in zoom-in-95 duration-300">
-        <div className="bg-red-50 p-6 rounded-full mb-6">
-          <ShieldOff className="w-16 h-16 text-red-500" />
+        <div className="bg-danger-soft p-6 rounded-full mb-6">
+          <ShieldOff className="w-16 h-16 text-danger-ink" aria-hidden="true" />
         </div>
-        <h2 className="text-3xl font-black text-slate-800 mb-3">عذراً، غير مصرح بالدخول</h2>
-        <p className="text-slate-500 text-lg max-w-md">
+        <h2 className="text-3xl font-bold text-ink mb-3">عذراً، غير مصرح بالدخول</h2>
+        <p className="text-ink-muted text-lg max-w-md">
           ليس لديك الصلاحيات الكافية لعرض هذه الصفحة. تواصل مع مدير النظام لتعديل صلاحياتك.
         </p>
       </div>
     );
   }
+
+  const tabFeature = resolveViewFeature(activeTab);
+  if (tabFeature && !subLoading && !hasFeature(tabFeature)) {
+    return (
+      <PlanLockedScreen
+        feature={tabFeature}
+        planNameAr={subscription?.planNameAr}
+        onUpgrade={() => setActiveTab('billing')}
+      />
+    );
+  }
+  const purchasesAllowed = subLoading || hasFeature('purchases');
+  // Accounts page: customers, suppliers (purchases module) and general accounts (treasury).
+  const accountTabs = [
+    ...(hasPermission('payments', 'view') ? [{ id: 'overview', label: 'نظرة عامة', icon: LayoutDashboard }] : []),
+    ...(hasPermission('customers', 'view')
+      ? [{ id: 'customers', label: 'العملاء', icon: Users, count: customers?.length }]
+      : []),
+    ...(purchasesAllowed && hasPermission('suppliers', 'view')
+      ? [{ id: 'suppliers', label: 'الموردون', icon: Building2, count: suppliers?.length }]
+      : []),
+    ...(hasPermission('payments', 'view') ? [{ id: 'accounts', label: 'الحسابات العامة', icon: BookOpen }] : []),
+  ];
+  const activeAccountsTab = accountTabs.some((t) => t.id === customersSubTab) ? customersSubTab : accountTabs[0]?.id;
 
   return (
     <ErrorBoundary>
@@ -174,65 +187,51 @@ export const AppRouter: React.FC<AppRouterProps> = ({
           />
         )}
 
-        {/* 5. Purchases & Suppliers */}
+        {/* 5. Purchases */}
         {activeTab === 'purchases' && (
-          <div>
-            <SubTabNav
-              tabs={[
-                ...(hasPermission('purchases', 'view')
-                  ? [{ id: 'invoices', label: 'فواتير المشتريات', icon: ShoppingBag, count: purchaseInvoices?.length }]
-                  : []),
-                ...(hasPermission('suppliers', 'view')
-                  ? [{ id: 'suppliers', label: 'دليل الموردين', icon: Building2, count: suppliers?.length }]
-                  : []),
-              ]}
-              activeTab={!hasPermission('purchases', 'view') ? 'suppliers' : purchasesSubTab}
-              onChange={(id) => updateNavParams({ purchasesSubTab: id as 'invoices' | 'suppliers' })}
-              title="المشتريات والتوريد"
-              description="سجل فواتير المشتريات ودليل الموردين والشركات"
-            />
-            {(!hasPermission('purchases', 'view') || purchasesSubTab === 'suppliers') &&
-            hasPermission('suppliers', 'view') ? (
-              <SuppliersView
-                onViewSupplierInvoices={(supplierIdOrName: string) => {
-                  navigate('purchases', { purchasesSubTab: 'invoices', supplierFilter: supplierIdOrName });
-                  window.scrollTo(0, 0);
-                }}
-              />
-            ) : (
-              <PurchasesView
-                initialSupplierFilter={purchasesSupplierFilter}
-                onClearSupplierFilter={() => updateNavParams({ supplierFilter: '' })}
-              />
-            )}
-          </div>
+          <PurchasesView
+            initialSupplierFilter={purchasesSupplierFilter}
+            onClearSupplierFilter={() => updateNavParams({ supplierFilter: '' })}
+          />
         )}
 
-        {/* 6. Customers & Drivers */}
+        {/* 6. Accounts: customers, suppliers, general accounts */}
         {activeTab === 'customers' && (
           <div>
             <SubTabNav
-              tabs={[
-                ...(hasPermission('customers', 'view')
-                  ? [{ id: 'customers', label: 'دليل العملاء', icon: Users, count: customers?.length }]
-                  : []),
-                ...(hasPermission('drivers', 'view')
-                  ? [{ id: 'drivers', label: 'إدارة السائقين والمركبات', icon: Truck, count: drivers?.length }]
-                  : []),
-              ]}
-              activeTab={!hasPermission('customers', 'view') ? 'drivers' : customersSubTab}
-              onChange={(id) => updateNavParams({ customersSubTab: id as 'customers' | 'drivers' })}
-              title="العملاء والنقل"
-              description="دليل العملاء وبيانات السائقين ووسائل النقل"
+              tabs={accountTabs}
+              activeTab={activeAccountsTab ?? 'customers'}
+              onChange={(id) => updateNavParams({ customersSubTab: id as AccountsSubTab })}
+              title="الحسابات"
+              description="أرصدة وكشوف حسابات العملاء والموردين والحسابات العامة"
             />
-            {(!hasPermission('customers', 'view') || customersSubTab === 'drivers') &&
-            hasPermission('drivers', 'view') ? (
-              <DriversView />
-            ) : (
+            {activeAccountsTab === 'suppliers' ? (
+              <SuppliersView
+                onViewSupplierInvoices={
+                  hasPermission('purchases', 'view')
+                    ? (supplierIdOrName: string) => {
+                        navigate('purchases', { purchasesSubTab: 'invoices', supplierFilter: supplierIdOrName });
+                        window.scrollTo(0, 0);
+                      }
+                    : undefined
+                }
+              />
+            ) : activeAccountsTab === 'overview' ? (
+              <AccountsOverview
+                canSeeCustomers={hasPermission('customers', 'view')}
+                canSeeSuppliers={purchasesAllowed && hasPermission('suppliers', 'view')}
+                onOpenTab={(id) => updateNavParams({ customersSubTab: id })}
+              />
+            ) : activeAccountsTab === 'accounts' ? (
+              <GeneralAccountsView />
+            ) : activeAccountsTab === 'customers' ? (
               <CustomersView />
-            )}
+            ) : null}
           </div>
         )}
+
+        {/* 6b. Treasury: receipt & payment vouchers */}
+        {activeTab === 'payments' && <PaymentsView />}
 
         {/* 7. Materials & Works */}
         {activeTab === 'materials' && viewState !== 'edit_invoice' && (
@@ -273,32 +272,11 @@ export const AppRouter: React.FC<AppRouterProps> = ({
         )}
 
         {/* 8. Human Resources (HR) */}
-        {activeTab === 'hr' &&
-          (subLoading || hasFeature('hr') ? (
-            <Suspense fallback={<LoadingSkeleton />}>
-              <HRView refreshKey={hrRefreshKey} />
-            </Suspense>
-          ) : (
-            <div className="flex flex-col items-center justify-center h-[60vh] text-center animate-in fade-in zoom-in-95 duration-300">
-              <div className="bg-amber-50 p-6 rounded-full mb-6 border border-amber-200">
-                <Lock className="w-16 h-16 text-amber-600" />
-              </div>
-              <h2 className="text-2xl font-black text-slate-800 mb-3">
-                وحدة الموارد البشرية والرواتب تتطلب الترقية
-              </h2>
-              <p className="text-slate-600 text-base max-w-md mb-5">
-                هذه الميزة متاحة بدءاً من الباقة الاحترافية (Pro). باقتك الحالية هي{' '}
-                <span className="font-bold">{subscription?.planNameAr ?? 'الأساسية'}</span>.
-              </p>
-              <button
-                type="button"
-                onClick={() => setActiveTab('billing')}
-                className="rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold px-5 py-2.5 text-sm transition-colors shadow-sm"
-              >
-                الترقية الآن في صفحة الاشتراك والفوترة
-              </button>
-            </div>
-          ))}
+        {activeTab === 'hr' && (
+          <Suspense fallback={<LoadingSkeleton />}>
+            <HRView refreshKey={hrRefreshKey} />
+          </Suspense>
+        )}
 
         {/* 9. Reports & Performance Analytics */}
         {activeTab === 'reports' && (

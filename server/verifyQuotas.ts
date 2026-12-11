@@ -6,6 +6,9 @@ import { loadLocalEnvIfPresent } from './db/migrate';
 import { closePool, createPool } from './db/pool';
 import { closeSseHub } from './routes/eventsRoutes';
 
+const PNG_1X1_DATA_URL =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
 interface HttpJsonResult {
   status: number;
   body: Record<string, unknown>;
@@ -63,11 +66,20 @@ export async function verifyQuotas(): Promise<void> {
       (err: { code?: string }) => err.code === '42501'
     );
 
-    // 2. Public plans catalog + register starter trial tenant (`is_owner = TRUE`, `max_users = 3`)
+    // 2. Public plans catalog + register a trial tenant (Pro trial, `is_owner = TRUE`, `max_users = 10`)
     const plansRes = await httpJson(baseUrl, '/api/plans');
     assert.equal(plansRes.status, 200);
     const planCodes = (plansRes.body.data as Array<{ code: string }>).map((p) => p.code);
     assert.deepEqual(planCodes, ['starter', 'pro', 'enterprise']);
+    // Phase 5: the public catalog feeds the landing page and is cacheable.
+    assert.match((await fetch(`${baseUrl}/api/plans`)).headers.get('cache-control') ?? '', /public, max-age=300/);
+    // Phase 3: semi-annual price and resource quotas are part of the public catalog.
+    const catalog = plansRes.body.data as Array<{ code: string; priceSemiannual: number; maxDevices: number | null; maxEmployees: number | null; maxStorageMb: number | null }>;
+    assert.ok(catalog.every((p) => p.priceSemiannual > 0), 'every plan has a semi-annual price');
+    assert.deepEqual(
+      catalog.map((p) => [p.maxDevices, p.maxEmployees, p.maxStorageMb]),
+      [[1, 15, 1024], [3, 100, 10240], [null, null, null]]
+    );
 
     const regRes = await httpJson(baseUrl, '/api/auth/register', {
       method: 'POST',
@@ -96,12 +108,19 @@ export async function verifyQuotas(): Promise<void> {
       features: string[];
       isReadOnly: boolean;
     };
-    assert.equal(subStatus.planCode, 'starter');
+    assert.equal(subStatus.planCode, 'pro', 'the free trial runs on Pro');
+    for (const key of ['estimates', 'hr', 'shipping', 'zkteco']) {
+      assert.ok(subStatus.features.includes(key), `${key} must be open during the trial`);
+    }
     assert.equal(subStatus.status, 'trial');
-    assert.equal(subStatus.maxUsers, 3);
+    assert.equal(subStatus.maxUsers, 10);
     assert.equal(subStatus.activeUsersCount, 1);
-    assert.equal(subStatus.remainingSeats, 2);
+    assert.equal(subStatus.remainingSeats, 9);
     assert.equal(subStatus.isReadOnly, false);
+
+    // The rest of the suite checks Starter limits and the starter -> pro upgrade.
+    await ownerPool.query("UPDATE public.subscriptions SET plan_code = 'starter' WHERE tenant_id = $1", [tenantId]);
+    await ownerPool.query("UPDATE public.tenants SET plan = 'starter', max_users = 3 WHERE id = $1", [tenantId]);
 
     // 3. Protect `is_owner` across API (403 PROTECTED_OWNER_USER) & direct SQL Trigger
     const usersList = await httpJson(baseUrl, '/api/collection/users', {}, token);
@@ -239,11 +258,101 @@ export async function verifyQuotas(): Promise<void> {
       { path: '/api/attendance/analyze-day', method: 'POST', body: JSON.stringify({ date: '2026-11-26' }) },
       { path: '/api/payroll/calculate-period', method: 'POST', body: JSON.stringify({ yearMonth: '2026-11' }) },
       { path: '/api/zkteco/stats', method: 'GET' },
+      { path: '/api/collection/drivers', method: 'GET' },
     ]) {
       const r = await httpJson(baseUrl, gated.path, { method: gated.method, body: gated.body }, token);
       assert.equal(r.status, 403, `${gated.method} ${gated.path} must return 403 on starter`);
       assert.equal(r.body.code, 'FEATURE_NOT_IN_PLAN');
     }
+
+    // Detailed cost estimates are Pro+ since migration 022 (composite materials stay on every plan).
+    const starterEstimates = await httpJson(baseUrl, '/api/collection/estimates', {}, token);
+    assert.equal(starterEstimates.status, 403, 'estimates must be locked on a new starter tenant');
+    assert.equal(starterEstimates.body.code, 'FEATURE_NOT_IN_PLAN');
+    assert.equal((await httpJson(baseUrl, '/api/collection/master_materials', {}, token)).status, 200, 'materials (incl. kits) stay open on starter');
+    // Composite materials (kits) on starter: server rolls up the price, rejects cycles, guards deletes.
+    const upsertMats = (rows: unknown[]) =>
+      httpJson(baseUrl, '/api/collection/master_materials/upsert', { method: 'POST', body: JSON.stringify(rows) }, token);
+    assert.equal(
+      (await upsertMats([
+        { id: 'MW', name: 'عجلة', defaultPrice: 2.5, unit: 'قطعة' },
+        { id: 'ML', name: 'قفل', defaultPrice: 12, unit: 'قطعة' },
+        { id: 'MK', name: 'طقم سحاب', unit: 'طقم', kind: 'kit', defaultPrice: 999, yieldQty: 1, components: [{ materialId: 'MW', qty: 4 }, { materialId: 'ML', qty: 1 }] },
+      ])).status,
+      200
+    );
+    const kitPrice = async () =>
+      Number(((await httpJson(baseUrl, '/api/collection/master_materials', {}, token)).body.data as Array<{ id: string; defaultPrice: number }>).find((m) => m.id === 'MK')?.defaultPrice);
+    assert.equal(await kitPrice(), 22, 'kit price is rolled up server-side (client value ignored)');
+    // Standard units: free text resolves to a code + canonical label; unknown text stays custom.
+    assert.equal((await upsertMats([{ id: 'MU1', name: 'زجاج', defaultPrice: 40, unit: 'متر مربع', priceTiers: [{ name: 'عادي', price: '120' }, { name: 'عادي', price: 1 }, { name: 'ممتاز', price: 160 }] }, { id: 'MU2', name: 'برميل زيت', defaultPrice: 5, unit: 'برميل' }])).status, 200);
+    const unitRows = (await httpJson(baseUrl, '/api/collection/master_materials', {}, token)).body.data as Array<{ id: string; unit: string; unitCode: string | null }>;
+    assert.deepEqual(
+      unitRows.filter((m) => m.id === 'MU1' || m.id === 'MU2' || m.id === 'MW').map((m) => [m.id, m.unit, m.unitCode]).sort(),
+      [['MU1', 'م²', 'm2'], ['MU2', 'برميل', null], ['MW', 'قطعة', 'pcs']]
+    );
+    assert.deepEqual(
+      (unitRows.find((m) => m.id === 'MU1') as unknown as { priceTiers: unknown }).priceTiers,
+      [{ name: 'عادي', price: 120 }, { name: 'ممتاز', price: 160 }],
+      'price tiers are normalized (deduped, numeric)'
+    );
+    assert.equal((await httpJson(baseUrl, '/api/collection/master_materials/delete', { method: 'POST', body: JSON.stringify({ ids: ['MU1', 'MU2'] }) }, token)).status, 200);
+    assert.equal((await upsertMats([{ id: 'MW', name: 'عجلة', defaultPrice: 3, unit: 'قطعة' }])).status, 200);
+    assert.equal(await kitPrice(), 24, 'component price change re-rolls the kit');
+    const cycle = await upsertMats([{ id: 'MW', name: 'عجلة', unit: 'قطعة', kind: 'kit', components: [{ materialId: 'MK', qty: 1 }] }]);
+    assert.equal(cycle.status, 422, 'cyclic kit is rejected');
+    assert.equal(cycle.body.code, 'INVALID_COMPOSITE_MATERIAL');
+    const delUsed = await httpJson(baseUrl, '/api/collection/master_materials/delete', { method: 'POST', body: JSON.stringify({ ids: ['ML'] }) }, token);
+    assert.equal(delUsed.status, 409, 'deleting a kit component is blocked');
+    assert.equal(
+      (await httpJson(baseUrl, '/api/collection/master_materials/delete', { method: 'POST', body: JSON.stringify({ ids: ['MK', 'MW', 'ML'] }) }, token)).status,
+      200,
+      'deleting the kit together with its parts is allowed'
+    );
+    // Existing starter tenants keep estimates through an `add` override (what migration 022 grants them).
+    await ownerPool.query(
+      `UPDATE public.subscriptions SET feature_overrides = '{"add":["estimates"]}'::jsonb WHERE tenant_id = $1`,
+      [tenantId]
+    );
+    assert.equal((await httpJson(baseUrl, '/api/collection/estimates', {}, token)).status, 200, 'override add:estimates keeps estimates');
+    await ownerPool.query("UPDATE public.subscriptions SET feature_overrides = '{}'::jsonb WHERE tenant_id = $1", [tenantId]);
+
+    // Starter keeps its core modules (work orders, invoices, purchases + service routes)
+    for (const path of ['/api/collection/work_orders', '/api/collection/invoices', '/api/collection/purchase_invoices', '/api/collection/customers']) {
+      assert.equal((await httpJson(baseUrl, path, {}, token)).status, 200, `${path} must stay open on starter`);
+    }
+    assert.notEqual((await httpJson(baseUrl, '/api/invoices/calculate', { method: 'POST', body: '{}' }, token)).status, 403);
+    assert.notEqual((await httpJson(baseUrl, '/api/estimates/calculate', { method: 'POST', body: '{}' }, token)).status, 403);
+
+    // Phase 2: per-tenant overrides. `add` grants a module outside the plan; `remove` withholds one.
+    await ownerPool.query(
+      `UPDATE public.subscriptions SET feature_overrides = '{"add":["hr"],"remove":["invoices","estimates","work_orders"]}'::jsonb WHERE tenant_id = $1`,
+      [tenantId]
+    );
+    assert.equal((await httpJson(baseUrl, '/api/collection/hr_employees', {}, token)).status, 200, 'override add:hr unlocks HR');
+    for (const gated of [
+      { path: '/api/collection/invoices', method: 'GET' },
+      { path: '/api/collection/deleted_invoices', method: 'GET' },
+      { path: '/api/collection/estimates', method: 'GET' },
+      { path: '/api/collection/work_orders/upsert', method: 'POST', body: JSON.stringify([{ id: 'W1' }]) },
+      { path: '/api/invoices/calculate', method: 'POST', body: '{}' },
+      { path: '/api/estimates/calculate', method: 'POST', body: '{}' },
+    ]) {
+      const r = await httpJson(baseUrl, gated.path, { method: gated.method, body: gated.body }, token);
+      assert.equal(r.status, 403, `${gated.method} ${gated.path} must return 403 when removed by override`);
+      assert.equal(r.body.code, 'FEATURE_NOT_IN_PLAN');
+    }
+    const overriddenStatus = (await httpJson(baseUrl, '/api/subscription/status', {}, token)).body.data as { features: string[] };
+    assert.ok(overriddenStatus.features.includes('hr'));
+    assert.ok(!overriddenStatus.features.includes('invoices'));
+    // Removing only `estimates` keeps the shared cost calculator reachable through `work_orders`.
+    await ownerPool.query(
+      `UPDATE public.subscriptions SET feature_overrides = '{"remove":["estimates"]}'::jsonb WHERE tenant_id = $1`,
+      [tenantId]
+    );
+    assert.notEqual((await httpJson(baseUrl, '/api/estimates/calculate', { method: 'POST', body: '{}' }, token)).status, 403);
+    await ownerPool.query("UPDATE public.subscriptions SET feature_overrides = '{}'::jsonb WHERE tenant_id = $1", [tenantId]);
+    assert.equal((await httpJson(baseUrl, '/api/collection/hr_employees', {}, token)).status, 403, 'clearing overrides re-locks HR');
 
     // Upgrade to `pro` -> gated features unlock cleanly
     await ownerPool.query(
@@ -253,6 +362,55 @@ export async function verifyQuotas(): Promise<void> {
     assert.equal((await httpJson(baseUrl, '/api/collection/hr_employees', {}, token)).status, 200);
     assert.equal((await httpJson(baseUrl, '/api/collection/shipping_orders', {}, token)).status, 200);
     assert.equal((await httpJson(baseUrl, '/api/zkteco/stats', {}, token)).status, 200);
+    assert.equal((await httpJson(baseUrl, '/api/collection/drivers', {}, token)).status, 200);
+
+    // Phase 3a: semi-annual cycle accepted by the schema and reported by status
+    await ownerPool.query("UPDATE public.subscriptions SET billing_cycle = 'semiannual' WHERE tenant_id = $1", [tenantId]);
+    const semiStatus = (await httpJson(baseUrl, '/api/subscription/status', {}, token)).body.data as {
+      billingCycle: string; maxDevices: number; maxEmployees: number; maxStorageMb: number;
+      usage: { activeDevicesCount: number; activeEmployeesCount: number; storageBytesUsed: number };
+    };
+    assert.equal(semiStatus.billingCycle, 'semiannual');
+    assert.deepEqual([semiStatus.maxDevices, semiStatus.maxEmployees, semiStatus.maxStorageMb], [3, 100, 10240]);
+    assert.ok(semiStatus.usage && typeof semiStatus.usage.storageBytesUsed === 'number');
+
+    // Phase 3b: fingerprint devices quota (pro = 3 active devices)
+    for (let i = 1; i <= 3; i += 1) {
+      const created = await httpJson(baseUrl, '/api/zkteco/agents', { method: 'POST', body: JSON.stringify({ name: `جهاز ${i}` }) }, token);
+      assert.equal(created.status, 201, `device ${i} must be created`);
+    }
+    const fourthDevice = await httpJson(baseUrl, '/api/zkteco/agents', { method: 'POST', body: JSON.stringify({ name: 'جهاز 4' }) }, token);
+    assert.equal(fourthDevice.status, 403);
+    assert.equal(fourthDevice.body.code, 'DEVICE_LIMIT_REACHED');
+
+    // Phase 3c: active employees quota (pro = 100); edits are allowed at the limit, additions are not
+    await ownerPool.query(
+      `INSERT INTO public.hr_employees (tenant_id, id, badge_number, name, shift_id, shift_ids, is_zk_linked, attendance_mode, salary_type, basic_salary, is_active)
+       SELECT $1, 'EMP-Q-' || g, g::text, 'موظف ' || g, NULL, '[]'::jsonb, FALSE, 'manual', 'monthly', 1000, TRUE
+       FROM generate_series(1, 100) g`,
+      [tenantId]
+    );
+    const extraEmployee = await httpJson(baseUrl, '/api/collection/hr_employees/upsert', { method: 'POST', body: JSON.stringify([{ id: 'EMP-Q-101', name: 'موظف زائد', isActive: true }]) }, token);
+    assert.equal(extraEmployee.status, 403);
+    assert.equal(extraEmployee.body.code, 'EMPLOYEE_LIMIT_REACHED');
+    const inactiveCount = await ownerPool.query<{ cnt: number }>("SELECT COUNT(*)::int AS cnt FROM public.hr_employees WHERE tenant_id = $1 AND id = 'EMP-Q-101'", [tenantId]);
+    assert.equal(inactiveCount.rows[0]?.cnt, 0, 'rejected employee batch must roll back');
+    const editEmployee = await httpJson(baseUrl, '/api/collection/hr_employees/upsert', { method: 'POST', body: JSON.stringify([{ id: 'EMP-Q-1', name: 'موظف معدّل', isActive: true }]) }, token);
+    assert.equal(editEmployee.status, 200, 'editing an existing employee at the limit is allowed');
+
+    // Phase 3d: storage quota (pro = 10 GB) counts uploads; receipts stay exempt
+    const firstUpload = await httpJson(baseUrl, '/api/storage/upload', { method: 'POST', body: JSON.stringify({ dataUrl: PNG_1X1_DATA_URL, category: 'attachments' }) }, token);
+    assert.equal(firstUpload.status, 200);
+    const usageRow = await ownerPool.query<{ bytes_used: string; files_count: number }>('SELECT bytes_used::text, files_count FROM public.tenant_storage_usage WHERE tenant_id = $1', [tenantId]);
+    assert.ok(Number(usageRow.rows[0]?.bytes_used) > 0 && usageRow.rows[0]?.files_count === 1, 'upload is counted');
+    await ownerPool.query('UPDATE public.tenant_storage_usage SET bytes_used = $2 WHERE tenant_id = $1', [tenantId, 10240 * 1024 * 1024]);
+    const overQuota = await httpJson(baseUrl, '/api/storage/upload', { method: 'POST', body: JSON.stringify({ dataUrl: PNG_1X1_DATA_URL, category: 'attachments' }) }, token);
+    assert.equal(overQuota.status, 413);
+    assert.equal(overQuota.body.code, 'STORAGE_QUOTA_EXCEEDED');
+    const embeddedOverQuota = await httpJson(baseUrl, '/api/collection/customers/upsert', { method: 'POST', body: JSON.stringify([{ id: 'C-IMG', name: 'عميل بصورة', avatar: PNG_1X1_DATA_URL }]) }, token);
+    assert.equal(embeddedOverQuota.status, 413, 'base64 embedded in records also counts toward storage');
+    const receiptUpload = await httpJson(baseUrl, '/api/storage/upload', { method: 'POST', body: JSON.stringify({ dataUrl: PNG_1X1_DATA_URL, category: 'receipts' }) }, token);
+    assert.equal(receiptUpload.status, 200, 'payment receipts are exempt from the storage quota');
 
     // 6. Read-Only Mode (`402 SUBSCRIPTION_EXPIRED_READ_ONLY`) when trial/subscription expires
     await ownerPool.query(
@@ -274,7 +432,7 @@ export async function verifyQuotas(): Promise<void> {
     assert.equal((await httpJson(baseUrl, '/api/subscription/status', {}, token)).status, 200);
     assert.equal((await httpJson(baseUrl, '/api/events/ticket', { method: 'POST' }, token)).status, 200);
 
-    console.log('[Quotas Verify] PASSED: plans read-only & vouchers 42501, is_owner 403 + SQL trigger + ON DELETE CASCADE, 3/3 seat quotas + batch atomicity, starter->pro feature gates, and 402 read-only mode verified.');
+    console.log('[Quotas Verify] PASSED: plans read-only & vouchers 42501, is_owner 403 + SQL trigger + ON DELETE CASCADE, 3/3 seat quotas + batch atomicity, starter->pro feature gates (estimates Pro+), composite materials on starter (rollup, cycles 422, delete guard 409), standard unit codes, price tiers, per-tenant feature overrides, semi-annual cycle, device/employee/storage quotas, and 402 read-only mode verified.');
   } finally {
     closeSseHub();
     await new Promise<void>((r) => server.close(() => r()));

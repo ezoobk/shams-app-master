@@ -5,6 +5,7 @@ import { getById, getStoreObject } from '../db/repos/collectionRepo';
 import { isValidUuid, runInTenantTransaction, txQuery } from '../db/tenantContext';
 import { signAuthToken, signChallengeToken } from '../middleware/auth';
 import { withTenantTxRoute, wrapAsyncHandler } from '../middleware/routeHelpers';
+import { PLATFORM_NAME_AR } from '../../src/config/platformBrand';
 
 const ALLOWED_TENANT_STATUSES = new Set(['active', 'trial']);
 
@@ -79,13 +80,20 @@ export function createAuthRouter(): Router {
   router.get(
     '/public/branding',
     wrapAsyncHandler(async (req: Request, res: Response) => {
-      const { effective: tenantSlug } = resolveRequestedSlug(req);
+      const { explicit: tenantSlug } = resolveRequestedSlug(req);
       const branding = {
-        companyName: 'شمس للأعمال المعدنية',
+        companyName: PLATFORM_NAME_AR,
         logoUrl: null as string | null,
         phone: null as string | null,
         address: null as string | null,
       };
+
+      // Without an explicit tenant, the login screen shows neutral platform branding instead of
+      // leaking the default tenant's company name or logo to visitors and new tenants.
+      if (!tenantSlug) {
+        res.json({ success: true, data: branding });
+        return;
+      }
 
       const pool = getPool();
       const lookup = await pool.query<TenantLookupRow>(

@@ -23,6 +23,8 @@ import { ShippingOrderModal } from './components/ShippingOrderModal';
 import { NewShippingCustomerModal } from './components/NewShippingCustomerModal';
 import { ShippingPrintPromptModal } from './components/ShippingPrintPromptModal';
 import type { Invoice, AppUser, WorkOrder } from './types';
+import { useSubscription } from '../../context/SubscriptionContext';
+import { DriversView } from '../Drivers/DriversView';
 
 export interface OutboundLogViewProps {
   setEditingInvoice: (inv: Invoice | null) => void;
@@ -44,6 +46,9 @@ export const OutboundLogView: React.FC<OutboundLogViewProps> = ({
   const { generateIdAsync } = useSettings();
   const { customers, setCustomers } = useCustomers();
 
+  const { isLoading: subLoading, hasFeature } = useSubscription();
+  const shippingAllowed = subLoading || hasFeature('shipping');
+  const canViewDrivers = shippingAllowed && hasPermission('drivers', 'view');
   const filters = useOutboundFilters({
     invoices,
     deletedInvoices,
@@ -86,6 +91,12 @@ export const OutboundLogView: React.FC<OutboundLogViewProps> = ({
     handlePrintShippingOrder: actions.handlePrintShippingOrder,
   });
 
+  // A user who may manage drivers but not view invoices only gets the drivers directory here.
+  if (!hasPermission('invoices', 'view')) {
+    return canViewDrivers ? <DriversView /> : null;
+  }
+  const showDrivers = filters.activeSubTab === 'shipping' && filters.shippingView === 'drivers' && canViewDrivers;
+
   return (
     <PageContainer maxWidth="full">
     <div className="w-full 2xl:max-w-[1800px] mx-auto">
@@ -113,6 +124,11 @@ export const OutboundLogView: React.FC<OutboundLogViewProps> = ({
       <OutboundFiltersBar
         activeSubTab={filters.activeSubTab}
         setActiveSubTab={filters.setActiveSubTab}
+        shippingView={filters.shippingView}
+        setShippingView={filters.setShippingView}
+        canViewDrivers={canViewDrivers}
+        filterCustomer={filters.filterCustomer}
+        setFilterCustomer={filters.setFilterCustomer}
         hasPermission={hasPermission}
         handleCreateInvoice={actions.handleCreateInvoice}
         handleCreateShippingOrder={shippingForm.handleCreateShippingOrder}
@@ -126,6 +142,8 @@ export const OutboundLogView: React.FC<OutboundLogViewProps> = ({
         setFilterType={filters.setFilterType}
         filterSpecialty={filters.filterSpecialty}
         setFilterSpecialty={filters.setFilterSpecialty}
+        filterPaymentStatus={filters.filterPaymentStatus}
+        setFilterPaymentStatus={filters.setFilterPaymentStatus}
         filterTechnician={filters.filterTechnician}
         setFilterTechnician={filters.setFilterTechnician}
         availableSpecialties={filters.availableSpecialties}
@@ -179,7 +197,9 @@ export const OutboundLogView: React.FC<OutboundLogViewProps> = ({
         />
       )}
 
-      {filters.activeSubTab === 'shipping' && (
+      {showDrivers && <DriversView embedded />}
+
+      {filters.activeSubTab === 'shipping' && shippingAllowed && !showDrivers && (
         <ShippingOrdersTable
           viewMode={filters.viewMode}
           paginatedShipping={filters.paginatedShipping}

@@ -1,5 +1,9 @@
 import React, { useState } from 'react';
-import { CheckCircle2, HardDrive, Printer, Save, Wifi, XCircle } from 'lucide-react';
+import { HardDrive, Printer, Save, Wifi } from 'lucide-react';
+import { Badge } from '../../components/ui/Badge';
+import { Button } from '../../components/ui/Button';
+import { Field, Input } from '../../components/ui/Field';
+import { SettingBlock, StatusNote } from './SettingsParts';
 import {
   DEFAULT_LOCAL_PRINT_BRIDGE_URL,
   isLoopbackBridgeUrl,
@@ -76,109 +80,80 @@ export const LocalPrintBridgeCard: React.FC = () => {
   };
 
   return (
-    <div className="mt-4 bg-slate-50 p-4 border border-slate-200 rounded-lg space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Printer className="w-5 h-5 text-indigo-600" />
-          <div>
-            <div className="font-bold text-slate-800 flex items-center gap-2">
-              <span>جسر الطباعة الحرارية الصامتة (80mm POS Local Bridge)</span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700">
-                <HardDrive className="w-3 h-3" />
-                محفوظ محلياً على هذا الجهاز فقط
-              </span>
-            </div>
-            <div className="text-xs text-slate-500 mt-0.5">
-              إعدادات نقطة الكاشير هذه لا تُرفع إلى السحابة ولا تُشارك مع باقي الفروع. عند تعذر الجسر يتم التحويل تلقائياً لطباعة المتصفح المعزولة (80mm).
-            </div>
-          </div>
-        </div>
-
-        <label className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-800">
+    <SettingBlock
+      title="جسر الطباعة الحرارية الصامتة (80mm POS Local Bridge)"
+      icon={Printer}
+      badge={
+        <Badge tone="neutral">
+          <HardDrive className="w-3 h-3" aria-hidden="true" />
+          محفوظ محلياً على هذا الجهاز فقط
+        </Badge>
+      }
+      description="إعدادات نقطة الكاشير هذه لا تُرفع إلى السحابة ولا تُشارك مع باقي الفروع. عند تعذر الجسر يتم التحويل تلقائياً لطباعة المتصفح المعزولة (80mm)."
+      action={
+        <label className="inline-flex items-center gap-2 h-9 rounded-control border border-border-subtle bg-surface-card px-3 text-xs font-semibold text-ink cursor-pointer">
           <input
             type="checkbox"
             checked={config.enabled}
             onChange={(e) => setConfig({ ...config, enabled: e.target.checked })}
-            className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+            className="h-4 w-4 accent-brand-primary"
           />
           تفعيل الجسر المحلي
         </label>
-      </div>
-
+      }
+    >
       {statusMessage && (
-        <div
-          className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold ${
-            statusMessage.type === 'success'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-              : 'border-amber-200 bg-amber-50 text-amber-800'
-          }`}
-        >
-          {statusMessage.type === 'success' ? (
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-          ) : (
-            <XCircle className="w-4 h-4 shrink-0" />
-          )}
-          <span>{statusMessage.text}</span>
-        </div>
+        <StatusNote type={statusMessage.type === 'success' ? 'success' : 'warning'}>{statusMessage.text}</StatusNote>
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <label className="flex flex-col gap-1 text-xs font-bold text-slate-700">
-          عنوان الجسر المحلي (Loopback فقط)
-          <input
-            type="url"
-            dir="ltr"
-            value={config.bridgeUrl}
-            onChange={(e) => setConfig({ ...config, bridgeUrl: e.target.value })}
-            placeholder="http://127.0.0.1:19191"
-            className="p-2 bg-white border border-slate-300 rounded text-sm text-end outline-none focus:border-indigo-500"
-          />
-        </label>
-
-        <label className="flex flex-col gap-1 text-xs font-bold text-slate-700">
-          رمز المصادقة (`X-Shams-Print-Token`، &gt;= 16 محرفاً)
-          <input
-            type="password"
-            dir="ltr"
-            value={config.token}
-            onChange={(e) => setConfig({ ...config, token: e.target.value })}
-            placeholder="أدخل التوكن المحلي من agent/.env..."
-            className="p-2 bg-white border border-slate-300 rounded text-sm text-end outline-none focus:border-indigo-500"
-          />
-        </label>
-
-        <label className="flex flex-col gap-1 text-xs font-bold text-slate-700">
-          اسم الطابعة الحرارية (اختياري)
-          <input
-            type="text"
-            dir="ltr"
-            value={config.printerName}
-            onChange={(e) => setConfig({ ...config, printerName: e.target.value })}
-            placeholder="XP-80C"
-            className="p-2 bg-white border border-slate-300 rounded text-sm text-end outline-none focus:border-indigo-500"
-          />
-        </label>
+        <Field label="عنوان الجسر المحلي (Loopback فقط)">
+          {({ id }) => (
+            <Input
+              id={id}
+              type="url"
+              dir="ltr"
+              value={config.bridgeUrl}
+              onChange={(e) => setConfig({ ...config, bridgeUrl: e.target.value })}
+              placeholder="http://127.0.0.1:19191"
+            />
+          )}
+        </Field>
+        <Field label="رمز المصادقة (16 محرفاً على الأقل)" hint={<span dir="ltr">X-Shams-Print-Token</span>}>
+          {({ id, describedBy }) => (
+            <Input
+              id={id}
+              aria-describedby={describedBy}
+              type="password"
+              dir="ltr"
+              value={config.token}
+              onChange={(e) => setConfig({ ...config, token: e.target.value })}
+              placeholder="agent/.env"
+            />
+          )}
+        </Field>
+        <Field label="اسم الطابعة الحرارية (اختياري)">
+          {({ id }) => (
+            <Input
+              id={id}
+              type="text"
+              dir="ltr"
+              value={config.printerName}
+              onChange={(e) => setConfig({ ...config, printerName: e.target.value })}
+              placeholder="XP-80C"
+            />
+          )}
+        </Field>
       </div>
 
-      <div className="flex flex-wrap justify-end gap-2 pt-1">
-        <button
-          type="button"
-          disabled={isTesting}
-          onClick={() => void handlePing()}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-        >
-          <Wifi className="w-3.5 h-3.5" />
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="secondary" size="sm" icon={Wifi} loading={isTesting} onClick={() => void handlePing()}>
           فحص الاتصال المحلي
-        </button>
-        <button
-          type="button"
-          onClick={handleSave}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-indigo-700"
-        >
-          <Save className="w-3.5 h-3.5" />
+        </Button>
+        <Button size="sm" icon={Save} onClick={handleSave}>
           حفظ على هذا الجهاز
-        </button>
+        </Button>
       </div>
-    </div>
+    </SettingBlock>
   );
 };

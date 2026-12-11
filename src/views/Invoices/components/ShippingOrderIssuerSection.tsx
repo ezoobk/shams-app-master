@@ -1,6 +1,8 @@
 import React from 'react';
 import { UserCheck } from 'lucide-react';
 import type { ShippingOrder, AppUser } from '../types';
+import { Field, Input, Select } from '../../../components/ui/Field';
+import { Badge } from '../../../components/ui/Badge';
 
 export interface ShippingOrderIssuerSectionProps {
   editingShippingOrder: ShippingOrder;
@@ -13,116 +15,106 @@ export const ShippingOrderIssuerSection: React.FC<ShippingOrderIssuerSectionProp
   setEditingShippingOrder,
   users,
 }) => {
+  const issuer = editingShippingOrder.issuedBy;
+
   return (
-    <div className="md:col-span-2 bg-white p-3.5 rounded-lg border border-slate-200 space-y-3">
-      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2 border-b border-slate-100 pb-2">
-        <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-          <UserCheck className="w-4 h-4 text-emerald-600" /> المسؤول عن اعتماد أمر النقل
-        </label>
+    <section className="md:col-span-2 bg-surface-card p-4 rounded-control border border-border-subtle space-y-3">
+      <div className="flex flex-col sm:flex-row justify-between sm:items-end gap-3">
+        <h3 className="text-sm font-bold text-ink flex items-center gap-1.5">
+          <UserCheck className="w-4 h-4 text-brand-ink" aria-hidden="true" /> المسؤول عن اعتماد أمر النقل
+        </h3>
         {users && users.length > 0 && (
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] text-slate-500 font-medium">اختيار من المستخدمين:</span>
-            <select
-              value={editingShippingOrder.issuedBy?.id || ''}
-              onChange={(e) => {
-                const u = users.find((usr) => usr.id === e.target.value);
-                if (u) {
-                  setEditingShippingOrder({
-                    ...editingShippingOrder,
-                    issuedBy: {
-                      id: u.id,
-                      name: u.displayName || u.username || '',
-                      jobTitle: u.jobTitle || 'مسؤول الحركة والتسليم',
-                      signature: u.signature || '',
-                      stamp: u.stamp || '',
-                    },
-                  });
-                }
-              }}
-              className="text-xs p-1 border border-slate-300 rounded bg-slate-50 outline-none focus:border-indigo-500 font-semibold text-slate-700"
-            >
-              <option value="">-- اختر المستخدم المعتمد --</option>
-              {users.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.displayName || u.username} ({u.jobTitle || 'بدون صفة'})
-                </option>
-              ))}
-            </select>
-          </div>
+          <Select
+            aria-label="اختيار المعتمد من المستخدمين"
+            value={issuer?.id || ''}
+            onChange={(e) => {
+              const u = users.find((usr) => usr.id === e.target.value);
+              if (u) {
+                setEditingShippingOrder({
+                  ...editingShippingOrder,
+                  issuedBy: {
+                    id: u.id,
+                    name: u.displayName || u.username || '',
+                    jobTitle: u.jobTitle || 'مسؤول الحركة والتسليم',
+                    signature: u.signature || '',
+                    stamp: u.stamp || '',
+                  },
+                });
+              }
+            }}
+            className="w-full sm:w-72"
+          >
+            <option value="">-- اختر المستخدم المعتمد --</option>
+            {users.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.displayName || u.username} ({u.jobTitle || 'بدون صفة'})
+              </option>
+            ))}
+          </Select>
         )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div>
-          <span className="block text-[11px] font-bold text-slate-500 mb-1">اسم المعتمد</span>
-          <input
-            type="text"
-            value={editingShippingOrder.issuedBy?.name || ''}
-            onChange={(e) =>
-              setEditingShippingOrder({
-                ...editingShippingOrder,
-                issuedBy: { ...(editingShippingOrder.issuedBy || {}), name: e.target.value },
-              })
-            }
-            placeholder="اسم المعتمد"
-            className="w-full p-2 border border-slate-200 rounded text-xs font-bold text-slate-800 outline-none focus:border-indigo-500"
-          />
-        </div>
-        <div>
-          <span className="block text-[11px] font-bold text-slate-500 mb-1">الصفة / المسمى الوظيفي</span>
-          <input
-            type="text"
-            value={editingShippingOrder.issuedBy?.jobTitle || ''}
-            onChange={(e) =>
-              setEditingShippingOrder({
-                ...editingShippingOrder,
-                issuedBy: { ...(editingShippingOrder.issuedBy || {}), jobTitle: e.target.value },
-              })
-            }
-            placeholder="مثال: مسؤول الحركة والتسليم"
-            className="w-full p-2 border border-slate-200 rounded text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500"
-          />
-        </div>
+        <Field label="اسم المعتمد">
+          {({ id }) => (
+            <Input
+              id={id}
+              type="text"
+              value={issuer?.name || ''}
+              onChange={(e) =>
+                setEditingShippingOrder({
+                  ...editingShippingOrder,
+                  issuedBy: { ...(issuer || {}), name: e.target.value },
+                })
+              }
+              placeholder="اسم المعتمد"
+            />
+          )}
+        </Field>
+        <Field label="الصفة / المسمى الوظيفي">
+          {({ id }) => (
+            <Input
+              id={id}
+              type="text"
+              value={issuer?.jobTitle || ''}
+              onChange={(e) =>
+                setEditingShippingOrder({
+                  ...editingShippingOrder,
+                  issuedBy: { ...(issuer || {}), jobTitle: e.target.value },
+                })
+              }
+              placeholder="مثال: مسؤول الحركة والتسليم"
+            />
+          )}
+        </Field>
       </div>
 
-      <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-[11px] text-slate-500">
-        <div className="flex items-center gap-3">
-          <span>
-            التوقيع الرقمي:{' '}
-            {editingShippingOrder.issuedBy?.signature ? (
-              <strong className="text-emerald-600 font-bold">متوفر</strong>
-            ) : (
-              <span className="text-slate-400">غير متوفر</span>
-            )}
-          </span>
-          <span>
-            الختم الرسمي:{' '}
-            {editingShippingOrder.issuedBy?.stamp ? (
-              <strong className="text-blue-600 font-bold">متوفر</strong>
-            ) : (
-              <span className="text-slate-400">غير متوفر</span>
-            )}
-          </span>
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-border-subtle text-xs text-ink-muted">
+        <div className="flex flex-wrap items-center gap-2">
+          <span>التوقيع الرقمي:</span>
+          <Badge tone={issuer?.signature ? 'success' : 'neutral'}>{issuer?.signature ? 'متوفر' : 'غير متوفر'}</Badge>
+          <span className="ms-2">الختم الرسمي:</span>
+          <Badge tone={issuer?.stamp ? 'success' : 'neutral'}>{issuer?.stamp ? 'متوفر' : 'غير متوفر'}</Badge>
         </div>
-        {(editingShippingOrder.issuedBy?.signature || editingShippingOrder.issuedBy?.stamp) && (
+        {(issuer?.signature || issuer?.stamp) && (
           <div className="flex items-center gap-2">
-            {editingShippingOrder.issuedBy?.signature && (
+            {issuer?.signature && (
               <img
-                src={editingShippingOrder.issuedBy.signature}
+                src={issuer.signature}
                 alt="توقيع"
-                className="h-5 max-w-[60px] object-contain border border-slate-200 rounded bg-white"
+                className="h-6 max-w-[64px] object-contain border border-border-subtle rounded bg-white"
               />
             )}
-            {editingShippingOrder.issuedBy?.stamp && (
+            {issuer?.stamp && (
               <img
-                src={editingShippingOrder.issuedBy.stamp}
+                src={issuer.stamp}
                 alt="ختم"
-                className="h-5 max-w-[60px] object-contain border border-slate-200 rounded bg-white"
+                className="h-6 max-w-[64px] object-contain border border-border-subtle rounded bg-white"
               />
             )}
           </div>
         )}
       </div>
-    </div>
+    </section>
   );
 };

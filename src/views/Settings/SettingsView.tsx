@@ -1,7 +1,22 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { Settings, Clock, Database, Printer, Loader2, Bell, FileText } from 'lucide-react';
-import shamsLogo from '../../assets/shamsLogo.png';
+import {
+  Settings,
+  Clock,
+  Database,
+  Printer,
+  Loader2,
+  Bell,
+  FileText,
+  Building2,
+  FolderOpen,
+  Hash,
+  Image as ImageIcon,
+  SlidersHorizontal,
+  Star,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import { useSettings } from '../../context/SettingsContext';
 import { SubTabNav } from '../../components/ui/SubTabNav';
 import { BackupManagerSection } from './BackupManagerSection';
@@ -9,6 +24,7 @@ import { NotificationSettingsPanel } from './NotificationSettingsPanel';
 import { LocalPrintBridgeCard } from './LocalPrintBridgeCard';
 import { TwoFactorAuthCard } from './TwoFactorAuthCard';
 import { AppearanceSettingsCard } from './AppearanceSettingsCard';
+import { IndustryProfileCard } from './IndustryProfileCard';
 import { PrintLayoutSettingsSection } from './PrintLayout/PrintLayoutSettingsSection';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { uploadStorageFile, resolveStorageAssetUrl } from '../../api/storageApi';
@@ -16,6 +32,33 @@ import { useI18n } from '../../context/I18nContext';
 import { useToast } from '../../context/ToastContext';
 import { PageContainer } from '../../components/ui/PageContainer';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { Badge } from '../../components/ui/Badge';
+import { Button } from '../../components/ui/Button';
+import { Card, CardHeader } from '../../components/ui/Card';
+import { Field, Input, Select, Textarea } from '../../components/ui/Field';
+import { buttonClasses } from '../../components/ui/uiClasses';
+import { SettingBlock, ToggleBlock } from './SettingsParts';
+
+const PRINT_SCALE_OPTIONS = [
+  { scale: 80, desc: 'مدمج جداً (14-16 بند)' },
+  { scale: 85, desc: 'مدمج (12-14 بند)' },
+  { scale: 90, desc: 'مضغوط (موصى به - 10-12 بند)', recommended: true },
+  { scale: 95, desc: 'شبه عادي (8-10 بنود)' },
+  { scale: 100, desc: 'عادي (للمستندات القصيرة)' },
+];
+
+const COUNTER_FIELDS = [
+  { key: 'sn', label: 'الرقم التسلسلي (SN)' },
+  { key: 'ref', label: 'فاتورة صادر (Ref)' },
+  { key: 'pinv', label: 'فاتورة مشتريات (PINV)' },
+  { key: 'wo', label: 'أمر عمل (WO)' },
+] as const;
+
+const PathValue: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div className="rounded-control border border-border-subtle bg-surface-card px-3 py-2 text-sm text-ink-muted break-all" dir="auto">
+    {children}
+  </div>
+);
 
 export const SettingsView = () => {
   const { t } = useI18n();
@@ -25,7 +68,7 @@ export const SettingsView = () => {
   const { hasPermission, sessionTimeoutHours, setSessionTimeoutHours } = useAuth();
   const { isReadOnly } = useSubscription();
   const canManage = hasPermission('settings', 'manage');
-  
+
   const handleCounterChange = (key: string, val: number) => {
     const newCounters = { ...localCounters, [key]: val };
     setLocalCounters(newCounters);
@@ -73,7 +116,6 @@ export const SettingsView = () => {
         ]}
         activeTab={activeSubTab}
         onChange={(tTab) => setActiveSubTab(tTab as 'general' | 'printLayout' | 'backups' | 'notifications')}
-        className="mb-6"
       />
 
       {activeSubTab === 'backups' ? (
@@ -88,102 +130,206 @@ export const SettingsView = () => {
       ) : (
         <>
           <PageHeader title={t('settings.generalHeading')} icon={Settings} />
-          <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">اسم الشركة (عربي)</label>
-            <textarea disabled={!canManage} className="w-full p-2 border border-slate-300 rounded outline-none h-20 leading-snug whitespace-pre-wrap disabled:bg-slate-50 disabled:text-slate-600" value={appSettings.companyNameAr} onChange={e => setAppSettings({ ...appSettings, companyNameAr: e.target.value })} placeholder="مثال: شمس للأعمال المعدنية&#10;والبيوت المتنقلة" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">اسم الشركة (إنجليزي)</label>
-            <textarea disabled={!canManage} className="w-full p-2 border border-slate-300 rounded outline-none h-20 text-left dir-ltr leading-snug whitespace-pre-wrap disabled:bg-slate-50 disabled:text-slate-600" value={appSettings.companyNameEn} onChange={e => setAppSettings({ ...appSettings, companyNameEn: e.target.value })} placeholder="Example: Shams Co.&#10;For Metal Fabrication" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">العنوان</label>
-            <input disabled={!canManage} type="text" className="w-full p-2 border border-slate-300 rounded outline-none" value={appSettings.address} onChange={e => setAppSettings({ ...appSettings, address: e.target.value })} placeholder="مثال: الزاوية - ليبيا" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">السجل التجاري / الضريبي</label>
-            <input disabled={!canManage} type="text" className="w-full p-2 border border-slate-300 rounded outline-none" value={appSettings.cr} onChange={e => setAppSettings({ ...appSettings, cr: e.target.value })} placeholder="مثال: السجل التجاري: 20181" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">أرقام الهواتف</label>
-            <input disabled={!canManage} type="text" className="w-full p-2 border border-slate-300 rounded outline-none dir-ltr text-left" value={appSettings.phones} onChange={e => setAppSettings({ ...appSettings, phones: e.target.value })} placeholder="091XXXXXXX - 092XXXXXXX" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">البريد الإلكتروني</label>
-            <input disabled={!canManage} type="text" className="w-full p-2 border border-slate-300 rounded outline-none dir-ltr text-left" value={appSettings.email} onChange={e => setAppSettings({ ...appSettings, email: e.target.value })} placeholder="Email: info@company.com" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">الموقع الإلكتروني</label>
-            <input disabled={!canManage} type="text" className="w-full p-2 border border-slate-300 rounded outline-none dir-ltr text-left" value={appSettings.website} onChange={e => setAppSettings({ ...appSettings, website: e.target.value })} placeholder="Web: company.com" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">شعار الشركة (Logo)</label>
-            <input disabled={!canManage || isUploadingLogo} type="file" accept="image/png,image/jpeg,image/webp" onChange={handleLogoUpload} className="w-full p-1 border border-slate-300 rounded outline-none text-sm bg-slate-50 disabled:opacity-60" />
-            {isUploadingLogo && (
-              <div className="mt-2 flex items-center gap-1.5 text-xs font-medium text-indigo-600">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>جاري رفع الشعار...</span>
-              </div>
-            )}
-            {logoUploadError && (
-              <div className="mt-1.5 text-xs font-medium text-red-600">{logoUploadError}</div>
-            )}
-            {(appSettings.logoBase64 || shamsLogo) && (
-              <div className="mt-3 border border-slate-200 p-3 rounded bg-slate-50 text-center">
-                <div className="text-xs text-slate-500 mb-2">معاينة الشعار:</div>
-                <img src={resolveStorageAssetUrl(appSettings.logoBase64) || shamsLogo} crossOrigin="anonymous" alt="Logo Preview" className="h-20 w-auto object-contain mx-auto" />
-                {appSettings.logoBase64 && (
-                  <button disabled={!canManage} onClick={() => setAppSettings({ ...appSettings, logoBase64: null })} className="text-xs text-red-500 mt-2 hover:underline font-bold bg-white px-2 py-1 border border-red-200 rounded">إزالة الشعار المخصص واستعادة الافتراضي</button>
+
+          <Card>
+            <CardHeader title="بيانات الشركة" description="تظهر في ترويسة المطبوعات والفواتير." icon={Building2} />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Field label="اسم الشركة (عربي)">
+                {({ id }) => (
+                  <Textarea
+                    id={id}
+                    disabled={!canManage}
+                    rows={2}
+                    className="leading-snug whitespace-pre-wrap"
+                    value={appSettings.companyNameAr}
+                    onChange={(e) => setAppSettings({ ...appSettings, companyNameAr: e.target.value })}
+                    placeholder={'مثال: مؤسسة النور للألمنيوم\nوالأعمال المعدنية'}
+                  />
+                )}
+              </Field>
+              <Field label="اسم الشركة (إنجليزي)">
+                {({ id }) => (
+                  <Textarea
+                    id={id}
+                    disabled={!canManage}
+                    rows={2}
+                    dir="ltr"
+                    className="leading-snug whitespace-pre-wrap text-left"
+                    value={appSettings.companyNameEn}
+                    onChange={(e) => setAppSettings({ ...appSettings, companyNameEn: e.target.value })}
+                    placeholder={'Example: Al-Noor Co.\nFor Aluminum Works'}
+                  />
+                )}
+              </Field>
+              <Field label="العنوان">
+                {({ id }) => (
+                  <Input
+                    id={id}
+                    disabled={!canManage}
+                    type="text"
+                    value={appSettings.address}
+                    onChange={(e) => setAppSettings({ ...appSettings, address: e.target.value })}
+                    placeholder="مثال: الزاوية - ليبيا"
+                  />
+                )}
+              </Field>
+              <Field label="السجل التجاري / الضريبي">
+                {({ id }) => (
+                  <Input
+                    id={id}
+                    disabled={!canManage}
+                    type="text"
+                    value={appSettings.cr}
+                    onChange={(e) => setAppSettings({ ...appSettings, cr: e.target.value })}
+                    placeholder="مثال: السجل التجاري: 20181"
+                  />
+                )}
+              </Field>
+              <Field label="أرقام الهواتف">
+                {({ id }) => (
+                  <Input
+                    id={id}
+                    disabled={!canManage}
+                    type="text"
+                    dir="ltr"
+                    className="text-left"
+                    value={appSettings.phones}
+                    onChange={(e) => setAppSettings({ ...appSettings, phones: e.target.value })}
+                    placeholder="091XXXXXXX - 092XXXXXXX"
+                  />
+                )}
+              </Field>
+              <Field label="البريد الإلكتروني">
+                {({ id }) => (
+                  <Input
+                    id={id}
+                    disabled={!canManage}
+                    type="text"
+                    dir="ltr"
+                    className="text-left"
+                    value={appSettings.email}
+                    onChange={(e) => setAppSettings({ ...appSettings, email: e.target.value })}
+                    placeholder="Email: info@company.com"
+                  />
+                )}
+              </Field>
+              <Field label="الموقع الإلكتروني">
+                {({ id }) => (
+                  <Input
+                    id={id}
+                    disabled={!canManage}
+                    type="text"
+                    dir="ltr"
+                    className="text-left"
+                    value={appSettings.website}
+                    onChange={(e) => setAppSettings({ ...appSettings, website: e.target.value })}
+                    placeholder="Web: company.com"
+                  />
+                )}
+              </Field>
+
+              <div className="flex flex-col gap-1.5">
+                <span className="text-sm font-medium text-ink">شعار الشركة (Logo)</span>
+                <div className="flex flex-wrap items-center gap-3 rounded-control border border-border-subtle bg-surface-muted p-3">
+                  <div className="w-24 h-16 shrink-0 rounded-control bg-surface-card border border-border-subtle flex items-center justify-center overflow-hidden">
+                    {appSettings.logoBase64 ? (
+                      <img
+                        src={resolveStorageAssetUrl(appSettings.logoBase64)}
+                        crossOrigin="anonymous"
+                        alt="معاينة الشعار"
+                        className="max-h-14 w-auto object-contain"
+                      />
+                    ) : (
+                      <ImageIcon className="w-6 h-6 text-ink-muted" aria-hidden="true" />
+                    )}
+                  </div>
+                  <div className="flex flex-col items-start gap-2 min-w-0">
+                    <label
+                      className={buttonClasses({
+                        variant: 'secondary',
+                        size: 'sm',
+                        className: `focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-primary ${
+                          !canManage || isUploadingLogo ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+                        }`,
+                      })}
+                    >
+                      {isUploadingLogo ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                      )}
+                      {isUploadingLogo ? 'جاري رفع الشعار...' : appSettings.logoBase64 ? 'تغيير الشعار' : 'رفع شعار'}
+                      <input
+                        disabled={!canManage || isUploadingLogo}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={handleLogoUpload}
+                        className="sr-only"
+                      />
+                    </label>
+                    {appSettings.logoBase64 && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        icon={Trash2}
+                        disabled={!canManage}
+                        onClick={() => setAppSettings({ ...appSettings, logoBase64: null })}
+                        className="text-danger-ink hover:bg-danger-soft hover:text-danger-ink"
+                      >
+                        إزالة الشعار المخصص واستعادة الافتراضي
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                <p className="text-xs text-ink-muted">PNG أو JPG أو WEBP.</p>
+                {logoUploadError && (
+                  <p className="text-xs text-danger-ink" role="alert">
+                    {logoUploadError}
+                  </p>
                 )}
               </div>
-            )}
-          </div>
-          {/* Print Layout & Typography Settings */}
-          <div className="md:col-span-2 pt-4 border-t border-slate-200 mt-2">
-            <h3 className="font-bold text-slate-800 mb-3 text-lg flex items-center gap-2">
-              <Printer className="w-5 h-5 text-blue-600" />
-              إعدادات تنسيق المطبوعات والخطوط (Print Layout & Scale)
-            </h3>
-            <div className="bg-slate-50 p-4 border border-slate-200 rounded-xl space-y-4">
-              <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">
-                  مقياس وحجم خط المطبوعات الافتراضي (Print Scale)
-                </label>
-                <div className="text-xs text-slate-500 mb-3">
-                  يتحكم في مقياس طباعة الفواتير وأوامر النقل والتصنيع ليناسب عدد البنود على صفحة واحدة. الوضع الموصى به (90%) يضمن ظهور حتى 10-12 بنداً مع صندوق الاعتماد والتوقيع والختم في صفحة واحدة دون انقسام.
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                  {[
-                    { scale: 80, label: '80%', desc: 'مدمج جداً (14-16 بند)' },
-                    { scale: 85, label: '85%', desc: 'مدمج (12-14 بند)' },
-                    { scale: 90, label: '90% ⭐', desc: 'مضغوط (موصى به - 10-12 بند)' },
-                    { scale: 95, label: '95%', desc: 'شبه عادي (8-10 بنود)' },
-                    { scale: 100, label: '100%', desc: 'عادي (للمستندات القصيرة)' }
-                  ].map(item => (
+            </div>
+          </Card>
+
+          <Card>
+            <CardHeader
+              title="تنسيق المطبوعات والخطوط"
+              description="يتحكم في مقياس طباعة الفواتير وأوامر النقل والتصنيع ليناسب عدد البنود على صفحة واحدة. الوضع الموصى به (90%) يضمن ظهور حتى 10-12 بنداً مع صندوق الاعتماد والتوقيع والختم في صفحة واحدة دون انقسام."
+              icon={Printer}
+            />
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5" role="group" aria-label="مقياس المطبوعات">
+                {PRINT_SCALE_OPTIONS.map((item) => {
+                  const active = (appSettings.printScale || 90) === item.scale;
+                  return (
                     <button
                       key={item.scale}
                       type="button"
                       disabled={!canManage}
+                      aria-pressed={active}
                       onClick={() => setAppSettings({ ...appSettings, printScale: item.scale })}
-                      className={`p-3 rounded-lg border text-center transition-all flex flex-col items-center justify-center gap-1 ${
-                        (appSettings.printScale || 90) === item.scale
-                          ? 'border-blue-500 bg-blue-50 text-blue-900 font-bold shadow-xs ring-2 ring-blue-200'
-                          : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                      className={`p-3 rounded-control border text-center transition-colors flex flex-col items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
+                        active
+                          ? 'border-brand-primary bg-brand-soft text-brand-ink ring-2 ring-brand-soft-strong'
+                          : 'border-border-subtle bg-surface-card text-ink hover:border-border-strong'
                       }`}
                     >
-                      <span className="text-base font-black">{item.label}</span>
-                      <span className="text-[11px] text-slate-500 font-medium">{item.desc}</span>
+                      <span className="text-base font-bold tabular-nums inline-flex items-center gap-1">
+                        {item.scale}%
+                        {item.recommended && <Star className="w-3.5 h-3.5 fill-current" aria-label="موصى به" />}
+                      </span>
+                      <span className="text-[11px] text-ink-muted">{item.desc}</span>
                     </button>
-                  ))}
-                </div>
+                  );
+                })}
               </div>
 
-              {/* Slider for fine tuning */}
-              <div className="pt-2 border-t border-slate-200 flex items-center gap-4">
-                <span className="text-xs font-bold text-slate-600 shrink-0">ضبط المقياس يدوياً:</span>
+              <div className="pt-3 border-t border-border-subtle flex items-center gap-4">
+                <label htmlFor="print-scale-range" className="text-xs font-semibold text-ink-muted shrink-0">
+                  ضبط المقياس يدوياً:
+                </label>
                 <input
+                  id="print-scale-range"
                   type="range"
                   min="75"
                   max="105"
@@ -191,98 +337,70 @@ export const SettingsView = () => {
                   disabled={!canManage}
                   value={appSettings.printScale || 90}
                   onChange={(e) => setAppSettings({ ...appSettings, printScale: parseInt(e.target.value) || 90 })}
-                  className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
+                  className="w-full h-2 cursor-pointer accent-brand-primary disabled:cursor-not-allowed"
                 />
-                <span className="text-sm font-bold text-blue-700 font-mono w-14 text-center">
+                <span className="text-sm font-bold text-brand-ink tabular-nums w-14 text-center">
                   {appSettings.printScale || 90}%
                 </span>
               </div>
             </div>
-          </div>
+          </Card>
 
-          <div className="md:col-span-2 pt-4 border-t border-slate-200 mt-2">
-            <h3 className="font-bold text-slate-700 mb-3 text-lg">إعدادات النظام (System Settings)</h3>
-            
-            <div className="mt-4 bg-slate-50 p-4 border border-slate-200 rounded-lg">
-              <div className="font-bold text-slate-800 mb-2">إعدادات العدادات والأرقام التسلسلية (Counters)</div>
-              <div className="text-sm text-slate-500 mb-4">يمكنك تعديل نقطة البداية للأرقام التسلسلية (الرقم المدخل سيكون هو الرقم القادم).</div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-                <div>
-                  <label className="block text-sm font-bold text-slate-700 mb-1">الرقم التسلسلي (SN)</label>
-                  <input disabled={!canManage} type="number" className="w-full p-2 border border-slate-300 rounded outline-none font-mono font-bold text-lg text-blue-700" value={localCounters?.sn || 1} onChange={e => handleCounterChange('sn', parseInt(e.target.value) || 1)} />
+          <Card>
+            <CardHeader title="إعدادات النظام" icon={SlidersHorizontal} />
+            <div className="space-y-4">
+              <SettingBlock
+                title="العدادات والأرقام التسلسلية"
+                description="يمكنك تعديل نقطة البداية للأرقام التسلسلية (الرقم المدخل سيكون هو الرقم القادم)."
+                icon={Hash}
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                  {COUNTER_FIELDS.map(({ key, label }) => (
+                    <Field key={key} label={label}>
+                      {({ id }) => (
+                        <Input
+                          id={id}
+                          disabled={!canManage}
+                          type="number"
+                          className="font-mono font-bold text-base tabular-nums"
+                          value={localCounters?.[key] || 1}
+                          onChange={(e) => handleCounterChange(key, parseInt(e.target.value) || 1)}
+                        />
+                      )}
+                    </Field>
+                  ))}
                 </div>
-                <div>
-                  <label className="block text-sm font-bold text-slate-700 mb-1">فاتورة صادر (Ref)</label>
-                  <input disabled={!canManage} type="number" className="w-full p-2 border border-slate-300 rounded outline-none font-mono font-bold text-lg text-indigo-700" value={localCounters?.ref || 1} onChange={e => handleCounterChange('ref', parseInt(e.target.value) || 1)} />
-                </div>
-                <div>
-                  <label className="block text-sm font-bold text-slate-700 mb-1">فاتورة مشتريات (PINV)</label>
-                  <input disabled={!canManage} type="number" className="w-full p-2 border border-slate-300 rounded outline-none font-mono font-bold text-lg text-emerald-700" value={localCounters?.pinv || 1} onChange={e => handleCounterChange('pinv', parseInt(e.target.value) || 1)} />
-                </div>
-                <div>
-                  <label className="block text-sm font-bold text-slate-700 mb-1">أمر عمل (WO)</label>
-                  <input disabled={!canManage} type="number" className="w-full p-2 border border-slate-300 rounded outline-none font-mono font-bold text-lg text-amber-700" value={localCounters?.wo || 1} onChange={e => handleCounterChange('wo', parseInt(e.target.value) || 1)} />
-                </div>
-              </div>
-            </div>
+              </SettingBlock>
 
-            <label className={`flex items-center gap-3 bg-slate-50 p-4 border border-slate-200 rounded-lg transition-colors mt-4 ${canManage ? 'cursor-pointer hover:bg-slate-100' : 'cursor-not-allowed opacity-75'}`}>
-              <input
+              <ToggleBlock
                 disabled={!canManage}
-                type="checkbox"
-                className="w-5 h-5 text-blue-600 rounded border-gray-300 focus:ring-blue-500 disabled:cursor-not-allowed"
                 checked={autoStart}
-                onChange={(e) => {
-                  if (!canManage) return;
-                  setAutoStart(e.target.checked);
-                }}
+                onChange={setAutoStart}
+                title="تشغيل التطبيق تلقائياً عند بدء تشغيل ويندوز (Auto-start)"
+                description="سيتم فتح النظام مباشرة عند تشغيل الكمبيوتر لتوفير الوقت."
               />
-              <div>
-                <div className="font-bold text-slate-800">تشغيل التطبيق تلقائياً عند بدء تشغيل ويندوز (Auto-start)</div>
-                <div className="text-sm text-slate-500">سيتم فتح النظام مباشرة عند تشغيل الكمبيوتر لتوفير الوقت.</div>
-              </div>
-            </label>
 
-            <label className={`flex items-center gap-3 bg-slate-50 p-4 border border-slate-200 rounded-lg transition-colors mt-4 ${canManage ? 'cursor-pointer hover:bg-slate-100' : 'cursor-not-allowed opacity-75'}`}>
-              <input
+              <ToggleBlock
                 disabled={!canManage}
-                type="checkbox"
-                className="w-5 h-5 text-blue-600 rounded border-gray-300 focus:ring-blue-500 disabled:cursor-not-allowed"
                 checked={runInBackground}
-                onChange={(e) => {
-                  if (!canManage) return;
-                  setRunInBackground(e.target.checked);
-                }}
+                onChange={setRunInBackground}
+                title="الاستمرار في التشغيل في الخلفية عند الإغلاق (Minimize to Tray on Close)"
+                badge={<Badge tone="success">موصى به للجهاز الرئيسي</Badge>}
+                description="عند إغلاق النافذة، تستمر المنظومة وخادم الشبكة في العمل بالخلفية بشريط المهام (بجانب الساعة) حتى لا ينقطع اتصال الأجهزة الأخرى بالشبكة."
               />
-              <div>
-                <div className="font-bold text-slate-800 flex items-center gap-2">
-                  <span>الاستمرار في التشغيل في الخلفية عند الإغلاق (Minimize to Tray on Close)</span>
-                  <span className="bg-emerald-100 text-emerald-800 text-[11px] font-bold px-2 py-0.5 rounded-full">موصى به للجهاز الرئيسي</span>
-                </div>
-                <div className="text-sm text-slate-500">
-                  عند إغلاق النافذة، تستمر المنظومة وخادم الشبكة في العمل بالخلفية بشريط المهام (بجانب الساعة) حتى لا ينقطع اتصال الأجهزة الأخرى بالشبكة.
-                </div>
-              </div>
-            </label>
 
-            <div className="mt-4 bg-slate-50 p-4 border border-slate-200 rounded-lg">
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                <div>
-                  <div className="font-bold text-slate-800 flex items-center gap-2">
-                    <Clock className="w-5 h-5 text-indigo-600" />
-                    <span>مهلة الجلسة عند عدم النشاط (Inactivity Session Timeout)</span>
-                    <span className="bg-indigo-100 text-indigo-800 text-[11px] font-bold px-2 py-0.5 rounded-full">أمان المستخدم</span>
-                  </div>
-                  <div className="text-sm text-slate-500 mt-1">
-                    يتم تسجيل خروج المستخدم تلقائياً عند ترك النظام دون نشاط أو حركة (حتى وإن تم إغلاق البرنامج وإعادة فتحه لاحقاً).
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <select
+              <SettingBlock
+                title="مهلة الجلسة عند عدم النشاط"
+                icon={Clock}
+                badge={<Badge tone="info">أمان المستخدم</Badge>}
+                description="يتم تسجيل خروج المستخدم تلقائياً عند ترك النظام دون نشاط أو حركة (حتى وإن تم إغلاق البرنامج وإعادة فتحه لاحقاً)."
+                action={
+                  <Select
+                    aria-label="مهلة الجلسة"
                     disabled={!canManage}
                     value={sessionTimeoutHours}
                     onChange={(e) => setSessionTimeoutHours(Number(e.target.value))}
-                    className="bg-white border border-slate-300 rounded-lg px-3.5 py-2 font-bold text-slate-700 outline-none focus:border-indigo-500 shadow-sm disabled:cursor-not-allowed text-sm"
+                    className="sm:w-64"
                   >
                     <option value={1}>1 ساعة</option>
                     <option value={2}>ساعتان (2h)</option>
@@ -290,54 +408,58 @@ export const SettingsView = () => {
                     <option value={4}>4 ساعات</option>
                     <option value={6}>6 ساعات</option>
                     <option value={8}>8 ساعات (يوم عمل كامل)</option>
-                  </select>
-                </div>
-              </div>
-            </div>
+                  </Select>
+                }
+              />
 
-            <div className="mt-4 bg-slate-50 p-4 border border-slate-200 rounded-lg">
-              <div className="flex justify-between items-center mb-2">
-                <div>
-                  <div className="font-bold text-slate-800">قاعدة البيانات المشتركة على الشبكة (Shared Database)</div>
-                  <div className="text-sm text-slate-500 mb-2">قم باختيار مجلد مشترك على الشبكة لربط عدة أجهزة معاً لتعمل على نفس النظام.</div>
-                </div>
-                <button disabled={!canManage} onClick={handleChangeDbPath} className="bg-indigo-600 text-white px-4 py-2 rounded font-bold hover:bg-indigo-700 shadow-sm text-sm shrink-0">
-                  تغيير مسار قاعدة البيانات
-                </button>
-              </div>
-              <div className="p-2 bg-white border border-slate-300 rounded text-sm text-slate-600 font-mono break-all dir-ltr text-left">
-                {dbPath}
-              </div>
-            </div>
+              <SettingBlock
+                title="قاعدة البيانات المشتركة على الشبكة"
+                icon={Database}
+                description="قم باختيار مجلد مشترك على الشبكة لربط عدة أجهزة معاً لتعمل على نفس النظام."
+                action={
+                  <Button variant="secondary" size="sm" icon={FolderOpen} disabled={!canManage} onClick={handleChangeDbPath}>
+                    تغيير مسار قاعدة البيانات
+                  </Button>
+                }
+              >
+                <PathValue>{dbPath}</PathValue>
+              </SettingBlock>
 
-            <div className="mt-4 bg-slate-50 p-4 border border-slate-200 rounded-lg">
-              <div className="flex justify-between items-center mb-2">
-                <div>
-                  <div className="font-bold text-slate-800">مسار حفظ سجل الصادر (Outbound Log Path)</div>
-                  <div className="text-sm text-slate-500 mb-2">قم باختيار المجلد الذي سيتم حفظ الفواتير فيه بصيغة PDF تلقائياً عند اعتمادها.</div>
-                </div>
-                <button disabled={!canManage} onClick={() => {
-                  toast.info('حفظ سجل الصادر التلقائي محلياً غير مدعوم في متصفح الويب. يمكنك تنزيل ومشاركة الفواتير مباشرة كـ PDF.');
-                }} className="bg-indigo-600 text-white px-4 py-2 rounded font-bold hover:bg-indigo-700 shadow-sm text-sm shrink-0">
-                  تغيير المسار
-                </button>
-              </div>
-              <div className="p-2 bg-white border border-slate-300 rounded text-sm text-slate-600 font-mono break-all dir-ltr text-left">
-                {appSettings.outboundLogPath || 'لم يتم التحديد'}
-              </div>
-            </div>
+              <SettingBlock
+                title="مسار حفظ سجل الصادر"
+                icon={FolderOpen}
+                description="قم باختيار المجلد الذي سيتم حفظ الفواتير فيه بصيغة PDF تلقائياً عند اعتمادها."
+                action={
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={FolderOpen}
+                    disabled={!canManage}
+                    onClick={() => {
+                      toast.info(
+                        'حفظ سجل الصادر التلقائي محلياً غير مدعوم في متصفح الويب. يمكنك تنزيل ومشاركة الفواتير مباشرة كـ PDF.'
+                      );
+                    }}
+                  >
+                    تغيير المسار
+                  </Button>
+                }
+              >
+                <PathValue>{appSettings.outboundLogPath || 'لم يتم التحديد'}</PathValue>
+              </SettingBlock>
 
-            {canManage && <LocalPrintBridgeCard />}
-          </div>
-        </div>
-      </div>
-      <AppearanceSettingsCard
-        brandAccent={appSettings.brandAccent}
-        onChangeBrandAccent={(accent) => setAppSettings({ ...appSettings, brandAccent: accent })}
-        canManageBrand={canManage}
-        isReadOnly={isReadOnly}
-      />
-      </>
+              {canManage && <LocalPrintBridgeCard />}
+            </div>
+          </Card>
+
+          <AppearanceSettingsCard
+            brandAccent={appSettings.brandAccent}
+            onChangeBrandAccent={(accent) => setAppSettings({ ...appSettings, brandAccent: accent })}
+            canManageBrand={canManage}
+            isReadOnly={isReadOnly}
+          />
+          <IndustryProfileCard canManage={canManage && !isReadOnly} />
+        </>
       )}
     </PageContainer>
   );

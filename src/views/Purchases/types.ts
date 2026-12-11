@@ -1,16 +1,21 @@
+import type { ResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import type { PurchaseItem } from '../../types';
+import type { PaymentStatus } from '../../config/payments';
 
-export type PurchasesViewMode = 'card' | 'table';
+export type PurchasesViewMode = ResponsiveViewMode;
 
 export type PurchasesSortBy = 'date' | 'date_asc' | 'total' | 'total_asc' | 'user';
 
 export type PurchasesFilterStatus = '' | 'completed' | 'draft';
+
+export type PurchasesFilterPaymentStatus = '' | PaymentStatus;
 
 export interface PurchasesFilterState {
   searchTerm: string;
   filterSupplier: string;
   filterUser: string;
   filterStatus: PurchasesFilterStatus;
+  filterPaymentStatus: PurchasesFilterPaymentStatus;
   sortBy: PurchasesSortBy;
 }
 

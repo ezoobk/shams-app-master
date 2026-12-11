@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import { useAuditLog, type AuditLogEntry } from '../../../../context/AuditLogContext';
 import { useAuth } from '../../../../context/AuthContext';
 import { useToast } from '../../../../context/ToastContext';
+import { useResponsiveViewMode } from '../../../../hooks/useResponsiveViewMode';
 import type { AuditDatePreset, AuditRevertFeedback } from '../types';
 import {
   buildAuditExportRows,
@@ -27,6 +28,7 @@ export function useAuditLogView() {
   const [customEndDate, setCustomEndDate] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(25);
+  const [viewMode, setViewMode] = useResponsiveViewMode('audit_log_viewMode', 'table');
 
   // Modal states
   const [inspectLog, setInspectLog] = useState<AuditLogEntry | null>(null);
@@ -148,6 +150,8 @@ export function useAuditLogView() {
   return {
     isLoading,
     isAdmin: currentUser?.role === 'admin',
+    viewMode,
+    setViewMode,
     searchQuery,
     setSearchQuery,
     selectedAction,

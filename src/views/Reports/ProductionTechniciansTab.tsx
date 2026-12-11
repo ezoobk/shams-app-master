@@ -1,9 +1,13 @@
 import React, { useMemo } from 'react';
 import { Factory, Clock, PackageCheck, Wrench, Layers } from 'lucide-react';
 import { calculateDurationDays, formatCurrency } from '../../utils/formatters';
+import type { ResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import { KpiCard, HorizontalBarList, DonutBreakdownChart } from './ReportCharts';
 import { getItemLeadTimeDays, getWorkOrderItemCompletionDate, isWithinDateRange } from './reportUtils';
+import { TechniciansPerformanceSection } from './components/TechniciansPerformanceSection';
+import { ReadyUnsoldInventorySection } from './components/ReadyUnsoldInventorySection';
 import type { Invoice, WorkOrder, WorksOf } from '../../types';
+import { colorSlices } from './chartPalette';
 
 interface ProductionTechniciansTabProps {
   workOrders: WorkOrder[];
@@ -12,6 +16,8 @@ interface ProductionTechniciansTabProps {
   startDate: string;
   endDate: string;
   canViewFinancials: boolean;
+  viewMode: ResponsiveViewMode;
+  onViewModeChange: (mode: ResponsiveViewMode) => void;
 }
 
 export const ProductionTechniciansTab: React.FC<ProductionTechniciansTabProps> = ({
@@ -21,6 +27,8 @@ export const ProductionTechniciansTab: React.FC<ProductionTechniciansTabProps> =
   startDate,
   endDate,
   canViewFinancials,
+  viewMode,
+  onViewModeChange,
 }) => {
   const prod = useMemo(() => {
     const soldSNs = new Set<string>();
@@ -210,7 +218,6 @@ export const ProductionTechniciansTab: React.FC<ProductionTechniciansTabProps> =
     };
   }, [workOrders, invoices, worksOf, startDate, endDate]);
 
-  const specColors = ['#2563eb', '#059669', '#d97706', '#7c3aed', '#0d9488', '#e11d48'];
 
   return (
     <div className="space-y-6">
@@ -248,12 +255,12 @@ export const ProductionTechniciansTab: React.FC<ProductionTechniciansTabProps> =
 
       {/* Section Bottlenecks + Productivity by Specialty */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+        <div className="rounded-card border border-border-subtle bg-surface-card p-5 shadow-card">
           <div className="flex items-center gap-2 mb-1">
-            <Layers className="w-4 h-4 text-indigo-600" />
-            <h3 className="font-black text-slate-900 text-base">متوسط مدة الإنجاز حسب القسم (اختناقات الإنتاج)</h3>
+            <Layers className="w-4 h-4 text-brand-ink" />
+            <h3 className="font-black text-ink text-base">متوسط مدة الإنجاز حسب القسم (اختناقات الإنتاج)</h3>
           </div>
-          <p className="text-xs text-slate-500 mb-4">الأقسام التي تستغرق أطول وقت لإتمام مهامها داخل أوامر التصنيع</p>
+          <p className="text-xs text-ink-muted mb-4">الأقسام التي تستغرق أطول وقت لإتمام مهامها داخل أوامر التصنيع</p>
           <HorizontalBarList
             items={prod.sectionStats.map(s => ({
               id: s.name,
@@ -263,22 +270,28 @@ export const ProductionTechniciansTab: React.FC<ProductionTechniciansTabProps> =
                 ? `${s.avgDays.toFixed(1)} يوم (${s.completedCount} منجز)`
                 : `${s.completedCount} منجز / ${s.pendingCount} معلق`,
               subLabel: `معلق: ${s.pendingCount}`,
-              colorClass: s.avgDays >= 7 ? 'bg-rose-500' : 'bg-indigo-600'
+              colorClass: s.avgDays >= 7 ? 'bg-danger-ink' : undefined
             }))}
             emptyMessage="لا توجد بيانات مراحل أقسام مسجلة في هذه الفترة"
           />
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-          <h3 className="font-black text-slate-900 text-base mb-1">توزيع الإنتاجية حسب التخصص الفني</h3>
-          <p className="text-xs text-slate-500 mb-4">حصة كل تخصص فني من فواتير الإنتاجية خلال الفترة</p>
+        <div className="rounded-card border border-border-subtle bg-surface-card p-5 shadow-card">
+          <h3 className="font-black text-ink text-base mb-1">توزيع الإنتاجية حسب التخصص الفني</h3>
+          <p className="text-xs text-ink-muted mb-4">حصة كل تخصص فني من فواتير الإنتاجية خلال الفترة</p>
           <DonutBreakdownChart
-            slices={prod.specialties.map((sp, idx) => ({
-              label: sp.name,
-              value: canViewFinancials ? sp.totalCost : sp.unitCount,
-              displayValue: canViewFinancials ? `${formatCurrency(sp.totalCost)} د.ل (${sp.unitCount})` : `${sp.unitCount} وحدة`,
-              color: specColors[idx % specColors.length]
-            }))}
+            slices={colorSlices(
+              prod.specialties.map(sp => ({
+                label: sp.name,
+                value: canViewFinancials ? sp.totalCost : sp.unitCount,
+                displayValue: canViewFinancials ? `${formatCurrency(sp.totalCost)} د.ل (${sp.unitCount})` : `${sp.unitCount} وحدة`,
+                units: sp.unitCount,
+              })),
+              (total, rest) => {
+                const units = rest.reduce((a, sp) => a + sp.units, 0);
+                return canViewFinancials ? `${formatCurrency(total)} د.ل (${units})` : `${units} وحدة`;
+              }
+            )}
             centerLabel={canViewFinancials ? 'الإجمالي' : 'الوحدات'}
             centerValue={canViewFinancials ? formatCurrency(prod.totalProdCost) : String(prod.totalProdUnits)}
             emptyMessage="لا توجد فواتير إنتاجية مسجلة في هذه الفترة"
@@ -288,93 +301,18 @@ export const ProductionTechniciansTab: React.FC<ProductionTechniciansTabProps> =
 
       {/* Technicians Table & Ready Unsold Inventory */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="p-5 border-b border-slate-100">
-            <h3 className="font-black text-slate-900 text-base">أداء ومستحقات الفنيين</h3>
-            <p className="text-xs text-slate-500">عدد الوحدات المنجزة والتخصصات من واقع فواتير الإنتاجية</p>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-start text-xs sm:text-sm">
-              <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                <tr>
-                  <th className="p-3.5 font-bold">اسم الفني</th>
-                  <th className="p-3.5 font-bold">التخصصات</th>
-                  <th className="p-3.5 font-bold text-center">الوحدات</th>
-                  {canViewFinancials && <th className="p-3.5 font-bold">الإجمالي</th>}
-                  {canViewFinancials && <th className="p-3.5 font-bold">متوسط/وحدة</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {prod.technicians.length === 0 ? (
-                  <tr>
-                    <td colSpan={canViewFinancials ? 5 : 3} className="p-8 text-center text-slate-400">
-                      لا توجد فواتير إنتاجية في هذه الفترة
-                    </td>
-                  </tr>
-                ) : (
-                  prod.technicians.map(t => (
-                    <tr key={t.name} className="hover:bg-slate-50">
-                      <td className="p-3.5 font-bold text-slate-900">{t.name}</td>
-                      <td className="p-3.5 text-xs text-slate-600">{Array.from(t.specialties).join('، ') || '--'}</td>
-                      <td className="p-3.5 text-center font-bold text-teal-700">{t.unitCount}</td>
-                      {canViewFinancials && <td className="p-3.5 font-mono font-black">{formatCurrency(t.totalCost)} د.ل</td>}
-                      {canViewFinancials && (
-                        <td className="p-3.5 font-mono text-slate-600">
-                          {t.unitCount > 0 ? formatCurrency(t.totalCost / t.unitCount) : '0.00'} د.ل
-                        </td>
-                      )}
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <TechniciansPerformanceSection
+          technicians={prod.technicians}
+          canViewFinancials={canViewFinancials}
+          viewMode={viewMode}
+          onViewModeChange={onViewModeChange}
+        />
 
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="p-5 border-b border-slate-100">
-            <h3 className="font-black text-slate-900 text-base">المخزون الجاهز غير المباع (عمر التخزين)</h3>
-            <p className="text-xs text-slate-500">الوحدات الجاهزة التي لم تصدر لها فاتورة بيع نهائية بعد</p>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-start text-xs sm:text-sm">
-              <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                <tr>
-                  <th className="p-3.5 font-bold">الرقم التسلسلي</th>
-                  <th className="p-3.5 font-bold">الوصف</th>
-                  <th className="p-3.5 font-bold">تاريخ الجاهزية</th>
-                  <th className="p-3.5 font-bold text-center">عمر البقاء</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {prod.readyUnsoldItems.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="p-8 text-center text-slate-400">
-                      لا يوجد مخزون جاهز غير مباع في هذه الفترة
-                    </td>
-                  </tr>
-                ) : (
-                  prod.readyUnsoldItems.slice(0, 20).map((it, i) => (
-                    <tr key={`${it.woId}-${it.serialNumber}-${i}`} className="hover:bg-slate-50">
-                      <td className="p-3.5 font-mono font-bold text-blue-700">{it.serialNumber}</td>
-                      <td className="p-3.5 font-bold text-slate-800">{it.desc}</td>
-                      <td className="p-3.5 font-mono text-xs text-slate-500">{it.readyDate}</td>
-                      <td className="p-3.5 text-center">
-                        <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${
-                          (it.daysInStock || 0) >= 30
-                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                            : 'bg-amber-50 text-amber-700 border border-amber-200'
-                        }`}>
-                          {it.daysInStock !== null ? `${it.daysInStock} يوم` : '--'}
-                        </span>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <ReadyUnsoldInventorySection
+          items={prod.readyUnsoldItems}
+          viewMode={viewMode}
+          onViewModeChange={onViewModeChange}
+        />
       </div>
     </div>
   );

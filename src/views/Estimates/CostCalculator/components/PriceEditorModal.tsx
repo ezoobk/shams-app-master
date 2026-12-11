@@ -1,9 +1,13 @@
 import React from 'react';
-import { Check, Save, X } from 'lucide-react';
+import { Check, Save } from 'lucide-react';
+import { Button } from '../../../../components/ui/Button';
+import { Field, Input } from '../../../../components/ui/Field';
+import { Modal } from '../../../../components/ui/Modal';
 import type { EstimateMaterial, MasterMaterial, WorksOf } from '../../../../types';
 import { formatCurrency } from '../../../../utils/formatters';
 import type { PriceModalState } from '../types';
 import { findMasterMaterialMatch } from '../utils/costCalculatorMath';
+import { isCompositeKind } from '../../../../config/compositeMaterials';
 
 export interface PriceEditorModalProps {
   priceModal: PriceModalState;
@@ -30,102 +34,87 @@ export const PriceEditorModal: React.FC<PriceEditorModalProps> = ({
   if (!mat) return null;
   const w = worksOf.find((sec) => sec.id === mat.worksOf);
   const masterMat = findMasterMaterialMatch(mat, masterMaterials);
+  // A composite's reference price is rolled up from its components, so it can't be overwritten here.
+  const isComposite = !!masterMat && isCompositeKind(masterMat.kind);
   const currentTotal = Number(mat.qty || 0) * Number(priceModal.price || 0);
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 z-[9999] flex items-center justify-center p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col">
-        <div className="bg-slate-800 text-white p-4 flex justify-between items-center">
-          <h3 className="font-bold text-lg flex items-center gap-2">تعديل السعر</h3>
-          <button
-            onClick={onClose}
-            className="text-slate-400 hover:text-white p-1 bg-slate-700/50 rounded hover:bg-red-500"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+    <Modal
+      isOpen
+      onClose={onClose}
+      size="md"
+      title="تعديل السعر"
+      footer={
+        <Button variant="secondary" onClick={onClose}>
+          إلغاء
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <dl className="rounded-control bg-surface-muted p-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
+          <dt className="text-ink-muted">القسم</dt>
+          <dd className="font-semibold text-ink">{w?.name || 'القسم غير معروف'}</dd>
+          <dt className="text-ink-muted">البند</dt>
+          <dd className="font-semibold text-ink">{mat.itemName || 'بند مخصص'}</dd>
+          <dt className="text-ink-muted">المادة</dt>
+          <dd className="font-semibold text-brand-ink">{mat.name || mat.fullName || 'مادة مخصصة'}</dd>
+        </dl>
 
-        <div className="p-6 bg-slate-50 flex flex-col gap-6">
-          <div className="bg-white border border-slate-200 rounded-lg p-4 shadow-sm flex flex-col gap-3">
-            <div className="flex items-center gap-2">
-              <span className="bg-slate-100 text-slate-600 px-2 py-1 rounded text-xs font-bold border border-slate-200">
-                القسم
-              </span>
-              <span className="font-bold text-slate-800 text-sm">{w?.name || 'القسم غير معروف'}</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="bg-slate-100 text-slate-600 px-2 py-1 rounded text-xs font-bold border border-slate-200">
-                البند
-              </span>
-              <span className="font-bold text-slate-800 text-sm">{mat.itemName || 'بند مخصص'}</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="bg-slate-100 text-slate-600 px-2 py-1 rounded text-xs font-bold border border-slate-200">
-                المادة
-              </span>
-              <span className="font-bold text-blue-700 text-sm">
-                {mat.name || mat.fullName || 'مادة مخصصة'}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-6 mt-2 pt-3 border-t border-slate-100">
-              <div>
-                <span className="text-slate-500 text-xs block mb-1">الكمية</span>
-                <span className="font-bold font-mono bg-slate-100 px-3 py-1 rounded border border-slate-200 tabular-nums">
-                  {mat.qty}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-500 text-xs block mb-1">الوحدة</span>
-                <span className="font-bold bg-slate-100 px-3 py-1 rounded border border-slate-200">
-                  {mat.unit || '-'}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-500 text-xs block mb-1">الإجمالي (الجديد)</span>
-                <span className="font-bold text-emerald-600 font-mono bg-emerald-50 px-3 py-1 rounded border border-emerald-200 tabular-nums">
-                  {formatCurrency(currentTotal)}
-                </span>
-              </div>
-            </div>
+        <dl className="grid grid-cols-3 gap-2 text-center">
+          <div className="rounded-control border border-border-subtle p-2">
+            <dt className="text-xs text-ink-muted">الكمية</dt>
+            <dd className="font-semibold text-ink tabular-nums">{mat.qty}</dd>
           </div>
+          <div className="rounded-control border border-border-subtle p-2">
+            <dt className="text-xs text-ink-muted">الوحدة</dt>
+            <dd className="font-semibold text-ink">{mat.unit || '-'}</dd>
+          </div>
+          <div className="rounded-control border border-border-subtle p-2">
+            <dt className="text-xs text-ink-muted">الإجمالي (الجديد)</dt>
+            <dd className="font-semibold text-success-ink tabular-nums whitespace-nowrap">
+              {formatCurrency(currentTotal)}
+            </dd>
+          </div>
+        </dl>
 
-          <div>
-            <label className="block text-sm font-bold text-slate-700 mb-2">سعر الوحدة الجديد</label>
-            <input
-              autoFocus
+        <Field label="سعر الوحدة الجديد">
+          {({ id }) => (
+            <Input
+              id={id}
+              data-autofocus
               type="number"
               min="0"
-              className="w-full p-4 border-2 border-blue-400 rounded-lg text-xl text-center outline-none focus:ring-4 focus:ring-blue-100 dir-ltr font-mono font-bold tabular-nums"
+              dir="ltr"
+              className="min-h-14 text-xl text-center font-bold tabular-nums"
               value={priceModal.price}
               onChange={(e) => onChangePrice({ ...priceModal, price: e.target.value })}
               onFocus={(e) => e.target.select()}
             />
-          </div>
+          )}
+        </Field>
 
-          <div className="flex flex-col gap-2">
-            <button
-              onClick={() => onSaveLocal(mat.id, priceModal.price)}
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-lg shadow transition-colors flex items-center justify-center gap-2"
-            >
-              <Check className="w-5 h-5" /> الاستخدام هنا فقط
-            </button>
-            <button
+        <div className="flex flex-col gap-2">
+          <Button size="lg" fullWidth icon={Check} onClick={() => onSaveLocal(mat.id, priceModal.price)}>
+            الاستخدام هنا فقط
+          </Button>
+          {isComposite ? (
+            <p className="text-xs text-warning-ink bg-warning-soft rounded-control p-3 leading-relaxed">
+              «{masterMat?.name}» مادة مركبة: سعرها المرجعي يُحسب من مكوناتها. لتغييره عدّل أسعار المكونات أو تركيبها من
+              صفحة المواد.
+            </p>
+          ) : (
+            <Button
+              size="lg"
+              fullWidth
+              variant="secondary"
+              icon={Save}
               onClick={() => onSaveMaster(mat.id, priceModal.price)}
-              className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 rounded-lg shadow transition-colors flex items-center justify-center gap-2"
             >
-              <Save className="w-5 h-5" />{' '}
               {masterMat ? 'تعديل السعر المرجعي واعتماده هنا' : 'إضافة كصنف مرجعي جديد واعتماده هنا'}
-            </button>
-            <button
-              onClick={onClose}
-              className="w-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-3.5 rounded-lg transition-colors mt-2"
-            >
-              إلغاء
-            </button>
-          </div>
+            </Button>
+          )}
         </div>
       </div>
-    </div>
+    </Modal>
   );
 };

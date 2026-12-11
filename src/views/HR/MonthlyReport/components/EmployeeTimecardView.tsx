@@ -1,7 +1,13 @@
 import React from 'react';
 import { User, Sparkles, Download, Printer } from 'lucide-react';
+import type { ResponsiveViewMode } from '../../../../hooks/useResponsiveViewMode';
 import { EmployeeTimecardStatsCards } from './EmployeeTimecardStatsCards';
 import { EmployeeTimecardTable } from './EmployeeTimecardTable';
+import { EmployeeTimecardCards } from './EmployeeTimecardCards';
+import { MonthlyReportViewModeToggle } from './MonthlyReportViewModeToggle';
+import { Card } from '../../../../components/ui/Card';
+import { Button } from '../../../../components/ui/Button';
+import { Select } from '../../../../components/ui/Field';
 import type {
   HREmployee,
   HRMonthAttendanceAnalysis,
@@ -20,6 +26,8 @@ export interface EmployeeTimecardViewProps {
   isProcessing: boolean;
   hasCreatePermission: boolean;
   hasPrintPermission: boolean;
+  viewMode: ResponsiveViewMode;
+  onViewModeChange: (mode: ResponsiveViewMode) => void;
   onFillAllMissingInMonth: () => void;
   onExportExcel: () => void;
   onPrintTimecard: () => void;
@@ -50,6 +58,8 @@ export const EmployeeTimecardView: React.FC<EmployeeTimecardViewProps> = ({
   isProcessing,
   hasCreatePermission,
   hasPrintPermission,
+  viewMode,
+  onViewModeChange,
   onFillAllMissingInMonth,
   onExportExcel,
   onPrintTimecard,
@@ -62,19 +72,18 @@ export const EmployeeTimecardView: React.FC<EmployeeTimecardViewProps> = ({
 }) => {
   return (
     <div className="space-y-4">
-      {/* Employee Selector Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
-        <div className="flex items-center gap-3 w-full md:w-auto">
-          <span className="text-xs font-bold text-slate-600 flex items-center gap-1">
-            <User className="w-4 h-4 text-blue-600" />
-            الموظف:
+      <Card className="flex flex-col items-stretch justify-between gap-3 !p-3 lg:flex-row lg:items-center">
+        <label className="flex w-full items-center gap-2 lg:w-auto">
+          <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-ink-muted">
+            <User className="h-4 w-4" aria-hidden />
+            الموظف
           </span>
-          <select
+          <Select
             value={selectedEmpId}
-            onChange={(e) => onSelectEmpId(e.target.value)}
-            className="p-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900 outline-none w-full md:w-72"
+            onChange={e => onSelectEmpId(e.target.value)}
+            className="w-full min-w-0 font-bold lg:w-80"
           >
-            {employees.map((e) => (
+            {employees.map(e => (
               <option key={e.id} value={e.id}>
                 {e.name}{' '}
                 {e.isZkLinked === false
@@ -84,56 +93,66 @@ export const EmployeeTimecardView: React.FC<EmployeeTimecardViewProps> = ({
                     : `(بصمة: #${e.badgeNumber})`}
               </option>
             ))}
-          </select>
-        </div>
+          </Select>
+        </label>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex flex-wrap items-center gap-2">
           {hasCreatePermission && (
-            <button
+            <Button
+              variant="soft"
+              icon={Sparkles}
+              loading={isProcessing}
               onClick={onFillAllMissingInMonth}
-              disabled={isProcessing}
-              className="flex items-center gap-1.5 px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold rounded-xl transition-colors border border-emerald-200 disabled:opacity-50 cursor-pointer"
               title="تعبئة كافة أيام العمل الناقصة في هذا الشهر للموظف وفق الوردية المقررة"
             >
-              <Sparkles className={`w-4 h-4 text-emerald-600 ${isProcessing ? 'animate-spin' : ''}`} />
-              <span>{isProcessing ? 'جاري التعبئة...' : 'تعبئة أيام الشهر الناقصة'}</span>
-            </button>
+              {isProcessing ? 'جاري التعبئة...' : 'تعبئة أيام الشهر الناقصة'}
+            </Button>
           )}
-          <button
-            onClick={onExportExcel}
-            className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-colors"
-          >
-            <Download className="w-4 h-4 text-emerald-600" />
-            <span>Excel</span>
-          </button>
+          <Button variant="secondary" icon={Download} onClick={onExportExcel} title="تصدير بطاقة الحضور إلى Excel">
+            Excel
+          </Button>
           {hasPrintPermission && (
-            <button
-              onClick={onPrintTimecard}
-              className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition-colors shadow-xs"
-            >
-              <Printer className="w-4 h-4" />
-              <span>طباعة بطاقة الحضور</span>
-            </button>
+            <Button icon={Printer} onClick={onPrintTimecard}>
+              طباعة بطاقة الحضور
+            </Button>
           )}
+          <div className="ms-auto">
+            <MonthlyReportViewModeToggle viewMode={viewMode} onChange={onViewModeChange} />
+          </div>
         </div>
-      </div>
+      </Card>
 
       {/* Quick Employee Month Summary Cards */}
       <EmployeeTimecardStatsCards stats={employeeTimecardData} />
 
-      {/* Day by Day Timecard Table */}
-      <EmployeeTimecardTable
-        timecardData={employeeTimecardData}
-        manualModifiedDatesSet={manualModifiedDatesSet}
-        punchingCell={punchingCell}
-        hasCreatePermission={hasCreatePermission}
-        onOpenDayModal={onOpenDayModal}
-        onDirectCellPunch={onDirectCellPunch}
-        onFillAllMissingForDay={onFillAllMissingForDay}
-        onQuickToggleAttendanceForDay={onQuickToggleAttendanceForDay}
-        onResetManualDay={onResetManualDay}
-        getSlotScheduledTime={getSlotScheduledTime}
-      />
+      {/* Day by Day Timecard Table or Cards */}
+      {viewMode === 'table' ? (
+        <EmployeeTimecardTable
+          timecardData={employeeTimecardData}
+          manualModifiedDatesSet={manualModifiedDatesSet}
+          punchingCell={punchingCell}
+          hasCreatePermission={hasCreatePermission}
+          onOpenDayModal={onOpenDayModal}
+          onDirectCellPunch={onDirectCellPunch}
+          onFillAllMissingForDay={onFillAllMissingForDay}
+          onQuickToggleAttendanceForDay={onQuickToggleAttendanceForDay}
+          onResetManualDay={onResetManualDay}
+          getSlotScheduledTime={getSlotScheduledTime}
+        />
+      ) : (
+        <EmployeeTimecardCards
+          timecardData={employeeTimecardData}
+          manualModifiedDatesSet={manualModifiedDatesSet}
+          punchingCell={punchingCell}
+          hasCreatePermission={hasCreatePermission}
+          onOpenDayModal={onOpenDayModal}
+          onDirectCellPunch={onDirectCellPunch}
+          onFillAllMissingForDay={onFillAllMissingForDay}
+          onQuickToggleAttendanceForDay={onQuickToggleAttendanceForDay}
+          onResetManualDay={onResetManualDay}
+          getSlotScheduledTime={getSlotScheduledTime}
+        />
+      )}
     </div>
   );
 };

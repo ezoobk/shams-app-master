@@ -1,3 +1,6 @@
+import type { MaterialComponent, MaterialKind } from '../config/compositeMaterials';
+import type { DimensionRow, PriceTier } from '../config/linePricing';
+
 export interface AttachmentItem {
   name: string;
   type: string;
@@ -30,6 +33,8 @@ export interface Customer {
   name: string;
   phone?: string;
   notes?: string;
+  /** Debt carried over from before the system (positive = the customer owes us). */
+  openingBalance?: number;
 }
 
 export interface Driver {
@@ -48,7 +53,16 @@ export interface MasterMaterial {
   defaultPrice: number;
   price?: number;
   unit: string;
+  /** Standard unit code (see config/units.ts); null/undefined = custom free-text unit. */
+  unitCode?: string | null;
   worksOfIds?: string[];
+  /** 'simple' (default) or 'kit' (composite: price rolled up from `components`); 'semi' reserved. */
+  kind?: MaterialKind;
+  /** Composite parts per `yieldQty` units of this material. */
+  components?: MaterialComponent[];
+  yieldQty?: number;
+  /** Optional sell prices by grade, offered on invoice lines. */
+  priceTiers?: PriceTier[];
 }
 
 export interface WorksOf {
@@ -238,6 +252,11 @@ export interface InvoiceItem {
   estimateId?: string;
   woId?: string;
   unit?: string;
+  unitCode?: string | null;
+  /** Selected price tier name (material lines with tiers). */
+  priceTier?: string;
+  /** Measured pieces (cm) the quantity was computed from, for m² / m lines. */
+  dimensions?: DimensionRow[];
   notes?: string;
   chassis?: string;
   length?: number | string;
@@ -261,6 +280,8 @@ export interface InvoiceItem {
   lastUpdated?: string;
   materials?: EstimateMaterial[];
   attachments?: AttachmentItem[];
+  /** Proforma lines: quantity already moved to final invoices. */
+  convertedQty?: number;
 }
 
 export interface InvoiceCreator {
@@ -286,6 +307,8 @@ export interface Invoice {
   netTotal: number;
   totalAmount?: number;
   remainingAmount?: number;
+  /** Server-maintained sum of recorded payments (read-only; see `payments`). */
+  paidAmount?: number;
   notes?: string;
   terms?: string;
   sourceTab?: string;
@@ -294,6 +317,10 @@ export interface Invoice {
   deletedAt?: string;
   createdBy?: InvoiceCreator;
   attachments?: AttachmentItem[];
+  /** Final invoice: the proforma it was converted from. */
+  sourceProformaId?: string | null;
+  /** Proforma: final invoices created from it. */
+  convertedTo?: string[];
 }
 
 export interface LetterTableContent {
@@ -328,7 +355,7 @@ export interface Letter {
   lastUpdated?: string;
 }
 
-export type BrandAccent = 'blue' | 'indigo' | 'emerald' | 'slate' | 'teal';
+export type BrandAccent = 'duha' | 'blue' | 'indigo' | 'emerald' | 'slate' | 'teal';
 
 export type PrintHeaderMode = 'standard' | 'compact' | 'hr';
 export type PrintHeaderItemType = 'text' | 'phone' | 'email' | 'link' | 'image';
@@ -375,6 +402,10 @@ export interface AppSettings {
   invoicePrefix?: string;
   brandAccent?: BrandAccent;
   printHeaderConfig?: PrintHeaderConfig;
+  /** Activity type (see `src/config/industryProfiles.ts`); missing means the legacy trailers layout. */
+  industry?: string;
+  /** Per-tenant overrides of the four product spec slots (label, type, visibility, print). */
+  productFields?: Array<Record<string, unknown>>;
 }
 
 export type PrintDocumentType =
@@ -388,7 +419,9 @@ export type PrintDocumentType =
   | 'HR_PAYROLL'
   | 'HR_PAYSLIPS'
   | 'HR_SETTLEMENT'
-  | 'HR_OVERTIME_DAILY';
+  | 'HR_OVERTIME_DAILY'
+  | 'STATEMENT'
+  | 'PAYMENT_VOUCHER';
 
 export interface PrintPayload {
   id?: string | number;
@@ -519,6 +552,8 @@ export interface Supplier {
   phone?: string;
   address?: string;
   notes?: string;
+  /** Amount owed to the supplier from before the system. */
+  openingBalance?: number;
 }
 
 export interface PurchaseItem {
@@ -558,6 +593,8 @@ export interface PurchaseInvoice {
   status?: 'completed' | 'draft';
   createdBy?: string;
   createdById?: string;
+  /** Server-maintained sum of supplier payments (read-only). */
+  paidAmount?: number;
 }
 
 // ─── Human Resources (HR) & ZKTeco Interfaces ──────────────────────────────

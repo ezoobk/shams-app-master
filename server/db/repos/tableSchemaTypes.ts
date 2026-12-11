@@ -14,6 +14,8 @@ export interface ColumnDef {
   apiKey: string;
   kind: ColumnKind;
   defaultVal?: unknown;
+  /** Server-maintained column: returned to clients but never written by collection upserts. */
+  readOnly?: boolean;
 }
 
 export interface TableDef {

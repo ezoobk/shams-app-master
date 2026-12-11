@@ -16,12 +16,17 @@ import {
   getTenantSubscriptionInvoiceByIdInTx,
   listTenantSubscriptionInvoicesInTx,
 } from '../services/subscriptionInvoiceService';
-import { fetchTenantSubscriptionStatusInTx, getPublicPlans } from '../services/subscriptionService';
+import {
+  fetchTenantResourceUsageInTx,
+  fetchTenantSubscriptionStatusInTx,
+  getPublicPlans,
+} from '../services/subscriptionService';
 import { scheduleLifecycleNotificationAfterCommit } from '../services/notifications/notificationTriggers';
+import { BILLING_CYCLES } from '../../src/config/billingCycles';
 
 const submitReceiptSchema = z.object({
   planCode: z.enum(['starter', 'pro', 'enterprise']),
-  billingCycle: z.enum(['monthly', 'quarterly', 'yearly']).default('monthly'),
+  billingCycle: z.enum(BILLING_CYCLES).default('monthly'),
   bankName: z.string().trim().min(2, 'اسم المصرف مطلوب').max(120),
   bankReference: z.string().trim().min(2, 'رقم المرجع المصرفي مطلوب').max(120),
   amount: z.coerce.number().positive('المبلغ يجب أن يكون أكبر من صفر'),
@@ -35,7 +40,7 @@ const redeemVoucherSchema = z.object({
 
 const initiateProviderSchema = z.object({
   planCode: z.enum(['starter', 'pro', 'enterprise']).default('pro'),
-  billingCycle: z.enum(['monthly', 'quarterly', 'yearly']).default('monthly'),
+  billingCycle: z.enum(BILLING_CYCLES).default('monthly'),
 });
 
 function requireTenantAdminRole(req: Request, res: Response, next: NextFunction): void {
@@ -63,6 +68,8 @@ export function createSubscriptionRouter(): Router {
     '/plans',
     wrapAsyncHandler(async (_req: Request, res: Response) => {
       const plans = await getPublicPlans();
+      // Public catalog shown on the landing page: browsers and the proxy may reuse it for a few minutes.
+      res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
       res.json({ success: true, data: plans });
     })
   );
@@ -80,6 +87,7 @@ export function createSubscriptionRouter(): Router {
         res.status(404).json({ success: false, error: 'تعذر العثور على سجل الاشتراك للشركة.' });
         return;
       }
+      status.usage = await fetchTenantResourceUsageInTx(tenantId);
       if (status.expiryAlertLevel === 'expiring_soon' && status.daysRemaining !== null) {
         const expiryDate = (status.currentPeriodEnd || status.trialEndsAt || '').slice(0, 10);
         scheduleLifecycleNotificationAfterCommit(res, {

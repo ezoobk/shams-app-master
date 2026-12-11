@@ -1,5 +1,9 @@
 import React from 'react';
-import { ArrowDown, ArrowUp, Eye, EyeOff, Loader2, Trash2, Upload } from 'lucide-react';
+import { ArrowDown, ArrowUp, Bold, Eye, EyeOff, Loader2, Trash2, Upload } from 'lucide-react';
+import { Badge } from '../../../components/ui/Badge';
+import { IconButton } from '../../../components/ui/Button';
+import { Input, Select } from '../../../components/ui/Field';
+import { buttonClasses } from '../../../components/ui/uiClasses';
 import { resolveAttachmentSource } from '../../../api/storageApi';
 import { useI18n } from '../../../context/I18nContext';
 import type { PrintHeaderItem, PrintHeaderItemType } from '../../../types/index';
@@ -41,83 +45,86 @@ export const PrintHeaderItemRow: React.FC<PrintHeaderItemRowProps> = ({
       ? resolveAttachmentSource({ url: item.url, data: item.value, storageKey: item.storageKey })
       : '';
 
+  const typeLabel = TYPE_LABELS[item.type];
+  const small = 'text-xs';
+
   return (
     <div
-      className={`rounded-xl border p-3 space-y-2.5 transition-colors ${
-        item.visible ? 'bg-white border-slate-200' : 'bg-slate-50 border-slate-200/70 opacity-75'
+      className={`rounded-control border border-border-subtle p-3 space-y-2.5 transition-colors ${
+        item.visible ? 'bg-surface-card' : 'bg-surface-muted opacity-75'
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] font-bold bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-md border border-indigo-200">
-            {TYPE_LABELS[item.type]}
-          </span>
-          <input
+        <div className="flex items-center gap-2 min-w-0">
+          <Badge tone="brand">{typeLabel}</Badge>
+          <Input
             type="text"
             disabled={disabled}
             value={item.label || ''}
             onChange={(e) => onUpdate({ label: e.target.value })}
             placeholder="تسمية اختيارية"
-            className="text-xs px-2 py-1 border border-slate-200 rounded-md w-32 outline-none focus:border-indigo-400 disabled:bg-slate-100"
+            aria-label={`تسمية العنصر (${typeLabel})`}
+            className={`${small} w-36`}
           />
         </div>
 
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
+        <div className="flex items-center gap-0.5">
+          <IconButton
+            icon={ArrowUp}
+            label="تحريك لأعلى"
+            size="sm"
             disabled={disabled || index === 0}
             onClick={() => onMove('up')}
-            className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 disabled:opacity-35"
-            title="تحريك لأعلى"
-          >
-            <ArrowUp className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
+          />
+          <IconButton
+            icon={ArrowDown}
+            label="تحريك لأسفل"
+            size="sm"
             disabled={disabled || index === totalCount - 1}
             onClick={() => onMove('down')}
-            className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 disabled:opacity-35"
-            title="تحريك لأسفل"
-          >
-            <ArrowDown className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
+          />
+          <IconButton
+            icon={item.visible ? Eye : EyeOff}
+            label={item.visible ? 'إخفاء العنصر' : 'إظهار العنصر'}
+            size="sm"
             disabled={disabled}
+            aria-pressed={item.visible}
             onClick={() => onUpdate({ visible: !item.visible })}
-            className={`p-1.5 rounded-lg ${
-              item.visible ? 'text-emerald-600 hover:bg-emerald-50' : 'text-slate-400 hover:bg-slate-100'
-            }`}
-            title={item.visible ? 'إخفاء العنصر' : 'إظهار العنصر'}
-          >
-            {item.visible ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-          </button>
-          <button
-            type="button"
+            className={item.visible ? 'text-brand-ink' : ''}
+          />
+          <IconButton
+            icon={Trash2}
+            label="حذف العنصر"
+            size="sm"
             disabled={disabled}
             onClick={onRemove}
-            className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 disabled:opacity-35"
-            title="حذف العنصر"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
+            className="text-danger-ink hover:bg-danger-soft hover:text-danger-ink"
+          />
         </div>
       </div>
 
       {item.type === 'image' ? (
         <div className="flex flex-wrap items-center gap-3">
           <label
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-bold ${
-              disabled || isUploading ? 'opacity-50 pointer-events-none' : 'cursor-pointer hover:bg-indigo-100'
-            }`}
+            className={buttonClasses({
+              variant: 'soft',
+              size: 'sm',
+              className: `focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-primary ${
+                disabled || isUploading ? 'opacity-50 pointer-events-none' : 'cursor-pointer'
+              }`,
+            })}
           >
-            {isUploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+            {isUploading ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
             <span>{t('printLayout.uploadImage')}</span>
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp"
               disabled={disabled || isUploading}
-              className="hidden"
+              className="sr-only"
               onChange={(e) => {
                 const picked = e.target.files?.[0];
                 if (picked) onUploadImage(picked);
@@ -130,48 +137,50 @@ export const PrintHeaderItemRow: React.FC<PrintHeaderItemRowProps> = ({
               src={imgSrc}
               crossOrigin="anonymous"
               alt={item.label || 'Header'}
-              className="h-10 w-auto object-contain rounded border border-slate-200 bg-white p-0.5"
+              className="h-10 w-auto object-contain rounded-control border border-border-subtle bg-surface-card p-0.5"
             />
           )}
         </div>
       ) : (
-        <input
+        <Input
           type="text"
           dir={item.dir}
           disabled={disabled}
           value={item.value}
           onChange={(e) => onUpdate({ value: e.target.value })}
           placeholder="محتوى العنصر..."
-          className="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg outline-none focus:border-indigo-500 disabled:bg-slate-100"
+          aria-label={`محتوى العنصر (${typeLabel})`}
         />
       )}
 
-      <div className="flex flex-wrap items-center gap-2 text-xs pt-1 border-t border-slate-100">
-        <select
+      <div className="flex flex-wrap items-center gap-2 text-xs pt-2 border-t border-border-subtle">
+        <Select
           disabled={disabled}
           value={item.align}
           onChange={(e) => onUpdate({ align: e.target.value as PrintHeaderItem['align'] })}
-          className="px-2 py-1 border border-slate-200 rounded-md bg-white"
+          aria-label="المحاذاة"
+          className={`${small} w-auto`}
         >
           <option value="start">محاذاة: يمين/بداية</option>
           <option value="center">محاذاة: وسط</option>
           <option value="end">محاذاة: يسار/نهاية</option>
-        </select>
+        </Select>
 
         {item.type !== 'image' && (
           <>
-            <select
+            <Select
               disabled={disabled}
               value={item.dir}
               onChange={(e) => onUpdate({ dir: e.target.value as PrintHeaderItem['dir'] })}
-              className="px-2 py-1 border border-slate-200 rounded-md bg-white"
+              aria-label="اتجاه النص"
+              className={`${small} w-auto`}
             >
               <option value="rtl">اتجاه: RTL</option>
               <option value="ltr">اتجاه: LTR</option>
-            </select>
+            </Select>
 
-            <label className="inline-flex items-center gap-1 px-2 py-1 border border-slate-200 rounded-md bg-white">
-              <span className="text-slate-500">الحجم:</span>
+            <label className="inline-flex items-center gap-1 h-10 px-2 rounded-control border border-border-subtle bg-surface-card">
+              <span className="text-ink-muted">الحجم:</span>
               <input
                 type="number"
                 min={8}
@@ -179,12 +188,12 @@ export const PrintHeaderItemRow: React.FC<PrintHeaderItemRowProps> = ({
                 disabled={disabled}
                 value={item.fontSizePx}
                 onChange={(e) => onUpdate({ fontSizePx: Number(e.target.value) || 12 })}
-                className="w-12 text-center font-mono outline-none"
+                className="w-10 text-center tabular-nums bg-transparent text-ink outline-none"
               />
-              <span className="text-slate-400">px</span>
+              <span className="text-ink-muted">px</span>
             </label>
 
-            <label className="inline-flex items-center gap-1 px-2 py-1 border border-slate-200 rounded-md bg-white cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 h-10 px-2 rounded-control border border-border-subtle bg-surface-card cursor-pointer">
               <input
                 type="color"
                 disabled={disabled}
@@ -192,20 +201,22 @@ export const PrintHeaderItemRow: React.FC<PrintHeaderItemRowProps> = ({
                 onChange={(e) => onUpdate({ color: e.target.value })}
                 className="w-5 h-5 border-0 bg-transparent cursor-pointer"
               />
-              <span className="text-slate-500">لون</span>
+              <span className="text-ink-muted">لون</span>
             </label>
 
             <button
               type="button"
               disabled={disabled}
+              aria-pressed={item.bold}
               onClick={() => onUpdate({ bold: !item.bold })}
-              className={`px-2.5 py-1 rounded-md border font-bold ${
+              className={`inline-flex items-center gap-1 h-10 px-2.5 rounded-control border font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                 item.bold
-                  ? 'bg-slate-800 text-white border-slate-800'
-                  : 'bg-white text-slate-600 border-slate-200'
+                  ? 'bg-brand-soft text-brand-ink border-brand-primary'
+                  : 'bg-surface-card text-ink-muted border-border-subtle hover:text-ink'
               }`}
             >
-              B عريض
+              <Bold className="w-3.5 h-3.5" aria-hidden="true" />
+              عريض
             </button>
           </>
         )}

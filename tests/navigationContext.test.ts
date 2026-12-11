@@ -212,12 +212,21 @@ describe('NavigationContext pure helpers & history transitions', () => {
 
   it('normalizes legacy tab aliases into sub-tab params', () => {
     expect(normalizeNavigationTarget('suppliers')).toEqual({
-      tab: 'purchases',
-      params: { purchasesSubTab: 'suppliers' },
+      tab: 'customers',
+      params: { customersSubTab: 'suppliers' },
     });
     expect(normalizeNavigationTarget('drivers')).toEqual({
+      tab: 'invoices',
+      params: { outboundTab: 'shipping', shippingView: 'drivers' },
+    });
+    // Saved states from before suppliers moved to Accounts and drivers moved to transport orders
+    expect(normalizeNavigationTarget('purchases', { purchasesSubTab: 'suppliers' } as never)).toEqual({
       tab: 'customers',
-      params: { customersSubTab: 'drivers' },
+      params: { customersSubTab: 'suppliers' },
+    });
+    expect(normalizeNavigationTarget('customers', { customersSubTab: 'drivers' } as never)).toEqual({
+      tab: 'invoices',
+      params: { outboundTab: 'shipping', shippingView: 'drivers' },
     });
     expect(normalizeNavigationTarget('estimateCategories')).toEqual({
       tab: 'estimates',

@@ -4,15 +4,17 @@ import { tenantContextMiddleware } from '../middleware/tenantTransaction';
 import { wrapAsyncHandler } from '../middleware/routeHelpers';
 import { LocalStorageDriver } from '../services/storage/localStorageDriver';
 import {
+  decodeBase64DataUrl,
   getStorageDriver,
   getTenantPresignedUrl,
-  uploadBase64DataUrl,
   uploadTenantFileBuffer,
 } from '../services/storage/storageService';
 import {
   assertTenantKeyOwnership,
   TenantStorageError,
 } from '../services/storage/storageTypes';
+import { runInTenantTransaction } from '../db/tenantContext';
+import { isStorageQuotaExemptCategory, releaseStorageInTx, reserveStorageInTx } from '../services/resourceQuotaService';
 
 /**
  * Storage routes (`POST /api/storage/upload`, `GET /api/storage/presign`, `GET /api/storage/signed`)
@@ -92,22 +94,37 @@ export function createStorageRouter(): Router {
       const category =
         (Array.isArray(headerCategory) ? headerCategory[0] : headerCategory) || queryCategory || 'attachments';
 
+      let buffer: Buffer;
+      let declaredMime: string | undefined;
+      let finalCategory = category;
       if (Buffer.isBuffer(req.body)) {
-        const contentType = req.headers['content-type'];
-        const uploaded = await uploadTenantFileBuffer(tenantId, category, req.body, contentType);
+        buffer = req.body;
+        declaredMime = req.headers['content-type'];
+      } else {
+        const jsonBody = (req.body ?? {}) as Record<string, unknown>;
+        const dataUrl = typeof jsonBody.dataUrl === 'string' ? jsonBody.dataUrl : '';
+        finalCategory = typeof jsonBody.category === 'string' ? jsonBody.category : category;
+        if (!dataUrl) {
+          throw new TenantStorageError('محتوى الملف مطلوب لعملية الرفع.', 400);
+        }
+        ({ buffer, declaredMime } = decodeBase64DataUrl(dataUrl));
+      }
+
+      // Plan storage quota: reserve first (row-locked counter), give back if the object write fails.
+      // Payment receipts are exempt so an over-quota tenant can still pay to upgrade.
+      const countsTowardQuota = !isStorageQuotaExemptCategory(finalCategory);
+      if (countsTowardQuota) {
+        await runInTenantTransaction(() => reserveStorageInTx(tenantId, buffer.length), { req });
+      }
+      try {
+        const uploaded = await uploadTenantFileBuffer(tenantId, finalCategory, buffer, declaredMime);
         res.json({ success: true, data: uploaded });
-        return;
+      } catch (err) {
+        if (countsTowardQuota) {
+          await runInTenantTransaction(() => releaseStorageInTx(tenantId, buffer.length), { req }).catch(() => undefined);
+        }
+        throw err;
       }
-
-      const jsonBody = (req.body ?? {}) as Record<string, unknown>;
-      const dataUrl = typeof jsonBody.dataUrl === 'string' ? jsonBody.dataUrl : '';
-      const jsonCategory = typeof jsonBody.category === 'string' ? jsonBody.category : category;
-      if (!dataUrl) {
-        throw new TenantStorageError('محتوى الملف مطلوب لعملية الرفع.', 400);
-      }
-
-      const uploaded = await uploadBase64DataUrl(tenantId, jsonCategory, dataUrl);
-      res.json({ success: true, data: uploaded });
     })
   );
 

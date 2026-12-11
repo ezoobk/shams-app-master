@@ -1,6 +1,10 @@
 import React from 'react';
-import { Printer, X, CheckCircle2 } from 'lucide-react';
+import { Printer, CheckCircle2 } from 'lucide-react';
 import type { SubscriptionInvoiceView } from '../../api/subscriptionApi';
+import { PLATFORM_NAME_AR } from '../../config/platformBrand';
+import { Badge } from '../../components/ui/Badge';
+import { Button } from '../../components/ui/Button';
+import { Modal } from '../../components/ui/Modal';
 
 interface SubscriptionInvoicePrintModalProps {
   invoice: SubscriptionInvoiceView | null;
@@ -10,6 +14,7 @@ interface SubscriptionInvoicePrintModalProps {
 const CYCLE_LABELS: Record<string, string> = {
   monthly: 'شهري (30 يوماً)',
   quarterly: 'ربع سنوي (90 يوماً)',
+  semiannual: 'نصف سنوي (180 يوماً)',
   yearly: 'سنوي (365 يوماً)',
 };
 
@@ -73,7 +78,7 @@ function buildInvoicePrintHtml(inv: SubscriptionInvoiceView): string {
 <body>
   <div class="header">
     <div class="brand">
-      <h1>منصة شمس السحابية لإدارة الورش والمصانع</h1>
+      <h1>${escapeHtml(PLATFORM_NAME_AR)}</h1>
       <p>إدارة الاشتراكات والفوترة الإلكترونية — ليبيا</p>
     </div>
     <div class="meta">
@@ -118,7 +123,7 @@ function buildInvoicePrintHtml(inv: SubscriptionInvoiceView): string {
     <div class="total-row"><span>الخصم:</span><span>${escapeHtml(formatMoney(inv.discountAmount, inv.currency))}</span></div>
     <div class="total-row total-final"><span>الإجمالي المدفوع:</span><span>${escapeHtml(formatMoney(inv.totalAmount, inv.currency))}</span></div>
   </div>
-  <div class="footer">صدرت هذه الفاتورة إلكترونياً من منصة شمس السحابية وتُعد مستنداً رسمياً لتفعيل الاشتراك.</div>
+  <div class="footer">صدرت هذه الفاتورة إلكترونياً من ${escapeHtml(PLATFORM_NAME_AR)} وتُعد مستنداً رسمياً لتفعيل الاشتراك.</div>
 </body>
 </html>`;
 }
@@ -162,75 +167,90 @@ export const SubscriptionInvoicePrintModal: React.FC<SubscriptionInvoicePrintMod
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" dir="rtl">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full overflow-hidden animate-in zoom-in-95 duration-200">
-        <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+    <Modal
+      isOpen
+      onClose={onClose}
+      size="lg"
+      title={
+        <span className="flex flex-col">
+          <span className="text-xs font-normal text-ink-muted">فاتورة اشتراك رسمية</span>
+          <span className="font-mono tabular-nums" dir="ltr">
+            {invoice.invoiceNumber}
+          </span>
+        </span>
+      }
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            إغلاق
+          </Button>
+          <Button icon={Printer} onClick={handlePrint}>
+            طباعة / حفظ PDF
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-5 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-4">
           <div>
-            <div className="text-xs text-slate-300">فاتورة اشتراك رسمية</div>
-            <div className="text-base font-black font-mono">{invoice.invoiceNumber}</div>
+            <div className="text-lg font-bold text-ink">{PLATFORM_NAME_AR}</div>
+            <div className="text-xs text-ink-muted mt-0.5">
+              تاريخ الإصدار: <span className="whitespace-nowrap">{formatArDate(invoice.issuedAt)}</span>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 text-xs font-bold transition-colors"
-            >
-              <Printer className="w-4 h-4" />
-              طباعة / حفظ PDF
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-2 rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
-              aria-label="إغلاق"
-            >
-              <X className="w-4 h-4" />
-            </button>
+          <Badge tone="success">
+            <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+            مدفوعة ({invoice.status === 'paid' ? 'PAID' : invoice.status})
+          </Badge>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="rounded-control bg-surface-muted p-3.5 space-y-1 text-xs text-ink-muted">
+            <div className="font-bold text-ink mb-1">الشركة المستفيدة</div>
+            <div>
+              الاسم: <span className="font-semibold text-ink">{invoice.tenantNameSnapshot || '—'}</span>
+            </div>
+            <div>
+              المعرّف:{' '}
+              <span className="font-mono text-ink" dir="ltr">
+                {invoice.tenantSlugSnapshot || '—'}
+              </span>
+            </div>
+          </div>
+          <div className="rounded-control bg-surface-muted p-3.5 space-y-1 text-xs text-ink-muted">
+            <div className="font-bold text-ink mb-1">تفاصيل السداد</div>
+            <div>
+              الطريقة:{' '}
+              <span className="font-semibold text-ink">
+                {METHOD_LABELS[invoice.paymentMethod] || invoice.paymentMethod}
+              </span>
+            </div>
+            <div>
+              المرجع: <span className="font-semibold text-ink">{invoice.paymentReferenceSnapshot || '—'}</span>
+            </div>
           </div>
         </div>
 
-        <div className="p-6 space-y-5 text-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+        <div className="rounded-control border border-border-subtle overflow-hidden">
+          <div className="bg-surface-muted px-4 py-2.5 text-xs font-semibold text-ink-muted flex justify-between">
+            <span>تفاصيل الباقة والفترة</span>
+            <span>الإجمالي</span>
+          </div>
+          <div className="p-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div className="text-lg font-black text-slate-900">منصة شمس السحابية لإدارة الورش والمصانع</div>
-              <div className="text-xs text-slate-500 mt-0.5">تاريخ الإصدار: {formatArDate(invoice.issuedAt)}</div>
-            </div>
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 text-xs font-bold">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              مدفوعة ({invoice.status === 'paid' ? 'PAID' : invoice.status})
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1 text-xs">
-              <div className="font-black text-slate-700 mb-1">الشركة المستفيدة</div>
-              <div>الاسم: <span className="font-bold text-slate-900">{invoice.tenantNameSnapshot || '—'}</span></div>
-              <div>المعرّف: <span className="font-mono text-slate-700">{invoice.tenantSlugSnapshot || '—'}</span></div>
-            </div>
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1 text-xs">
-              <div className="font-black text-slate-700 mb-1">تفاصيل السداد</div>
-              <div>الطريقة: <span className="font-bold text-slate-900">{METHOD_LABELS[invoice.paymentMethod] || invoice.paymentMethod}</span></div>
-              <div>المرجع: <span className="font-bold text-slate-800">{invoice.paymentReferenceSnapshot || '—'}</span></div>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 overflow-hidden">
-            <div className="bg-slate-100 px-4 py-2.5 text-xs font-black text-slate-700 flex justify-between">
-              <span>تفاصيل الباقة والفترة</span>
-              <span>الإجمالي</span>
-            </div>
-            <div className="p-4 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="font-black text-slate-900">{invoice.planNameArSnapshot}</div>
-                <div className="text-xs text-slate-500 mt-0.5">
-                  الدورة: {CYCLE_LABELS[invoice.billingCycle] || invoice.billingCycle} • من {formatArDate(invoice.periodStart)} إلى {formatArDate(invoice.periodEnd)}
-                </div>
+              <div className="font-bold text-ink">{invoice.planNameArSnapshot}</div>
+              <div className="text-xs text-ink-muted mt-0.5">
+                الدورة: {CYCLE_LABELS[invoice.billingCycle] || invoice.billingCycle} • من{' '}
+                <span className="whitespace-nowrap">{formatArDate(invoice.periodStart)}</span> إلى{' '}
+                <span className="whitespace-nowrap">{formatArDate(invoice.periodEnd)}</span>
               </div>
-              <div className="text-lg font-black text-blue-700">{formatMoney(invoice.totalAmount, invoice.currency)}</div>
+            </div>
+            <div className="text-lg font-bold text-ink whitespace-nowrap">
+              {formatMoney(invoice.totalAmount, invoice.currency)}
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 };

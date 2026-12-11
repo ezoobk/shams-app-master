@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { logAudit } from '../../../../context/AuditLogContext';
 import { useCustomers } from '../../../../context/CustomersContext';
 import { useToast } from '../../../../context/ToastContext';
+import { findDuplicateParty } from '../../../../config/partyNames';
 import type { Invoice } from '../../../../types';
 import type { NewInvoiceCustomerForm } from '../types';
 
@@ -60,9 +61,8 @@ export function useInvoiceCustomerPicker(
     const trimmed = name.trim();
     if (!trimmed) return;
 
-    const existing = (customers || []).find(
-      (c) => c.name && c.name.trim().toLowerCase() === trimmed.toLowerCase()
-    );
+    // Same business under another spelling ("شركة السلام" / "السلام") reuses the existing record.
+    const existing = findDuplicateParty(trimmed, customers || []);
     if (existing) {
       setInv((prev) => ({ ...prev, customerName: existing.name }));
       setCustomerDropdownOpen(false);
@@ -90,6 +90,14 @@ export function useInvoiceCustomerPicker(
     const trimmed = newCustomerForm.name.trim();
     if (!trimmed) {
       toast.warning('الرجاء إدخال اسم العميل');
+      return;
+    }
+    const duplicate = findDuplicateParty(trimmed, customers || []);
+    if (duplicate) {
+      toast.error(`يوجد عميل مسجل بنفس الاسم أو اسم مطابق: «${duplicate.name}». تم اختياره بدلاً من إنشاء عميل جديد.`);
+      setInv((prev) => ({ ...prev, customerName: duplicate.name }));
+      setNewCustomerModalOpen(false);
+      setCustomerDropdownOpen(false);
       return;
     }
 

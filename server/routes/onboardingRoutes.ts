@@ -103,7 +103,7 @@ export function createOnboardingRouter(): Router {
       let registered: RegisteredTenantRow | undefined;
       try {
         const result = await pool.query<RegisteredTenantRow>(
-          'SELECT * FROM public.public_register_tenant($1, $2, $3, $4, $5, $6, $7, $8, $9, 14)',
+          'SELECT * FROM public.public_register_tenant($1, $2, $3, $4, $5, $6, $7, $8, $9, 14, $10)',
           [
             input.companyName,
             input.companyNameEn,
@@ -114,6 +114,7 @@ export function createOnboardingRouter(): Router {
             passwordHash,
             input.invoicePrefix,
             input.currency,
+            input.industry,
           ]
         );
         registered = result.rows[0];

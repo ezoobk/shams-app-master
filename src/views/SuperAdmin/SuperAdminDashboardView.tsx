@@ -1,22 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  Crown,
-  Building2,
-  Receipt,
-  Ticket,
-  Activity,
-  ShieldCheck,
-  RefreshCw,
-} from 'lucide-react';
+import { Crown, Building2, Receipt, Ticket, Activity, KeyRound, ShieldCheck, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { Button } from '../../components/ui/Button';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { SubTabNav, type SubTabItem } from '../../components/ui/SubTabNav';
+import { useResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import {
   fetchAdminAgents,
   fetchAdminAuditLogs,
+  fetchAdminPasswordResets,
   fetchAdminReceipts,
   fetchAdminSystemHealth,
   fetchAdminTenants,
   fetchAdminVouchers,
   type AdminAgentDeviceView,
+  type AdminPasswordResetView,
   type AdminReceiptView,
   type AdminTenantSummary,
   type PlatformSystemHealthView,
@@ -26,14 +24,16 @@ import {
 import { TenantsManagerTab } from './TenantsManagerTab';
 import { ReceiptsReviewTab } from './ReceiptsReviewTab';
 import { VouchersManagerTab } from './VouchersManagerTab';
+import { PasswordResetsTab } from './PasswordResetsTab';
 import { AgentsAndHealthTab } from './AgentsAndHealthTab';
 import { AdminAuditLogTab } from './AdminAuditLogTab';
 
-type AdminSubTab = 'tenants' | 'receipts' | 'vouchers' | 'health' | 'audit';
+type AdminSubTab = 'tenants' | 'receipts' | 'vouchers' | 'recovery' | 'health' | 'audit';
 
 export const SuperAdminDashboardView: React.FC = () => {
   const { currentUser, tenantProfile } = useAuth();
   const [subTab, setSubTab] = useState<AdminSubTab>('tenants');
+  const [viewMode, setViewMode] = useResponsiveViewMode('super_admin_viewMode', 'table');
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<{ msg: string; isError: boolean } | null>(null);
 
@@ -41,6 +41,7 @@ export const SuperAdminDashboardView: React.FC = () => {
   const [receipts, setReceipts] = useState<AdminReceiptView[]>([]);
   const [receiptStatusFilter, setReceiptStatusFilter] = useState('all');
   const [vouchers, setVouchers] = useState<VoucherRecordView[]>([]);
+  const [passwordResets, setPasswordResets] = useState<AdminPasswordResetView[]>([]);
   const [agents, setAgents] = useState<AdminAgentDeviceView[]>([]);
   const [health, setHealth] = useState<PlatformSystemHealthView | null>(null);
   const [auditLogs, setAuditLogs] = useState<SuperAdminAuditLogView[]>([]);
@@ -53,13 +54,14 @@ export const SuperAdminDashboardView: React.FC = () => {
 
   const refreshAll = useCallback(async () => {
     setLoading(true);
-    const [tRes, rRes, vRes, aRes, hRes, lRes] = await Promise.all([
+    const [tRes, rRes, vRes, aRes, hRes, lRes, pRes] = await Promise.all([
       fetchAdminTenants(),
       fetchAdminReceipts(receiptStatusFilter),
       fetchAdminVouchers(100),
       fetchAdminAgents(),
       fetchAdminSystemHealth(),
       fetchAdminAuditLogs(auditFilter, 100),
+      fetchAdminPasswordResets(),
     ]);
     if (tRes.success && Array.isArray(tRes.data)) setTenants(tRes.data);
     if (rRes.success && Array.isArray(rRes.data)) setReceipts(rRes.data);
@@ -67,6 +69,7 @@ export const SuperAdminDashboardView: React.FC = () => {
     if (aRes.success && Array.isArray(aRes.data)) setAgents(aRes.data);
     if (hRes.success && hRes.data) setHealth(hRes.data);
     if (lRes.success && Array.isArray(lRes.data)) setAuditLogs(lRes.data);
+    if (pRes.success && Array.isArray(pRes.data)) setPasswordResets(pRes.data);
     setLoading(false);
   }, [receiptStatusFilter, auditFilter]);
 
@@ -76,83 +79,60 @@ export const SuperAdminDashboardView: React.FC = () => {
     }
   }, [currentUser?.role, refreshAll]);
 
-  const pendingReceiptsCount = health?.pendingReceiptsCount ?? receipts.filter((r) => r.status === 'pending_review').length;
-  const tabs: Array<{ id: AdminSubTab; label: string; icon: React.ComponentType<{ className?: string }>; badge?: number }> = [
-    { id: 'tenants', label: 'إدارة الشركات', icon: Building2, badge: tenants.length },
-    { id: 'receipts', label: 'مراجعة الإيصالات', icon: Receipt, badge: pendingReceiptsCount },
+  const pendingReceiptsCount =
+    health?.pendingReceiptsCount ?? receipts.filter((r) => r.status === 'pending_review').length;
+  const positive = (n: number) => (n > 0 ? n : undefined);
+  const tabs: SubTabItem[] = [
+    { id: 'tenants', label: 'إدارة الشركات', icon: Building2, count: positive(tenants.length) },
+    { id: 'receipts', label: 'مراجعة الإيصالات', icon: Receipt, count: positive(pendingReceiptsCount) },
     { id: 'vouchers', label: 'أكواد القسائم', icon: Ticket },
+    {
+      id: 'recovery',
+      label: 'استعادة الدخول',
+      icon: KeyRound,
+      count: positive(passwordResets.filter((r) => r.status === 'pending').length),
+    },
     { id: 'health', label: 'الخادم والوكلاء', icon: Activity },
     { id: 'audit', label: 'سجل التدقيق', icon: ShieldCheck },
   ];
 
   return (
     <div className="space-y-6">
-      <div className="bg-gradient-to-l from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-6 shadow-lg flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center">
-            <Crown className="w-6 h-6 text-amber-400" />
-          </div>
-          <div>
-            <h1 className="text-xl font-black">لوحة الإدارة العليا للمنصة (Super Admin)</h1>
-            <p className="text-xs text-slate-300 mt-0.5">
-              التحكم المركزي بالشركات المشتركة، مراجعة التحويلات البنكية، القسائم المشفرة، وحالة الوكلاء والخادم
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => void refreshAll()}
-          disabled={loading}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/15"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          تحديث البيانات
-        </button>
-      </div>
+      <PageHeader
+        title="لوحة الإدارة العليا للمنصة (Super Admin)"
+        subtitle="التحكم المركزي بالشركات المشتركة، مراجعة التحويلات البنكية، القسائم المشفرة، وحالة الوكلاء والخادم"
+        icon={Crown}
+        actions={
+          <Button variant="secondary" icon={RefreshCw} loading={loading} onClick={() => void refreshAll()}>
+            تحديث البيانات
+          </Button>
+        }
+      />
 
       {notice && (
-        <div
-          className={`rounded-xl px-4 py-3 text-sm font-bold border ${
-            notice.isError
-              ? 'bg-red-50 text-red-800 border-red-200'
-              : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+        <p
+          role={notice.isError ? 'alert' : 'status'}
+          className={`rounded-control px-4 py-3 text-sm font-medium ${
+            notice.isError ? 'bg-danger-soft text-danger-ink' : 'bg-success-soft text-success-ink'
           }`}
         >
           {notice.msg}
-        </div>
+        </p>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const active = subTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setSubTab(tab.id)}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold border transition-all ${
-                active
-                  ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
-                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              <span>{tab.label}</span>
-              {typeof tab.badge === 'number' && tab.badge > 0 && (
-                <span className={`px-2 py-0.5 rounded-full text-[11px] ${active ? 'bg-amber-400 text-slate-900' : 'bg-slate-100 text-slate-700'}`}>
-                  {tab.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+      <SubTabNav
+        tabs={tabs}
+        activeTab={subTab}
+        onChange={(id) => setSubTab(id as AdminSubTab)}
+        ariaLabel="أقسام الإدارة العليا"
+      />
 
       {subTab === 'tenants' && (
         <TenantsManagerTab
           tenants={tenants}
           currentTenantId={tenantProfile?.id ?? null}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
           onRefresh={refreshAll}
           onNotify={notify}
         />
@@ -162,16 +142,35 @@ export const SuperAdminDashboardView: React.FC = () => {
           receipts={receipts}
           statusFilter={receiptStatusFilter}
           onStatusFilterChange={setReceiptStatusFilter}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
           onRefresh={refreshAll}
           onNotify={notify}
         />
       )}
       {subTab === 'vouchers' && (
-        <VouchersManagerTab vouchers={vouchers} onRefresh={refreshAll} onNotify={notify} />
+        <VouchersManagerTab
+          vouchers={vouchers}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+          onRefresh={refreshAll}
+          onNotify={notify}
+        />
       )}
-      {subTab === 'health' && <AgentsAndHealthTab health={health} agents={agents} />}
+      {subTab === 'recovery' && (
+        <PasswordResetsTab requests={passwordResets} onRefresh={refreshAll} onNotify={notify} />
+      )}
+      {subTab === 'health' && (
+        <AgentsAndHealthTab health={health} agents={agents} viewMode={viewMode} onViewModeChange={setViewMode} />
+      )}
       {subTab === 'audit' && (
-        <AdminAuditLogTab logs={auditLogs} actionFilter={auditFilter} onActionFilterChange={setAuditFilter} />
+        <AdminAuditLogTab
+          logs={auditLogs}
+          actionFilter={auditFilter}
+          onActionFilterChange={setAuditFilter}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+        />
       )}
     </div>
   );

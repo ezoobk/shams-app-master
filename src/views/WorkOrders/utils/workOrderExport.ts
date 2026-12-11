@@ -2,11 +2,18 @@ import * as XLSX from 'xlsx';
 import type { ExportFilters } from '../../../components/ui/ExportFilterModal';
 import type { FlattenedWorkOrderItem } from '../types';
 import { getItemCost } from './workOrderHelpers';
+import {
+  getIndustryProfile,
+  LEGACY_INDUSTRY,
+  type ProductFieldConfig,
+} from '../../../config/industryProfiles';
 
 export const exportWorkOrdersToExcel = (
   sortedFlattenedItems: FlattenedWorkOrderItem[],
-  filters: ExportFilters
+  filters: ExportFilters,
+  productFields: ProductFieldConfig[] = getIndustryProfile(LEGACY_INDUSTRY).productFields
 ) => {
+  const enabledFields = productFields.filter((f) => f.enabled);
   let data = sortedFlattenedItems;
   if (filters.dateFrom) {
     data = data.filter(
@@ -30,8 +37,7 @@ export const exportWorkOrdersToExcel = (
     'تاريخ أمر العمل',
     'رقم التصنيع (SN)',
     'المنتج / المواصفات',
-    'الشاصية',
-    'الأبعاد (ط x ع x ا)',
+    ...enabledFields.map((f) => f.label),
     'ملاحظات',
     'سعر التكلفة',
     'حالة التصنيع',
@@ -47,8 +53,7 @@ export const exportWorkOrdersToExcel = (
     item._woDate ? new Date(item._woDate).toLocaleDateString('en-GB') : '',
     item.serialNumber || '',
     item.desc || '',
-    item.chassis || '',
-    `${item.length || 0}x${item.width || 0}x${item.height || 0}`,
+    ...enabledFields.map((f) => String(item[f.key] ?? '')),
     item.notes || '',
     getItemCost(item),
     item._mfgStatus || '',

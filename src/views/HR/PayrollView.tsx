@@ -3,6 +3,7 @@ import { RefreshCw } from 'lucide-react';
 import { useHR } from '../../context/HRContext';
 import { useAuth } from '../../context/AuthContext';
 import { usePrint } from '../../context/PrintContext';
+import { useResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import { usePayrollData } from './Payroll/hooks/usePayrollData';
 import { usePayrollActions } from './Payroll/hooks/usePayrollActions';
 import { useSettlement } from './Payroll/hooks/useSettlement';
@@ -10,7 +11,9 @@ import { PayrollHeader } from './Payroll/components/PayrollHeader';
 import { PayrollEmptyState } from './Payroll/components/PayrollEmptyState';
 import { PayrollPeriodBar } from './Payroll/components/PayrollPeriodBar';
 import { PayrollStatsCards } from './Payroll/components/PayrollStatsCards';
+import { PayrollSearchToolbar } from './Payroll/components/PayrollSearchToolbar';
 import { PayrollTable } from './Payroll/components/PayrollTable';
+import { PayrollCardsGrid } from './Payroll/components/PayrollCardsGrid';
 import { PayrollApproveModal } from './Payroll/components/PayrollApproveModal';
 import { PayrollEmployeeDetailsModal } from './Payroll/components/PayrollEmployeeDetailsModal';
 import { PayrollHistoryModal } from './Payroll/components/PayrollHistoryModal';
@@ -35,6 +38,7 @@ export const PayrollView: React.FC = () => {
 
   const { hasPermission, currentUser } = useAuth();
   const { setPrintData } = usePrint();
+  const [viewMode, setViewMode] = useResponsiveViewMode('hr_payroll_viewMode', 'table');
 
   const data = usePayrollData({
     payrollRecords,
@@ -61,7 +65,7 @@ export const PayrollView: React.FC = () => {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PayrollHeader
         selectedMonth={data.selectedMonth}
         currentYearMonth={data.currentYearMonth}
@@ -115,7 +119,7 @@ export const PayrollView: React.FC = () => {
       )}
 
       {data.selectedMonth && (
-        <div className="space-y-6">
+        <div className="space-y-4">
           <PayrollPeriodBar
             selectedMonth={data.selectedMonth}
             startDate={data.startDate}
@@ -153,36 +157,69 @@ export const PayrollView: React.FC = () => {
           />
 
           {data.isLoadingPayroll && (
-            <div className="bg-blue-50/80 border border-blue-200 rounded-xl px-4 py-2.5 flex items-center gap-2.5 text-xs font-bold text-blue-800">
-              <RefreshCw className="w-4 h-4 text-blue-600 animate-spin" />
+            <div
+              role="status"
+              className="flex items-center gap-2.5 rounded-control bg-info-soft px-4 py-2.5 text-xs font-bold text-info-ink"
+            >
+              <RefreshCw className="h-4 w-4 animate-spin" aria-hidden />
               <span>جاري احتساب مسير الرواتب عبر الخادم...</span>
             </div>
           )}
 
           <PayrollStatsCards totals={data.totals} filteredItemsCount={data.filteredItems.length} />
 
-          <PayrollTable
-            filteredItems={data.filteredItems}
-            totals={data.totals}
-            searchQuery={data.searchQuery}
-            settlements={settlements}
-            hasPrintPermission={hasPermission('hr', 'print')}
-            onSearchChange={data.setSearchQuery}
-            onInspectItem={actions.setInspectingItem}
-            onPrintSettlement={actions.handlePrintSettlement}
-            onPrintPayslips={(items) =>
-              actions.handlePrintPayslips(
-                data.selectedMonth,
-                data.startDate,
-                data.endDate,
-                items || data.filteredItems,
-                employees,
-                fetchMonthAttendanceBatch,
-                data.getEmployeeTransactions,
-                data.existingFinalized
-              )
-            }
-          />
+          <div className="space-y-4">
+            <PayrollSearchToolbar
+              searchQuery={data.searchQuery}
+              onSearchChange={data.setSearchQuery}
+              viewMode={viewMode}
+              onViewModeChange={setViewMode}
+            />
+
+            {viewMode === 'table' ? (
+              <PayrollTable
+                filteredItems={data.filteredItems}
+                totals={data.totals}
+                settlements={settlements}
+                hasPrintPermission={hasPermission('hr', 'print')}
+                onInspectItem={actions.setInspectingItem}
+                onPrintSettlement={actions.handlePrintSettlement}
+                onPrintPayslips={(items) =>
+                  actions.handlePrintPayslips(
+                    data.selectedMonth,
+                    data.startDate,
+                    data.endDate,
+                    items || data.filteredItems,
+                    employees,
+                    fetchMonthAttendanceBatch,
+                    data.getEmployeeTransactions,
+                    data.existingFinalized
+                  )
+                }
+              />
+            ) : (
+              <PayrollCardsGrid
+                filteredItems={data.filteredItems}
+                totals={data.totals}
+                settlements={settlements}
+                hasPrintPermission={hasPermission('hr', 'print')}
+                onInspectItem={actions.setInspectingItem}
+                onPrintSettlement={actions.handlePrintSettlement}
+                onPrintPayslips={(items) =>
+                  actions.handlePrintPayslips(
+                    data.selectedMonth,
+                    data.startDate,
+                    data.endDate,
+                    items || data.filteredItems,
+                    employees,
+                    fetchMonthAttendanceBatch,
+                    data.getEmployeeTransactions,
+                    data.existingFinalized
+                  )
+                }
+              />
+            )}
+          </div>
         </div>
       )}
 

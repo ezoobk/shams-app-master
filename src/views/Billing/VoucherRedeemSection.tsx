@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { Sparkles, CheckCircle2, Loader2 } from 'lucide-react';
+import { Sparkles, CheckCircle2 } from 'lucide-react';
+import { Button } from '../../components/ui/Button';
+import { Input } from '../../components/ui/Field';
 import { redeemVoucherCode } from '../../api/subscriptionApi';
 
 interface VoucherRedeemSectionProps {
@@ -36,40 +38,33 @@ export const VoucherRedeemSection: React.FC<VoucherRedeemSectionProps> = ({ onSu
   };
 
   return (
-    <form
-      onSubmit={(e) => void handleSubmit(e)}
-      className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-5 space-y-4"
-    >
+    <form onSubmit={(e) => void handleSubmit(e)} className="rounded-control bg-surface-muted p-4 sm:p-5 space-y-4">
       <div className="flex items-start gap-3">
-        <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
-          <Sparkles className="w-5 h-5" />
+        <div className="w-10 h-10 rounded-control bg-success-soft text-success-ink flex items-center justify-center shrink-0">
+          <Sparkles className="w-5 h-5" aria-hidden="true" />
         </div>
         <div>
-          <h4 className="text-sm font-black text-emerald-950">تفعيل فوري باستخدام كود القسيمة</h4>
-          <p className="text-xs text-emerald-800 mt-0.5">
+          <h3 className="text-sm font-bold text-ink">تفعيل فوري باستخدام كود القسيمة</h3>
+          <p className="text-xs text-ink-muted mt-0.5">
             أدخل كود القسيمة المستلم لتفعيل الباقة وتمديد صلاحية الاشتراك مباشرة دون انتظار المراجعة.
           </p>
         </div>
       </div>
 
       <div className="flex flex-col sm:flex-row gap-3">
-        <input
+        <Input
           type="text"
           value={voucherCode}
           onChange={(e) => setVoucherCode(e.target.value.toUpperCase())}
           placeholder="مثال: SHMS-XXXX-XXXX-XXXX"
+          aria-label="كود القسيمة"
           dir="ltr"
-          className="flex-1 rounded-xl border border-emerald-300 bg-white px-4 py-2.5 text-sm font-mono font-bold text-center tracking-widest focus:ring-2 focus:ring-emerald-500 outline-none"
+          className="flex-1 font-mono font-semibold text-center tracking-widest placeholder:font-sans placeholder:font-normal placeholder:tracking-normal"
           required
         />
-        <button
-          type="submit"
-          disabled={isRedeeming}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold px-6 py-2.5 text-sm transition-colors shadow-sm"
-        >
-          {isRedeeming ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+        <Button type="submit" icon={CheckCircle2} loading={isRedeeming} disabled={isRedeeming}>
           {isRedeeming ? 'جارٍ التفعيل...' : 'تفعيل القسيمة الآن'}
-        </button>
+        </Button>
       </div>
     </form>
   );

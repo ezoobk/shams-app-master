@@ -9,6 +9,7 @@ import type {
 } from '../../../../types';
 import type { PendingPriceUpdateState, PriceChangeEntry } from '../types';
 import { findMasterMaterialMatch } from '../utils/costCalculatorMath';
+import { isCompositeKind } from '../../../../config/compositeMaterials';
 
 export interface UseCostCalculatorPricingParams {
   editingEstimate: EditableEstimateItem | null;
@@ -188,6 +189,11 @@ export function useCostCalculatorPricing({
     const mat = materials.find((m) => m.id === matId);
     if (!mat) return;
     const masterMat = findMasterMaterialMatch(mat, masterMaterials);
+    if (masterMat && isCompositeKind(masterMat.kind)) {
+      // Kit prices are rolled up from components; keep the override on this estimate only.
+      savePriceLocal(matId, price);
+      return;
+    }
     const newPrice = Number(price);
     const targetMaster: MasterMaterial = masterMat || {
       id: Date.now().toString(),

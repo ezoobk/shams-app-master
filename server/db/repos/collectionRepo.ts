@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import bcrypt from 'bcrypt';
 import { getTenantContext, requireTenantContext, txQuery } from '../tenantContext';
 import {
@@ -19,6 +20,7 @@ import {
   hydrateSignedUrlsDeep,
   prepareStorageRefsForSave,
 } from '../../services/storage/storageService';
+import { reserveStorageInTx } from '../../services/resourceQuotaService';
 
 const MAX_PAGE_LIMIT = 200;
 const BCRYPT_REGEX = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
@@ -139,7 +141,9 @@ async function prepareItemForUpsert(def: TableDef, item: ApiRecord, tenantId: st
     prepared.items = await mergeMissingWorkOrderAttachments(String(prepared.id ?? ''), prepared.items);
   }
 
-  prepared = await prepareStorageRefsForSave(tenantId, resolveStorageCategory(def.table), prepared);
+  prepared = await prepareStorageRefsForSave(tenantId, resolveStorageCategory(def.table), prepared, (bytes) =>
+    reserveStorageInTx(tenantId, bytes)
+  );
 
   if (def.table === 'letters') {
     const toVal = prepared.to || prepared.customerName || prepared.to_name || null;
@@ -179,8 +183,10 @@ async function prepareItemForUpsert(def: TableDef, item: ApiRecord, tenantId: st
         'SELECT password_hash FROM public.users WHERE id = $1 LIMIT 1',
         [String(prepared.id ?? '')]
       );
+      // A new user saved without a password cannot sign in until an admin sets one.
       prepared.passwordHash =
-        existing.rows[0]?.password_hash || (await bcrypt.hash('shams123', 12));
+        existing.rows[0]?.password_hash ||
+        (await bcrypt.hash(crypto.randomBytes(24).toString('base64url'), 12));
     }
     const { password: _pw, passwordHash: _ph, password_hash: _ph2, isOwner: _io, is_owner: _io2, ...safeExtra } = prepared;
     prepared.data = safeExtra;
@@ -202,7 +208,9 @@ export async function upsertCollection(table: string, items: ApiRecord[]): Promi
     throw new Error('[Repo] يتطلب الإدراج/التحديث وجود tenantId نشط في الجلسة.');
   }
 
-  const pgCols = def.columns.map((c) => c.pgCol);
+  // Server-maintained columns (e.g. invoices.paid_amount) are never overwritten by client upserts.
+  const writableColumns = def.columns.filter((c) => !c.readOnly);
+  const pgCols = writableColumns.map((c) => c.pgCol);
   const insertCols = ['tenant_id', ...pgCols].join(', ');
   const placeholders = ['tenant_id', ...pgCols].map((_, idx) => `$${idx + 1}`).join(', ');
   const updateAssignments = pgCols
@@ -246,7 +254,7 @@ export async function upsertCollection(table: string, items: ApiRecord[]): Promi
     const prepared = await prepareItemForUpsert(def, rawItem, ctx.tenantId);
     const values: unknown[] = [
       ctx.tenantId,
-      ...def.columns.map((col) => serializePgInput(prepared[col.apiKey], col)),
+      ...writableColumns.map((col) => serializePgInput(prepared[col.apiKey], col)),
     ];
     try {
       const res = await txQuery<{ inserted: boolean }>(sql, values);
@@ -312,7 +320,8 @@ export async function setStoreObject(key: string, value: unknown): Promise<void>
   const normalizedValue = await prepareStorageRefsForSave(
     ctx.tenantId,
     resolveStorageCategory(key),
-    value ?? null
+    value ?? null,
+    (bytes) => reserveStorageInTx(ctx.tenantId as string, bytes)
   );
   await txQuery(
     `INSERT INTO public.store (tenant_id, key, value, updated_at)

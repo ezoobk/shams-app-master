@@ -1,22 +1,25 @@
 import React from 'react';
 import {
-  Clock,
-  UserCheck,
-  UserX,
-  Sparkles,
-  RotateCcw,
+  AlertCircle,
   ArrowDownLeft,
   ArrowUpRight,
   Check,
-  X,
+  Clock,
   Fingerprint,
   Pencil,
-  Trash2,
-  AlertCircle,
   Plus,
+  RotateCcw,
+  Sparkles,
+  Trash2,
+  UserCheck,
+  UserX,
+  X,
 } from 'lucide-react';
 import type { HRAttendanceLog, HRDayAttendanceAnalysis } from '../../../../types';
 import type { ViewingSlot } from '../types';
+import { Badge } from '../../../../components/ui/Badge';
+import { Button, IconButton } from '../../../../components/ui/Button';
+import { controlClasses } from '../../../../components/ui/uiClasses';
 
 export interface DayAttendanceSlotsTableProps {
   editingSlots: ViewingSlot[];
@@ -38,6 +41,8 @@ export interface DayAttendanceSlotsTableProps {
   onDeleteOrUndoPunch: (logId: string) => void;
 }
 
+const TIME_INPUT = controlClasses({ className: 'w-28 text-center font-mono font-bold' });
+
 export const DayAttendanceSlotsTable: React.FC<DayAttendanceSlotsTableProps> = ({
   editingSlots,
   editingDayDate,
@@ -57,244 +62,199 @@ export const DayAttendanceSlotsTable: React.FC<DayAttendanceSlotsTableProps> = (
   onQuickFillSlot,
   onDeleteOrUndoPunch,
 }) => {
+  const missingCount = editingSlots.filter(s => !s.matchedLog && !s.recordedTime).length;
+  const isAbsent = editingDayAnalysis.status === 'absent';
+  const hasManual = editingDayLogs.some(
+    l => l.source === 'manual' || l.checkType === 'ABSENT' || (l.notes && l.notes.includes('يدو'))
+  );
+
   return (
-    <div className="bg-slate-50/80 rounded-2xl border border-slate-200 p-3.5 sm:p-4 space-y-3">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-200">
+    <section className="space-y-3">
+      <div className="flex flex-col justify-between gap-2 border-b border-border-subtle pb-2.5 sm:flex-row sm:items-center">
         <div>
-          <h4 className="font-bold text-slate-800 text-sm flex items-center gap-2">
-            <Clock className="w-4 h-4 text-blue-600" />
+          <h4 className="flex items-center gap-2 text-sm font-bold text-ink">
+            <Clock className="h-4 w-4 text-brand-primary" aria-hidden />
             حقول البصمات المطلوبة لليوم حسب جدول الموظف
           </h4>
-          <p className="text-[11px] text-slate-500 mt-0.5">
+          <p className="mt-0.5 text-[11px] text-ink-muted">
             يمكنك تعبئة أي حركة دخول أو خروج ناقصة، أو تعديل وتصحيح التوقيت المسجل بنقرة واحدة.
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5 self-start sm:self-auto flex-wrap">
+        <div className="flex flex-wrap items-center gap-1.5">
           {hasCreatePermission && (
-            <button
+            <Button
+              variant={isAbsent ? 'primary' : 'ghost'}
+              size="sm"
+              icon={isAbsent ? UserCheck : UserX}
               onClick={() => onQuickToggleAttendance(editingDayDate, editingDayAnalysis.status)}
-              className={`px-2.5 py-1.5 font-bold text-xs rounded-xl transition-all shadow-xs flex items-center gap-1.5 ${
-                editingDayAnalysis.status === 'absent'
-                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                  : 'bg-red-50 hover:bg-red-100 text-red-700 border border-red-200'
-              }`}
-              title={
-                editingDayAnalysis.status === 'absent'
-                  ? 'تسجيل حضور الموظف اليوم'
-                  : 'تسجيل الموظف كغائب لليوم'
-              }
+              title={isAbsent ? 'تسجيل حضور الموظف اليوم' : 'تسجيل الموظف كغائب لليوم'}
+              className={isAbsent ? '' : 'text-danger-ink hover:bg-danger-soft hover:text-danger-ink'}
             >
-              {editingDayAnalysis.status === 'absent' ? (
-                <>
-                  <UserCheck className="w-3.5 h-3.5" />
-                  <span>تسجيل حضور يدوي</span>
-                </>
-              ) : (
-                <>
-                  <UserX className="w-3.5 h-3.5" />
-                  <span>تسجيل غياب يدوي</span>
-                </>
-              )}
-            </button>
+              {isAbsent ? 'تسجيل حضور يدوي' : 'تسجيل غياب يدوي'}
+            </Button>
           )}
-
-          {editingSlots.some((s) => !s.matchedLog && !s.recordedTime) && (
-            <button
+          {missingCount > 0 && (
+            <Button
+              size="sm"
+              icon={Sparkles}
               onClick={onFillMissingSlotsInModal}
-              className="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl transition-all shadow-xs flex items-center gap-1.5"
               title="تعبئة كافة البصمات غير المسجلة لهذا اليوم"
             >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>
-                تعبئة كل الناقص ({editingSlots.filter((s) => !s.matchedLog && !s.recordedTime).length})
-              </span>
-            </button>
+              تعبئة كل الناقص ({missingCount})
+            </Button>
           )}
-
-          {editingDayLogs.some(
-            (l) => l.source === 'manual' || l.checkType === 'ABSENT' || (l.notes && l.notes.includes('يدو'))
-          ) && (
-            <button
+          {hasManual && (
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={RotateCcw}
               onClick={() => onResetManualDay(editingDayDate)}
-              className="px-2.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs rounded-xl transition-colors flex items-center gap-1"
               title="إعادة ضبط إلى الوضع الافتراضي لليوم (إلغاء التعديل اليدوي)"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>إلغاء التعديل اليدوي</span>
-            </button>
+              إلغاء التعديل اليدوي
+            </Button>
           )}
         </div>
       </div>
 
-      {/* Slot Cards List */}
-      <div className="space-y-2.5">
-        {editingSlots.map((slot) => {
+      <ul className="space-y-2">
+        {editingSlots.map(slot => {
           const isRecorded = Boolean(slot.recordedTime);
           const isManual = slot.isManual;
           const isAuto = slot.isAutoApproved;
           const isInlineEditing = editingSlotId === slot.id;
 
           return (
-            <div
+            <li
               key={slot.id}
-              className={`p-3 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+              className={`flex flex-col justify-between gap-3 rounded-control border p-3 sm:flex-row sm:items-center ${
                 isRecorded
                   ? isManual
-                    ? 'bg-amber-50/70 border-amber-300/80 shadow-xs'
+                    ? 'border-warning-ink/30 bg-warning-soft/60'
                     : isAuto
-                      ? 'bg-purple-50/60 border-purple-200'
-                      : 'bg-white border-slate-200 shadow-2xs'
-                  : 'bg-white/80 border-dashed border-red-200'
+                      ? 'border-border-subtle bg-info-soft/50'
+                      : 'border-border-subtle bg-surface-card'
+                  : 'border-dashed border-danger-ink/30 bg-surface-card'
               }`}
             >
-              {/* Right: Slot Info */}
-              <div className="flex items-center gap-3">
+              <div className="flex min-w-0 items-center gap-3">
                 <span
-                  className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                    slot.type === 'I' ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-control ${
+                    slot.type === 'I' ? 'bg-success-soft text-success-ink' : 'bg-info-soft text-info-ink'
                   }`}
                 >
                   {slot.type === 'I' ? (
-                    <ArrowDownLeft className="w-4 h-4" />
+                    <ArrowDownLeft className="h-4 w-4" aria-hidden />
                   ) : (
-                    <ArrowUpRight className="w-4 h-4" />
+                    <ArrowUpRight className="h-4 w-4" aria-hidden />
                   )}
                 </span>
-                <div>
-                  <div className="font-bold text-slate-900 text-xs sm:text-sm flex items-center gap-1.5 flex-wrap">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-ink sm:text-sm">
                     <span>{slot.label}</span>
-                    <span className="text-[10px] font-mono font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
-                      المقرر: {slot.scheduledTime}
-                    </span>
+                    <Badge tone="neutral">
+                      <span className="tabular-nums">
+                        المقرر: <span className="font-mono">{slot.scheduledTime}</span>
+                      </span>
+                    </Badge>
                   </div>
-                  <div className="text-[11px] text-slate-400 mt-0.5">{slot.periodName}</div>
+                  <div className="mt-0.5 text-[11px] text-ink-muted">{slot.periodName}</div>
                 </div>
               </div>
 
-              {/* Left: Punch Status & Controls */}
-              <div className="flex items-center gap-2 flex-wrap self-end sm:self-auto">
+              <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap">
                 {isRecorded ? (
-                  <div className="flex items-center gap-2">
-                    {isInlineEditing ? (
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="time"
-                          value={editTimeValue}
-                          onChange={(e) => setEditTimeValue(e.target.value)}
-                          className="px-2 py-1 bg-white border border-blue-500 rounded-lg text-xs font-mono font-bold text-slate-900 outline-none w-20 text-center shadow-xs"
-                          autoFocus
-                        />
-                        <button
-                          onClick={async () => {
-                            if (slot.matchedLog) {
-                              onEditExistingPunch(slot.matchedLog.id, editTimeValue, editingDayDate);
-                            } else {
-                              onQuickFillSlot(slot, editTimeValue, editingDayDate);
-                            }
-                            setEditingSlotId(null);
+                  isInlineEditing ? (
+                    <>
+                      <input
+                        type="time"
+                        aria-label={`وقت ${slot.label} الجديد`}
+                        value={editTimeValue}
+                        onChange={e => setEditTimeValue(e.target.value)}
+                        className={TIME_INPUT}
+                        autoFocus
+                      />
+                      <IconButton
+                        icon={Check}
+                        size="sm"
+                        variant="primary"
+                        label="حفظ الوقت الجديد"
+                        onClick={async () => {
+                          if (slot.matchedLog) {
+                            onEditExistingPunch(slot.matchedLog.id, editTimeValue, editingDayDate);
+                          } else {
+                            onQuickFillSlot(slot, editTimeValue, editingDayDate);
+                          }
+                          setEditingSlotId(null);
+                        }}
+                      />
+                      <IconButton icon={X} size="sm" label="إلغاء التعديل" onClick={() => setEditingSlotId(null)} />
+                    </>
+                  ) : (
+                    <>
+                      <span className="rounded-control border border-border-subtle bg-surface-card px-2.5 py-1 font-mono text-base font-black text-ink">
+                        {slot.recordedTime}
+                      </span>
+                      {isManual && <Badge tone="warning" dot>مضافة يدوياً</Badge>}
+                      {!isManual && !isAuto && (
+                        <Badge tone="info">
+                          <Fingerprint className="h-3.5 w-3.5" aria-hidden />
+                          بصمة جهاز ZK
+                        </Badge>
+                      )}
+                      {isAuto && <Badge tone="brand">معتمد تلقائياً</Badge>}
+                      {hasCreatePermission && (
+                        <IconButton
+                          icon={Pencil}
+                          size="sm"
+                          label={`تعديل وقت ${slot.label}`}
+                          onClick={() => {
+                            setEditingSlotId(slot.id);
+                            setEditTimeValue(slot.recordedTime || slot.scheduledTime);
                           }}
-                          className="p-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition-colors shadow-2xs"
-                          title="حفظ الوقت الجديد"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          onClick={() => setEditingSlotId(null)}
-                          className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg transition-colors"
-                          title="إلغاء التعديل"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ) : (
-                      <>
-                        <span className="text-base font-black font-mono px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-900 shadow-2xs">
-                          {slot.recordedTime}
-                        </span>
-
-                        {isManual && (
-                          <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300 flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                            مضافة يدوياً
-                          </span>
-                        )}
-                        {!isManual && !isAuto && (
-                          <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1">
-                            <Fingerprint className="w-3.5 h-3.5 text-blue-600" />
-                            بصمة جهاز ZK
-                          </span>
-                        )}
-                        {isAuto && (
-                          <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
-                            معتمد تلقائياً
-                          </span>
-                        )}
-
-                        {hasCreatePermission && (
-                          <button
-                            onClick={() => {
-                              setEditingSlotId(slot.id);
-                              setEditTimeValue(slot.recordedTime || slot.scheduledTime);
-                            }}
-                            className="p-1.5 hover:bg-blue-50 text-blue-600 rounded-lg border border-blue-200 transition-colors flex items-center gap-1 text-xs font-bold shadow-2xs"
-                            title="تعديل وقت هذه البصمة"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">تعديل</span>
-                          </button>
-                        )}
-
-                        {hasCreatePermission && slot.matchedLog && (
-                          <button
-                            onClick={() => onDeleteOrUndoPunch(slot.matchedLog!.id)}
-                            className="p-1.5 hover:bg-red-50 text-red-600 hover:text-red-700 rounded-lg border border-red-200 transition-colors flex items-center gap-1 text-xs font-bold shadow-2xs"
-                            title="حذف هذه البصمة"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </>
-                    )}
-                  </div>
+                        />
+                      )}
+                      {hasCreatePermission && slot.matchedLog && (
+                        <IconButton
+                          icon={Trash2}
+                          size="sm"
+                          label={`حذف بصمة ${slot.label}`}
+                          className="text-danger-ink hover:bg-danger-soft hover:text-danger-ink"
+                          onClick={() => onDeleteOrUndoPunch(slot.matchedLog!.id)}
+                        />
+                      )}
+                    </>
+                  )
                 ) : (
-                  <div className="flex items-center gap-1.5">
-                    <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-red-50 text-red-600 border border-red-200 flex items-center gap-1">
-                      <AlertCircle className="w-3.5 h-3.5" />
+                  <>
+                    <Badge tone="danger">
+                      <AlertCircle className="h-3.5 w-3.5" aria-hidden />
                       غير مسجلة
-                    </span>
-
+                    </Badge>
                     <input
                       type="time"
-                      value={
-                        slotInputTimes[slot.id] !== undefined
-                          ? slotInputTimes[slot.id]
-                          : slot.scheduledTime
-                      }
-                      onChange={(e) =>
-                        setSlotInputTimes((prev) => ({ ...prev, [slot.id]: e.target.value }))
-                      }
-                      className="px-2 py-1 bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-800 outline-none focus:border-blue-500 w-20 text-center shadow-2xs"
+                      aria-label={`وقت ${slot.label}`}
+                      value={slotInputTimes[slot.id] !== undefined ? slotInputTimes[slot.id] : slot.scheduledTime}
+                      onChange={e => setSlotInputTimes(prev => ({ ...prev, [slot.id]: e.target.value }))}
+                      className={TIME_INPUT}
                       title="تعديل وقت البصمة قبل التعبئة إن رغبت"
                     />
-
-                    <button
-                      onClick={() =>
-                        onQuickFillSlot(slot, slotInputTimes[slot.id] || slot.scheduledTime, editingDayDate)
-                      }
-                      className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg transition-all shadow-2xs flex items-center gap-1"
+                    <Button
+                      size="sm"
+                      icon={Plus}
+                      onClick={() => onQuickFillSlot(slot, slotInputTimes[slot.id] || slot.scheduledTime, editingDayDate)}
                       title="تعبئة هذه البصمة الآن بالوقت المحدد"
                     >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>تعبئة سريعة</span>
-                    </button>
-                  </div>
+                      تعبئة سريعة
+                    </Button>
+                  </>
                 )}
               </div>
-            </div>
+            </li>
           );
         })}
-      </div>
-    </div>
+      </ul>
+    </section>
   );
 };

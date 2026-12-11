@@ -12,6 +12,7 @@ import {
 } from '../services/adminVoucherService';
 import { recordSuperAdminAuditInTx } from '../services/superAdminAuditService';
 import { scheduleLifecycleNotificationAfterCommit } from '../services/notifications/notificationTriggers';
+import { BILLING_CYCLES } from '../../src/config/billingCycles';
 
 const rejectSchema = z.object({
   rejectionReason: z.string().trim().min(3, 'يرجى كتابة سبب واضح للرفض').max(500),
@@ -19,7 +20,7 @@ const rejectSchema = z.object({
 
 const generateVouchersSchema = z.object({
   planCode: z.enum(['starter', 'pro', 'enterprise']),
-  billingCycle: z.enum(['monthly', 'quarterly', 'yearly']).default('monthly'),
+  billingCycle: z.enum(BILLING_CYCLES).default('monthly'),
   durationDays: z.coerce.number().int().min(1).max(3650).optional(),
   count: z.coerce.number().int().min(1).max(20).default(1),
   expiresAt: z.string().datetime().nullable().optional(),

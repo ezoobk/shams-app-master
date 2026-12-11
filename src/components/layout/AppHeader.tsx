@@ -1,11 +1,12 @@
 import React from 'react';
-import { Database, RefreshCw, X, List, Globe } from 'lucide-react';
+import { Database, RefreshCw, X, List, Globe, Search } from 'lucide-react';
 import { API_BASE_URL } from '../../api/client';
 import { LANGUAGE_SWITCHER_ENABLED, useI18n } from '../../context/I18nContext';
 import { useSettings } from '../../context/SettingsContext';
 import { useAuth } from '../../context/AuthContext';
 import { resolveHeaderBrandName } from '../../context/authSessionHelpers';
 import { TenantBrandBadge } from '../ui/TenantBrandBadge';
+import { IconButton } from '../ui/Button';
 
 export interface AppHeaderProps {
   migrationToast: boolean;
@@ -15,6 +16,7 @@ export interface AppHeaderProps {
   serverOnline: boolean | null;
   onRetryConnection: () => void;
   onOpenSidebar: () => void;
+  onOpenSearch: () => void;
 }
 
 export const AppHeader: React.FC<AppHeaderProps> = ({
@@ -25,6 +27,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   serverOnline,
   onRetryConnection,
   onOpenSidebar,
+  onOpenSearch,
 }) => {
   const { language, toggleLanguage, t } = useI18n();
   const { appSettings } = useSettings();
@@ -40,44 +43,57 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
     <>
       {/* Migration Success Toast */}
       {migrationToast && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 bg-emerald-600 text-white px-6 py-3 rounded-lg shadow-2xl z-50 flex items-center gap-3 w-11/12 md:w-auto">
-          <Database className="w-5 h-5 flex-shrink-0" />
-          <div className="font-bold text-sm md:text-base">تم ترحيل البيانات بنجاح إلى قاعدة بيانات SQLite!</div>
-          <button
+        <div
+          role="status"
+          className="fixed top-4 left-1/2 -translate-x-1/2 bg-surface-card text-ink border border-border-subtle border-s-4 border-s-success-ink px-4 py-3 rounded-card shadow-overlay z-50 flex items-center gap-3 w-11/12 md:w-auto"
+        >
+          <Database className="w-5 h-5 shrink-0 text-success-ink" aria-hidden="true" />
+          <div className="font-bold text-sm">تم ترحيل البيانات بنجاح إلى قاعدة بيانات SQLite!</div>
+          <IconButton
+            icon={X}
+            label="إغلاق"
+            size="sm"
+            variant="ghost"
+            className="ms-auto"
             onClick={() => setMigrationToast(false)}
-            className="ms-auto hover:bg-emerald-700 p-1 rounded-full"
-            title="إغلاق"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          />
         </div>
       )}
 
       {/* Sync Failure Toast */}
       {syncErrorMessage && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 bg-amber-600 text-white px-6 py-3 rounded-lg shadow-2xl z-[110] flex items-center gap-3 w-11/12 md:w-auto border border-amber-400">
-          <RefreshCw className="w-5 h-5 flex-shrink-0 animate-spin" />
-          <div className="font-bold text-sm md:text-base">{syncErrorMessage}</div>
-          <button
+        <div
+          role="alert"
+          className="fixed top-4 left-1/2 -translate-x-1/2 bg-surface-card text-ink border border-border-subtle border-s-4 border-s-warning-ink px-4 py-3 rounded-card shadow-overlay z-[110] flex items-center gap-3 w-11/12 md:w-auto"
+        >
+          <RefreshCw className="w-5 h-5 shrink-0 animate-spin text-warning-ink" aria-hidden="true" />
+          <div className="font-bold text-sm">{syncErrorMessage}</div>
+          <IconButton
+            icon={X}
+            label="إغلاق"
+            size="sm"
+            variant="ghost"
+            className="ms-auto"
             onClick={() => setSyncErrorMessage(null)}
-            className="ms-auto hover:bg-amber-700 p-1 rounded-full"
-            title="إغلاق"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          />
         </div>
       )}
 
       {/* Server Offline Banner */}
       {serverOnline === false && (
-        <div className="fixed top-0 left-0 right-0 bg-red-600 text-white text-center py-2.5 px-4 text-xs md:text-sm font-bold z-[100] flex flex-wrap items-center justify-center gap-3 shadow-lg">
-          <RefreshCw className="w-4 h-4 animate-spin" />
+        <div
+          role="alert"
+          className="fixed top-0 left-0 right-0 bg-danger-ink text-white text-center py-2.5 px-4 text-xs md:text-sm font-bold z-[100] flex flex-wrap items-center justify-center gap-3 shadow-overlay"
+        >
+          <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />
           <span>
-            انقطع الاتصال بالخادم الرئيسي ({API_BASE_URL})! لحماية الأرقام والبيانات، تم إيقاف إصدار أرقام جديدة مؤقتاً لحين عودة الاتصال.
+            انقطع الاتصال بالخادم الرئيسي ({API_BASE_URL})! لحماية الأرقام والبيانات، تم إيقاف إصدار أرقام جديدة مؤقتاً
+            لحين عودة الاتصال.
           </span>
           <button
+            type="button"
             onClick={onRetryConnection}
-            className="bg-white text-red-700 px-3 py-1 rounded text-xs font-bold hover:bg-red-50 transition-colors shadow-sm"
+            className="bg-surface-card text-danger-ink px-3 py-1 rounded-control text-xs font-bold hover:bg-danger-soft transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             {t('header.retryNow')}
           </button>
@@ -85,30 +101,25 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
       )}
 
       {/* Mobile Top Bar */}
-      <div className="md:hidden fixed top-0 left-0 right-0 h-16 bg-slate-900 text-white z-30 flex items-center justify-between px-4 shadow-lg">
-        <h1 className="text-base font-black flex items-center gap-2 min-w-0">
+      <div className="md:hidden fixed top-0 left-0 right-0 h-16 bg-surface-card/95 backdrop-blur border-b border-border-subtle text-ink z-30 flex items-center justify-between gap-2 px-3">
+        <div className="flex-1 min-w-0 flex items-center gap-2">
+          <IconButton icon={List} label={t('header.openMenu')} variant="secondary" onClick={onOpenSidebar} />
           <TenantBrandBadge logoPath={brandLogo} companyName={brandName} size="sm" />
-          <span className="truncate">{brandName}</span>
-        </h1>
-        <div className="flex items-center gap-2">
+          <span className="truncate text-sm font-bold">{brandName}</span>
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0">
           {LANGUAGE_SWITCHER_ENABLED && (
             <button
               type="button"
               onClick={toggleLanguage}
-              className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs font-bold flex items-center gap-1"
+              className="px-2.5 h-10 rounded-control border border-border-subtle bg-surface-card text-xs font-bold flex items-center gap-1"
               aria-label={t('app.switchLangAria')}
             >
-              <Globe className="w-3.5 h-3.5 text-blue-400" />
+              <Globe className="w-3.5 h-3.5 text-brand-primary shrink-0" aria-hidden="true" />
               <span>{language === 'ar' ? 'EN' : 'AR'}</span>
             </button>
           )}
-          <button
-            onClick={onOpenSidebar}
-            className="p-2 bg-slate-800 rounded-lg text-white"
-            title={t('header.openMenu')}
-          >
-            <List className="w-6 h-6" />
-          </button>
+          <IconButton icon={Search} label={t('search.open')} variant="secondary" onClick={onOpenSearch} />
         </div>
       </div>
     </>

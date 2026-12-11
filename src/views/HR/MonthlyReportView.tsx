@@ -3,13 +3,16 @@ import { RefreshCw } from 'lucide-react';
 import { useHR } from '../../context/HRContext';
 import { useAuth } from '../../context/AuthContext';
 import { usePrint } from '../../context/PrintContext';
+import { useResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 
 import { useMonthlyReportData } from './MonthlyReport/hooks/useMonthlyReportData';
 import { useDayAttendanceEditor } from './MonthlyReport/hooks/useDayAttendanceEditor';
 import { useMonthlyReportActions } from './MonthlyReport/hooks/useMonthlyReportActions';
 
 import { MonthlyReportHeader } from './MonthlyReport/components/MonthlyReportHeader';
+import { MonthlyMatrixToolbar } from './MonthlyReport/components/MonthlyMatrixToolbar';
 import { MonthlyMatrixTable } from './MonthlyReport/components/MonthlyMatrixTable';
+import { MonthlyMatrixCards } from './MonthlyReport/components/MonthlyMatrixCards';
 import { EmployeeTimecardView } from './MonthlyReport/components/EmployeeTimecardView';
 import { DayAttendanceEditorModal } from './MonthlyReport/components/DayAttendanceEditorModal';
 
@@ -27,6 +30,7 @@ export const MonthlyReportView: React.FC = () => {
   } = useHR();
   const { hasPermission, currentUser } = useAuth();
   const { setPrintData } = usePrint();
+  const [viewMode, setViewMode] = useResponsiveViewMode('hr_monthly_report_viewMode', 'table');
 
   const hasCreatePermission = hasPermission('hr', 'create');
   const hasPrintPermission = hasPermission('hr', 'print');
@@ -53,7 +57,7 @@ export const MonthlyReportView: React.FC = () => {
   const actions = useMonthlyReportActions();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <MonthlyReportHeader
         selectedMonth={data.selectedMonth}
         setSelectedMonth={data.setSelectedMonth}
@@ -63,27 +67,49 @@ export const MonthlyReportView: React.FC = () => {
 
       {data.activeSubTab === 'matrix' && (
         data.isLoadingMatrix && data.filteredMatrix.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-10 flex items-center justify-center gap-3 text-slate-600 font-bold text-sm">
-            <RefreshCw className="w-5 h-5 text-blue-600 animate-spin" />
+          <div
+            role="status"
+            className="flex items-center justify-center gap-3 rounded-card border border-border-subtle bg-surface-card p-10 text-sm font-bold text-ink-muted shadow-card"
+          >
+            <RefreshCw className="h-5 w-5 animate-spin text-brand-primary" aria-hidden />
             <span>جاري تحليل حضور الموظفين للشهر عبر الخادم...</span>
           </div>
         ) : (
-          <MonthlyMatrixTable
-            searchQuery={data.searchQuery}
-            setSearchQuery={data.setSearchQuery}
-            filteredMatrix={data.filteredMatrix}
-            onExportExcel={() => actions.exportMatrixExcel(data.filteredMatrix, data.selectedMonth)}
-            onSelectEmployee={(empId) => {
-              data.setSelectedEmpId(empId);
-              data.setActiveSubTab('timecard');
-            }}
-          />
+          <div className="space-y-4">
+            <MonthlyMatrixToolbar
+              searchQuery={data.searchQuery}
+              setSearchQuery={data.setSearchQuery}
+              onExportExcel={() => actions.exportMatrixExcel(data.filteredMatrix, data.selectedMonth)}
+              viewMode={viewMode}
+              onViewModeChange={setViewMode}
+            />
+            {viewMode === 'table' ? (
+              <MonthlyMatrixTable
+                filteredMatrix={data.filteredMatrix}
+                onSelectEmployee={(empId) => {
+                  data.setSelectedEmpId(empId);
+                  data.setActiveSubTab('timecard');
+                }}
+              />
+            ) : (
+              <MonthlyMatrixCards
+                filteredMatrix={data.filteredMatrix}
+                onSelectEmployee={(empId) => {
+                  data.setSelectedEmpId(empId);
+                  data.setActiveSubTab('timecard');
+                }}
+              />
+            )}
+          </div>
         )
       )}
 
       {data.activeSubTab === 'timecard' && data.isLoadingTimecard && !data.employeeTimecardData && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-10 flex items-center justify-center gap-3 text-slate-600 font-bold text-sm">
-          <RefreshCw className="w-5 h-5 text-blue-600 animate-spin" />
+        <div
+          role="status"
+          className="flex items-center justify-center gap-3 rounded-card border border-border-subtle bg-surface-card p-10 text-sm font-bold text-ink-muted shadow-card"
+        >
+          <RefreshCw className="h-5 w-5 animate-spin text-brand-primary" aria-hidden />
           <span>جاري تحميل بطاقة الحضور الشهرية...</span>
         </div>
       )}
@@ -100,6 +126,8 @@ export const MonthlyReportView: React.FC = () => {
           isProcessing={editor.isProcessing}
           hasCreatePermission={hasCreatePermission}
           hasPrintPermission={hasPrintPermission}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
           onFillAllMissingInMonth={editor.handleFillAllMissingInMonth}
           onExportExcel={() =>
             actions.exportTimecardExcel(data.selectedEmployee, data.employeeTimecardData, data.selectedMonth)

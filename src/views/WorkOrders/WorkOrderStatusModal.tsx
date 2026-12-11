@@ -1,21 +1,13 @@
 import React from 'react';
-import {
-  X,
-  Check,
-  Clock,
-  CheckCheck,
-  RotateCcw,
-  Factory,
-  Calendar,
-  AlertCircle,
-} from 'lucide-react';
+import { Check, Clock, CheckCheck, RotateCcw, Factory, AlertCircle } from 'lucide-react';
 import type { WorkOrderSectionStatus } from '../../types';
 import { calculateDurationDays, formatDurationDaysAr } from '../../utils/formatters';
-import {
-  useWorkOrderStatus,
-  formatReadableDateTime,
-} from './hooks/useWorkOrderStatus';
+import { useWorkOrderStatus, formatReadableDateTime } from './hooks/useWorkOrderStatus';
 import { WorkOrderStatusProductInfo } from './components/WorkOrderStatusProductInfo';
+import { Modal } from '../../components/ui/Modal';
+import { Button } from '../../components/ui/Button';
+import { Badge } from '../../components/ui/Badge';
+import { Input } from '../../components/ui/Field';
 
 export interface WorkOrderStatusModalProps {
   isOpen: boolean;
@@ -74,34 +66,43 @@ export const WorkOrderStatusModal: React.FC<WorkOrderStatusModalProps> = ({
   if (!isOpen || !item) return null;
 
   return (
-    <div
-      className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
-      dir="rtl"
-    >
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200 my-auto">
-        {/* Modal Header */}
-        <div className="bg-slate-900 text-white p-5 flex items-center justify-between border-b border-slate-800">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-600/30 border border-blue-400/40 flex items-center justify-center">
-              <Factory className="w-5 h-5 text-blue-400" />
-            </div>
-            <div>
-              <h2 className="text-lg font-black text-white">متابعة حالة أقسام التصنيع</h2>
-              <p className="text-xs text-slate-400 mt-0.5">
-                تحديد حالة كل قسم بدقة وتوثيق تاريخ الإنجاز
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-            title="إغلاق"
+    <Modal
+      isOpen
+      onClose={onClose}
+      size="lg"
+      title={
+        <span className="flex items-center gap-2">
+          <Factory className="w-5 h-5 text-brand-ink" aria-hidden="true" />
+          متابعة حالة أقسام التصنيع
+        </span>
+      }
+      description="تحديد حالة كل قسم بدقة وتوثيق تاريخ الإنجاز"
+      footer={
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
+          <p
+            className={`text-xs font-bold flex items-center gap-1.5 ${
+              isAllCompleted ? 'text-success-ink' : 'text-warning-ink'
+            }`}
           >
-            <X className="w-5 h-5" />
-          </button>
+            {isAllCompleted ? (
+              <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            )}
+            سيتم حفظ حالة المنتج كـ &quot;{isAllCompleted ? 'جاهز' : 'قيد التصنيع'}&quot;
+          </p>
+          <div className="flex items-center gap-2 justify-end">
+            <Button variant="ghost" onClick={onClose}>
+              إلغاء
+            </Button>
+            <Button icon={Check} onClick={handleSave}>
+              حفظ وتحديث الحالة
+            </Button>
+          </div>
         </div>
-
-        {/* Product Info Card */}
+      }
+    >
+      <div className="space-y-4">
         <WorkOrderStatusProductInfo
           item={item}
           woId={woId}
@@ -113,180 +114,108 @@ export const WorkOrderStatusModal: React.FC<WorkOrderStatusModalProps> = ({
           totalCount={totalCount}
         />
 
-        {/* Master Toolbar (Button to change all sections) */}
-        <div className="px-5 py-3 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-          <div className="text-xs font-bold text-slate-700">قائمة أقسام التصنيع:</div>
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-ink">قائمة أقسام التصنيع</h3>
+          <div className="flex flex-wrap items-center gap-2">
             {isAllCompleted ? (
-              <button
-                type="button"
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={RotateCcw}
                 onClick={() => handleToggleAll(false)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-50 text-amber-700 border border-amber-300 hover:bg-amber-100 transition-colors shadow-2xs"
                 title="إرجاع كافة الأقسام إلى حالة قيد التصنيع"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>إرجاع جميع الأقسام لقيد التصنيع</span>
-              </button>
+                إرجاع جميع الأقسام لقيد التصنيع
+              </Button>
             ) : (
-              <button
-                type="button"
+              <Button
+                size="sm"
+                variant="soft"
+                icon={CheckCheck}
                 onClick={() => handleToggleAll(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition-colors shadow-xs"
                 title="تعليم كافة الأقسام كمكتملة وتحديث الحالة إلى جاهز"
               >
-                <CheckCheck className="w-4 h-4" />
-                <span>اكتمال جميع الأقسام دفعة واحدة</span>
-              </button>
+                اكتمال جميع الأقسام دفعة واحدة
+              </Button>
             )}
-
-            <button
-              type="button"
-              onClick={() => handleToggleAll(!isAllCompleted)}
-              className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 border border-slate-200 transition-colors"
-              title="تبديل الكل"
-            >
+            <Button size="sm" variant="ghost" onClick={() => handleToggleAll(!isAllCompleted)} title="تبديل الكل">
               {isAllCompleted ? 'إلغاء الكل' : 'تحديد الكل'}
-            </button>
+            </Button>
           </div>
         </div>
 
-        {/* Sections List */}
-        <div className="p-4 max-h-[50vh] overflow-y-auto space-y-3 bg-slate-50/50">
-          {sections.length === 0 ? (
-            <div className="text-center py-8 text-slate-400 text-sm">
-              لم يتم العثور على أقسام تصنيع مسجلة. يرجى مراجعة إعدادات أنواع الأعمال.
-            </div>
-          ) : (
-            sections.map((sec, idx) => {
+        {sections.length === 0 ? (
+          <p className="text-center py-8 text-ink-muted text-sm">
+            لم يتم العثور على أقسام تصنيع مسجلة. يرجى مراجعة إعدادات أنواع الأعمال.
+          </p>
+        ) : (
+          <ol className="space-y-2.5">
+            {sections.map((sec, idx) => {
               const matCount = sectionMaterialCounts.get(sec.sectionId) || 0;
-              const secDurationDays = sec.isCompleted
-                ? calculateDurationDays(startDateRef, sec.completedAt)
-                : null;
-              const secDurationText =
-                secDurationDays !== null ? formatDurationDaysAr(secDurationDays) : '';
+              const secDurationDays = sec.isCompleted ? calculateDurationDays(startDateRef, sec.completedAt) : null;
+              const secDurationText = secDurationDays !== null ? formatDurationDaysAr(secDurationDays) : '';
               return (
-                <div
+                <li
                   key={sec.sectionId}
-                  className={`p-3.5 rounded-xl border transition-all ${
+                  className={`p-3.5 rounded-control border transition-colors ${
                     sec.isCompleted
-                      ? 'bg-emerald-50/40 border-emerald-200 shadow-2xs'
-                      : 'bg-white border-slate-200 hover:border-slate-300 shadow-2xs'
+                      ? 'bg-success-soft/40 border-success-ink/25'
+                      : 'bg-surface-card border-border-subtle'
                   }`}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    {/* Section Info */}
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-6 h-6 rounded-full bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center shrink-0">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <span className="w-6 h-6 rounded-full bg-surface-muted text-ink-muted text-xs font-bold flex items-center justify-center shrink-0">
                         {idx + 1}
                       </span>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h4 className="font-bold text-slate-800 text-sm">{sec.sectionName}</h4>
-                          <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                              matCount > 0
-                                ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                                : 'bg-slate-100 text-slate-500'
-                            }`}
-                          >
+                          <h4 className="font-bold text-ink text-sm">{sec.sectionName}</h4>
+                          <Badge tone={matCount > 0 ? 'info' : 'neutral'}>
                             {matCount > 0 ? `${matCount} مواد مسجلة` : 'بدون مواد'}
-                          </span>
+                          </Badge>
                           {sec.isCompleted && secDurationText && (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 whitespace-nowrap">
-                              مدة التنفيذ: {secDurationText}
-                            </span>
+                            <Badge tone="success">مدة التنفيذ: {secDurationText}</Badge>
                           )}
                         </div>
                         {sec.isCompleted && sec.completedAt && (
-                          <div className="flex items-center gap-1 text-[11px] text-emerald-700 font-medium mt-1">
-                            <Clock className="w-3 h-3 text-emerald-600" />
-                            <span>تاريخ الإنجاز: {formatReadableDateTime(sec.completedAt)}</span>
-                          </div>
+                          <p className="flex items-center gap-1 text-xs text-success-ink mt-1">
+                            <Clock className="w-3 h-3" aria-hidden="true" />
+                            تاريخ الإنجاز: {formatReadableDateTime(sec.completedAt)}
+                          </p>
                         )}
                       </div>
                     </div>
 
-                    {/* Section Controls */}
-                    <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
-                      {/* Date Picker (visible when completed) */}
+                    <div className="flex flex-wrap items-center gap-2 justify-end shrink-0">
                       {sec.isCompleted && (
-                        <div
-                          className="flex items-center gap-1 bg-white px-2 py-1 rounded-lg border border-slate-200"
+                        <Input
+                          type="datetime-local"
+                          aria-label={`تاريخ ووقت اكتمال ${sec.sectionName}`}
                           title="تعديل تاريخ ووقت الاكتمال"
-                        >
-                          <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                          <input
-                            type="datetime-local"
-                            value={sec.completedAt ? sec.completedAt.slice(0, 16) : ''}
-                            onChange={(e) => handleDateChange(sec.sectionId, e.target.value)}
-                            className="text-xs bg-transparent text-slate-700 font-mono outline-none cursor-pointer"
-                          />
-                        </div>
+                          value={sec.completedAt ? sec.completedAt.slice(0, 16) : ''}
+                          onChange={(e) => handleDateChange(sec.sectionId, e.target.value)}
+                          className="w-auto text-xs"
+                        />
                       )}
-
-                      {/* Status Toggle Button */}
-                      <button
-                        type="button"
+                      <Button
+                        size="sm"
+                        variant={sec.isCompleted ? 'primary' : 'secondary'}
+                        icon={sec.isCompleted ? Check : Clock}
+                        aria-pressed={sec.isCompleted}
                         onClick={() => handleToggleSection(sec.sectionId)}
-                        className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                          sec.isCompleted
-                            ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
-                            : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-300'
-                        }`}
+                        className={sec.isCompleted ? 'bg-success-ink! hover:opacity-90' : ''}
                       >
-                        {sec.isCompleted ? (
-                          <>
-                            <Check className="w-4 h-4 stroke-[3]" />
-                            <span>مكتمل</span>
-                          </>
-                        ) : (
-                          <>
-                            <Clock className="w-3.5 h-3.5 text-amber-600" />
-                            <span>قيد التصنيع</span>
-                          </>
-                        )}
-                      </button>
+                        {sec.isCompleted ? 'مكتمل' : 'قيد التصنيع'}
+                      </Button>
                     </div>
                   </div>
-                </div>
+                </li>
               );
-            })
-          )}
-        </div>
-
-        {/* Modal Footer */}
-        <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3">
-          <div className="text-xs text-slate-500 font-medium">
-            {isAllCompleted ? (
-              <span className="text-emerald-700 font-bold flex items-center gap-1">
-                <Check className="w-4 h-4 text-emerald-600" /> سيتم حفظ حالة المنتج كـ &quot;جاهز&quot;
-              </span>
-            ) : (
-              <span className="text-amber-700 font-bold flex items-center gap-1">
-                <AlertCircle className="w-4 h-4 text-amber-600" /> سيتم حفظ حالة المنتج كـ &quot;قيد
-                التصنيع&quot;
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-200 transition-colors"
-            >
-              إلغاء
-            </button>
-            <button
-              type="button"
-              onClick={handleSave}
-              className="px-6 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition-colors shadow-sm flex items-center gap-1.5"
-            >
-              <Check className="w-4 h-4" />
-              <span>حفظ وتحديث الحالة</span>
-            </button>
-          </div>
-        </div>
+            })}
+          </ol>
+        )}
       </div>
-    </div>
+    </Modal>
   );
 };

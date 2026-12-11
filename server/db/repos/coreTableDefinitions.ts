@@ -16,12 +16,20 @@ const INVOICE_COLUMNS: readonly ColumnDef[] = [
   c('terms', 'terms', 'text', null),
   c('created_by', 'createdBy', 'jsonb', null),
   c('attachments', 'attachments', 'json_array', []),
+  c('source_proforma_id', 'sourceProformaId', 'text', null),
+  c('converted_to', 'convertedTo', 'json_array', []),
 ];
 
 export const CORE_TABLE_DEFINITIONS: Readonly<Record<string, TableDef>> = {
   customers: {
     table: 'customers',
-    columns: [c('id', 'id', 'text'), c('name', 'name', 'text', ''), c('phone', 'phone', 'text', null), c('notes', 'notes', 'text', null)],
+    columns: [
+      c('id', 'id', 'text'),
+      c('name', 'name', 'text', ''),
+      c('phone', 'phone', 'text', null),
+      c('notes', 'notes', 'text', null),
+      c('opening_balance', 'openingBalance', 'numeric', 0),
+    ],
     defaultOrderBy: 'name ASC, id ASC',
     allowedSortCols: { id: 'id', name: 'name', phone: 'phone' },
     searchCols: ['id', 'name', 'phone'],
@@ -48,7 +56,12 @@ export const CORE_TABLE_DEFINITIONS: Readonly<Record<string, TableDef>> = {
       c('short_name', 'shortName', 'text', null),
       c('default_price', 'defaultPrice', 'numeric', 0),
       c('unit', 'unit', 'text', ''),
+      c('unit_code', 'unitCode', 'text', null),
       c('works_of_ids', 'worksOfIds', 'json_array', []),
+      c('kind', 'kind', 'text', 'simple'),
+      c('components', 'components', 'json_array', []),
+      c('yield_qty', 'yieldQty', 'numeric', 1),
+      c('price_tiers', 'priceTiers', 'json_array', []),
     ],
     defaultOrderBy: 'name ASC, id ASC',
     allowedSortCols: { id: 'id', name: 'name', shortName: 'short_name', defaultPrice: 'default_price', unit: 'unit' },
@@ -119,7 +132,7 @@ export const CORE_TABLE_DEFINITIONS: Readonly<Record<string, TableDef>> = {
   },
   invoices: {
     table: 'invoices',
-    columns: INVOICE_COLUMNS,
+    columns: [...INVOICE_COLUMNS, { ...c('paid_amount', 'paidAmount', 'numeric', 0), readOnly: true }],
     defaultOrderBy: 'date DESC NULLS LAST, id DESC',
     allowedSortCols: { id: 'id', date: 'date', customerName: 'customer_name', netTotal: 'net_total', type: 'type' },
     searchCols: ['id', 'customer_name', 'notes'],
@@ -176,7 +189,14 @@ export const CORE_TABLE_DEFINITIONS: Readonly<Record<string, TableDef>> = {
   },
   suppliers: {
     table: 'suppliers',
-    columns: [c('id', 'id', 'text'), c('name', 'name', 'text', ''), c('phone', 'phone', 'text', null), c('address', 'address', 'text', null), c('notes', 'notes', 'text', null)],
+    columns: [
+      c('id', 'id', 'text'),
+      c('name', 'name', 'text', ''),
+      c('phone', 'phone', 'text', null),
+      c('address', 'address', 'text', null),
+      c('notes', 'notes', 'text', null),
+      c('opening_balance', 'openingBalance', 'numeric', 0),
+    ],
     defaultOrderBy: 'name ASC, id ASC',
     allowedSortCols: { id: 'id', name: 'name', phone: 'phone' },
     searchCols: ['id', 'name', 'phone', 'address'],
@@ -198,6 +218,7 @@ export const CORE_TABLE_DEFINITIONS: Readonly<Record<string, TableDef>> = {
       c('status', 'status', 'text', 'completed'),
       c('created_by', 'createdBy', 'text', null),
       c('created_by_id', 'createdById', 'text', null),
+      { ...c('paid_amount', 'paidAmount', 'numeric', 0), readOnly: true },
     ],
     defaultOrderBy: 'date DESC NULLS LAST, id DESC',
     allowedSortCols: { id: 'id', date: 'date', supplierName: 'supplier_name', netTotal: 'net_total', status: 'status' },

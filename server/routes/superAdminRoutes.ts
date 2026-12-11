@@ -4,6 +4,7 @@ import { withSuperAdminContext } from '../middleware/routeHelpers';
 import { listSuperAdminAuditLogsInTx } from '../services/superAdminAuditService';
 import {
   listAllTenantsInTx,
+  updateTenantFeatureOverridesInTx,
   updateTenantPlanInTx,
   updateTenantStatusInTx,
 } from '../services/superAdminService';
@@ -11,6 +12,8 @@ import {
   getPlatformSystemHealthInTx,
   listAllAgentDevicesInTx,
 } from '../services/superAdminTelemetryService';
+import { FEATURE_KEYS } from '../../src/config/featureMap';
+import { BILLING_CYCLES } from '../../src/config/billingCycles';
 
 const updateTenantStatusSchema = z.object({
   status: z.enum(['trial', 'active', 'past_due', 'suspended', 'cancelled']),
@@ -19,8 +22,15 @@ const updateTenantStatusSchema = z.object({
 
 const updateTenantPlanSchema = z.object({
   planCode: z.enum(['starter', 'pro', 'enterprise']),
-  billingCycle: z.enum(['monthly', 'quarterly', 'yearly']).default('monthly'),
+  billingCycle: z.enum(BILLING_CYCLES).default('monthly'),
   durationDays: z.union([z.coerce.number().int().min(1).max(3650), z.null()]).optional(),
+  reason: z.string().trim().max(500).optional(),
+});
+
+const featureKeyListSchema = z.array(z.enum(FEATURE_KEYS)).max(FEATURE_KEYS.length).default([]);
+const updateTenantFeaturesSchema = z.object({
+  add: featureKeyListSchema,
+  remove: featureKeyListSchema,
   reason: z.string().trim().max(500).optional(),
 });
 
@@ -88,6 +98,30 @@ export function createSuperAdminRouter(): Router {
         planCode: parsed.data.planCode,
         billingCycle: parsed.data.billingCycle,
         durationDays: parsed.data.durationDays,
+        reason: parsed.data.reason,
+      });
+      res.json({ success: true, data: updated });
+    })
+  );
+
+  router.post(
+    '/admin/tenants/:id/features',
+    ...withSuperAdminContext(async (req: Request, res: Response) => {
+      const tenantId = typeof req.params.id === 'string' ? req.params.id : '';
+      const parsed = updateTenantFeaturesSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({
+          success: false,
+          code: 'INVALID_FEATURES_INPUT',
+          error: parsed.error.issues[0]?.message || 'بيانات وحدات الشركة غير صالحة.',
+        });
+        return;
+      }
+      const updated = await updateTenantFeatureOverridesInTx({
+        tenantId,
+        actorUserId: req.user?.id || 'super_admin',
+        actorUsername: req.user?.username || 'super_admin',
+        overrides: { add: parsed.data.add, remove: parsed.data.remove },
         reason: parsed.data.reason,
       });
       res.json({ success: true, data: updated });

@@ -1,4 +1,6 @@
 import React from 'react';
+import { AlertTriangle, RefreshCw, RotateCcw } from 'lucide-react';
+import { Button } from '../ui/Button';
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
@@ -28,25 +30,37 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   render() {
     if (this.state.hasError) {
       return (
-        <div className="p-8 text-red-600 font-bold bg-red-50 border border-red-200 rounded-xl max-w-4xl mx-auto my-8 text-start" dir="rtl">
-          <h1 className="text-2xl mb-2 text-red-800">{this.props.title || 'حدث خطأ أثناء عرض المحتوى'}</h1>
-          <p className="mb-4 text-slate-700 text-sm">واجه التطبيق مشكلة أثناء عرض هذا الجزء.</p>
-          <p className="mb-4 text-slate-800 font-mono text-xs bg-white p-3 rounded border border-red-200 text-left" dir="ltr">
+        <div
+          role="alert"
+          className="p-6 sm:p-8 bg-surface-card border border-border-subtle shadow-card rounded-card max-w-4xl mx-auto my-8 text-start space-y-4"
+          dir="rtl"
+        >
+          <div className="flex items-start gap-3">
+            <span className="p-2.5 rounded-full bg-danger-soft text-danger-ink shrink-0">
+              <AlertTriangle className="w-6 h-6" aria-hidden="true" />
+            </span>
+            <div>
+              <h1 className="text-xl font-bold text-ink">{this.props.title || 'حدث خطأ أثناء عرض المحتوى'}</h1>
+              <p className="text-ink-muted text-sm mt-1">واجه التطبيق مشكلة أثناء عرض هذا الجزء.</p>
+            </div>
+          </div>
+          <p
+            className="text-ink font-mono text-xs bg-surface-muted p-3 rounded-control text-left break-words"
+            dir="ltr"
+          >
             {this.state.error && this.state.error.toString()}
           </p>
-          <div className="flex gap-3 justify-end">
-            <button
+          <div className="flex flex-wrap gap-2 justify-end">
+            <Button
+              variant="secondary"
+              icon={RotateCcw}
               onClick={() => this.setState({ hasError: false, error: null, errorInfo: null })}
-              className="px-4 py-2 bg-slate-700 hover:bg-slate-800 text-white rounded-lg text-sm font-bold"
             >
               إعادة المحاولة
-            </button>
-            <button
-              onClick={() => window.location.reload()}
-              className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-bold"
-            >
+            </Button>
+            <Button icon={RefreshCw} onClick={() => window.location.reload()}>
               تحديث التطبيق
-            </button>
+            </Button>
           </div>
         </div>
       );

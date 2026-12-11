@@ -1,15 +1,25 @@
-import { useLocalStorage } from '../../hooks/useLocalStorage';
+import { useResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useMaterials } from '../../context/MaterialsContext';
 import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import { PageContainer } from '../../components/ui/PageContainer';
-import { Package, Plus, List, Grid, Trash2, Edit, X, ArrowUp, ArrowDown, Settings, Check, FileText, FileCheck } from 'lucide-react';
-import { formatCurrency } from '../../utils/formatters';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { Button } from '../../components/ui/Button';
+import { Badge } from '../../components/ui/Badge';
+import { Card } from '../../components/ui/Card';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { Field, Input } from '../../components/ui/Field';
+import { WorkTagChips } from './components/WorkTagChips';
+import { Package, Plus, List, Grid, ChevronDown, ChevronsDownUp, ChevronsUpDown, FileText, FileCheck, Layers } from 'lucide-react';
 import type { Invoice, MasterMaterial } from '../../types';
-
-type MaterialSortKey = 'id' | 'name' | 'shortName' | 'unit' | 'defaultPrice';
+import { MaterialsCardsGrid } from './components/MaterialsCardsGrid';
+import { MaterialsTable, type MaterialSortKey } from './components/MaterialsTable';
+import { CompositeMaterialModal } from './components/CompositeMaterialModal';
+import { PriceTiersModal } from './components/PriceTiersModal';
+import { UnitSelect } from '../../components/ui/UnitSelect';
+import { findCompositesUsing, isCompositeKind } from '../../config/compositeMaterials';
 
 interface MaterialsViewProps {
   setActiveTab?: (tab: string) => void;
@@ -22,24 +32,67 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
     const { hasPermission } = useAuth();
     const toast = useToast();
     const confirm = useConfirm();
-  const [viewMode, setViewMode] = useLocalStorage<'table' | 'grid'>('materials_viewMode', 'table');
+  const [viewMode, setViewMode] = useResponsiveViewMode('materials_viewMode', 'table');
     const [editingId, setEditingId] = useState<string | number | null>(null);
-    const [editForm, setEditForm] = useState<{ name: string; shortName: string; price: string | number; unit: string }>({ name: '', shortName: '', price: '', unit: '' });
-    const [newMatForm, setNewMatForm] = useState<{ name: string; shortName: string; price: string; unit: string; worksOfIds: string[] }>({ name: '', shortName: '', price: '', unit: '', worksOfIds: [] });
+    const [editForm, setEditForm] = useState<{ name: string; shortName: string; price: string | number; unit: string; unitCode: string | null }>({ name: '', shortName: '', price: '', unit: '', unitCode: null });
+    const [newMatForm, setNewMatForm] = useState<{ name: string; shortName: string; price: string; unit: string; unitCode: string | null; worksOfIds: string[] }>({ name: '', shortName: '', price: '', unit: 'قطعة', unitCode: 'pcs', worksOfIds: [] });
     
     const [sortConfig, setSortConfig] = useState<{ key: MaterialSortKey | null; direction: 'asc' | 'desc' }>({ key: null, direction: 'asc' });
     const [expandedSections, setExpandedSections] = useState<string[]>([]);
     const [taggingId, setTaggingId] = useState<string | number | null>(null);
+    /** undefined = closed, null = creating, material = editing that kit. */
+    const [compositeTarget, setCompositeTarget] = useState<MasterMaterial | null | undefined>(undefined);
+
+    const [tiersTarget, setTiersTarget] = useState<MasterMaterial | null>(null);
+
+    const saveTiers = async (mat: MasterMaterial): Promise<boolean> => {
+      if (!hasPermission('materials', 'edit')) {
+        toast.error('ليس لديك صلاحية للتعديل');
+        return false;
+      }
+      const res = await setMasterMaterials(masterMaterials.map((m) => (m.id === mat.id ? mat : m)));
+      if (!res.success) {
+        toast.error(res.error || 'تعذّر حفظ الأسعار');
+        return false;
+      }
+      toast.success('تم حفظ أسعار الدرجات');
+      return true;
+    };
+
+    const saveComposite = async (kit: MasterMaterial): Promise<boolean> => {
+      const exists = masterMaterials.some((m) => m.id === kit.id);
+      if (!hasPermission('materials', exists ? 'edit' : 'create')) {
+        toast.error('ليس لديك صلاحية لحفظ المادة');
+        return false;
+      }
+      const res = await setMasterMaterials(exists ? masterMaterials.map((m) => (m.id === kit.id ? kit : m)) : [...masterMaterials, kit]);
+      if (!res.success) {
+        toast.error(res.error || 'تعذّر حفظ المادة المركبة');
+        return false;
+      }
+      toast.success(exists ? 'تم حفظ تعديل المادة المركبة' : 'تمت إضافة المادة المركبة');
+      return true;
+    };
+
+    const startEdit = (mm: MasterMaterial) => {
+      if (isCompositeKind(mm.kind)) {
+        setCompositeTarget(mm);
+        return;
+      }
+      setEditingId(mm.id);
+      setEditForm({
+        name: mm.name,
+        shortName: mm.shortName || '',
+        price: mm.defaultPrice,
+        unit: mm.unit || '',
+        unitCode: mm.unitCode ?? null,
+      });
+    };
 
     const requestSort = (key: MaterialSortKey) => {
       let direction: 'asc' | 'desc' = 'asc';
       if (sortConfig.key === key && sortConfig.direction === 'asc') direction = 'desc';
       setSortConfig({ key, direction });
-    };
-
-    const getSortIcon = (key: MaterialSortKey) => {
-      if (sortConfig.key !== key) return <span className="opacity-30 group-hover:opacity-60 inline-block align-middle ms-1"><ArrowUp className="w-3.5 h-3.5" /></span>;
-      return sortConfig.direction === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-blue-600 inline-block align-middle ms-1" /> : <ArrowDown className="w-3.5 h-3.5 text-blue-600 inline-block align-middle ms-1" />;
     };
 
     const sortedAndFilteredMaterials = React.useMemo(() => {
@@ -89,9 +142,10 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
         shortName: newMatForm.shortName, 
         defaultPrice: Number(newMatForm.price), 
         unit: newMatForm.unit || 'قطعة',
+        unitCode: newMatForm.unit ? newMatForm.unitCode : 'pcs',
         worksOfIds: finalTags
       }]);
-      setNewMatForm({ name: '', shortName: '', price: '', unit: '', worksOfIds: [] });
+      setNewMatForm({ name: '', shortName: '', price: '', unit: 'قطعة', unitCode: 'pcs', worksOfIds: [] });
       toast.success('تم إضافة المادة بنجاح');
     };
 
@@ -101,12 +155,17 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
         return;
       }
       const newPrice = Number(editForm.price);
-      setMasterMaterials(masterMaterials.map(mm => mm.id === id ? { ...mm, name: editForm.name, shortName: editForm.shortName, defaultPrice: newPrice, unit: editForm.unit } : mm));
+      setMasterMaterials(masterMaterials.map(mm => mm.id === id ? { ...mm, name: editForm.name, shortName: editForm.shortName, defaultPrice: newPrice, unit: editForm.unit, unitCode: editForm.unitCode } : mm));
       setEditingId(null);
       toast.success('تم حفظ تعديل المادة');
     };
 
     const handleDeleteMaterial = async (mat: MasterMaterial) => {
+      const usedBy = findCompositesUsing(masterMaterials, [String(mat.id)]);
+      if (usedBy.length > 0) {
+        toast.error(`لا يمكن حذف «${mat.name}» لأنها مكوّن في: ${usedBy.slice(0, 3).map((u) => `«${u.name}»`).join('، ')}. احذفها من مكوناتها أولاً.`);
+        return;
+      }
       const ok = await confirm({
         title: 'حذف المادة',
         message: `هل أنت متأكد من حذف المادة "${mat.name}"؟`,
@@ -114,7 +173,11 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
         variant: 'danger',
       });
       if (!ok) return;
-      setMasterMaterials(masterMaterials.filter(m => m.id !== mat.id));
+      const res = await setMasterMaterials(masterMaterials.filter(m => m.id !== mat.id));
+      if (!res.success) {
+        toast.error(res.error || 'تعذّر حذف المادة');
+        return;
+      }
       toast.success('تم حذف المادة');
     };
 
@@ -123,156 +186,46 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
     };
 
     const renderMaterialsBlock = (mats: MasterMaterial[]) => {
-      if (mats.length === 0) return <div className="p-8 text-center text-slate-500 font-bold bg-white">لا توجد مواد مضافة في هذا القسم.</div>;
-      
+      if (mats.length === 0) return <div className="p-8 text-center text-ink-muted">لا توجد مواد مضافة في هذا القسم.</div>;
+
       return viewMode === 'table' ? (
-        <div className="overflow-x-auto w-full bg-white">
-          <table className="w-full text-start text-sm">
-            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
-              <tr>
-                <th className="p-4 w-16 text-center cursor-pointer group select-none" onClick={() => requestSort('id')}># {getSortIcon('id')}</th>
-                <th className="p-4 cursor-pointer group select-none" onClick={() => requestSort('name')}>الاسم الكامل للمادة {getSortIcon('name')}</th>
-                <th className="p-4 w-40 text-center cursor-pointer group select-none" onClick={() => requestSort('shortName')}>الاسم المختصر {getSortIcon('shortName')}</th>
-                <th className="p-4 w-32 text-center cursor-pointer group select-none" onClick={() => requestSort('unit')}>الوحدة {getSortIcon('unit')}</th>
-                <th className="p-4 w-48 text-center cursor-pointer group select-none" onClick={() => requestSort('defaultPrice')}>السعر الافتراضي {getSortIcon('defaultPrice')}</th>
-                <th className="p-4 w-48 text-center">إجراء</th>
-              </tr>
-            </thead>
-            <tbody>
-              {mats.map((mm, idx) => (
-                <React.Fragment key={mm.id}>
-                  <tr className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
-                    <td className="p-4 text-center text-slate-400 font-mono">{idx + 1}</td>
-                    <td className="p-4">{editingId === mm.id ? <input type="text" className="w-full p-2 border border-blue-300 rounded outline-none" value={editForm.name} onChange={e => setEditForm({ ...editForm, name: e.target.value })} /> : <span className="font-semibold text-slate-700">{mm.name}</span>}</td>
-                    <td className="p-4 text-center">{editingId === mm.id ? <input type="text" className="w-full p-2 border border-blue-300 rounded outline-none text-center" placeholder="اختياري" value={editForm.shortName || ''} onChange={e => setEditForm({ ...editForm, shortName: e.target.value })} /> : <span className="font-semibold text-slate-600 bg-slate-100 px-2 py-1 rounded">{mm.shortName || '-'}</span>}</td>
-                    <td className="p-4 text-center">{editingId === mm.id ? <input type="text" className="w-full p-2 border border-blue-300 rounded outline-none text-center" value={editForm.unit} onChange={e => setEditForm({ ...editForm, unit: e.target.value })} /> : <span className="font-semibold text-slate-700">{mm.unit || '-'}</span>}</td>
-                    <td className="p-4 text-center">{editingId === mm.id ? <input type="number" className="w-full p-2 border border-blue-300 rounded outline-none text-center" value={editForm.price} onChange={e => setEditForm({ ...editForm, price: e.target.value })} /> : <span className="font-bold text-slate-700 dir-ltr inline-block">{formatCurrency(mm.defaultPrice)}</span>}</td>
-                    <td className="p-4 text-center">
-                      {editingId === mm.id ? (
-                        <div className="flex gap-2 justify-center">
-                          <button onClick={() => saveEdit(mm.id)} className="bg-emerald-100 text-emerald-700 p-2 rounded hover:bg-emerald-200" title="حفظ"><Check className="w-4 h-4" /></button>
-                          <button onClick={() => setEditingId(null)} className="bg-slate-100 text-slate-600 p-2 rounded hover:bg-slate-200" title="إلغاء"><X className="w-4 h-4" /></button>
-                        </div>
-                      ) : (
-                        <div className="flex gap-2 justify-center">
-                          {hasPermission('materials', 'edit') && (
-                            <>
-                              <button onClick={() => setTaggingId(taggingId === mm.id ? null : mm.id)} className={`p-2 rounded ${taggingId === mm.id ? 'bg-purple-600 text-white' : 'text-purple-600 bg-purple-50 hover:bg-purple-100'}`} title="ربط بأقسام العمل وتصنيف المادة"><Package className="w-4 h-4" /></button>
-                              <button onClick={() => { setEditingId(mm.id); setEditForm({ name: mm.name, shortName: mm.shortName || '', price: mm.defaultPrice, unit: mm.unit || '' }); }} className="text-blue-600 bg-blue-50 p-2 rounded hover:bg-blue-100" title="تعديل المادة"><Edit className="w-4 h-4" /></button>
-                            </>
-                          )}
-                          {hasPermission('materials', 'delete') && (
-                            <button onClick={() => void handleDeleteMaterial(mm)} className="text-red-500 bg-red-50 p-2 rounded hover:bg-red-100" title="حذف المادة"><Trash2 className="w-4 h-4" /></button>
-                          )}
-                          {!hasPermission('materials', 'edit') && !hasPermission('materials', 'delete') && (
-                            <span className="text-xs text-slate-400 font-medium">عرض فقط</span>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                  {taggingId === mm.id && (
-                    <tr className="bg-purple-50/50">
-                      <td colSpan={6} className="p-4 border-b border-slate-200">
-                        <div className="flex flex-col gap-3">
-                          <span className="text-sm font-bold text-purple-800">ربط المادة "{mm.name}" بأقسام العمل:</span>
-                          <div className="flex flex-wrap gap-2">
-                            {worksOf.map(w => {
-                              const isSelected = mm.worksOfIds?.includes(w.id);
-                              return (
-                                <button
-                                  key={w.id}
-                                  onClick={() => toggleTag(mm.id, w.id)}
-                                  className={`px-4 py-2 rounded-full text-xs font-bold border transition-all flex items-center gap-1.5 ${isSelected ? 'bg-purple-600 text-white border-purple-600 shadow-md' : 'bg-white text-slate-600 border-slate-300 hover:border-purple-400'}`}
-                                >
-                                  {isSelected && <Check className="w-3.5 h-3.5" />} {w.name}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </React.Fragment>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <MaterialsTable
+          materials={mats}
+          worksOf={worksOf}
+          sortConfig={sortConfig}
+          onRequestSort={requestSort}
+          editingId={editingId}
+          editForm={editForm}
+          setEditForm={setEditForm}
+          taggingId={taggingId}
+          setTaggingId={setTaggingId}
+          canEdit={hasPermission('materials', 'edit')}
+          canDelete={hasPermission('materials', 'delete')}
+          onSaveEdit={saveEdit}
+          onCancelEdit={() => setEditingId(null)}
+          onStartEdit={startEdit}
+          onDelete={(mm) => void handleDeleteMaterial(mm)}
+          onToggleTag={toggleTag}
+          onEditTiers={setTiersTarget}
+        />
       ) : (
-        <div className="p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 bg-white border-t border-slate-200">
-          {mats.map((mm, idx) => (
-            <div key={mm.id} className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 transition-shadow hover:shadow-md flex flex-col relative">
-              {editingId === mm.id ? (
-                <div className="flex flex-col gap-2">
-                  <input type="text" className="w-full p-2 border border-blue-300 rounded outline-none text-sm font-bold" value={editForm.name} onChange={e => setEditForm({ ...editForm, name: e.target.value })} placeholder="الاسم الكامل" />
-                  <div className="flex gap-2">
-                    <input type="text" className="w-1/2 p-2 border border-blue-300 rounded outline-none text-sm" placeholder="الاسم المختصر" value={editForm.shortName || ''} onChange={e => setEditForm({ ...editForm, shortName: e.target.value })} />
-                    <input type="text" className="w-1/2 p-2 border border-blue-300 rounded outline-none text-sm" placeholder="الوحدة" value={editForm.unit} onChange={e => setEditForm({ ...editForm, unit: e.target.value })} />
-                  </div>
-                  <input type="number" className="w-full p-2 border border-blue-300 rounded outline-none text-sm dir-ltr" value={editForm.price} onChange={e => setEditForm({ ...editForm, price: e.target.value })} placeholder="السعر" />
-                  <div className="flex gap-2 justify-end mt-2">
-                    <button onClick={() => saveEdit(mm.id)} className="bg-emerald-100 text-emerald-700 p-2 rounded hover:bg-emerald-200 flex-1 flex justify-center items-center gap-1 font-bold"><Check className="w-4 h-4" /> حفظ</button>
-                    <button onClick={() => setEditingId(null)} className="bg-slate-100 text-slate-600 p-2 rounded hover:bg-slate-200 flex items-center justify-center font-bold px-3"><X className="w-4 h-4" /></button>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <div className="flex justify-between items-start mb-3 border-b border-slate-100 pb-3">
-                    <div className="flex items-center gap-2">
-                      <span className="text-slate-400 font-mono text-xs">#{idx + 1}</span>
-                      <h3 className="font-bold text-slate-800 text-lg leading-tight">{mm.name}</h3>
-                    </div>
-                    <span className="font-bold text-slate-600 bg-slate-100 px-2 py-1 rounded text-xs">{mm.shortName || '-'}</span>
-                  </div>
-                  <div className="flex-1 space-y-2 mb-4">
-                    <div className="flex justify-between items-center text-sm">
-                      <span className="text-slate-500 font-bold">الوحدة:</span>
-                      <span className="font-semibold text-slate-700">{mm.unit || '-'}</span>
-                    </div>
-                    <div className="flex justify-between items-center bg-slate-50 p-2 rounded">
-                      <span className="text-slate-500 font-bold text-xs uppercase">السعر الافتراضي:</span>
-                      <span className="font-black text-slate-800 dir-ltr">{formatCurrency(mm.defaultPrice)}</span>
-                    </div>
-                  </div>
-                  <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 mt-auto">
-                    {hasPermission('materials', 'edit') && (
-                      <>
-                        <button onClick={() => setTaggingId(taggingId === mm.id ? null : mm.id)} className={`p-2 rounded flex-1 flex justify-center items-center gap-1 font-bold text-xs ${taggingId === mm.id ? 'bg-purple-600 text-white' : 'text-purple-600 bg-purple-50 hover:bg-purple-100'}`} title="ربط بأقسام العمل"><Package className="w-4 h-4" /> ربط</button>
-                        <button onClick={() => { setEditingId(mm.id); setEditForm({ name: mm.name, shortName: mm.shortName || '', price: mm.defaultPrice, unit: mm.unit || '' }); }} className="text-blue-600 bg-blue-50 p-2 rounded hover:bg-blue-100" title="تعديل المادة"><Edit className="w-4 h-4" /></button>
-                      </>
-                    )}
-                    {hasPermission('materials', 'delete') && (
-                      <button onClick={() => void handleDeleteMaterial(mm)} className="text-red-500 bg-red-50 p-2 rounded hover:bg-red-100" title="حذف المادة"><Trash2 className="w-4 h-4" /></button>
-                    )}
-                    {!hasPermission('materials', 'edit') && !hasPermission('materials', 'delete') && (
-                      <span className="text-xs text-slate-400 font-medium py-1">عرض فقط</span>
-                    )}
-                  </div>
-                </>
-              )}
-              {taggingId === mm.id && (
-                <div className="mt-3 pt-3 border-t border-purple-100 bg-purple-50/50 p-3 rounded-lg -mx-1 -mb-1 animate-in fade-in slide-in-from-top-2">
-                  <span className="text-xs font-bold text-purple-800 block mb-2">ربط بـ:</span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {worksOf.map(w => {
-                      const isSelected = mm.worksOfIds?.includes(w.id);
-                      return (
-                        <button
-                          key={w.id}
-                          onClick={() => toggleTag(mm.id, w.id)}
-                          className={`px-3 py-1.5 rounded-full text-[10px] font-bold border transition-all flex items-center gap-1 ${isSelected ? 'bg-purple-600 text-white border-purple-600 shadow-sm' : 'bg-white text-slate-600 border-slate-300 hover:border-purple-400'}`}
-                        >
-                          {isSelected && <Check className="w-3 h-3" />} {w.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
+        <MaterialsCardsGrid
+          materials={mats}
+          worksOf={worksOf}
+          editingId={editingId}
+          editForm={editForm}
+          setEditForm={setEditForm}
+          taggingId={taggingId}
+          setTaggingId={setTaggingId}
+          canEdit={hasPermission('materials', 'edit')}
+          canDelete={hasPermission('materials', 'delete')}
+          onSaveEdit={saveEdit}
+          onCancelEdit={() => setEditingId(null)}
+          onStartEdit={startEdit}
+          onDelete={(mm) => void handleDeleteMaterial(mm)}
+          onToggleTag={toggleTag}
+          onEditTiers={setTiersTarget}
+        />
       );
     };
 
@@ -304,107 +257,160 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
       ...worksOf.map(w => ({ id: w.id, name: w.name, materials: sortedAndFilteredMaterials.filter(m => m.worksOfIds?.includes(w.id)) })),
       { id: 'uncategorized', name: 'مواد غير مصنفة', materials: sortedAndFilteredMaterials.filter(m => !m.worksOfIds || m.worksOfIds.length === 0) }
     ].filter(cat => cat.materials.length > 0);
+    const canCreateMaterial = hasPermission('materials', 'create');
+    const canCreateInvoice = hasPermission('invoices', 'create');
+    const allExpanded = categoriesToRender.length > 0 && categoriesToRender.every((c) => expandedSections.includes(c.id));
+
     return (
       <PageContainer>
-      <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-        <div className="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
-          <div className="flex items-center gap-3">
-            <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2"><Settings className="w-6 h-6 text-slate-500" /> إدارة المواد الخام</h2>
-            <div className="flex bg-slate-100 p-1 rounded-lg">
-              <button onClick={() => setViewMode('table')} className={`p-1.5 rounded-md transition-colors ${viewMode === 'table' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`} title="عرض كجدول"><List className="w-4 h-4" /></button>
-              <button onClick={() => setViewMode('grid')} className={`p-1.5 rounded-md transition-colors ${viewMode === 'grid' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`} title="عرض كبطاقات"><Grid className="w-4 h-4" /></button>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2.5 flex-wrap">
-            {hasPermission('invoices', 'create') && (
-              <>
-                <button
-                  onClick={() => handleCreateMaterialInvoice('مبدئية')}
-                  className="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 shadow-sm transition-all hover:shadow active:scale-95"
-                  title="إنشاء فاتورة مبدئية لبيع مواد"
-                >
-                  <FileText className="w-4 h-4 text-indigo-600" />
-                  <span>فاتورة مبدئية لبيع مواد</span>
-                </button>
-                <button
-                  onClick={() => handleCreateMaterialInvoice('نهائية')}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 shadow-sm transition-all hover:shadow active:scale-95"
-                  title="إنشاء فاتورة نهائية لبيع مواد"
-                >
-                  <FileCheck className="w-4 h-4 text-emerald-100" />
-                  <span>فاتورة نهائية لبيع مواد</span>
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-
-
-        {hasPermission('materials', 'create') && <div className="mb-6 bg-slate-50 p-4 border border-slate-200 rounded-lg shadow-sm">
-          <div className="flex flex-wrap md:flex-nowrap gap-2">
-            <input type="text" placeholder="الاسم الكامل للمادة (مطلوب) الاسم الكامل للمادة (مطلوب) الاسم الكامل للمادة (مطلوب) (الاسم الكامل للمادة (مطلوب))" className="flex-1 p-2 border border-slate-300 rounded outline-none min-w-[200px]" value={newMatForm.name} onChange={e => setNewMatForm({ ...newMatForm, name: e.target.value })} />
-            <input type="text" placeholder="الاسم المختصر الاسم المختصر" className="w-full md:w-32 p-2 border border-slate-300 rounded outline-none" value={newMatForm.shortName} onChange={e => setNewMatForm({ ...newMatForm, shortName: e.target.value })} />
-            <input type="text" placeholder="الوحدة" className="w-full md:w-24 p-2 border border-slate-300 rounded outline-none" value={newMatForm.unit} onChange={e => setNewMatForm({ ...newMatForm, unit: e.target.value })} />
-            <input type="number" placeholder="السعر (مطلوب) (السعر (مطلوب))" className="w-full md:w-32 p-2 border border-slate-300 rounded outline-none" value={newMatForm.price} onChange={e => setNewMatForm({ ...newMatForm, price: e.target.value })} />
-            <button onClick={addMaterial} className="w-full md:w-auto bg-blue-600 text-white px-6 py-2 rounded font-bold hover:bg-blue-700 flex items-center justify-center gap-2"><Plus className="w-5 h-5" /> إضافة</button>
-          </div>
-          {newMatForm.name.trim().length > 0 && (
-            <div className="mt-4 pt-4 border-t border-slate-200 animate-in fade-in slide-in-from-top-2">
-              <span className="text-sm font-bold text-purple-800 mb-3 block">اختر أقسام العمل التي تنتمي إليها هذه المادة لتسهيل البحث عنها: اختر أقسام العمل التي تنتمي إليها هذه المادة لتسهيل البحث عنها: اختر أقسام العمل التي تنتمي إليها هذه المادة لتسهيل البحث عنها: اختر أقسام العمل التي تنتمي إليها هذه المادة لتسهيل البحث عنها: اختر أقسام العمل التي تنتمي إليها هذه المادة لتسهيل البحث عنها: اختر أقسام العمل التي تنتمي إليها هذه المادة لتسهيل البحث عنها: اختر أقسام العمل التي تنتمي إليها هذه المادة لتسهيل البحث عنها: اختر أقسام العمل التي تنتمي إليها هذه المادة لتسهيل البحث عنها: اختر أقسام العمل التي تنتمي إليها هذه المادة لتسهيل البحث عنها: اختر أقسام العمل التي تنتمي إليها هذه المادة لتسهيل البحث عنها: اختر أقسام العمل التي تنتمي إليها هذه المادة لتسهيل البحث عنها::</span>
-              <div className="flex flex-wrap gap-2">
-                {worksOf.map(w => {
-                  const isSelected = newMatForm.worksOfIds.includes(w.id);
-                  return (
-                    <button
-                      key={w.id}
-                      onClick={() => {
-                        const newIds = isSelected ? newMatForm.worksOfIds.filter(id => id !== w.id) : [...newMatForm.worksOfIds, w.id];
-                        setNewMatForm({ ...newMatForm, worksOfIds: newIds });
-                      }}
-                      className={`px-4 py-2 rounded-full text-xs font-bold border transition-all flex items-center gap-1.5 ${isSelected ? 'bg-purple-600 text-white border-purple-600 shadow-md' : 'bg-white text-slate-600 border-slate-300 hover:border-purple-400'}`}
-                    >
-                      {isSelected && <Check className="w-3.5 h-3.5" />} {w.name}
-                    </button>
-                  );
-                })}
+        <PageHeader
+          title="إدارة المواد الخام"
+          subtitle="أسعار المواد ووحداتها، وربطها بأقسام العمل"
+          icon={Package}
+          actions={
+            <>
+              <div role="group" aria-label="طريقة العرض" className="flex p-0.5 rounded-control bg-surface-muted">
+                {([
+                  { mode: 'table', icon: List, label: 'عرض كجدول' },
+                  { mode: 'cards', icon: Grid, label: 'عرض كبطاقات' },
+                ] as const).map(({ mode, icon: Icon, label }) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setViewMode(mode)}
+                    aria-pressed={viewMode === mode}
+                    aria-label={label}
+                    title={label}
+                    className={`h-9 w-9 flex items-center justify-center rounded-control transition-colors ${
+                      viewMode === mode ? 'bg-surface-card shadow-card text-brand-primary' : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                ))}
               </div>
-            </div>
-          )}
-        </div>}
-
-        <div className="space-y-4">
-          {categoriesToRender.map(category => (
-            <div key={category.id} className="border border-slate-200 rounded-lg overflow-hidden bg-white shadow-sm transition-all">
-              <button 
-                onClick={() => toggleSection(category.id)}
-                className="w-full flex items-center justify-between p-4 bg-slate-50 hover:bg-slate-100 transition-colors text-start outline-none focus:bg-slate-100"
-              >
-                <div className="flex items-center gap-3">
-                  <Package className="w-5 h-5 text-slate-500" />
-                  <span className="font-bold text-slate-800 text-lg">{category.name}</span>
-                  <span className="bg-white px-3 py-1 rounded-full text-xs font-bold text-slate-600 border border-slate-200 shadow-sm">{category.materials.length} مواد</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-slate-400">{expandedSections.includes(category.id) ? 'طي' : 'عرض'}</span>
-                  {expandedSections.includes(category.id) ? <ArrowUp className="w-5 h-5 text-slate-400" /> : <ArrowDown className="w-5 h-5 text-slate-400" />}
-                </div>
-              </button>
-              {expandedSections.includes(category.id) && (
-                <div className="border-t border-slate-200 animate-in fade-in slide-in-from-top-2">
-                  {renderMaterialsBlock(category.materials)}
-                </div>
+              {canCreateMaterial && (
+                <Button variant="secondary" icon={Layers} onClick={() => setCompositeTarget(null)} title="مادة تتكون من عدة مواد، ويُحسب سعرها تلقائياً">
+                  مادة مركبة جديدة
+                </Button>
               )}
-            </div>
-          ))}
-          {categoriesToRender.length === 0 && (
-            <div className="p-12 text-center bg-white rounded-lg border border-slate-200 shadow-sm">
-              <Package className="w-12 h-12 text-slate-300 mx-auto mb-4" />
-              <div className="text-lg font-bold text-slate-500">لا توجد مواد مضافة حتى الآن.</div>
-            </div>
-          )}
+              {canCreateInvoice && (
+                <>
+                  <Button variant="secondary" icon={FileText} onClick={() => handleCreateMaterialInvoice('مبدئية')}>
+                    فاتورة مبدئية لبيع مواد
+                  </Button>
+                  <Button icon={FileCheck} onClick={() => handleCreateMaterialInvoice('نهائية')}>
+                    فاتورة نهائية لبيع مواد
+                  </Button>
+                </>
+              )}
+            </>
+          }
+        />
+
+        {canCreateMaterial && (
+          <Card>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                addMaterial();
+              }}
+            >
+              <h2 className="text-base font-bold text-ink mb-3">إضافة مادة جديدة</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_auto] gap-3 lg:items-end">
+                <Field label="الاسم الكامل للمادة" required>
+                  {({ id }) => <Input id={id} type="text" value={newMatForm.name} onChange={(e) => setNewMatForm({ ...newMatForm, name: e.target.value })} />}
+                </Field>
+                <Field label="الاسم المختصر">
+                  {({ id }) => <Input id={id} type="text" value={newMatForm.shortName} onChange={(e) => setNewMatForm({ ...newMatForm, shortName: e.target.value })} />}
+                </Field>
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-sm font-medium text-ink">الوحدة</span>
+                  <UnitSelect unit={newMatForm.unit} unitCode={newMatForm.unitCode} onChange={(u) => setNewMatForm({ ...newMatForm, ...u })} />
+                </div>
+                <Field label="السعر" required>
+                  {({ id }) => (
+                    <Input id={id} type="number" dir="ltr" value={newMatForm.price} onChange={(e) => setNewMatForm({ ...newMatForm, price: e.target.value })} />
+                  )}
+                </Field>
+                <Button type="submit" icon={Plus} disabled={!newMatForm.name || !newMatForm.price} className="w-full lg:w-auto">
+                  إضافة
+                </Button>
+              </div>
+              {newMatForm.name.trim().length > 0 && (
+                <WorkTagChips
+                  className="mt-4 pt-4 border-t border-border-subtle"
+                  worksOf={worksOf}
+                  selectedIds={newMatForm.worksOfIds}
+                  onToggle={(workId) => {
+                    const ids = newMatForm.worksOfIds;
+                    setNewMatForm({ ...newMatForm, worksOfIds: ids.includes(workId) ? ids.filter((x) => x !== workId) : [...ids, workId] });
+                  }}
+                  label="اختر أقسام العمل التي تنتمي إليها هذه المادة لتسهيل البحث عنها:"
+                />
+              )}
+            </form>
+          </Card>
+        )}
+
+        {categoriesToRender.length > 0 && (
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm text-ink-muted font-bold">
+              {categoriesToRender.length} أقسام · {masterMaterials.length} مادة
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={allExpanded ? ChevronsDownUp : ChevronsUpDown}
+              onClick={() => setExpandedSections(allExpanded ? [] : categoriesToRender.map((c) => c.id))}
+            >
+              {allExpanded ? 'طي الكل' : 'عرض الكل'}
+            </Button>
+          </div>
+        )}
+
+        <div className="space-y-3">
+          {categoriesToRender.map((category) => {
+            const open = expandedSections.includes(category.id);
+            const panelId = `materials-section-${category.id}`;
+            return (
+              <Card flush key={category.id}>
+                <button
+                  type="button"
+                  onClick={() => toggleSection(category.id)}
+                  aria-expanded={open}
+                  aria-controls={panelId}
+                  className="w-full flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-surface-muted/60 transition-colors text-start focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-primary"
+                >
+                  <span className="flex items-center gap-3 min-w-0">
+                    <Package className="w-5 h-5 text-brand-primary shrink-0" aria-hidden="true" />
+                    <span className="font-bold text-ink text-base truncate">{category.name}</span>
+                    <Badge tone={category.id === 'uncategorized' ? 'warning' : 'neutral'} className="tabular-nums shrink-0">
+                      {category.materials.length} مواد
+                    </Badge>
+                  </span>
+                  <ChevronDown className={`w-5 h-5 text-ink-muted shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+                </button>
+                {open && (
+                  <div id={panelId} className="border-t border-border-subtle">
+                    {renderMaterialsBlock(category.materials)}
+                  </div>
+                )}
+              </Card>
+            );
+          })}
+          {categoriesToRender.length === 0 && <EmptyState icon={Package} title="لا توجد مواد مضافة حتى الآن." />}
         </div>
-      </div>
+
+        {tiersTarget && <PriceTiersModal material={tiersTarget} onClose={() => setTiersTarget(null)} onSave={saveTiers} />}
+        {compositeTarget !== undefined && (
+          <CompositeMaterialModal
+            material={compositeTarget}
+            materials={masterMaterials}
+            onClose={() => setCompositeTarget(undefined)}
+            onSave={saveComposite}
+          />
+        )}
       </PageContainer>
     );
   };

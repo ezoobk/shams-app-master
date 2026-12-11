@@ -42,7 +42,7 @@ export const PurchaseAttachmentsLightboxModal: React.FC<PurchaseAttachmentsLight
 
   return (
     <div
-      className="fixed inset-0 bg-black/90 z-50 flex flex-col items-center justify-center p-4 animate-in fade-in duration-200"
+      className="fixed inset-0 bg-black/90 z-[130] flex flex-col items-center justify-center p-4 animate-in fade-in duration-200"
       onClick={onClose}
     >
       <div

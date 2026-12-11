@@ -133,6 +133,8 @@ services:
       dockerfile: Dockerfile.web
       args:
         VITE_API_URL: ""
+        VITE_SUPPORT_PHONE: ${VITE_SUPPORT_PHONE:-}
+        VITE_SUPPORT_EMAIL: ${VITE_SUPPORT_EMAIL:-}
     image: shams-web:prod
     container_name: shams-web
     restart: unless-stopped

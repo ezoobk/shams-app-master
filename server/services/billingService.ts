@@ -6,17 +6,12 @@ import {
   resolveConfiguredBankAccounts,
   type BankAccountInfo,
 } from './payments/paymentProvider';
+import { BILLING_CYCLE_DAYS, type BillingCycle } from '../../src/config/billingCycles';
 
-export type BillingCycleType = 'monthly' | 'quarterly' | 'yearly';
-
-const CYCLE_DURATION_DAYS: Record<BillingCycleType, number> = {
-  monthly: 30,
-  quarterly: 90,
-  yearly: 365,
-};
+export type BillingCycleType = BillingCycle;
 
 export function getBillingCycleDays(cycle: BillingCycleType): number {
-  return CYCLE_DURATION_DAYS[cycle] ?? 30;
+  return BILLING_CYCLE_DAYS[cycle] ?? 30;
 }
 
 const DEV_FALLBACK_VOUCHER_PEPPER = 'shams-dev-voucher-pepper-change-in-production-2026';
@@ -88,6 +83,7 @@ export interface PlanBillingRow {
   currency: string;
   price_monthly: string | number;
   price_quarterly: string | number;
+  price_semiannual: string | number;
   price_yearly: string | number;
 }
 
@@ -214,7 +210,7 @@ export async function submitBankTransferReceiptInTx(input: {
   }
 
   const planRes = await txQuery<PlanBillingRow>(
-    `SELECT code, name_ar, max_users, currency, price_monthly, price_quarterly, price_yearly
+    `SELECT code, name_ar, max_users, currency, price_monthly, price_quarterly, price_semiannual, price_yearly
      FROM public.plans
      WHERE code = $1 AND is_active = TRUE
      LIMIT 1`,
@@ -238,7 +234,7 @@ export async function submitBankTransferReceiptInTx(input: {
     );
   }
 
-  const periodDays = CYCLE_DURATION_DAYS[input.billingCycle] ?? 30;
+  const periodDays = BILLING_CYCLE_DAYS[input.billingCycle] ?? 30;
   const cleanRef = input.bankReference.trim();
 
   try {

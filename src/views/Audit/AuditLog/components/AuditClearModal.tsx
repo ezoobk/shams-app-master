@@ -1,5 +1,8 @@
 import React from 'react';
-import { AlertCircle, Trash2, X } from 'lucide-react';
+import { AlertCircle, Trash2 } from 'lucide-react';
+import { Modal } from '../../../../components/ui/Modal';
+import { Button } from '../../../../components/ui/Button';
+import { Input } from '../../../../components/ui/Field';
 
 export interface AuditClearModalProps {
   clearOption: '30' | '90' | 'all';
@@ -10,6 +13,12 @@ export interface AuditClearModalProps {
   onClose: () => void;
 }
 
+const OPTIONS: Array<{ value: '30' | '90' | 'all'; label: string }> = [
+  { value: '30', label: 'مسح السجلات الأقدم من 30 يوماً' },
+  { value: '90', label: 'مسح السجلات الأقدم من 90 يوماً' },
+  { value: 'all', label: 'مسح كافة السجلات بالكامل (تصفير)' },
+];
+
 export const AuditClearModal: React.FC<AuditClearModalProps> = ({
   clearOption,
   clearConfirmText,
@@ -17,97 +26,74 @@ export const AuditClearModal: React.FC<AuditClearModalProps> = ({
   onChangeConfirmText,
   onConfirm,
   onClose,
-}) => {
-  return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
-        <div className="p-5 bg-red-600 text-white flex justify-between items-center">
-          <div className="flex items-center gap-2">
-            <Trash2 className="w-5 h-5 text-white" />
-            <h3 className="font-bold text-base">تنظيف سجل الحركات</h3>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1 rounded-lg hover:bg-red-700 text-red-200 hover:text-white transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+}) => (
+  <Modal
+    isOpen
+    onClose={onClose}
+    title="تنظيف سجل الحركات"
+    description="تفريغ السجلات القديمة للحفاظ على كفاءة وسرعة قاعدة البيانات."
+    size="sm"
+    closeOnBackdrop={false}
+    footer={
+      <>
+        <Button variant="ghost" onClick={onClose}>
+          إلغاء
+        </Button>
+        <Button variant="danger" icon={Trash2} onClick={onConfirm}>
+          تنفيذ المسح
+        </Button>
+      </>
+    }
+  >
+    <div className="space-y-4">
+      <fieldset className="space-y-2">
+        <legend className="mb-2 text-sm font-semibold text-ink">حدد الخيار المطلوب:</legend>
+        {OPTIONS.map((opt) => {
+          const checked = clearOption === opt.value;
+          const danger = opt.value === 'all';
+          return (
+            <label
+              key={opt.value}
+              className={`flex cursor-pointer items-center gap-3 rounded-control border p-3 text-sm font-bold transition-colors ${
+                checked
+                  ? danger
+                    ? 'border-danger-ink bg-danger-soft text-danger-ink'
+                    : 'border-brand-primary bg-brand-soft text-ink'
+                  : danger
+                    ? 'border-border-subtle text-danger-ink hover:bg-danger-soft'
+                    : 'border-border-subtle text-ink hover:bg-surface-muted'
+              }`}
+            >
+              <input
+                type="radio"
+                name="clear_option"
+                checked={checked}
+                onChange={() => onChangeOption(opt.value)}
+                className="h-4 w-4 accent-brand-primary"
+              />
+              {opt.label}
+            </label>
+          );
+        })}
+      </fieldset>
 
-        <div className="p-6 space-y-4">
-          <p className="text-sm text-slate-600 leading-relaxed font-medium">
-            تتيح هذه العملية لمسؤول النظام تفريغ السجلات القديمة للحفاظ على كفاءة وسرعة قاعدة البيانات. حدد الخيار المطلوب:
+      {clearOption === 'all' && (
+        <div className="space-y-2 rounded-control bg-danger-soft p-3.5 text-xs text-danger-ink">
+          <div className="flex items-center gap-1.5 font-bold">
+            <AlertCircle className="h-4 w-4" aria-hidden /> تحذير: هذا الإجراء لا يمكن التراجع عنه!
+          </div>
+          <p id="audit-clear-confirm-hint">
+            لتأكيد مسح كافة السجلات، يرجى كتابة كلمة <strong>تأكيد</strong> في الحقل أدناه:
           </p>
-
-          <div className="space-y-2.5">
-            <label className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-sm font-bold text-slate-700">
-              <input
-                type="radio"
-                name="clear_option"
-                checked={clearOption === '30'}
-                onChange={() => onChangeOption('30')}
-                className="w-4 h-4 text-red-600 accent-red-600"
-              />
-              <span>مسح السجلات الأقدم من 30 يوماً</span>
-            </label>
-
-            <label className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-sm font-bold text-slate-700">
-              <input
-                type="radio"
-                name="clear_option"
-                checked={clearOption === '90'}
-                onChange={() => onChangeOption('90')}
-                className="w-4 h-4 text-red-600 accent-red-600"
-              />
-              <span>مسح السجلات الأقدم من 90 يوماً</span>
-            </label>
-
-            <label className="flex items-center gap-3 p-3 rounded-xl border border-red-200 bg-red-50/50 hover:bg-red-50 cursor-pointer text-sm font-bold text-red-700">
-              <input
-                type="radio"
-                name="clear_option"
-                checked={clearOption === 'all'}
-                onChange={() => onChangeOption('all')}
-                className="w-4 h-4 text-red-600 accent-red-600"
-              />
-              <span>مسح كافة السجلات بالكامل (تصفير)</span>
-            </label>
-          </div>
-
-          {clearOption === 'all' && (
-            <div className="bg-red-50 p-4 rounded-xl border border-red-200 text-xs text-red-700 space-y-2">
-              <div className="font-bold flex items-center gap-1.5">
-                <AlertCircle className="w-4 h-4" /> تحذير: هذا الإجراء لا يمكن التراجع عنه!
-              </div>
-              <p>
-                لتأكيد مسح كافة السجلات، يرجى كتابة كلمة <strong>تأكيد</strong> في الحقل أدناه:
-              </p>
-              <input
-                type="text"
-                value={clearConfirmText}
-                onChange={(e) => onChangeConfirmText(e.target.value)}
-                placeholder="اكتب: تأكيد"
-                className="w-full p-2 bg-white border border-red-300 rounded-lg text-red-700 font-bold outline-none text-center"
-              />
-            </div>
-          )}
+          <Input
+            value={clearConfirmText}
+            onChange={(e) => onChangeConfirmText(e.target.value)}
+            placeholder="اكتب: تأكيد"
+            aria-describedby="audit-clear-confirm-hint"
+            className="text-center font-bold"
+          />
         </div>
-
-        <div className="p-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-3">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-200 font-bold text-xs transition-colors"
-          >
-            إلغاء
-          </button>
-          <button
-            onClick={onConfirm}
-            className="px-6 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs shadow-md transition-colors"
-          >
-            تنفيذ المسح
-          </button>
-        </div>
-      </div>
+      )}
     </div>
-  );
-};
+  </Modal>
+);

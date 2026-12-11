@@ -1,7 +1,12 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useInvoices } from '../../context/InvoicesContext';
+import { useMaterials } from '../../context/MaterialsContext';
 import { FileEdit, Package, X } from 'lucide-react';
 import { PageContainer } from '../../components/ui/PageContainer';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { Badge } from '../../components/ui/Badge';
+import { Button } from '../../components/ui/Button';
+import { Card, CardHeader } from '../../components/ui/Card';
 import type { Estimate, MasterMaterial, WorkOrderItem } from '../../types';
 import { ClausesTransferModal } from './ClausesTransferModal';
 import { InvoiceItemPickerModal } from './InvoiceItemPickerModal';
@@ -11,11 +16,13 @@ import { InvoiceCustomerSelector } from './InvoiceEditor/components/InvoiceCusto
 import { InvoiceItemsDesktopTable } from './InvoiceEditor/components/InvoiceItemsDesktopTable';
 import { InvoiceItemsMobileList } from './InvoiceEditor/components/InvoiceItemsMobileList';
 import { InvoiceItemsToolbar } from './InvoiceEditor/components/InvoiceItemsToolbar';
+import { ConvertToFinalModal } from './InvoiceEditor/components/ConvertToFinalModal';
 import { InvoiceSummaryFooter } from './InvoiceEditor/components/InvoiceSummaryFooter';
 import { NewCustomerModal } from './InvoiceEditor/components/NewCustomerModal';
 import { DEFAULT_INVOICE_NOTES, DEFAULT_INVOICE_TERMS } from './InvoiceEditor/constants';
 import { useInvoiceCustomerPicker } from './InvoiceEditor/hooks/useInvoiceCustomerPicker';
 import { useInvoiceEditorActions } from './InvoiceEditor/hooks/useInvoiceEditorActions';
+import { isFullyConverted } from './InvoiceEditor/utils/proformaConversion';
 import type { InvoiceEditorViewProps } from './InvoiceEditor/types';
 
 export type { InvoiceEditorViewProps } from './InvoiceEditor/types';
@@ -26,6 +33,11 @@ export const InvoiceEditorView: React.FC<InvoiceEditorViewProps> = ({
   setViewState,
   setActiveTab,
 }) => {
+  const { masterMaterials } = useMaterials();
+  const materialsById = useMemo(
+    () => new Map(masterMaterials.map((m) => [String(m.id).replace(/\.0$/, '').trim(), m])),
+    [masterMaterials],
+  );
   const editor = useInvoiceEditorActions({
     editingInvoice,
     setEditingInvoice,
@@ -67,63 +79,71 @@ export const InvoiceEditorView: React.FC<InvoiceEditorViewProps> = ({
       : inv.isMaterialsInvoice
         ? `محرر فواتير بيع المواد (${inv.type})`
         : `محرر الفواتير الذكي (${inv.type})`;
-  const headerSubtitle = inv.id ? `رقم الفاتورة: ${inv.id} (${inv.type})` : `إنشاء فاتورة ${inv.type} جديدة`;
+  // FSI/PDI isolate the mixed Arabic/Latin invoice id so it keeps its own order.
+  const headerSubtitle = inv.id ? `رقم الفاتورة: ⁨${inv.id}⁩ (${inv.type})` : `إنشاء فاتورة ${inv.type} جديدة`;
+
+  const { invoices } = useInvoices();
+  const [convertOpen, setConvertOpen] = useState(false);
+  // Converts the saved proforma (not unsaved edits in the editor).
+  const savedProforma = invoices.find((i) => i.id === inv.id && i.type === 'مبدئية' && !i.isDraft);
+  const convertibleProforma =
+    inv.type === 'مبدئية' && savedProforma && !isFullyConverted(savedProforma) ? savedProforma : null;
 
   return (
-    <PageContainer
-      maxWidth="full"
-      className="bg-white rounded-xl shadow-sm border border-slate-200 p-3 sm:p-6 mb-6 sm:mb-8 pb-6 animate-in fade-in zoom-in-95"
-    >
+    <PageContainer maxWidth="full" className="space-y-5">
       <PageHeader
         title={headerTitle}
         subtitle={headerSubtitle}
         icon={FileEdit}
-        className="border-b border-slate-200 pb-4"
         actions={
-          <button
-            onClick={editor.closeEditor}
-            className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors flex-shrink-0"
-            title="إلغاء وإغلاق"
-          >
-            <X className="w-6 h-6" />
-          </button>
+          <>
+            {inv.isMaterialsInvoice && <Badge tone="info">بيع مواد</Badge>}
+            <Badge tone={inv.type === 'نهائية' ? 'success' : inv.type === 'إنتاجية' ? 'warning' : 'neutral'}>
+              {inv.type}
+            </Badge>
+            <Button variant="secondary" icon={X} onClick={editor.closeEditor} title="إلغاء وإغلاق">
+              إغلاق
+            </Button>
+          </>
         }
       />
 
-      <InvoiceCustomerSelector
-        invoiceType={inv.type}
-        customerName={inv.customerName || ''}
-        customersCount={customerPicker.customersCount}
-        filteredCustomers={customerPicker.filteredCustomers}
-        exactCustomerMatch={customerPicker.exactCustomerMatch}
-        dropdownOpen={customerPicker.customerDropdownOpen}
-        dropdownRef={customerPicker.customerDropdownRef}
-        successMsg={customerPicker.customerSuccessMsg}
-        onChangeName={(name) => editor.setInv({ ...inv, customerName: name })}
-        onSetDropdownOpen={customerPicker.setCustomerDropdownOpen}
-        onOpenNewCustomerModal={customerPicker.openNewCustomerModal}
-        onQuickAddCustomer={customerPicker.handleQuickAddCustomer}
-      />
+      <Card className="space-y-4">
+        <InvoiceCustomerSelector
+          invoiceType={inv.type}
+          customerName={inv.customerName || ''}
+          customersCount={customerPicker.customersCount}
+          filteredCustomers={customerPicker.filteredCustomers}
+          exactCustomerMatch={customerPicker.exactCustomerMatch}
+          dropdownOpen={customerPicker.customerDropdownOpen}
+          dropdownRef={customerPicker.customerDropdownRef}
+          successMsg={customerPicker.customerSuccessMsg}
+          onChangeName={(name) => editor.setInv({ ...inv, customerName: name })}
+          onSetDropdownOpen={customerPicker.setCustomerDropdownOpen}
+          onOpenNewCustomerModal={customerPicker.openNewCustomerModal}
+          onQuickAddCustomer={customerPicker.handleQuickAddCustomer}
+        />
 
-      <InvoiceCreatorSignoffCard
-        createdBy={inv.createdBy}
-        currentUserId={editor.currentUser?.id}
-        users={editor.users}
-        onSelectUser={(u) =>
-          editor.setInv({
-            ...inv,
-            createdBy: {
-              id: u.id,
-              name: u.displayName,
-              jobTitle: u.jobTitle || '',
-              signature: u.signature || '',
-              stamp: u.stamp || '',
-            },
-          })
-        }
-      />
+        <InvoiceCreatorSignoffCard
+          createdBy={inv.createdBy}
+          currentUserId={editor.currentUser?.id}
+          users={editor.users}
+          onSelectUser={(u) =>
+            editor.setInv({
+              ...inv,
+              createdBy: {
+                id: u.id,
+                name: u.displayName,
+                jobTitle: u.jobTitle || '',
+                signature: u.signature || '',
+                stamp: u.stamp || '',
+              },
+            })
+          }
+        />
+      </Card>
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6 mb-6">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <ClausesDisplayCard
           label="ملاحظات الفاتورة"
           value={inv.notes || ''}
@@ -143,11 +163,7 @@ export const InvoiceEditorView: React.FC<InvoiceEditorViewProps> = ({
       <ClausesTransferModal
         isOpen={editor.clauseModalType !== null}
         onClose={() => editor.setClauseModalType(null)}
-        title={
-          editor.clauseModalType === 'notes'
-            ? 'إدارة ونقل ملاحظات الفاتورة'
-            : 'إدارة ونقل الشروط والأحكام'
-        }
+        title={editor.clauseModalType === 'notes' ? 'إدارة ونقل ملاحظات الفاتورة' : 'إدارة ونقل الشروط والأحكام'}
         currentText={editor.clauseModalType === 'notes' ? inv.notes || '' : inv.terms || ''}
         onSave={(newText) => {
           if (editor.clauseModalType === 'notes') editor.setInv({ ...inv, notes: newText });
@@ -158,21 +174,23 @@ export const InvoiceEditorView: React.FC<InvoiceEditorViewProps> = ({
           if (editor.clauseModalType === 'notes') editor.setSavedNotes(newLib);
           else if (editor.clauseModalType === 'terms') editor.setSavedTerms(newLib);
         }}
-        defaultSuggestions={
-          editor.clauseModalType === 'notes' ? DEFAULT_INVOICE_NOTES : DEFAULT_INVOICE_TERMS
-        }
+        defaultSuggestions={editor.clauseModalType === 'notes' ? DEFAULT_INVOICE_NOTES : DEFAULT_INVOICE_TERMS}
       />
 
-      <div className="mb-6">
-        <div className="flex justify-between items-center mb-3">
-          <h3 className="font-bold text-slate-800 text-sm sm:text-base flex items-center gap-2">
-            <Package className="w-4 h-4 text-slate-600" />
-            <span>بنود ومواد الفاتورة ({inv.items.length})</span>
-          </h3>
-        </div>
+      <Card>
+        <CardHeader
+          title={
+            <>
+              بنود ومواد الفاتورة <span className="tabular-nums text-ink-muted font-normal">({inv.items.length})</span>
+            </>
+          }
+          icon={Package}
+        />
 
         <InvoiceItemsMobileList
           items={inv.items}
+          onItemPatch={editor.handleItemPatch}
+          materialsById={materialsById}
           invoiceType={inv.type}
           showSerialNumber={showSerialNumber}
           onItemChange={editor.handleItemChange}
@@ -182,6 +200,8 @@ export const InvoiceEditorView: React.FC<InvoiceEditorViewProps> = ({
 
         <InvoiceItemsDesktopTable
           items={inv.items}
+          onItemPatch={editor.handleItemPatch}
+          materialsById={materialsById}
           invoiceType={inv.type}
           showSerialNumber={showSerialNumber}
           onItemChange={editor.handleItemChange}
@@ -222,7 +242,7 @@ export const InvoiceEditorView: React.FC<InvoiceEditorViewProps> = ({
             estimateCategories={editor.estimateCategories}
           />
         )}
-      </div>
+      </Card>
 
       <InvoiceSummaryFooter
         inv={inv}
@@ -232,7 +252,19 @@ export const InvoiceEditorView: React.FC<InvoiceEditorViewProps> = ({
         isSaving={editor.isSaving}
         onChangeDiscount={(discount) => editor.setInv({ ...inv, discount })}
         onSave={editor.saveChanges}
+        onConvertToFinal={convertibleProforma ? () => setConvertOpen(true) : undefined}
       />
+
+      {convertOpen && convertibleProforma && (
+        <ConvertToFinalModal
+          proforma={convertibleProforma}
+          onClose={() => setConvertOpen(false)}
+          onConverted={() => {
+            setConvertOpen(false);
+            editor.closeEditor();
+          }}
+        />
+      )}
 
       {customerPicker.newCustomerModalOpen && (
         <NewCustomerModal

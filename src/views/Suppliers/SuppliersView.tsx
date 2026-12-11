@@ -1,13 +1,30 @@
-import React, { useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { Building2, Trash2, Edit, Save, X, Search, Phone, MapPin, Plus, ShoppingBag, Grid, List } from 'lucide-react';
+import { Building2, Trash2, Edit, X, Search, MapPin, Plus, ShoppingBag, Grid, List, FileText } from 'lucide-react';
 import { useSuppliers } from '../../context/SuppliersContext';
 import { usePurchases } from '../../context/PurchasesContext';
-import { useLocalStorage } from '../../hooks/useLocalStorage';
+import { useResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import { PageContainer } from '../../components/ui/PageContainer';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { Button, IconButton } from '../../components/ui/Button';
+import { Badge } from '../../components/ui/Badge';
+import { Card } from '../../components/ui/Card';
+import { Field, Input, Select } from '../../components/ui/Field';
+import { SupplierCardsGrid } from './components/SupplierCardsGrid';
+import { EditSupplierModal } from './components/EditSupplierModal';
 import type { Supplier } from '../../types';
+import { StatementModal, usePartyBalances } from '../../components/payments';
+import { findDuplicateParty, findSimilarParties, normalizeArabicLetters } from '../../config/partyNames';
+import { roundMoney } from '../../config/payments';
+import { formatCurrency } from '../../utils/formatters';
+
+/** Supplier balance = what we still owe them (positive), or an advance we paid (negative). */
+type BalanceFilter = 'all' | 'owed' | 'settled' | 'advance';
+type SortKey = 'name' | 'balance_desc' | 'balance_asc';
+
+const balanceClass = (b: number) => (b > 0.0005 ? 'text-danger-ink' : b < -0.0005 ? 'text-success-ink' : 'text-ink-muted');
 
 interface SuppliersViewProps {
   onViewSupplierInvoices?: (supplierIdOrName: string) => void;
@@ -24,9 +41,39 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
   const [sAddress, setSAddress] = useState('');
   const [sNotes, setSNotes] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
-  const [viewMode, setViewMode] = useLocalStorage<'card' | 'table'>('shams_suppliers_view_mode', 'card');
+  const [viewMode, setViewMode] = useResponsiveViewMode('shams_suppliers_view_mode', 'cards');
   
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
+  const [statementFor, setStatementFor] = useState<Supplier | null>(null);
+  const canViewStatement = hasPermission('payments', 'view');
+  const [balanceFilter, setBalanceFilter] = useState<BalanceFilter>('all');
+  const [minBalance, setMinBalance] = useState('');
+  const [sortKey, setSortKey] = useState<SortKey>('name');
+  const { balances } = usePartyBalances('supplier', canViewStatement, `${suppliers.length}:${purchaseInvoices.length}`);
+  const balanceOf = useCallback(
+    (s: Supplier) => balances.get(s.id)?.balance ?? roundMoney(Number(s.openingBalance) || 0),
+    [balances]
+  );
+  const totalPayable = useMemo(
+    () => roundMoney(suppliers.reduce((sum, s) => sum + Math.max(0, balanceOf(s)), 0)),
+    [suppliers, balanceOf]
+  );
+
+  /** Blocks the same business twice; asks before saving a merely similar name. */
+  const confirmUniqueName = async (name: string, selfId?: string): Promise<boolean> => {
+    const dup = findDuplicateParty(name, suppliers, selfId);
+    if (dup) {
+      toast.error(`يوجد مورد مسجل بنفس الاسم أو اسم مطابق: «${dup.name}». استخدم السجل الموجود.`);
+      return false;
+    }
+    const similar = findSimilarParties(name, suppliers, selfId);
+    if (similar.length === 0) return true;
+    return confirm({
+      title: 'اسم مشابه لمورد موجود',
+      message: `يوجد موردون بأسماء مشابهة: ${similar.slice(0, 3).map((x) => `«${x.name}»`).join('، ')}. هل هذا مورد مختلف فعلاً؟`,
+      confirmLabel: 'نعم، مورد مختلف',
+    });
+  };
 
   const getSupplierInvoicesCount = (s: Supplier) => {
     return purchaseInvoices.filter(inv => inv.supplierId === s.id || inv.supplierName === s.name).length;
@@ -38,9 +85,10 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
     }
   };
 
-  const addSupplier = () => { 
+  const addSupplier = async () => {
     if (!hasPermission('suppliers', 'create')) { toast.error('ليس لديك صلاحية لإضافة مورد جديد'); return; }
     if (!sName.trim()) { toast.warning('الرجاء إدخال اسم المورد'); return; }
+    if (!(await confirmUniqueName(sName.trim()))) return;
     
     const newSupplier: Supplier = {
       id: `S${Date.now()}`,
@@ -58,9 +106,13 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
     toast.success('تم إضافة المورد بنجاح');
   };
   
-  const saveEditedSupplier = () => {
+  const saveEditedSupplier = async () => {
     if (!hasPermission('suppliers', 'edit')) { toast.error('ليس لديك صلاحية لتعديل المورد'); return; }
     if (!editingSupplier || !editingSupplier.name.trim()) { toast.warning('الرجاء إدخال اسم المورد'); return; }
+    const original = suppliers.find((s) => s.id === editingSupplier.id);
+    if (original?.name.trim() !== editingSupplier.name.trim() && !(await confirmUniqueName(editingSupplier.name.trim(), editingSupplier.id))) {
+      return;
+    }
     
     setSuppliers(suppliers.map(s => s.id === editingSupplier.id ? editingSupplier : s));
     setEditingSupplier(null);
@@ -83,308 +135,252 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
     toast.success('تم حذف المورد');
   };
 
-  const filteredSuppliers = suppliers.filter(s => {
-    const q = searchTerm.toLowerCase();
-    return !searchTerm ||
-      (s.name && s.name.toLowerCase().includes(q)) ||
-      (s.phone && s.phone.toLowerCase().includes(q)) ||
-      (s.address && s.address.toLowerCase().includes(q)) ||
-      (s.notes && s.notes.toLowerCase().includes(q));
-  });
+  const filteredSuppliers = useMemo(() => {
+    const term = normalizeArabicLetters(searchTerm.trim());
+    const digits = searchTerm.replace(/\D/g, '');
+    const min = minBalance.trim() === '' ? null : Number(minBalance);
+    const list = suppliers.filter((s) => {
+      if (term) {
+        const hit =
+          normalizeArabicLetters(s.name || '').includes(term) ||
+          (digits.length >= 3 && String(s.phone || '').replace(/\D/g, '').includes(digits)) ||
+          normalizeArabicLetters(s.address || '').includes(term) ||
+          normalizeArabicLetters(s.notes || '').includes(term);
+        if (!hit) return false;
+      }
+      if (!canViewStatement) return true;
+      const b = balanceOf(s);
+      if (balanceFilter === 'owed' && !(b > 0.0005)) return false;
+      if (balanceFilter === 'settled' && Math.abs(b) > 0.0005) return false;
+      if (balanceFilter === 'advance' && !(b < -0.0005)) return false;
+      if (min !== null && Number.isFinite(min) && b < min) return false;
+      return true;
+    });
+    if (sortKey === 'name') return list;
+    const dir = sortKey === 'balance_desc' ? -1 : 1;
+    return [...list].sort((a, b) => dir * (balanceOf(a) - balanceOf(b)));
+  }, [suppliers, searchTerm, balanceFilter, minBalance, sortKey, balanceOf, canViewStatement]);
+  const isFiltered = Boolean(searchTerm || balanceFilter !== 'all' || minBalance);
+
+  const canEdit = hasPermission('suppliers', 'edit');
+  const canDelete = hasPermission('suppliers', 'delete');
 
   return (
     <PageContainer className="relative pb-20">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl font-black text-slate-800 flex items-center gap-2.5">
-            <Building2 className="w-7 h-7 text-blue-600" />
-            إدارة الموردين
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">سجل الموردين والشركات الموردة للمواد والمعدات</p>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          {/* View Toggle */}
-          <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
-            <button
-              onClick={() => setViewMode('card')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                viewMode === 'card'
-                  ? 'bg-white text-blue-600 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Grid className="w-3.5 h-3.5" />
-              <span>بطاقات</span>
-            </button>
-            <button
-              onClick={() => setViewMode('table')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                viewMode === 'table'
-                  ? 'bg-white text-blue-600 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <List className="w-3.5 h-3.5" />
-              <span>جدول</span>
-            </button>
-          </div>
+      <PageHeader
+        title="إدارة الموردين"
+        subtitle="سجل الموردين والشركات الموردة للمواد والمعدات"
+        icon={Building2}
+        actions={
+          <>
+            <Badge tone="brand" className="tabular-nums">إجمالي الموردين: {suppliers.length}</Badge>
+            {canViewStatement && (
+              <Badge tone="danger" className="tabular-nums">
+                إجمالي المستحق للموردين: <span dir="ltr">{formatCurrency(totalPayable)}</span>
+              </Badge>
+            )}
+            <div role="group" aria-label="طريقة العرض" className="flex p-0.5 rounded-control bg-surface-muted">
+              {([
+                { mode: 'cards', icon: Grid, label: 'عرض كبطاقات' },
+                { mode: 'table', icon: List, label: 'عرض كجدول' },
+              ] as const).map(({ mode, icon: Icon, label }) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setViewMode(mode)}
+                  aria-pressed={viewMode === mode}
+                  aria-label={label}
+                  title={label}
+                  className={`h-9 w-9 flex items-center justify-center rounded-control transition-colors ${
+                    viewMode === mode ? 'bg-surface-card shadow-card text-brand-primary' : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          </>
+        }
+      />
 
-          <span className="bg-blue-50 text-blue-700 px-3 py-1 rounded-full text-xs font-bold border border-blue-200">
-            إجمالي الموردين: {suppliers.length}
-          </span>
-        </div>
-      </div>
-      
-      {/* Add New Supplier Form */}
       {hasPermission('suppliers', 'create') && (
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm mb-6">
-          <h2 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
-            <Plus className="w-4 h-4 text-blue-600" />
-            إضافة مورد جديد
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">اسم المورد / الشركة *</label>
-              <input
-                type="text"
-                placeholder="مثال: شركة الحديد والصلب"
-                className="w-full p-2 border border-slate-300 rounded-lg outline-none focus:border-blue-500 text-sm"
-                value={sName}
-                onChange={e => setSName(e.target.value)}
-              />
+        <Card>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void addSupplier();
+            }}
+          >
+            <h2 className="text-base font-bold text-ink mb-3">إضافة مورد جديد</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <Field label="اسم المورد / الشركة" required>
+                {({ id }) => <Input id={id} type="text" placeholder="مثال: شركة الحديد والصلب" value={sName} onChange={(e) => setSName(e.target.value)} />}
+              </Field>
+              <Field label="رقم الهاتف">
+                {({ id }) => (
+                  <Input id={id} type="tel" dir="ltr" placeholder="09XXXXXXXX" className="text-start font-mono" value={sPhone} onChange={(e) => setSPhone(e.target.value)} />
+                )}
+              </Field>
+              <Field label="العنوان / المدينة">
+                {({ id }) => <Input id={id} type="text" placeholder="مثال: طرابلس - السواني" value={sAddress} onChange={(e) => setSAddress(e.target.value)} />}
+              </Field>
+              <Field label="ملاحظات إضافية">
+                {({ id }) => <Input id={id} type="text" placeholder="نشاط المورد أو أي تفاصيل" value={sNotes} onChange={(e) => setSNotes(e.target.value)} />}
+              </Field>
             </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">رقم الهاتف</label>
-              <input
-                type="text"
-                placeholder="09XXXXXXXX"
-                className="w-full p-2 border border-slate-300 rounded-lg outline-none focus:border-blue-500 text-sm font-mono text-start"
-                value={sPhone}
-                onChange={e => setSPhone(e.target.value)}
-              />
+            <div className="flex justify-end mt-3">
+              <Button type="submit" icon={Plus} className="w-full sm:w-auto">
+                إضافة المورد
+              </Button>
             </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">العنوان / المدينة</label>
-              <input
-                type="text"
-                placeholder="مثال: طرابلس - السواني"
-                className="w-full p-2 border border-slate-300 rounded-lg outline-none focus:border-blue-500 text-sm"
-                value={sAddress}
-                onChange={e => setSAddress(e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">ملاحظات إضافية</label>
-              <input
-                type="text"
-                placeholder="نشاط المورد أو أي تفاصيل"
-                className="w-full p-2 border border-slate-300 rounded-lg outline-none focus:border-blue-500 text-sm"
-                value={sNotes}
-                onChange={e => setSNotes(e.target.value)}
-              />
-            </div>
-          </div>
-          <div className="flex justify-end">
-            <button
-              onClick={addSupplier}
-              className="bg-blue-600 text-white px-6 py-2 rounded-lg font-bold hover:bg-blue-700 transition-colors shadow-sm flex items-center gap-2 text-sm"
-            >
-              <Plus className="w-4 h-4" />
-              إضافة المورد
-            </button>
-          </div>
-        </div>
+          </form>
+        </Card>
       )}
 
-      {/* Search */}
-      <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-sm mb-4 flex items-center gap-3">
-        <Search className="w-5 h-5 text-slate-400 ms-1" />
-        <input
-          type="text"
-          placeholder="بحث بالاسم، رقم الهاتف، العنوان، أو الملاحظات..."
-          className="w-full bg-transparent outline-none text-sm text-slate-700"
-          value={searchTerm}
-          onChange={e => setSearchTerm(e.target.value)}
-        />
-        {searchTerm && (
-          <button onClick={() => setSearchTerm('')} className="text-slate-400 hover:text-red-500 p-1">
-            <X className="w-4 h-4" />
-          </button>
-        )}
-      </div>
-
-      {/* Suppliers Table or Cards */}
-      {viewMode === 'card' ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredSuppliers.map((s, idx) => {
-            const invCount = getSupplierInvoicesCount(s);
-            return (
-              <div key={s.id} className="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow p-5 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-start justify-between gap-2 mb-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold flex-shrink-0">
-                        <Building2 className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <h3 className="font-bold text-slate-800 text-base">{s.name}</h3>
-                        <span className="text-[11px] text-slate-400 font-mono">#{idx + 1}</span>
-                      </div>
-                    </div>
-                    
-                    <div className="flex items-center gap-1">
-                      {hasPermission('suppliers', 'edit') && (
-                        <button
-                          onClick={() => setEditingSupplier(s)}
-                          className="text-slate-400 hover:text-blue-600 hover:bg-blue-50 p-1.5 rounded-lg transition-colors"
-                          title="تعديل المورد"
-                        >
-                          <Edit className="w-4 h-4" />
-                        </button>
-                      )}
-                      {hasPermission('suppliers', 'delete') && (
-                        <button
-                          onClick={() => void handleDeleteSupplier(s)}
-                          className="text-slate-400 hover:text-red-600 hover:bg-red-50 p-1.5 rounded-lg transition-colors"
-                          title="حذف المورد"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="space-y-2 mb-4 text-xs text-slate-600">
-                    {s.phone ? (
-                      <div className="flex items-center gap-2">
-                        <Phone className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-                        <span className="font-mono font-semibold dir-ltr">{s.phone}</span>
-                      </div>
-                    ) : null}
-                    {s.address ? (
-                      <div className="flex items-center gap-2">
-                        <MapPin className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-                        <span className="truncate">{s.address}</span>
-                      </div>
-                    ) : null}
-                    {s.notes ? (
-                      <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-100 text-[11px] text-slate-500 line-clamp-2">
-                        {s.notes}
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-slate-100 mt-2">
-                  <button
-                    onClick={() => handleViewInvoices(s)}
-                    className="w-full flex items-center justify-between px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold transition-all shadow-sm group"
-                  >
-                    <span className="flex items-center gap-2">
-                      <ShoppingBag className="w-4 h-4 text-indigo-600 group-hover:scale-110 transition-transform" />
-                      <span>عرض فواتير المورد</span>
-                    </span>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                      invCount > 0 ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-600'
-                    }`}>
-                      {invCount} {invCount === 1 ? 'فاتورة' : 'فواتير'}
-                    </span>
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-          {filteredSuppliers.length === 0 && (
-            <div className="col-span-full bg-white p-10 rounded-2xl border border-slate-200 text-center text-slate-400 font-medium">
-              {searchTerm ? 'لا توجد نتائج تطابق بحثك' : 'لا يوجد موردون مضافون حالياً.'}
-            </div>
-          )}
+      <Card className="flex flex-wrap items-center gap-3">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search className="w-4 h-4 text-ink-muted absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" aria-hidden="true" />
+          <Input
+            type="search"
+            placeholder="بحث بالاسم، رقم الهاتف، العنوان، أو الملاحظات…"
+            aria-label="بحث في الموردين"
+            className="ps-9"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
         </div>
+        {canViewStatement && (
+          <>
+            <Select value={balanceFilter} onChange={(e) => setBalanceFilter(e.target.value as BalanceFilter)} aria-label="حالة الدفع" className="w-full sm:w-44">
+              <option value="all">كل حالات الدفع</option>
+              <option value="owed">له مستحقات علينا</option>
+              <option value="settled">مسدد بالكامل</option>
+              <option value="advance">دفعنا له مقدماً</option>
+            </Select>
+            <Input
+              type="number"
+              step="0.001"
+              value={minBalance}
+              onChange={(e) => setMinBalance(e.target.value)}
+              placeholder="رصيد لا يقل عن…"
+              className="w-full sm:w-40"
+              dir="ltr"
+              aria-label="الحد الأدنى للرصيد"
+            />
+          </>
+        )}
+        <Select value={sortKey} onChange={(e) => setSortKey(e.target.value as SortKey)} aria-label="الترتيب" className="w-full sm:w-44">
+          <option value="name">الترتيب الافتراضي</option>
+          {canViewStatement && <option value="balance_desc">الأعلى رصيداً أولاً</option>}
+          {canViewStatement && <option value="balance_asc">الأقل رصيداً أولاً</option>}
+        </Select>
+        {isFiltered && (
+          <Button
+            variant="ghost"
+            icon={X}
+            onClick={() => {
+              setSearchTerm('');
+              setBalanceFilter('all');
+              setMinBalance('');
+            }}
+          >
+            مسح التصفية
+          </Button>
+        )}
+        <span className="text-sm text-ink-muted font-bold tabular-nums" aria-live="polite">{filteredSuppliers.length} نتيجة</span>
+      </Card>
+
+      {viewMode === 'cards' ? (
+        <SupplierCardsGrid
+          suppliers={filteredSuppliers}
+          isFiltered={isFiltered}
+          getInvoicesCount={getSupplierInvoicesCount}
+          canEdit={canEdit}
+          canDelete={canDelete}
+          onEdit={setEditingSupplier}
+          onDelete={(s) => void handleDeleteSupplier(s)}
+          onViewInvoices={handleViewInvoices}
+          onViewStatement={canViewStatement ? setStatementFor : undefined}
+          getBalance={canViewStatement ? balanceOf : undefined}
+        />
       ) : (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <Card flush>
           <div className="overflow-x-auto w-full">
             <table className="w-full text-start text-sm">
-              <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <thead className="bg-surface-muted text-ink-muted border-b border-border-subtle">
                 <tr>
-                  <th className="p-4 w-12 text-center">#</th>
-                  <th className="p-4">اسم المورد / الشركة</th>
-                  <th className="p-4">رقم الهاتف</th>
-                  <th className="p-4">العنوان</th>
-                  <th className="p-4">ملاحظات</th>
-                  <th className="p-4 text-center">فواتير المشتريات</th>
-                  <th className="p-4 w-28 text-center">الإجراءات</th>
+                  <th className="px-3 py-3 font-bold w-12 text-center">#</th>
+                  <th className="px-3 py-3 font-bold">اسم المورد / الشركة</th>
+                  <th className="px-3 py-3 font-bold">رقم الهاتف</th>
+                  <th className="px-3 py-3 font-bold">العنوان</th>
+                  <th className="px-3 py-3 font-bold">ملاحظات</th>
+                  {canViewStatement && <th className="px-3 py-3 font-bold text-center whitespace-nowrap">الرصيد المستحق</th>}
+                  <th className="px-3 py-3 font-bold text-center whitespace-nowrap">فواتير المشتريات</th>
+                  <th className="px-3 py-3 font-bold text-center">الإجراءات</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-border-subtle">
                 {filteredSuppliers.map((s, idx) => {
                   const invCount = getSupplierInvoicesCount(s);
                   return (
-                    <tr key={s.id} className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
-                      <td className="p-4 text-center text-slate-400 font-mono text-xs">{idx + 1}</td>
-                      <td className="p-4">
-                        <div className="font-bold text-slate-800 text-base">{s.name}</div>
+                    <tr key={s.id} className="hover:bg-surface-muted/60">
+                      <td className="px-3 py-3 text-center text-ink-muted font-mono text-xs tabular-nums">{idx + 1}</td>
+                      <td className="px-3 py-3 font-bold text-ink min-w-[8rem]">{s.name}</td>
+                      <td className="px-3 py-3 font-mono tabular-nums text-ink-muted whitespace-nowrap">
+                        {s.phone ? <span dir="ltr">{s.phone}</span> : '—'}
                       </td>
-                      <td className="p-4 font-mono text-slate-700">
-                        {s.phone ? (
-                          <span className="inline-flex items-center gap-1.5 bg-slate-100 px-2 py-0.5 rounded text-xs font-semibold">
-                            <Phone className="w-3 h-3 text-slate-500" />
-                            {s.phone}
-                          </span>
-                        ) : (
-                          <span className="text-slate-400">-</span>
-                        )}
-                      </td>
-                      <td className="p-4 text-slate-600">
+                      <td className="px-3 py-3 text-ink-muted">
                         {s.address ? (
-                          <span className="inline-flex items-center gap-1">
-                            <MapPin className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                            <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                             {s.address}
                           </span>
                         ) : (
-                          <span className="text-slate-400">-</span>
+                          '—'
                         )}
                       </td>
-                      <td className="p-4 text-slate-500 text-xs max-w-xs truncate" title={s.notes || ''}>
-                        {s.notes || '-'}
+                      <td className="px-3 py-3 text-ink-muted text-xs" title={s.notes || ''}>
+                        <div className="max-w-[10rem] truncate">{s.notes || '—'}</div>
                       </td>
-                      <td className="p-4 text-center">
-                        <button
+                      {canViewStatement && (
+                        <td className={`px-3 py-3 text-center font-bold tabular-nums ${balanceClass(balanceOf(s))}`} dir="ltr">
+                          {formatCurrency(balanceOf(s))}
+                        </td>
+                      )}
+                      <td className="px-3 py-3 text-center">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          icon={ShoppingBag}
                           onClick={() => handleViewInvoices(s)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold transition-all shadow-sm group"
-                          title={`عرض فواتير المشتريات الخاصة بـ ${s.name}`}
+                          aria-label={`عرض فواتير ${s.name} (${invCount})`}
+                          title={`عرض فواتير ${s.name}`}
                         >
-                          <ShoppingBag className="w-3.5 h-3.5 text-indigo-600 group-hover:scale-110 transition-transform" />
-                          <span>عرض الفواتير</span>
-                          <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
-                            invCount > 0 ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-600'
-                          }`}>
+                          <span
+                            className={`text-[11px] font-bold tabular-nums px-1.5 rounded-full ${
+                              invCount > 0 ? 'bg-brand-primary text-white' : 'bg-surface-muted text-ink-muted'
+                            }`}
+                          >
                             {invCount}
                           </span>
-                        </button>
+                        </Button>
                       </td>
-                      <td className="p-4 text-center">
+                      <td className="px-3 py-3">
                         <div className="flex justify-center gap-1 items-center">
-                          {hasPermission('suppliers', 'edit') && (
-                            <button
-                              onClick={() => setEditingSupplier(s)}
-                              className="text-blue-600 hover:text-blue-800 hover:bg-blue-50 p-2 rounded-lg transition-colors"
-                              title="تعديل المورد"
-                            >
-                              <Edit className="w-4 h-4" />
-                            </button>
+                          {canViewStatement && (
+                            <IconButton icon={FileText} size="sm" variant="soft" label={`كشف حساب ${s.name}`} onClick={() => setStatementFor(s)} />
                           )}
-                          {hasPermission('suppliers', 'delete') && (
-                            <button
+                          {canEdit && <IconButton icon={Edit} size="sm" label={`تعديل ${s.name}`} onClick={() => setEditingSupplier(s)} />}
+                          {canDelete && (
+                            <IconButton
+                              icon={Trash2}
+                              size="sm"
+                              label={`حذف ${s.name}`}
                               onClick={() => void handleDeleteSupplier(s)}
-                              className="text-red-500 hover:text-red-700 hover:bg-red-50 p-2 rounded-lg transition-colors"
-                              title="حذف المورد"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                              className="text-danger-ink hover:bg-danger-soft hover:text-danger-ink"
+                            />
                           )}
-                          {!hasPermission('suppliers', 'edit') && !hasPermission('suppliers', 'delete') && (
-                            <span className="text-xs text-slate-400">عرض فقط</span>
-                          )}
+                          {!canViewStatement && !canEdit && !canDelete && <span className="text-xs text-ink-muted">عرض فقط</span>}
                         </div>
                       </td>
                     </tr>
@@ -392,90 +388,20 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
                 })}
                 {filteredSuppliers.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="p-10 text-center text-slate-400 font-medium">
-                      {searchTerm ? 'لا توجد نتائج تطابق بحثك' : 'لا يوجد موردون مضافون حالياً.'}
+                    <td colSpan={canViewStatement ? 8 : 7} className="p-10 text-center text-ink-muted">
+                      {isFiltered ? 'لا توجد نتائج تطابق بحثك' : 'لا يوجد موردون مضافون حالياً.'}
                     </td>
                   </tr>
                 )}
               </tbody>
             </table>
           </div>
-        </div>
+        </Card>
       )}
-      
-      {/* Edit Supplier Modal */}
-      {editingSupplier && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200">
-            <div className="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
-              <h3 className="font-bold text-slate-800 text-lg flex items-center gap-2">
-                <Building2 className="w-5 h-5 text-blue-600" />
-                تعديل بيانات المورد
-              </h3>
-              <button
-                onClick={() => setEditingSupplier(null)}
-                className="p-1.5 hover:bg-slate-200 rounded-lg transition-colors text-slate-500 hover:text-slate-800"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            
-            <div className="p-6 space-y-4 text-start">
-              <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">اسم المورد / الشركة *</label>
-                <input
-                  type="text"
-                  value={editingSupplier.name || ''}
-                  onChange={e => setEditingSupplier({ ...editingSupplier, name: e.target.value })}
-                  className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:border-blue-500 text-sm font-bold"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">رقم الهاتف</label>
-                <input
-                  type="text"
-                  value={editingSupplier.phone || ''}
-                  onChange={e => setEditingSupplier({ ...editingSupplier, phone: e.target.value })}
-                  className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:border-blue-500 text-sm font-mono text-start"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">العنوان / المدينة</label>
-                <input
-                  type="text"
-                  value={editingSupplier.address || ''}
-                  onChange={e => setEditingSupplier({ ...editingSupplier, address: e.target.value })}
-                  className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:border-blue-500 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">ملاحظات</label>
-                <textarea
-                  rows={3}
-                  value={editingSupplier.notes || ''}
-                  onChange={e => setEditingSupplier({ ...editingSupplier, notes: e.target.value })}
-                  className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:border-blue-500 text-sm resize-none"
-                />
-              </div>
-            </div>
-            
-            <div className="p-4 border-t border-slate-200 bg-slate-50 flex gap-2 justify-end">
-              <button
-                onClick={() => setEditingSupplier(null)}
-                className="px-4 py-2 rounded-lg font-bold text-slate-600 bg-white border border-slate-300 hover:bg-slate-100 transition-colors text-sm"
-              >
-                إلغاء
-              </button>
-              <button
-                onClick={saveEditedSupplier}
-                className="px-6 py-2 rounded-lg font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-sm flex items-center gap-2 text-sm transition-colors"
-              >
-                <Save className="w-4 h-4" />
-                حفظ التعديلات
-              </button>
-            </div>
-          </div>
-        </div>
+
+      <EditSupplierModal editingSupplier={editingSupplier} setEditingSupplier={setEditingSupplier} onSave={() => void saveEditedSupplier()} />
+      {statementFor && (
+        <StatementModal partyType="supplier" partyId={statementFor.id} partyName={statementFor.name} onClose={() => setStatementFor(null)} />
       )}
     </PageContainer>
   );
