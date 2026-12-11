@@ -75,6 +75,11 @@ export const PrintHeaderLivePreview: React.FC<PrintHeaderLivePreviewProps> = ({
             {previewMode === 'standard' && (
               <div className="text-base font-bold text-slate-900">
                 {formatInvoiceCustomerSalutation('شركة الأفق للمقاولات', config.customerSalutationStyle)}
+                {config.showCustomerPhone && (
+                  <div className="text-sm font-normal text-slate-600">
+                    رقم الهاتف: <span dir="ltr" className="font-mono">0912345678</span>
+                  </div>
+                )}
               </div>
             )}
           </div>

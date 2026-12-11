@@ -132,6 +132,7 @@ export type TranslationKey =
   | 'printLayout.posCenter'
   | 'printLayout.posEnd'
   | 'printLayout.showDivider'
+  | 'printLayout.showCustomerPhone'
   | 'printLayout.defaultMode'
   | 'printLayout.modeStandard'
   | 'printLayout.modeCompact'

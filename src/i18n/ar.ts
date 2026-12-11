@@ -132,6 +132,7 @@ export const AR_TRANSLATIONS: TranslationDictionary = {
   'printLayout.posCenter': 'الوسط',
   'printLayout.posEnd': 'النهاية (يسار)',
   'printLayout.showDivider': 'إظهار خط الفاصل السفلي',
+  'printLayout.showCustomerPhone': 'إظهار رقم هاتف العميل مع اسمه في الفاتورة',
   'printLayout.defaultMode': 'النمط الافتراضي للترويسة',
   'printLayout.modeStandard': 'قياسي (الفواتير والخطابات)',
   'printLayout.modeCompact': 'مضغوط (التقديرات والمشتريات)',

@@ -132,6 +132,7 @@ export const EN_TRANSLATIONS: TranslationDictionary = {
   'printLayout.posCenter': 'Center',
   'printLayout.posEnd': 'End (Left)',
   'printLayout.showDivider': 'Show bottom divider line',
+  'printLayout.showCustomerPhone': "Show the customer's phone number with their name on invoices",
   'printLayout.defaultMode': 'Default Header Mode',
   'printLayout.modeStandard': 'Standard (Invoices & Letters)',
   'printLayout.modeCompact': 'Compact (Estimates & Purchases)',

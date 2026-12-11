@@ -166,6 +166,23 @@ export const PrintLayoutSettingsSection: React.FC = () => {
               <span>{t('printLayout.showDivider')}</span>
             </label>
           </div>
+
+          <div className="flex items-end">
+            <label
+              className={`flex items-center gap-2.5 min-h-10 text-sm font-medium text-ink ${
+                canManage ? 'cursor-pointer' : 'opacity-65 cursor-not-allowed'
+              }`}
+            >
+              <input
+                type="checkbox"
+                disabled={!canManage}
+                checked={draft.showCustomerPhone}
+                onChange={(e) => updateConfig({ showCustomerPhone: e.target.checked })}
+                className="w-4 h-4 accent-brand-primary"
+              />
+              <span>{t('printLayout.showCustomerPhone')}</span>
+            </label>
+          </div>
         </div>
       </Card>
 

@@ -1,5 +1,6 @@
 import React from 'react';
 import { useAuth } from '../../../context/AuthContext';
+import { useOptionalCustomers } from '../../../context/CustomersContext';
 import { CompanyPrintHeader } from '../CompanyPrintHeader';
 import { formatInvoiceCustomerSalutation, resolvePrintHeaderConfig } from '../printHeader';
 import type { AppSettings } from '../../../types/index';
@@ -8,6 +9,8 @@ export interface PrintInvoiceHeaderProps {
   docId: string;
   date: string;
   customer?: string;
+  /** Used to find the customer's phone; invoices saved without it are matched by exact name. */
+  customerId?: string;
   type: string;
   appSettings: AppSettings;
 }
@@ -16,6 +19,7 @@ export const PrintInvoiceHeader: React.FC<PrintInvoiceHeaderProps> = ({
   docId,
   date,
   customer,
+  customerId,
   type,
   appSettings,
 }) => {
@@ -25,6 +29,15 @@ export const PrintInvoiceHeader: React.FC<PrintInvoiceHeaderProps> = ({
   const salutationText = customer
     ? formatInvoiceCustomerSalutation(customer, headerConfig.customerSalutationStyle, isProductivity)
     : '';
+  const customers = useOptionalCustomers();
+  const customerPhone = (() => {
+    if (!headerConfig.showCustomerPhone || !customer || isProductivity) return '';
+    const name = customer.trim();
+    const match = customerId
+      ? customers.find((c) => String(c.id) === customerId)
+      : customers.find((c) => String(c.name || '').trim() === name);
+    return String(match?.phone || '').trim();
+  })();
 
   return (
     <div className="border-b-2 border-slate-800 pb-6 mb-8 mt-4">
@@ -45,6 +58,11 @@ export const PrintInvoiceHeader: React.FC<PrintInvoiceHeaderProps> = ({
         {salutationText && (
           <div className="text-left">
             <div className="text-xl font-bold text-slate-900 mb-1">{salutationText}</div>
+            {customerPhone && (
+              <div className="text-lg text-slate-700">
+                رقم الهاتف: <span dir="ltr" className="font-mono font-semibold text-slate-900">{customerPhone}</span>
+              </div>
+            )}
           </div>
         )}
       </div>

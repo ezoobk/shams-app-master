@@ -69,7 +69,6 @@ export const VoucherFormModal: React.FC<VoucherFormModalProps> = ({
   );
   const [partyId, setPartyId] = useState(initialParty?.id ?? '');
   /** No invoice chosen: spread the amount over open invoices oldest first (excess stays as credit). */
-  const [autoAllocate, setAutoAllocate] = useState(true);
   const [accounts, setAccounts] = useState<GeneralAccount[]>([]);
   const [partyName, setPartyName] = useState('');
   const [documentId, setDocumentId] = useState('');
@@ -121,8 +120,8 @@ export const VoucherFormModal: React.FC<VoucherFormModalProps> = ({
   const selectedDoc = openDocuments.find((d) => d.id === documentId);
   const canSpread = (partyType === 'customer' || partyType === 'supplier') && Boolean(selectedParty) && !documentId;
   const spreadPlan = useMemo(
-    () => (canSpread && autoAllocate ? planOldestFirst(openDocuments, Number(amount) || 0) : null),
-    [canSpread, autoAllocate, openDocuments, amount],
+    () => (canSpread ? planOldestFirst(openDocuments, Number(amount) || 0) : null),
+    [canSpread, openDocuments, amount],
   );
 
   const submit = async () => {
@@ -148,7 +147,7 @@ export const VoucherFormModal: React.FC<VoucherFormModalProps> = ({
       partyId: partyType === 'other' ? null : partyId,
       invoiceId: partyType === 'customer' && documentId ? documentId : null,
       purchaseInvoiceId: partyType === 'supplier' && documentId ? documentId : null,
-      autoAllocate: canSpread && autoAllocate && openDocuments.length > 0,
+      autoAllocate: canSpread,
       amount: value,
       method,
       date,
@@ -382,20 +381,8 @@ export const VoucherFormModal: React.FC<VoucherFormModalProps> = ({
 
         {canSpread && (
           <div className="bg-surface-muted rounded-control p-3 space-y-2">
-            <label className="flex items-center gap-2 text-sm font-medium text-ink cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={autoAllocate}
-                onChange={(e) => setAutoAllocate(e.target.checked)}
-                className="w-4 h-4 accent-brand-primary"
-              />
-              توزيع المبلغ على الفواتير المفتوحة (الأقدم أولاً)
-            </label>
-            {!autoAllocate ? (
-              <p className="text-xs text-ink-muted">
-                يُسجَّل المبلغ دفعةً على الحساب دون تغيير حالة أي فاتورة، الآن أو لاحقاً.
-              </p>
-            ) : openDocuments.length === 0 ? (
+            <p className="text-sm font-medium text-ink">يُوزَّع المبلغ على الفواتير المفتوحة (الأقدم أولاً)</p>
+            {openDocuments.length === 0 ? (
               <p className="text-xs text-ink-muted">
                 لا توجد فواتير مفتوحة؛ سيُحفظ المبلغ رصيداً على الحساب ويُستخدم تلقائياً لسداد الفواتير القادمة.
               </p>

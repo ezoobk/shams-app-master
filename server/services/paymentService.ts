@@ -423,8 +423,8 @@ export interface CreatePaymentInput {
   notes?: string | null;
   createdBy: string;
   /**
-   * Customer/supplier vouchers not tied to one invoice: spread the amount over the party's open invoices,
-   * oldest first. Any excess stays on the account as a credit.
+   * Ignored: customer/supplier vouchers not tied to one invoice are always spread over the party's open
+   * invoices, oldest first, and any excess stays on the account as a credit.
    */
   autoAllocate?: boolean;
 }
@@ -525,8 +525,10 @@ export async function createPaymentInTx(input: CreatePaymentInput): Promise<Paym
     if (party) partyName = party.name;
   }
 
+  // A customer/supplier voucher not tied to one invoice always settles the party's open invoices (oldest
+  // first) and keeps any excess as credit for invoices saved later, so the invoices archive and the account
+  // statement never disagree. `autoAllocate` is kept in the input for older clients but no longer opts out.
   const spread =
-    Boolean(input.autoAllocate) &&
     party !== null &&
     !invoiceId &&
     !purchaseInvoiceId &&
