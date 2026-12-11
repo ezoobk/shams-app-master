@@ -200,6 +200,40 @@ export function generateAdminVouchers(payload: {
   return adminRequest<IssuedVoucherResult[]>('/api/admin/vouchers', 'POST', payload);
 }
 
+export interface AdminPasswordResetView {
+  id: string;
+  tenantId: string;
+  tenantName: string;
+  tenantSlug: string;
+  username: string;
+  displayName: string;
+  isOwner: boolean;
+  /** Typed by whoever filed the request: unverified. */
+  contact: string;
+  registeredPhones: string;
+  registeredEmail: string;
+  status: 'pending' | 'issued' | 'completed' | 'dismissed';
+  linkExpiresAt: string | null;
+  handledBy: string | null;
+  createdAt: string;
+}
+
+export function fetchAdminPasswordResets() {
+  return adminRequest<AdminPasswordResetView[]>('/api/admin/password-resets');
+}
+
+export function issueAdminPasswordReset(requestId: string) {
+  return adminRequest<{ token: string; expiresAt: string }>(
+    `/api/admin/password-resets/${encodeURIComponent(requestId)}/issue`,
+    'POST',
+    {}
+  );
+}
+
+export function dismissAdminPasswordReset(requestId: string) {
+  return adminRequest<void>(`/api/admin/password-resets/${encodeURIComponent(requestId)}/dismiss`, 'POST', {});
+}
+
 export function fetchAdminAgents() {
   return adminRequest<AdminAgentDeviceView[]>('/api/admin/agents');
 }

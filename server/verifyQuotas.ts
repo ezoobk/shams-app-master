@@ -66,7 +66,7 @@ export async function verifyQuotas(): Promise<void> {
       (err: { code?: string }) => err.code === '42501'
     );
 
-    // 2. Public plans catalog + register starter trial tenant (`is_owner = TRUE`, `max_users = 3`)
+    // 2. Public plans catalog + register a trial tenant (Pro trial, `is_owner = TRUE`, `max_users = 10`)
     const plansRes = await httpJson(baseUrl, '/api/plans');
     assert.equal(plansRes.status, 200);
     const planCodes = (plansRes.body.data as Array<{ code: string }>).map((p) => p.code);
@@ -108,12 +108,19 @@ export async function verifyQuotas(): Promise<void> {
       features: string[];
       isReadOnly: boolean;
     };
-    assert.equal(subStatus.planCode, 'starter');
+    assert.equal(subStatus.planCode, 'pro', 'the free trial runs on Pro');
+    for (const key of ['estimates', 'hr', 'shipping', 'zkteco']) {
+      assert.ok(subStatus.features.includes(key), `${key} must be open during the trial`);
+    }
     assert.equal(subStatus.status, 'trial');
-    assert.equal(subStatus.maxUsers, 3);
+    assert.equal(subStatus.maxUsers, 10);
     assert.equal(subStatus.activeUsersCount, 1);
-    assert.equal(subStatus.remainingSeats, 2);
+    assert.equal(subStatus.remainingSeats, 9);
     assert.equal(subStatus.isReadOnly, false);
+
+    // The rest of the suite checks Starter limits and the starter -> pro upgrade.
+    await ownerPool.query("UPDATE public.subscriptions SET plan_code = 'starter' WHERE tenant_id = $1", [tenantId]);
+    await ownerPool.query("UPDATE public.tenants SET plan = 'starter', max_users = 3 WHERE id = $1", [tenantId]);
 
     // 3. Protect `is_owner` across API (403 PROTECTED_OWNER_USER) & direct SQL Trigger
     const usersList = await httpJson(baseUrl, '/api/collection/users', {}, token);

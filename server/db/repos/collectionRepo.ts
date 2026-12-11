@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import bcrypt from 'bcrypt';
 import { getTenantContext, requireTenantContext, txQuery } from '../tenantContext';
 import {
@@ -182,8 +183,10 @@ async function prepareItemForUpsert(def: TableDef, item: ApiRecord, tenantId: st
         'SELECT password_hash FROM public.users WHERE id = $1 LIMIT 1',
         [String(prepared.id ?? '')]
       );
+      // A new user saved without a password cannot sign in until an admin sets one.
       prepared.passwordHash =
-        existing.rows[0]?.password_hash || (await bcrypt.hash('shams123', 12));
+        existing.rows[0]?.password_hash ||
+        (await bcrypt.hash(crypto.randomBytes(24).toString('base64url'), 12));
     }
     const { password: _pw, passwordHash: _ph, password_hash: _ph2, isOwner: _io, is_owner: _io2, ...safeExtra } = prepared;
     prepared.data = safeExtra;

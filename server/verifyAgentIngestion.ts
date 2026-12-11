@@ -38,7 +38,7 @@ export async function verifyAgentIngestion(): Promise<void> {
   try {
     const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
-    // Register Tenant A (Starter initially) & upgrade to Pro via ownerPool; also Tenant B (Pro)
+    // Register Tenant A (moved to Starter first) & upgrade to Pro via ownerPool; also Tenant B (Pro)
     const regA = await httpJson(baseUrl, '/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({ companyName: `شركة بصمة أ ${runSuffix}`, companyNameEn: `AgentA ${runSuffix}`, adminDisplayName: 'مدير أ', adminUsername: `agenta_${runSuffix}`, adminPassword: 'AgentPass#2026' }),
@@ -46,6 +46,8 @@ export async function verifyAgentIngestion(): Promise<void> {
     assert.equal(regA.status, 201);
     const tenantA = regA.body.data as { token: string; tenant: { id: string } };
     createdTenantIds.push(tenantA.tenant.id);
+
+    await ownerPool.query("UPDATE public.subscriptions SET plan_code = 'starter' WHERE tenant_id = $1", [tenantA.tenant.id]);
 
     // (e1) Starter plan rejected with 403 FEATURE_NOT_IN_PLAN on `/api/zkteco/agents`
     const starterCreate = await httpJson(baseUrl, '/api/zkteco/agents', { method: 'POST', body: JSON.stringify({ name: 'بوابة Starter' }) }, tenantA.token);

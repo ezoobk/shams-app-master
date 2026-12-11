@@ -13,6 +13,10 @@ COPY src ./src
 
 ARG VITE_API_URL=""
 ENV VITE_API_URL=${VITE_API_URL}
+ARG VITE_SUPPORT_PHONE=""
+ENV VITE_SUPPORT_PHONE=${VITE_SUPPORT_PHONE}
+ARG VITE_SUPPORT_EMAIL=""
+ENV VITE_SUPPORT_EMAIL=${VITE_SUPPORT_EMAIL}
 RUN npm run build
 
 # ============================================================================

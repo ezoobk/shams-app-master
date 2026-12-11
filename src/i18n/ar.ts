@@ -16,6 +16,7 @@ export const AR_TRANSLATIONS: TranslationDictionary = {
   'auth.loginUnexpectedError': 'حدث خطأ غير متوقع أثناء تسجيل الدخول',
   'auth.registerCompanyPrompt': 'هل تريد تسجيل شركة جديدة على المنصة؟ ابدأ الآن',
   'auth.aboutPlatform': 'تعرّف على المنصة وباقاتها',
+  'auth.forgotPassword': 'نسيت كلمة المرور؟',
   'auth.twoFactorTitle': 'التحقق بخطوتين (2FA)',
   'auth.twoFactorSubtitle': 'أدخل رمز التحقق المكوّن من 6 أرقام من تطبيق المصادقة أو كود الاسترداد.',
   'auth.twoFactorCodeLabel': 'رمز المصادقة أو كود الاسترداد',

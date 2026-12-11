@@ -8,6 +8,7 @@ import {
 } from '../../api/subscriptionApi';
 import { Button } from '../../components/ui/Button';
 import { Field, Input, Select } from '../../components/ui/Field';
+import { SupportContact } from '../../components/ui/SupportContact';
 import { useToast } from '../../context/ToastContext';
 import { processAttachmentFile, validateAttachmentFile } from '../../utils/imageCompression';
 
@@ -32,7 +33,7 @@ export const BankTransferSection: React.FC<BankTransferSectionProps> = ({
 }) => {
   const toast = useToast();
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [bankName, setBankName] = useState<string>(bankAccounts[0]?.bankName || 'مصرف الجمهورية');
+  const [bankName, setBankName] = useState<string>(bankAccounts[0]?.bankName ?? '');
   const [bankReference, setBankReference] = useState('');
   const [amount, setAmount] = useState<string>(String(expectedAmount || 150));
   const [notes, setNotes] = useState('');
@@ -119,6 +120,18 @@ export const BankTransferSection: React.FC<BankTransferSectionProps> = ({
       setIsSubmitting(false);
     }
   };
+
+  if (bankAccounts.length === 0) {
+    return (
+      <div className="rounded-control border border-border-subtle bg-surface-muted p-4 space-y-2">
+        <p className="text-sm font-bold text-ink">التحويل المصرفي غير متاح حالياً</p>
+        <p className="text-xs text-ink-muted leading-relaxed">
+          لم تُضف إدارة المنصة حساباتها المصرفية بعد. يمكنك تفعيل الاشتراك بقسيمة، أو التواصل مع إدارة المنصة.
+        </p>
+        <SupportContact />
+      </div>
+    );
+  }
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">

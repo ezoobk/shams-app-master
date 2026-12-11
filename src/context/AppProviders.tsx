@@ -20,6 +20,7 @@ import { HRProvider } from './HRContext';
 import { SubscriptionProvider } from './SubscriptionContext';
 import { NavigationProvider } from './NavigationContext';
 import { PublicEntry } from '../views/Landing/PublicEntry';
+import { StandalonePageGate } from '../views/Public/StandalonePageGate';
 
 const AuthenticatedProviders: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return (
@@ -87,7 +88,9 @@ export const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children
       <ToastProvider>
         <ConfirmProvider>
           <AuthProvider>
-            <AuthGate>{children}</AuthGate>
+            <StandalonePageGate>
+              <AuthGate>{children}</AuthGate>
+            </StandalonePageGate>
           </AuthProvider>
         </ConfirmProvider>
       </ToastProvider>

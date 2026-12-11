@@ -102,7 +102,7 @@ export async function verifySuperAdmin(): Promise<void> {
     createdTenantIds.push(tenantB.tenant.id, tenantC.tenant.id);
 
     // 3) Strict 403 SUPER_ADMIN_REQUIRED across all `/api/admin/*` endpoints for tenant admin
-    for (const ep of ['/api/admin/tenants', '/api/admin/agents', '/api/admin/system-health', '/api/admin/audit-logs', '/api/admin/billing/receipts', '/api/admin/vouchers']) {
+    for (const ep of ['/api/admin/tenants', '/api/admin/agents', '/api/admin/system-health', '/api/admin/audit-logs', '/api/admin/billing/receipts', '/api/admin/vouchers', '/api/admin/password-resets']) {
       const r = await httpJson(baseUrl, ep, {}, tenantB.token);
       assert.equal(r.status, 403, `Expected 403 on GET ${ep}`);
       assert.equal(r.body.code, 'SUPER_ADMIN_REQUIRED');
@@ -207,6 +207,47 @@ export async function verifySuperAdmin(): Promise<void> {
     }
     assert.ok(!JSON.stringify(auditLogs).includes(issuedVoucher.code), 'Raw voucher code leaked in audit logs!');
 
+    // 7b) Password recovery: generic answer, super-admin-issued single-use link, no token leaks
+    const resetUser = `sup_c_${runSuffix}`;
+    const resetPost = (path: string, body: unknown, token?: string) =>
+      httpJson(baseUrl, path, { method: 'POST', body: JSON.stringify(body) }, token);
+    const knownReq = await resetPost('/api/auth/password-reset/request', { username: ` ${resetUser.toUpperCase()} `, contact: '0912345678' });
+    const unknownReq = await resetPost('/api/auth/password-reset/request', { username: `ghost_${runSuffix}`, contact: '0912345678' });
+    const superReq = await resetPost('/api/auth/password-reset/request', { username: superUsername, contact: '0912345678' });
+    for (const r of [knownReq, unknownReq, superReq]) {
+      assert.equal(r.status, 200);
+      assert.deepEqual(r.body, { success: true }, 'the answer must not reveal whether the account exists');
+    }
+    const listResets = async () =>
+      ((await httpJson(baseUrl, '/api/admin/password-resets', {}, superToken)).body.data as Array<{ id: string; username: string; status: string; contact: string }>)
+        .filter((r) => r.username.endsWith(runSuffix));
+    const openResets = await listResets();
+    assert.deepEqual(openResets.map((r) => [r.username, r.status, r.contact]), [[resetUser, 'pending', '0912345678']]);
+    const resetId = openResets[0].id;
+    assert.equal((await resetPost(`/api/admin/password-resets/${resetId}/issue`, {}, tenantB.token)).status, 403);
+
+    const issueLink = async () => {
+      const r = await resetPost(`/api/admin/password-resets/${resetId}/issue`, {}, superToken);
+      assert.equal(r.status, 200);
+      return (r.body.data as { token: string }).token;
+    };
+    const staleToken = await issueLink();
+    const linkToken = await issueLink();
+    const tryReset = (token: string, password: string) => resetPost('/api/auth/password-reset/complete', { token, password });
+    assert.equal((await tryReset(staleToken, 'NewTenantC#2026')).status, 400, 're-issuing must invalidate the previous link');
+    await ownerPool.query("UPDATE public.password_reset_requests SET token_expires_at = NOW() - INTERVAL '1 minute' WHERE id = $1", [resetId]);
+    assert.equal((await tryReset(linkToken, 'NewTenantC#2026')).status, 400, 'expired links must be rejected');
+    await ownerPool.query("UPDATE public.password_reset_requests SET token_expires_at = NOW() + INTERVAL '5 minutes' WHERE id = $1", [resetId]);
+    const race = await Promise.all([tryReset(linkToken, 'NewTenantC#2026'), tryReset(linkToken, 'NewTenantC#2026')]);
+    assert.deepEqual(race.map((r) => r.status).sort(), [200, 400], 'a link works exactly once');
+    const loginC = (password: string) => resetPost('/api/auth/login', { username: resetUser, password });
+    assert.equal((await loginC('TenantCPass#2026')).status, 401);
+    assert.equal((await loginC('NewTenantC#2026')).status, 200);
+    assert.equal((await listResets())[0].status, 'completed');
+    assert.equal((await resetPost(`/api/admin/password-resets/${resetId}/issue`, {}, superToken)).status, 409);
+    const resetAudit = JSON.stringify((await httpJson(baseUrl, '/api/admin/audit-logs?limit=50', {}, superToken)).body.data);
+    assert.ok(resetAudit.includes('ACCOUNT_RECOVERY_ISSUED') && !resetAudit.includes(linkToken), 'recovery is audited without the token');
+
     // 8) System health & agents endpoint without secrets or hashes
     assert.equal((await httpJson(baseUrl, '/api/zkteco/agents', { method: 'POST', body: JSON.stringify({ name: 'جهاز مصنع ب', deviceIp: '192.168.10.50' }) }, tenantB.token)).status, 201);
 
@@ -225,7 +266,7 @@ export async function verifySuperAdmin(): Promise<void> {
     await assert.rejects(() => ownerPool.query("UPDATE public.super_admin_audit_logs SET reason = 'owner_tamper'"), (err: unknown) => (err as { code?: string })?.code === '42501');
     await assert.rejects(() => ownerPool.query('DELETE FROM public.super_admin_audit_logs'), (err: unknown) => (err as { code?: string })?.code === '42501');
 
-    console.log('[superadmin:verify] PASS: 403 RBAC, append-only 42501, CLI seeder, 409 self-lockout/seats, cross-tenant PNG/PDF preview, secret-free health/agents & audit verified.');
+    console.log('[superadmin:verify] PASS: 403 RBAC, append-only 42501, CLI seeder, 409 self-lockout/seats, cross-tenant PNG/PDF preview, password recovery links, secret-free health/agents & audit verified.');
   } finally {
     server.closeAllConnections();
     await new Promise<void>((r) => server.close(() => r()));

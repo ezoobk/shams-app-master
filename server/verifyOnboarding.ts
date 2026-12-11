@@ -126,11 +126,12 @@ export async function verifyOnboarding(): Promise<void> {
     const regData = registerRes.body.data as {
       token: string;
       user: { id: string; role: string; tenantId: string };
-      tenant: { id: string; slug: string; status: string; maxUsers: number; trialEndsAt: string };
+      tenant: { id: string; slug: string; plan: string; status: string; maxUsers: number; trialEndsAt: string };
     };
     assert.equal(regData.user.role, 'admin');
     assert.equal(regData.tenant.status, 'trial');
-    assert.equal(regData.tenant.maxUsers, 3);
+    assert.equal(regData.tenant.plan, 'pro');
+    assert.equal(regData.tenant.maxUsers, 10);
     createdTenantIds.push(regData.tenant.id);
 
     const diffDays = (new Date(regData.tenant.trialEndsAt).getTime() - Date.now()) / (24 * 60 * 60 * 1000);

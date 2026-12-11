@@ -4,6 +4,7 @@ import { LANGUAGE_SWITCHER_ENABLED, useI18n } from '../../context/I18nContext';
 import { getPublicBranding } from '../../api/client';
 import { resolveUrlTenantSlug } from '../../api/onboardingApi';
 import { resolveStorageAssetUrl } from '../../api/storageApi';
+import { ForgotPasswordView } from './ForgotPasswordView';
 import { RegisterTenantView } from './RegisterTenantView';
 import { Button } from '../../components/ui/Button';
 import { Field, Input } from '../../components/ui/Field';
@@ -21,7 +22,7 @@ export const LoginView = ({ initialMode, onShowLanding }: LoginViewProps = {}) =
   const { language, isRtl, toggleLanguage, t } = useI18n();
 
   const [urlTenantSlug] = useState<string | undefined>(() => resolveUrlTenantSlug());
-  const [mode, setMode] = useState<'login' | 'register'>(() => {
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>(() => {
     if (initialMode) return initialMode;
     if (typeof window !== 'undefined') {
       const m = new URLSearchParams(window.location.search).get('mode');
@@ -66,6 +67,10 @@ export const LoginView = ({ initialMode, onShowLanding }: LoginViewProps = {}) =
         }}
       />
     );
+  }
+
+  if (mode === 'forgot') {
+    return <ForgotPasswordView initialUsername={username.trim()} onBack={() => setMode('login')} />;
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -265,6 +270,9 @@ export const LoginView = ({ initialMode, onShowLanding }: LoginViewProps = {}) =
                   disabled={loading || !username || !password}
                 >
                   {loading ? t('auth.verifying') : t('auth.submitLogin')}
+                </Button>
+                <Button variant="ghost" size="sm" fullWidth onClick={() => setMode('forgot')}>
+                  {t('auth.forgotPassword')}
                 </Button>
               </form>
 

@@ -9,38 +9,17 @@ import {
   priceForCycle,
   type BillingCycle,
 } from '../../config/billingCycles';
-import { FEATURE_LABELS_AR, isFeatureKey } from '../../config/featureMap';
+import { planFeatureLines, planQuotaLines } from '../../config/planMarketing';
 import { formatStorageMb } from '../Billing/formatStorage';
-import { ALWAYS_INCLUDED_FEATURES } from './landingContent';
-import { arCount, type ArNoun } from '../../utils/arabicCount';
 import { Button } from '../../components/ui/Button';
 
 const formatMoney = (value: number) => value.toLocaleString('ar-LY', { maximumFractionDigits: 2 });
 
-const USERS: ArNoun = { one: 'مستخدم واحد', two: 'مستخدمان', few: 'مستخدمين', many: 'مستخدماً', hundred: 'مستخدم' };
-const EMPLOYEES: ArNoun = { one: 'موظف واحد', two: 'موظفان', few: 'موظفين', many: 'موظفاً', hundred: 'موظف' };
-const DEVICES: ArNoun = {
-  one: 'جهاز بصمة واحد',
-  two: 'جهازا بصمة',
-  few: 'أجهزة بصمة',
-  many: 'جهازاً للبصمة',
-  hundred: 'جهاز بصمة',
-};
-
-function limitLines(plan: PlanCatalogItem): string[] {
-  const lines = [plan.maxUsers === null ? 'عدد غير محدود من المستخدمين' : `حتى ${arCount(plan.maxUsers, USERS)}`];
-  if (plan.maxEmployees !== null) lines.push(`حتى ${arCount(plan.maxEmployees, EMPLOYEES)} في الموارد البشرية`);
-  if (plan.maxDevices !== null && plan.maxDevices > 0) lines.push(arCount(plan.maxDevices, DEVICES));
-  lines.push(
-    plan.maxStorageMb === null ? 'مساحة تخزين غير محدودة' : `مساحة تخزين ${formatStorageMb(plan.maxStorageMb)}`,
-  );
-  return lines;
-}
-
-function featureLines(plan: PlanCatalogItem): string[] {
-  return plan.features
-    .filter((f) => !ALWAYS_INCLUDED_FEATURES.has(f))
-    .map((f) => (isFeatureKey(f) ? FEATURE_LABELS_AR[f] : f));
+/** Quotas first, then storage, then the modules that set the plan apart. */
+function planLines(plan: PlanCatalogItem): string[] {
+  const storage =
+    plan.maxStorageMb === null ? 'مساحة تخزين غير محدودة' : `مساحة تخزين ${formatStorageMb(plan.maxStorageMb)}`;
+  return [...planQuotaLines(plan), storage, ...planFeatureLines(plan)];
 }
 
 export function LandingPricing({ onStart }: { onStart: () => void }) {
@@ -70,7 +49,7 @@ export function LandingPricing({ onStart }: { onStart: () => void }) {
         <div className="text-center max-w-2xl mx-auto mb-8">
           <h2 className="text-2xl sm:text-3xl font-bold text-ink">باقات تناسب حجم عملك</h2>
           <p className="mt-3 text-ink-muted">
-            ابدأ بتجربة مجانية 14 يوماً، ثم اختر الباقة ومدة الاشتراك. كلما طالت المدة زاد التوفير.
+            جرّب الباقة الاحترافية 14 يوماً مجاناً، ثم اختر الباقة ومدة الاشتراك. كلما طالت المدة زاد التوفير.
           </p>
         </div>
 
@@ -123,7 +102,7 @@ export function LandingPricing({ onStart }: { onStart: () => void }) {
                   {isHighlighted && (
                     <span className="absolute -top-3 start-6 inline-flex items-center gap-1 rounded-full bg-brand-primary px-3 py-1 text-xs font-bold text-white">
                       <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                      الأكثر اختياراً
+                      موصى بها
                     </span>
                   )}
                   <h3 className="text-lg font-bold text-ink">{plan.nameAr}</h3>
@@ -139,7 +118,7 @@ export function LandingPricing({ onStart }: { onStart: () => void }) {
                   </p>
 
                   <ul className="mt-6 space-y-2.5 text-sm text-ink flex-1">
-                    {[...limitLines(plan), ...featureLines(plan)].map((line) => (
+                    {planLines(plan).map((line) => (
                       <li key={line} className="flex items-start gap-2">
                         <Check className="w-4 h-4 mt-0.5 shrink-0 text-success-ink" aria-hidden="true" />
                         <span>{line}</span>

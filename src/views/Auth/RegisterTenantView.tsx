@@ -223,7 +223,7 @@ export const RegisterTenantView: React.FC<RegisterTenantViewProps> = ({ onBackTo
             </span>
             <div>
               <h1 className="text-lg font-bold text-ink">تسجيل شركة جديدة</h1>
-              <p className="text-xs text-ink-muted">فترة تجريبية مجانية لمدة 14 يوماً — الخطوة {step} من 2</p>
+              <p className="text-xs text-ink-muted">14 يوماً مجاناً على الباقة الاحترافية — الخطوة {step} من 2</p>
             </div>
           </div>
           {step === 1 && (
@@ -303,6 +303,18 @@ export const RegisterTenantView: React.FC<RegisterTenantViewProps> = ({ onBackTo
             </p>
 
             {errorBox}
+
+            <p className="text-xs text-ink-muted">
+              بإنشاء الشركة فأنت توافق على{' '}
+              <a href="?page=terms" target="_blank" rel="noreferrer" className="font-bold text-brand-ink hover:underline rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary">
+                شروط الاستخدام
+              </a>
+              {' و'}
+              <a href="?page=privacy" target="_blank" rel="noreferrer" className="font-bold text-brand-ink hover:underline rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary">
+                سياسة الخصوصية
+              </a>
+              .
+            </p>
 
             <Button type="submit" size="lg" fullWidth icon={Sparkles} loading={isSubmitting}>
               {isSubmitting ? 'جاري إنشاء المنشأة...' : 'إنشاء الشركة وبدء الفترة التجريبية'}

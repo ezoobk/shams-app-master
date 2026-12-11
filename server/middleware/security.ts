@@ -145,6 +145,22 @@ export function buildRegisterRateLimiter() {
   });
 }
 
+/** Password recovery limiter (5 calls per 15 minutes per IP by default). */
+export function buildPasswordResetRateLimiter() {
+  const parsedMax = Number.parseInt(process.env.PASSWORD_RESET_RATE_LIMIT_MAX || '5', 10);
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: Number.isFinite(parsedMax) && parsedMax > 0 ? parsedMax : 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      success: false,
+      code: 'PASSWORD_RESET_RATE_LIMITED',
+      error: 'تم تجاوز عدد المحاولات المسموح (5 محاولات كل 15 دقيقة). يرجى المحاولة لاحقاً.',
+    },
+  });
+}
+
 /**
  * Onboarding slug availability check rate limiter (30 checks per minute per IP by default).
  */

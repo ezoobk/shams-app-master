@@ -15,6 +15,8 @@ const PUBLIC_PATHS = new Set<string>([
   '/api/auth/2fa/verify',
   '/api/auth/refresh',
   '/api/auth/register',
+  '/api/auth/password-reset/request',
+  '/api/auth/password-reset/complete',
   '/api/onboarding/check-slug',
   '/api/plans',
   '/api/health',

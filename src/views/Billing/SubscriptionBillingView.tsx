@@ -16,21 +16,12 @@ import { PaymentMethodsPanel } from './PaymentMethodsPanel';
 import { ReceiptsHistoryCard } from './ReceiptsHistoryCard';
 import { SubscriptionInvoicesCard } from './SubscriptionInvoicesCard';
 import { BILLING_CYCLES, BILLING_CYCLE_DAYS, BILLING_CYCLE_LABELS_AR, cycleSavingsPercent, priceForCycle } from '../../config/billingCycles';
+import { planFeatureLines, planHasDevices, planHasEmployees } from '../../config/planMarketing';
 import { ResourceUsageCard } from './ResourceUsageCard';
 import { formatStorageMb } from './formatStorage';
 import { Badge } from '../../components/ui/Badge';
 import { PageContainer } from '../../components/ui/PageContainer';
 import { PageHeader } from '../../components/ui/PageHeader';
-
-const FEATURE_LABELS: Record<string, string> = {
-  core: 'الفواتير والتقديرات وأوامر العمل',
-  reports: 'التقارير والتحليلات المالية',
-  hr: 'الموارد البشرية والرواتب والانصراف',
-  zkteco: 'ربط أجهزة البصمة ZKTeco',
-  shipping: 'إدارة أوامر النقل والشحن',
-  priority_support: 'دعم فني مخصص وأولوية',
-  executive_reports: 'تقارير تنفيذية متقدمة',
-};
 
 const CYCLE_OPTIONS: Array<{ id: BillingCycle; label: string }> = BILLING_CYCLES.map((id) => ({
   id,
@@ -168,7 +159,8 @@ export const SubscriptionBillingView: React.FC = () => {
             const isCurrent = subscription?.planCode === plan.code;
             const price = getPlanPrice(plan.code, billingCycle);
             const savings = cycleSavingsPercent(plan, billingCycle);
-            const displayFeatures = plan.features.filter((f) => FEATURE_LABELS[f]);
+            const quota = (included: boolean, max: number | null | undefined) =>
+              !included ? 'غير مشمول' : max == null ? 'غير محدود' : `حتى ${max}`;
 
             return (
               <button
@@ -196,18 +188,18 @@ export const SubscriptionBillingView: React.FC = () => {
                   </div>
                   <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs mb-4 rounded-control bg-surface-muted p-3">
                     <PlanLimit label="المستخدمون" value={plan.maxUsers === null ? 'غير محدود' : `حتى ${plan.maxUsers}`} />
-                    <PlanLimit label="الموظفون" value={plan.maxEmployees == null ? 'غير محدود' : `حتى ${plan.maxEmployees}`} />
-                    <PlanLimit label="أجهزة البصمة" value={plan.maxDevices == null ? 'غير محدود' : `حتى ${plan.maxDevices}`} />
+                    <PlanLimit label="الموظفون" value={quota(planHasEmployees(plan), plan.maxEmployees)} />
+                    <PlanLimit label="أجهزة البصمة" value={quota(planHasDevices(plan), plan.maxDevices)} />
                     <PlanLimit
                       label="التخزين"
                       value={plan.maxStorageMb == null ? 'غير محدود' : formatStorageMb(plan.maxStorageMb)}
                     />
                   </dl>
                   <ul className="space-y-1.5 text-xs text-ink">
-                    {displayFeatures.map((feat) => (
+                    {planFeatureLines(plan).map((feat) => (
                       <li key={feat} className="flex items-start gap-1.5">
                         <Check className="w-3.5 h-3.5 mt-px text-success-ink shrink-0" aria-hidden="true" />
-                        <span>{FEATURE_LABELS[feat]}</span>
+                        <span>{feat}</span>
                       </li>
                     ))}
                   </ul>

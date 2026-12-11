@@ -3,6 +3,7 @@ import { Fingerprint, Gauge, HardDrive, UserCheck, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { TenantSubscriptionStatus } from '../../api/subscriptionApi';
 import { Card, CardHeader } from '../../components/ui/Card';
+import { planHasDevices, planHasEmployees } from '../../config/planMarketing';
 import { formatStorageMb } from './formatStorage';
 
 const BYTES_PER_MB = 1024 * 1024;
@@ -56,18 +57,22 @@ export const ResourceUsageCard: React.FC<{ subscription: TenantSubscriptionStatu
       <CardHeader title="استهلاك موارد الباقة" icon={Gauge} />
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <UsageMeter icon={Users} label="المستخدمون" used={subscription.activeUsersCount} max={subscription.maxUsers} />
-        <UsageMeter
-          icon={UserCheck}
-          label="الموظفون النشطون"
-          used={usage?.activeEmployeesCount ?? 0}
-          max={subscription.maxEmployees ?? null}
-        />
-        <UsageMeter
-          icon={Fingerprint}
-          label="أجهزة البصمة"
-          used={usage?.activeDevicesCount ?? 0}
-          max={subscription.maxDevices ?? null}
-        />
+        {planHasEmployees(subscription) && (
+          <UsageMeter
+            icon={UserCheck}
+            label="الموظفون النشطون"
+            used={usage?.activeEmployeesCount ?? 0}
+            max={subscription.maxEmployees ?? null}
+          />
+        )}
+        {planHasDevices(subscription) && (
+          <UsageMeter
+            icon={Fingerprint}
+            label="أجهزة البصمة"
+            used={usage?.activeDevicesCount ?? 0}
+            max={subscription.maxDevices ?? null}
+          />
+        )}
         <UsageMeter
           icon={HardDrive}
           label="مساحة التخزين"

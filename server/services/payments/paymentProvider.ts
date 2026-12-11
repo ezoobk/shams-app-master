@@ -46,82 +46,59 @@ export interface PaymentProvider {
   initiatePayment(input: PaymentProviderInitiationInput): Promise<PaymentProviderInitiationResult>;
 }
 
-const DEFAULT_BANK_ACCOUNTS: BankAccountInfo[] = [
-  {
-    id: 'jumhouria',
-    bankName: 'مصرف الجمهورية',
-    accountName: 'شركة شمس للأنظمة والتقنية',
-    accountNumber: '010-24501190-001',
-    iban: 'LY14002010000102450119001',
-    branch: 'فرع طرابلس الرئيسي',
-    currency: 'د.ل',
-    notes: 'يرجى كتابة اسم الشركة في وصف الحوالة المصرفية.',
-  },
-  {
-    id: 'ncb',
-    bankName: 'المصرف التجاري الوطني',
-    accountName: 'شركة شمس للأنظمة والتقنية',
-    accountNumber: '004-88219301-012',
-    iban: 'LY82003004000088219301012',
-    branch: 'فرع بن عاشور - طرابلس',
-    currency: 'د.ل',
-    notes: 'التحويل المباشر أو عبر خدمة موبايل التجاري.',
-  },
-  {
-    id: 'nouran',
-    bankName: 'مصرف النوران',
-    accountName: 'شركة شمس للأنظمة والتقنية',
-    accountNumber: '101-00948120-001',
-    iban: 'LY55020101000009481200001',
-    branch: 'الفرع الرئيسي - طرابلس',
-    currency: 'د.ل',
-    notes: 'يدعم التحويل الفوري وتطبيق مصرف النوران.',
-  },
-];
-
 /**
- * Loads configured Libyan bank accounts from `BILLING_BANK_ACCOUNTS_JSON` with safe local defaults.
+ * Loads the platform's own bank accounts from `BILLING_BANK_ACCOUNTS_JSON`. There are deliberately no
+ * built-in defaults: subscribers must never be shown an account number the platform owner did not enter.
  */
 export function resolveConfiguredBankAccounts(): BankAccountInfo[] {
   const rawJson = process.env.BILLING_BANK_ACCOUNTS_JSON?.trim();
-  if (!rawJson) return DEFAULT_BANK_ACCOUNTS;
+  if (!rawJson) return [];
 
-  const parsed: unknown = JSON.parse(rawJson);
-  if (!Array.isArray(parsed) || parsed.length === 0) {
-    return DEFAULT_BANK_ACCOUNTS;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    console.error('[Billing] BILLING_BANK_ACCOUNTS_JSON is not valid JSON; bank transfer is disabled.');
+    return [];
   }
+  if (!Array.isArray(parsed)) return [];
 
   return parsed
     .filter((entry): entry is Record<string, unknown> => typeof entry === 'object' && entry !== null)
     .map((entry, idx) => ({
       id: typeof entry.id === 'string' && entry.id.trim() ? entry.id.trim() : `bank_${idx + 1}`,
       bankName: String(entry.bankName || 'مصرف معتمد').trim(),
-      accountName: String(entry.accountName || 'شركة شمس للأنظمة والتقنية').trim(),
+      accountName: String(entry.accountName || '').trim(),
       accountNumber: String(entry.accountNumber || '').trim(),
       iban: String(entry.iban || '').trim(),
       branch: String(entry.branch || '').trim(),
       currency: String(entry.currency || 'د.ل').trim(),
       notes: typeof entry.notes === 'string' ? entry.notes.trim() : undefined,
     }))
-    .filter((b) => Boolean(b.bankName && (b.accountNumber || b.iban)));
+    .filter((b) => Boolean(b.accountName && (b.accountNumber || b.iban)));
 }
 
 export class BankTransferProvider implements PaymentProvider {
-  readonly descriptor: PaymentProviderDescriptor = {
-    id: 'bank_transfer',
-    nameAr: 'التحويل المصرفي وتطبيقات الدفع المحلية',
-    nameEn: 'Libyan Bank Transfer',
-    descriptionAr: 'التحويل إلى أحد حسابات الشركة المعتمدة ورفع صورة إشعار السداد للمراجعة.',
-    isOnlineGateway: false,
-    isConfigured: true,
-    statusLabelAr: 'متاح ومعتمد',
-  };
+  get descriptor(): PaymentProviderDescriptor {
+    const isConfigured = resolveConfiguredBankAccounts().length > 0;
+    return {
+      id: 'bank_transfer',
+      nameAr: 'التحويل المصرفي وتطبيقات الدفع المحلية',
+      nameEn: 'Libyan Bank Transfer',
+      descriptionAr: 'التحويل إلى أحد حسابات الشركة المعتمدة ورفع صورة إشعار السداد للمراجعة.',
+      isOnlineGateway: false,
+      isConfigured,
+      statusLabelAr: isConfigured ? 'متاح ومعتمد' : 'غير متاح حالياً',
+    };
+  }
 
   async initiatePayment(): Promise<PaymentProviderInitiationResult> {
     return {
       provider: 'bank_transfer',
       status: 'manual_instructions',
-      message: 'حوّل قيمة الاشتراك إلى أحد الحسابات المعتمدة ثم ارفع صورة إشعار التحويل.',
+      message: this.descriptor.isConfigured
+        ? 'حوّل قيمة الاشتراك إلى أحد الحسابات المعتمدة ثم ارفع صورة إشعار التحويل.'
+        : 'التحويل المصرفي غير متاح حالياً. تواصل مع إدارة المنصة أو استخدم قسيمة تفعيل.',
       bankAccounts: resolveConfiguredBankAccounts(),
     };
   }

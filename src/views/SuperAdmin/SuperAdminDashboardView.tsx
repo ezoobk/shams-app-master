@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Crown, Building2, Receipt, Ticket, Activity, ShieldCheck, RefreshCw } from 'lucide-react';
+import { Crown, Building2, Receipt, Ticket, Activity, KeyRound, ShieldCheck, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { Button } from '../../components/ui/Button';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -8,11 +8,13 @@ import { useResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import {
   fetchAdminAgents,
   fetchAdminAuditLogs,
+  fetchAdminPasswordResets,
   fetchAdminReceipts,
   fetchAdminSystemHealth,
   fetchAdminTenants,
   fetchAdminVouchers,
   type AdminAgentDeviceView,
+  type AdminPasswordResetView,
   type AdminReceiptView,
   type AdminTenantSummary,
   type PlatformSystemHealthView,
@@ -22,10 +24,11 @@ import {
 import { TenantsManagerTab } from './TenantsManagerTab';
 import { ReceiptsReviewTab } from './ReceiptsReviewTab';
 import { VouchersManagerTab } from './VouchersManagerTab';
+import { PasswordResetsTab } from './PasswordResetsTab';
 import { AgentsAndHealthTab } from './AgentsAndHealthTab';
 import { AdminAuditLogTab } from './AdminAuditLogTab';
 
-type AdminSubTab = 'tenants' | 'receipts' | 'vouchers' | 'health' | 'audit';
+type AdminSubTab = 'tenants' | 'receipts' | 'vouchers' | 'recovery' | 'health' | 'audit';
 
 export const SuperAdminDashboardView: React.FC = () => {
   const { currentUser, tenantProfile } = useAuth();
@@ -38,6 +41,7 @@ export const SuperAdminDashboardView: React.FC = () => {
   const [receipts, setReceipts] = useState<AdminReceiptView[]>([]);
   const [receiptStatusFilter, setReceiptStatusFilter] = useState('all');
   const [vouchers, setVouchers] = useState<VoucherRecordView[]>([]);
+  const [passwordResets, setPasswordResets] = useState<AdminPasswordResetView[]>([]);
   const [agents, setAgents] = useState<AdminAgentDeviceView[]>([]);
   const [health, setHealth] = useState<PlatformSystemHealthView | null>(null);
   const [auditLogs, setAuditLogs] = useState<SuperAdminAuditLogView[]>([]);
@@ -50,13 +54,14 @@ export const SuperAdminDashboardView: React.FC = () => {
 
   const refreshAll = useCallback(async () => {
     setLoading(true);
-    const [tRes, rRes, vRes, aRes, hRes, lRes] = await Promise.all([
+    const [tRes, rRes, vRes, aRes, hRes, lRes, pRes] = await Promise.all([
       fetchAdminTenants(),
       fetchAdminReceipts(receiptStatusFilter),
       fetchAdminVouchers(100),
       fetchAdminAgents(),
       fetchAdminSystemHealth(),
       fetchAdminAuditLogs(auditFilter, 100),
+      fetchAdminPasswordResets(),
     ]);
     if (tRes.success && Array.isArray(tRes.data)) setTenants(tRes.data);
     if (rRes.success && Array.isArray(rRes.data)) setReceipts(rRes.data);
@@ -64,6 +69,7 @@ export const SuperAdminDashboardView: React.FC = () => {
     if (aRes.success && Array.isArray(aRes.data)) setAgents(aRes.data);
     if (hRes.success && hRes.data) setHealth(hRes.data);
     if (lRes.success && Array.isArray(lRes.data)) setAuditLogs(lRes.data);
+    if (pRes.success && Array.isArray(pRes.data)) setPasswordResets(pRes.data);
     setLoading(false);
   }, [receiptStatusFilter, auditFilter]);
 
@@ -80,6 +86,12 @@ export const SuperAdminDashboardView: React.FC = () => {
     { id: 'tenants', label: 'إدارة الشركات', icon: Building2, count: positive(tenants.length) },
     { id: 'receipts', label: 'مراجعة الإيصالات', icon: Receipt, count: positive(pendingReceiptsCount) },
     { id: 'vouchers', label: 'أكواد القسائم', icon: Ticket },
+    {
+      id: 'recovery',
+      label: 'استعادة الدخول',
+      icon: KeyRound,
+      count: positive(passwordResets.filter((r) => r.status === 'pending').length),
+    },
     { id: 'health', label: 'الخادم والوكلاء', icon: Activity },
     { id: 'audit', label: 'سجل التدقيق', icon: ShieldCheck },
   ];
@@ -144,6 +156,9 @@ export const SuperAdminDashboardView: React.FC = () => {
           onRefresh={refreshAll}
           onNotify={notify}
         />
+      )}
+      {subTab === 'recovery' && (
+        <PasswordResetsTab requests={passwordResets} onRefresh={refreshAll} onNotify={notify} />
       )}
       {subTab === 'health' && (
         <AgentsAndHealthTab health={health} agents={agents} viewMode={viewMode} onViewModeChange={setViewMode} />

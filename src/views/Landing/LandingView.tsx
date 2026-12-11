@@ -19,7 +19,7 @@ const NAV_LINKS = [
 ];
 
 const HERO_POINTS = [
-  { icon: CheckCircle2, text: 'تجربة مجانية 14 يوماً' },
+  { icon: CheckCircle2, text: '14 يوماً مجاناً على الباقة الاحترافية' },
   { icon: ShieldCheck, text: 'بيانات كل شركة معزولة' },
   { icon: Smartphone, text: 'يعمل على الجوال والحاسوب' },
 ];
@@ -180,6 +180,14 @@ export function LandingView({ onLogin, onRegister }: LandingViewProps) {
           <span>
             © {new Date().getFullYear()} {PLATFORM_NAME_AR} · {PLATFORM_TAGLINE_AR}
           </span>
+          <nav aria-label="الشروط والخصوصية" className="flex items-center gap-5">
+            <a href="?page=terms" className="hover:text-white hover:underline rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+              شروط الاستخدام
+            </a>
+            <a href="?page=privacy" className="hover:text-white hover:underline rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+              سياسة الخصوصية
+            </a>
+          </nav>
           <button
             type="button"
             onClick={onLogin}

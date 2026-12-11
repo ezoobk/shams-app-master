@@ -9,7 +9,9 @@ export interface SuperAdminAuditEntryInput {
     | 'VOUCHERS_GENERATED'
     | 'TENANT_STATUS_CHANGED'
     | 'TENANT_PLAN_CHANGED'
-    | 'TENANT_FEATURES_CHANGED';
+    | 'TENANT_FEATURES_CHANGED'
+    | 'ACCOUNT_RECOVERY_ISSUED'
+    | 'ACCOUNT_RECOVERY_DISMISSED';
   targetTenantId?: string | null;
   targetEntityId?: string | null;
   reason?: string | null;
