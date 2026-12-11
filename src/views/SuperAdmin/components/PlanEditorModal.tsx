@@ -12,6 +12,7 @@ import {
   mergePlanFeatures,
   planChangeWarnings,
 } from '../../../config/planEditing';
+import { TRIAL_PLAN_CODE } from '../../../config/planMarketing';
 import { formatStorageMb } from '../../Billing/formatStorage';
 
 interface PlanEditorModalProps {
@@ -142,7 +143,7 @@ export const PlanEditorModal: React.FC<PlanEditorModalProps> = ({ plan, onClose,
       closeOnBackdrop={false}
       size="lg"
       title={`تعديل: ${plan.nameAr}`}
-      description={plan.code === 'pro' ? 'التجربة المجانية للشركات الجديدة تعمل على هذه الباقة.' : undefined}
+      description={plan.code === TRIAL_PLAN_CODE ? 'التجربة المجانية للشركات الجديدة تعمل على هذه الباقة.' : undefined}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>

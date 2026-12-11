@@ -127,10 +127,13 @@ export async function verifySubscriptionInvoices(): Promise<void> {
       invoice: InvoicePayload;
     };
     const invA = redeemData.invoice;
+    // Prices are editable from the admin panel, so compare with the current ones.
+    const proPrice = Number((await ownerPool.query<{ price: string }>("SELECT price_monthly AS price FROM public.plans WHERE code = 'pro'")).rows[0].price);
+    const enterprisePrice = Number((await ownerPool.query<{ price: string }>("SELECT price_monthly AS price FROM public.plans WHERE code = 'enterprise'")).rows[0].price);
     assert.ok(invA && /^SUB-\d{4}-\d{5}$/.test(invA.invoiceNumber));
     assert.equal(invA.id, redeemData.invoiceId);
     assert.equal(invA.status, 'paid');
-    assert.equal(invA.totalAmount, 350);
+    assert.equal(invA.totalAmount, proPrice);
     assert.equal(invA.currency, 'د.ل');
     assert.equal(invA.tenantNameSnapshot, `شركة النهر ${runSuffix}`);
     assert.equal(invA.paymentMethod, 'voucher');
@@ -182,7 +185,7 @@ export async function verifySubscriptionInvoices(): Promise<void> {
           billingCycle: 'monthly',
           bankName: 'مصرف الجمهورية',
           bankReference: bankRefB,
-          amount: 750,
+          amount: enterprisePrice,
           receiptStorageKey: storageKeyB,
         }),
       },
@@ -206,7 +209,7 @@ export async function verifySubscriptionInvoices(): Promise<void> {
     const seqA = Number.parseInt(invA.invoiceNumber.slice(-5), 10);
     const seqB = Number.parseInt(invB.invoiceNumber.slice(-5), 10);
     assert.equal(seqB, seqA + 1, 'Bank receipt approval invoice sequence must increment atomically');
-    assert.equal(invB.totalAmount, 750);
+    assert.equal(invB.totalAmount, enterprisePrice);
     assert.ok((invB.paymentReferenceSnapshot || '').includes(bankRefB));
 
     // (d) Cross-tenant RLS isolation on /api/subscription/invoices & /:id (404)

@@ -79,7 +79,7 @@ export function verifyUiIntegrityCLI(): void {
     const codeOnly = rawContent
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/\/\/.*$/gm, '');
-    const aMatches = codeOnly.match(/(?<![.\w])(?:window\.)?alert\s*\(/g);
+    const aMatches = codeOnly.match(/(?<![.\w])(?:window\.)?(?:alert|prompt)\s*\(/g);
     // A bare `confirm(` is the in-app dialog, not the browser's, when the file binds it from useConfirm().
     const usesAppConfirm = /\bconst\s+confirm\s*=\s*useConfirm\s*\(/.test(codeOnly);
     const cMatches = codeOnly.match(
@@ -122,7 +122,7 @@ export function verifyUiIntegrityCLI(): void {
   }
   if (anyHitsInNewFiles > 0) failures.push(`Found ${anyHitsInNewFiles} 'any' usages in new UI files`);
   if (alertCount + confirmCount > 0) {
-    failures.push(`Found ${alertCount + confirmCount} browser alert/confirm calls (must be 0)`);
+    failures.push(`Found ${alertCount + confirmCount} browser alert/confirm/prompt calls (must be 0)`);
   }
   if (shamsLogoInShell) failures.push('shamsLogo must NOT be used in AppSidebar.tsx or AppHeader.tsx');
   if (!printIsolationOk) failures.push('Print isolation rules missing in src/index.css');

@@ -19,7 +19,7 @@ const NAV_LINKS = [
 ];
 
 const HERO_POINTS = [
-  { icon: CheckCircle2, text: '14 يوماً مجاناً على الباقة الاحترافية' },
+  { icon: CheckCircle2, text: 'تجربة مجانية 14 يوماً' },
   { icon: ShieldCheck, text: 'بيانات كل شركة معزولة' },
   { icon: Smartphone, text: 'يعمل على الجوال والحاسوب' },
 ];

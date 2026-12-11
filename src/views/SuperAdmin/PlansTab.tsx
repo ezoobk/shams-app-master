@@ -7,6 +7,7 @@ import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { BILLING_CYCLE_LABELS_AR, BILLING_CYCLES, priceForCycle } from '../../config/billingCycles';
 import { planFeatureLines, planQuotaLines } from '../../config/planMarketing';
+import { useSubscription } from '../../context/SubscriptionContext';
 import { arCount } from '../../utils/arabicCount';
 import { formatStorageMb } from '../Billing/formatStorage';
 import { PlanEditorModal } from './components/PlanEditorModal';
@@ -23,6 +24,7 @@ const formatPrice = (n: number) => n.toLocaleString('en-US', { maximumFractionDi
 
 /** The plans as subscribers see them, each with an editor for prices, limits and modules. */
 export const PlansTab: React.FC<PlansTabProps> = ({ plans, onRefresh, onNotify }) => {
+  const { refreshSubscription } = useSubscription();
   const [editing, setEditing] = useState<AdminPlanView | null>(null);
 
   return (
@@ -30,8 +32,8 @@ export const PlansTab: React.FC<PlansTabProps> = ({ plans, onRefresh, onNotify }
       <Card>
         <h2 className="font-bold text-ink text-base">الباقات والأسعار</h2>
         <p className="text-xs text-ink-muted mt-1 leading-relaxed">
-          الحدود والوحدات تسري فوراً على كل المشتركين في الباقة. الأسعار الجديدة تخص الاشتراكات والتجديدات القادمة، وقد
-          تتأخر حتى 15 دقيقة في صفحة الأسعار العامة.
+          الحدود والوحدات تسري فوراً على كل المشتركين في الباقة. الأسعار الجديدة تخص الاشتراكات والتجديدات القادمة،
+          وتظهر في الصفحة التعريفية وصفحة الاشتراك عند فتحهما.
         </p>
       </Card>
 
@@ -93,7 +95,8 @@ export const PlansTab: React.FC<PlansTabProps> = ({ plans, onRefresh, onNotify }
           onSaved={async (name) => {
             setEditing(null);
             onNotify(`حُفظت تعديلات «${name}».`);
-            await onRefresh();
+            // The admin's own company may be on this plan, so its modules and prices reload too.
+            await Promise.all([onRefresh(), refreshSubscription()]);
           }}
         />
       )}
