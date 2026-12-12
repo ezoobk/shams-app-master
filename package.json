@@ -60,6 +60,7 @@
     "agent:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyAgentIngestion.ts').verifyAgentIngestionCLI())\"",
     "agent:typecheck": "tsc -p agent/tsconfig.json --noEmit",
     "agent-local:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./agent/src/verifyAgentE2E.ts').verifyAgentE2ECLI())\"",
+    "seed:scenarios": "node scripts/seed-scenarios/index.mjs",
     "admin:seed-super": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/db/seedSuperAdmin.ts').seedSuperAdminCLI())\"",
     "superadmin:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifySuperAdmin.ts').verifySuperAdminCLI())\"",
     "docker:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyDockerConfig.ts').verifyDockerConfigCLI())\"",
