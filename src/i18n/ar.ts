@@ -62,6 +62,7 @@ export const AR_TRANSLATIONS: TranslationDictionary = {
   'search.drivers': 'السائقون',
   'search.attendance': 'الحضور والانصراف',
   'search.estimateCategories': 'فئات التسعير',
+  'search.workTemplates': 'قوالب الأعمال',
   'search.worksOf': 'أعمال الورشة',
   'role.superAdmin': '👑 مدير المنصة',
   'role.admin': '🛡 مدير',

@@ -20,9 +20,22 @@ export interface NavigationParams {
   shippingView?: 'orders' | 'drivers';
   /** Outbound invoices archive limited to one customer (by id, or by name for invoices without an id). */
   customerFilter?: { id: string; name: string };
-  estimatesSubTab?: 'estimates' | 'categories';
+  estimatesSubTab?: EstimatesSubTab;
   materialsSubTab?: 'materials' | 'worksOf';
   lettersCreate?: boolean;
+}
+
+export type EstimatesSubTab = 'estimates' | 'categories' | 'templates';
+
+/** The Estimates sub-tab to show: the one asked for if this user may open it, else the first one they may. */
+export function resolveEstimatesSubTab(requested: EstimatesSubTab | undefined, hasPermission: PermissionCheckFn): EstimatesSubTab {
+  const allowed: Record<EstimatesSubTab, boolean> = {
+    estimates: hasPermission('estimates', 'view'),
+    categories: hasPermission('estimateCategories', 'view'),
+    templates: hasPermission('workTemplates', 'view'),
+  };
+  if (requested && allowed[requested]) return requested;
+  return (['estimates', 'categories', 'templates'] as const).find((t) => allowed[t]) ?? 'estimates';
 }
 
 export interface NavigationHistoryState {
@@ -58,6 +71,7 @@ const LEGACY_TAB_MAP: Record<string, { tab: string; extra: Partial<NavigationPar
   drivers: { tab: 'invoices', extra: { outboundTab: 'shipping', shippingView: 'drivers' } },
   accounts: { tab: 'customers', extra: {} },
   estimateCategories: { tab: 'estimates', extra: { estimatesSubTab: 'categories' } },
+  workTemplates: { tab: 'estimates', extra: { estimatesSubTab: 'templates' } },
   worksOf: { tab: 'materials', extra: { materialsSubTab: 'worksOf' } },
 };
 
@@ -162,7 +176,11 @@ export function isTabPermittedForNavigation(
   }
   if (tab === 'invoices') return hasPermission('invoices', 'view') || hasPermission('drivers', 'view');
   if (tab === 'estimates') {
-    return hasPermission('estimates', 'view') || hasPermission('estimateCategories', 'view');
+    return (
+      hasPermission('estimates', 'view') ||
+      hasPermission('estimateCategories', 'view') ||
+      hasPermission('workTemplates', 'view')
+    );
   }
   if (tab === 'materials') return hasPermission('materials', 'view') || hasPermission('worksOf', 'view');
   if (tab === 'hr') return hasPermission('hr', 'view') && hrFeatureAllowed;

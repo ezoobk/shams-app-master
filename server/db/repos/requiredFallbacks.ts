@@ -34,6 +34,7 @@ const REQUIRED_NAME_TABLES = new Set([
   'works_of',
   'master_items',
   'estimate_categories',
+  'work_templates',
   'suppliers',
 ]);
 

@@ -62,6 +62,7 @@ export const EN_TRANSLATIONS: TranslationDictionary = {
   'search.drivers': 'Drivers',
   'search.attendance': 'Attendance',
   'search.estimateCategories': 'Pricing categories',
+  'search.workTemplates': 'Work templates',
   'search.worksOf': 'Workshop works',
   'role.superAdmin': 'Platform Admin',
   'role.admin': 'Admin',

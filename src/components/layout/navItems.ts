@@ -20,6 +20,7 @@ import {
   Building2,
   CalendarCheck,
   Tags,
+  LayoutTemplate,
   Hammer,
   type LucideIcon,
 } from 'lucide-react';
@@ -70,7 +71,7 @@ const GROUP_DEFS: Array<{ id: NavGroup['id']; labelKey?: TranslationKey; items: 
         id: 'estimates',
         icon: FileText,
         labelKey: 'nav.estimates',
-        permitted: (can) => can('estimates', 'view') || can('estimateCategories', 'view'),
+        permitted: (can) => can('estimates', 'view') || can('estimateCategories', 'view') || can('workTemplates', 'view'),
       },
       { id: 'workOrders', icon: Factory, labelKey: 'nav.workOrders', permitted: (can) => can('workOrders', 'view') },
       {
@@ -131,6 +132,7 @@ const SECTION_DEFS: Array<{ key: string; parent: string; icon: LucideIcon; label
   { key: 'invoices-drivers', parent: 'invoices', icon: Truck, labelKey: 'search.drivers', params: { outboundTab: 'shipping', shippingView: 'drivers' } },
   { key: 'hr-attendance', parent: 'hr', icon: CalendarCheck, labelKey: 'search.attendance', params: { hrTab: 'attendance' } },
   { key: 'estimates-categories', parent: 'estimates', icon: Tags, labelKey: 'search.estimateCategories', params: { estimatesSubTab: 'categories' } },
+  { key: 'estimates-templates', parent: 'estimates', icon: LayoutTemplate, labelKey: 'search.workTemplates', params: { estimatesSubTab: 'templates' } },
   { key: 'materials-worksOf', parent: 'materials', icon: Hammer, labelKey: 'search.worksOf', params: { materialsSubTab: 'worksOf' } },
 ];
 

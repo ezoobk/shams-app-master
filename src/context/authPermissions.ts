@@ -30,6 +30,7 @@ export const PAGE_PERMISSIONS: Record<string, { label: string; actions: string[]
   materials: { label: 'إدارة المواد', actions: ['view', 'create', 'edit', 'delete'] },
   worksOf: { label: 'أنواع الأعمال', actions: ['view', 'create', 'edit', 'delete'] },
   estimateCategories: { label: 'تصنيف التقديرات', actions: ['view', 'create', 'edit', 'delete'] },
+  workTemplates: { label: 'قوالب الأعمال', actions: ['view', 'create', 'edit', 'delete'] },
   hr: { label: 'الموارد البشرية', actions: ['view', 'create', 'edit', 'delete', 'sync', 'payroll', 'print'] },
   reports: { label: 'التقارير والأداء', actions: ['view', 'view_financials', 'export'] },
   settings: { label: 'الإعدادات العامة', actions: ['view', 'manage'] },

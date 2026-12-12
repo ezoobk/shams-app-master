@@ -88,6 +88,22 @@ export const CORE_TABLE_DEFINITIONS: Readonly<Record<string, TableDef>> = {
     allowedSortCols: { id: 'id', name: 'name' },
     searchCols: ['id', 'name'],
   },
+  work_templates: {
+    table: 'work_templates',
+    columns: [
+      c('id', 'id', 'text'),
+      c('name', 'name', 'text', ''),
+      c('category_id', 'categoryId', 'text', null),
+      c('sections', 'sections', 'json_array', []),
+      c('default_profit_percentage', 'defaultProfitPercentage', 'numeric', null),
+      c('is_active', 'isActive', 'boolean', true),
+      c('order_index', 'orderIndex', 'int', 0),
+      c('version', 'version', 'int', 1),
+    ],
+    defaultOrderBy: 'order_index ASC, id ASC',
+    allowedSortCols: { id: 'id', name: 'name', orderIndex: 'order_index' },
+    searchCols: ['id', 'name'],
+  },
   estimates: {
     table: 'estimates',
     columns: [
@@ -106,6 +122,9 @@ export const CORE_TABLE_DEFINITIONS: Readonly<Record<string, TableDef>> = {
       c('specs', 'specs', 'json_array', []),
       c('attachments', 'attachments', 'json_array', []),
       c('notes', 'notes', 'text', null),
+      c('template_id', 'templateId', 'text', null),
+      c('template_version', 'templateVersion', 'int', null),
+      c('section_ids', 'sectionIds', 'jsonb', null),
       c('last_updated', 'lastUpdated', 'timestamptz', null),
     ],
     defaultOrderBy: 'date DESC NULLS LAST, id DESC',

@@ -83,6 +83,35 @@ export interface EstimateCategory {
   name: string;
 }
 
+/** One item a work template shows under a section, with optional starting material and quantity. */
+export interface WorkTemplateItem {
+  masterItemId: string;
+  defaultMaterialId?: string | number | null;
+  defaultQty?: number;
+}
+
+/** A section (works_of) a work template passes through, in order, with the items shown under it. */
+export interface WorkTemplateSection {
+  worksOfId: string;
+  items: WorkTemplateItem[];
+}
+
+/**
+ * A kind of job the company does (kitchen, door, façade…): an ordered pick of its shared sections and
+ * items. Estimates built from it load only these. See docs/design/work-templates.md.
+ */
+export interface WorkTemplate {
+  id: string;
+  name: string;
+  categoryId?: string | null;
+  sections: WorkTemplateSection[];
+  defaultProfitPercentage?: number | null;
+  isActive?: boolean;
+  orderIndex?: number;
+  /** Bumped whenever sections, items or defaults change. */
+  version?: number;
+}
+
 export interface EstimateMaterial {
   id: number | string;
   itemName?: string;
@@ -130,6 +159,11 @@ export interface Estimate {
   specs?: EstimateSpecItem[];
   attachments?: AttachmentItem[];
   categoryId?: string;
+  /** Work template the estimate was built from, and the template version it last matched. */
+  templateId?: string | null;
+  templateVersion?: number | null;
+  /** Snapshot of this estimate's own sections (works_of ids) in order; absent = every company section. */
+  sectionIds?: string[] | null;
 }
 
 export interface EstimateCartItem extends Estimate {

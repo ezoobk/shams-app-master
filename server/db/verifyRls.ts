@@ -16,6 +16,7 @@ const EXPECTED_RLS_TABLES = [
   'works_of',
   'master_items',
   'estimate_categories',
+  'work_templates',
   'estimates',
   'work_orders',
   'invoices',

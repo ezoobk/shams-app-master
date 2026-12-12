@@ -63,6 +63,7 @@ export function isFeatureKey(value: unknown): value is FeatureKey {
 const EXACT_TABLE_FEATURES: Record<string, FeatureKey> = {
   estimates: 'estimates',
   estimate_categories: 'estimates',
+  work_templates: 'estimates',
   work_orders: 'work_orders',
   invoices: 'invoices',
   deleted_invoices: 'invoices',
