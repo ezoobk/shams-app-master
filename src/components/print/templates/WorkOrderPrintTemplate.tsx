@@ -4,6 +4,7 @@ import { CompanyPrintHeader } from '../CompanyPrintHeader';
 import { isImageAttachment, resolveStorageAssetUrl } from '../../../api/storageApi';
 import type { AppSettings, WorkOrderItem } from '../../../types/index';
 import { PrintProductSpecs } from '../PrintProductSpecs';
+import { itemSections } from '../../../utils/itemSections';
 
 export interface WorkOrderPrintData {
   id: string;
@@ -49,7 +50,7 @@ export const WorkOrderPrintTemplate: React.FC<WorkOrderPrintTemplateProps> = ({
             </div>
           </div>
           <h3 className="text-xl font-bold mb-4">قائمة المواد المطلوبة للتصنيع:</h3>
-          {worksOf.map(w => {
+          {itemSections(item, worksOf).map(w => {
             const sectionMats = item.materials.filter(m => m.worksOf === w.id);
             if (sectionMats.length === 0) return null;
             return (

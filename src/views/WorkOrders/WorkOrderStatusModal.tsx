@@ -23,6 +23,7 @@ export interface WorkOrderStatusModalProps {
     date?: string;
     materials?: Array<{ worksOf?: string | number; worksOfName?: string; isVisible?: boolean }>;
     sectionStatuses?: WorkOrderSectionStatus[];
+    sectionIds?: string[] | null;
     mfgStatus?: string;
     status?: string;
     completedAt?: string;

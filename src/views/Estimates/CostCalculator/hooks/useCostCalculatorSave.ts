@@ -204,6 +204,21 @@ export function useCostCalculatorSave({
             worksOf,
           });
           finalWOItem = guarded.finalWOItem;
+          if (guarded.addedSectionNames.length > 0 || guarded.droppedSectionNames.length > 0) {
+            toast.info(
+              [
+                guarded.addedSectionNames.length > 0
+                  ? `مراحل جديدة في أمر التصنيع (غير مكتملة): ${guarded.addedSectionNames.join('، ')}`
+                  : '',
+                guarded.droppedSectionNames.length > 0
+                  ? `مراحل أُزيلت من أمر التصنيع: ${guarded.droppedSectionNames.join('، ')}`
+                  : '',
+              ]
+                .filter(Boolean)
+                .join('\n'),
+              7000
+            );
+          }
           if (guarded.revertedSectionNames.length > 0) {
             toast.warning(
               `⚠️ حماية جودة وتطابق التصنيع:\n\n` +

@@ -5,6 +5,7 @@ import { formatCurrency } from '../../../utils/formatters';
 import { isImageAttachment, resolveStorageAssetUrl } from '../../../api/storageApi';
 import type { AppSettings, AttachmentItem } from '../../../types/index';
 import { PrintProductSpecs } from '../PrintProductSpecs';
+import { itemSections } from '../../../utils/itemSections';
 
 export interface EstimateMaterial {
   worksOf?: string;
@@ -66,7 +67,7 @@ export const EstimatePrintTemplate: React.FC<EstimatePrintTemplateProps> = ({
         </div>
 
         <h3 className="text-xl font-bold mb-4">قائمة المواد المطلوبة (ذات القيمة):</h3>
-        {worksOf.map(w => {
+        {itemSections(data, worksOf).map(w => {
           const sectionMats = (data.materials || []).filter(m => m.worksOf === w.id && (Number(m.price) > 0 || Number(m.qty) > 0));
           if (sectionMats.length === 0) return null;
           return (
