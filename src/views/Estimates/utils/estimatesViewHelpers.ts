@@ -4,12 +4,17 @@ import { parseDateSafely } from '../../../utils/formatters';
 export interface EstimatesFilterInput {
   searchTerm: string;
   filterCategory: string;
+  /** '' every estimate, NO_TEMPLATE_FILTER those without a template, else a template id. */
+  filterTemplate?: string;
   filterDesc: string;
   filterLength: string;
   filterWidth: string;
   filterHeight: string;
   sortBy: string;
 }
+
+/** Template filter value for estimates built without a work template. */
+export const NO_TEMPLATE_FILTER = '__none__';
 
 /** Resolves an estimate's effective creation/sort Date instance safely. */
 export function getEstimateDate(e: Estimate): Date {
@@ -23,6 +28,7 @@ export function filterAndSortEstimates(
 ): Estimate[] {
   const { searchTerm, filterCategory, filterDesc, filterLength, filterWidth, filterHeight, sortBy } =
     filters;
+  const filterTemplate = filters.filterTemplate ?? '';
 
   return [...estimates]
     .filter(
@@ -33,6 +39,13 @@ export function filterAndSortEstimates(
         (e.notes && e.notes.includes(searchTerm)),
     )
     .filter((e) => filterCategory === '' || e.categoryId === filterCategory)
+    .filter((e) =>
+      filterTemplate === ''
+        ? true
+        : filterTemplate === NO_TEMPLATE_FILTER
+          ? !e.templateId
+          : e.templateId === filterTemplate,
+    )
     .filter((e) => filterDesc === '' || (e.desc && e.desc.includes(filterDesc)))
     .filter((e) => filterLength === '' || Number(e.length) === Number(filterLength))
     .filter((e) => filterWidth === '' || Number(e.width) === Number(filterWidth))

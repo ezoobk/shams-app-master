@@ -319,3 +319,58 @@ export function addItemsToTemplate(
   });
   return added ? { ...template, sections, version: (Number(template.version) || 1) + 1 } : template;
 }
+
+/**
+ * "حفظ كقالب": a new template from an estimate. An estimate with its own section list keeps those
+ * sections, in order, with every library item it lists; any other estimate keeps only the sections and
+ * items it actually filled. A filled row's material and quantity become the item's defaults.
+ */
+export function templateFromEstimate(params: {
+  id: string;
+  name: string;
+  materials: ReadonlyArray<EstimateMaterial>;
+  sectionIds: ReadonlyArray<string> | null;
+  categoryId?: string | null;
+  profitPercentage?: number | null;
+  orderIndex: number;
+  lib: RecipeLibrary;
+}): WorkTemplate {
+  const { materials, sectionIds, lib } = params;
+  const known = (id: string) => lib.worksOf.some((w) => String(w.id) === id);
+  const usedSections = (rows: ReadonlyArray<EstimateMaterial>) =>
+    lib.worksOf.map((w) => String(w.id)).filter((id) => rows.some((r) => String(r.worksOf ?? '') === id));
+  const keepAll = Array.isArray(sectionIds);
+  const rows = keepAll ? materials : materials.filter(isRowFilled);
+  const order = (keepAll ? [...sectionIds] : usedSections(rows)).filter(known);
+
+  const sections = order.map((worksOfId) => {
+    const items: WorkTemplate['sections'][number]['items'] = [];
+    rows
+      .filter((r) => String(r.worksOf ?? '') === worksOfId)
+      .forEach((r) => {
+        const item = lib.masterItems.find(
+          (i) => String(i.worksOfId) === worksOfId && sameText(i.name, r.itemName)
+        );
+        if (!item || items.some((it) => it.masterItemId === String(item.id))) return;
+        const filled = isRowFilled(r);
+        const material = filled && r.masterId != null && r.masterId !== '' ? r.masterId : null;
+        items.push({
+          masterItemId: String(item.id),
+          ...(material != null ? { defaultMaterialId: material } : {}),
+          ...(filled && Number(r.qty) > 0 ? { defaultQty: Number(r.qty) } : {}),
+        });
+      });
+    return { worksOfId, items };
+  });
+
+  return {
+    id: params.id,
+    name: params.name.trim(),
+    categoryId: params.categoryId || null,
+    sections,
+    defaultProfitPercentage: params.profitPercentage ?? null,
+    isActive: true,
+    orderIndex: params.orderIndex,
+    version: 1,
+  };
+}

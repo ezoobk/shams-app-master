@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useAuth } from '../../../../context/AuthContext';
 import { useConfirm } from '../../../../context/ConfirmContext';
 import { useEstimates } from '../../../../context/EstimatesContext';
 import { useMaterials } from '../../../../context/MaterialsContext';
@@ -18,15 +19,19 @@ import {
   defaultRecipeChoices,
   diffRecipe,
   librarySectionRows,
+  templateFromEstimate,
   templateSectionIds,
   type RecipeChoices,
   type RecipeDiff,
 } from '../utils/templateRecipe';
+import { isTemplateNameTaken } from '../../../WorkTemplates/workTemplateUtils';
 import { useCostCalculatorAttachments } from './useCostCalculatorAttachments';
 import { useCostCalculatorPricing } from './useCostCalculatorPricing';
 
 export function useCostCalculatorState() {
-  const { estimateCategories, editingEstimate, editingContext, calculatorDraftRef, workTemplates } = useEstimates();
+  const { estimateCategories, editingEstimate, editingContext, calculatorDraftRef, workTemplates, setWorkTemplates } =
+    useEstimates();
+  const { hasPermission } = useAuth();
   const { masterMaterials, setMasterMaterials, worksOf, masterItems } = useMaterials();
   const toast = useToast();
   const confirm = useConfirm();
@@ -171,6 +176,35 @@ export function useCostCalculatorState() {
     }));
     setRecipeUpdate(null);
     toast.success('تم تحديث الوصفة. راجع التقدير ثم احفظه لاعتماد التحديث.');
+  };
+
+  // "حفظ كقالب": a new template from this estimate; the estimate itself is left as it is.
+  const canSaveAsTemplate = hasPermission('workTemplates', 'create');
+  const [saveAsTemplateOpen, setSaveAsTemplateOpen] = useState(false);
+  const isNewTemplateNameTaken = (name: string) => isTemplateNameTaken(name, workTemplates);
+  const saveAsTemplate = async (name: string) => {
+    if (isNewTemplateNameTaken(name)) return;
+    const template = templateFromEstimate({
+      id: `TPL${Date.now()}`,
+      name,
+      materials,
+      sectionIds,
+      categoryId: specs.categoryId || null,
+      profitPercentage: Math.round((Number(profitPercentage) || 0) * 100) / 100 || null,
+      orderIndex: workTemplates.reduce((max, t) => Math.max(max, Number(t.orderIndex) || 0), 0) + 1,
+      lib: recipeLibrary,
+    });
+    if (template.sections.length === 0) {
+      toast.warning('لا توجد أقسام معبّأة في التقدير لإنشاء قالب منها.');
+      return;
+    }
+    setSaveAsTemplateOpen(false);
+    try {
+      await setWorkTemplates((prev) => [...prev, template]);
+      toast.success(`تم إنشاء القالب «${template.name}». يمكنك تعديله من «قوالب الأعمال».`);
+    } catch {
+      toast.error('تعذر حفظ القالب. يرجى المحاولة مرة أخرى.');
+    }
   };
 
   // Opening an estimate whose template changed since: offer to pull the change in (once).
@@ -441,6 +475,11 @@ export function useCostCalculatorState() {
     confirmRecipeUpdate,
     recipePromptOpen,
     setRecipePromptOpen,
+    canSaveAsTemplate,
+    saveAsTemplateOpen,
+    setSaveAsTemplateOpen,
+    isNewTemplateNameTaken,
+    saveAsTemplate,
     ...attachmentsState,
     ...pricing,
   };

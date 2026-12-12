@@ -16,7 +16,7 @@ import {
   resolveProductFields,
   type ProductFieldConfig,
 } from '../../config/industryProfiles';
-import { mergeStarterRows } from './industryStarterData';
+import { mergeStarterCatalog } from './industryStarterData';
 
 export interface IndustryProfileCardProps {
   canManage: boolean;
@@ -28,8 +28,8 @@ export interface IndustryProfileCardProps {
  */
 export const IndustryProfileCard: React.FC<IndustryProfileCardProps> = ({ canManage }) => {
   const { appSettings, setAppSettings } = useSettings();
-  const { setEstimateCategories } = useEstimates();
-  const { setMasterMaterials, setWorksOf, setMasterItems } = useMaterials();
+  const { estimateCategories, setEstimateCategories, workTemplates, setWorkTemplates } = useEstimates();
+  const { masterMaterials, setMasterMaterials, worksOf, setWorksOf, masterItems, setMasterItems } = useMaterials();
   const toast = useToast();
   const confirm = useConfirm();
   const [isLoadingStarter, setIsLoadingStarter] = useState(false);
@@ -80,20 +80,26 @@ export const IndustryProfileCard: React.FC<IndustryProfileCardProps> = ({ canMan
   const loadStarterData = async () => {
     const ok = await confirm({
       title: 'تحميل البيانات الأولية',
-      message: `ستتم إضافة التصنيفات والمواد ومراحل العمل الافتراضية لنشاط "${profile.labelAr}". لن يتم حذف أو تعديل أي بيانات موجودة.`,
+      message: `ستتم إضافة التصنيفات والمواد ومراحل العمل وقوالب الأعمال المقترحة لنشاط "${profile.labelAr}". لن يتم حذف أو تعديل أي بيانات موجودة.`,
       confirmText: 'تحميل',
     });
     if (!ok) return;
     setIsLoadingStarter(true);
     try {
-      const { starter } = profile;
+      // Merged together so the starter templates point at the tenant's own sections, items and materials.
+      const merged = mergeStarterCatalog(
+        { estimateCategories, masterMaterials, worksOf, masterItems, workTemplates },
+        profile.starter,
+      );
       // Context setters persist through the collection diff/upsert pipeline (they return promises at runtime).
+      // Library rows first: a template must not reach the server before the sections it points at.
       await Promise.all([
-        setEstimateCategories((prev) => mergeStarterRows(prev, starter.estimateCategories)),
-        setMasterMaterials((prev) => mergeStarterRows(prev, starter.masterMaterials)),
-        setWorksOf((prev) => mergeStarterRows(prev, starter.worksOf)),
-        setMasterItems((prev) => mergeStarterRows(prev, starter.masterItems)),
+        setEstimateCategories(merged.estimateCategories),
+        setMasterMaterials(merged.masterMaterials),
+        setWorksOf(merged.worksOf),
+        setMasterItems(merged.masterItems),
       ]);
+      await setWorkTemplates(merged.workTemplates);
       toast.success('تم تحميل البيانات الأولية للنشاط بنجاح.');
     } catch {
       toast.error('تعذر حفظ بعض البيانات الأولية. يرجى المحاولة مرة أخرى.');

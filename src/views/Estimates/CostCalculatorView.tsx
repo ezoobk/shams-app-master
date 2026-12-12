@@ -17,6 +17,7 @@ import { PendingStructureModal } from './CostCalculator/components/PendingStruct
 import { PriceEditorModal } from './CostCalculator/components/PriceEditorModal';
 import { CalculatorTemplateBar } from './CostCalculator/components/CalculatorTemplateBar';
 import { RecipeUpdateModal, RecipeUpdatePrompt } from './CostCalculator/components/RecipeUpdateModal';
+import { SaveAsTemplateModal } from './CostCalculator/components/SaveAsTemplateModal';
 import { TemplatePickerModal } from './CostCalculator/components/TemplatePickerModal';
 import { useCostCalculatorSave } from './CostCalculator/hooks/useCostCalculatorSave';
 import { useCostCalculatorState } from './CostCalculator/hooks/useCostCalculatorState';
@@ -73,7 +74,8 @@ export const CostCalculatorView: React.FC<CostCalculatorViewProps> = ({ setViewS
         e.preventDefault();
         return;
       }
-      if (state.recipeUpdate) state.setRecipeUpdate(null);
+      if (state.saveAsTemplateOpen) state.setSaveAsTemplateOpen(false);
+      else if (state.recipeUpdate) state.setRecipeUpdate(null);
       else if (state.recipePromptOpen) state.setRecipePromptOpen(false);
       else if (state.showTemplatePicker) state.applyTemplate(null);
       else if (pendingStructureData) setPendingStructureData(null);
@@ -147,17 +149,16 @@ export const CostCalculatorView: React.FC<CostCalculatorViewProps> = ({ setViewS
           onChangeSpecs={state.setSpecs}
         />
 
-        {state.sectionIds && (
-          <CalculatorTemplateBar
-            template={state.currentTemplate}
-            sectionIds={state.sectionIds}
-            worksOf={state.worksOf}
-            canUpdateRecipe={state.canUpdateRecipe}
-            isOutdated={state.isTemplateOutdated}
-            onAddSection={state.addLibrarySection}
-            onUpdateRecipe={state.openRecipeUpdate}
-          />
-        )}
+        <CalculatorTemplateBar
+          template={state.currentTemplate}
+          sectionIds={state.sectionIds}
+          worksOf={state.worksOf}
+          canUpdateRecipe={state.canUpdateRecipe}
+          isOutdated={state.isTemplateOutdated}
+          onAddSection={state.addLibrarySection}
+          onUpdateRecipe={state.openRecipeUpdate}
+          onSaveAsTemplate={state.canSaveAsTemplate ? () => state.setSaveAsTemplateOpen(true) : undefined}
+        />
 
         <div className="flex flex-col 2xl:flex-row-reverse gap-4 items-start">
           <CalculatorSectionsSidebar
@@ -319,6 +320,16 @@ export const CostCalculatorView: React.FC<CostCalculatorViewProps> = ({ setViewS
             onChangeChoices={(choices) => state.setRecipeUpdate((cur) => (cur ? { ...cur, choices } : cur))}
             onCancel={() => state.setRecipeUpdate(null)}
             onConfirm={state.confirmRecipeUpdate}
+          />
+        )}
+
+        {state.saveAsTemplateOpen && (
+          <SaveAsTemplateModal
+            defaultName={state.specs.desc || ''}
+            isNameTaken={state.isNewTemplateNameTaken}
+            keepsOnlyFilled={!state.sectionIds}
+            onSave={(name) => void state.saveAsTemplate(name)}
+            onClose={() => state.setSaveAsTemplateOpen(false)}
           />
         )}
 

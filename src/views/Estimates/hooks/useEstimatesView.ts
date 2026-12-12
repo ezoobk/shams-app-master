@@ -38,7 +38,7 @@ export function useEstimatesView({
   setTabStates,
   setEditingInvoice,
 }: UseEstimatesViewParams) {
-  const { estimates, setEstimates, estimateCategories, cart, setCart, setEditingEstimate } =
+  const { estimates, setEstimates, estimateCategories, workTemplates, cart, setCart, setEditingEstimate } =
     useEstimates();
   const { generateId } = useSettings();
   const { fields: productFields } = useProductFields();
@@ -57,6 +57,7 @@ export function useEstimatesView({
 
   const [searchTerm, setSearchTerm] = useLocalStorage('est_searchTerm', '');
   const [filterCategory, setFilterCategory] = useLocalStorage('est_filterCat', '');
+  const [filterTemplate, setFilterTemplate] = useLocalStorage('est_filterTpl', '');
   const [filterDesc, setFilterDesc] = useLocalStorage('est_filterDesc', '');
   const [filterLength, setFilterLength] = useLocalStorage('est_filterLen', '');
   const [filterWidth, setFilterWidth] = useLocalStorage('est_filterWid', '');
@@ -143,6 +144,7 @@ export function useEstimatesView({
   const filteredEstimates = filterAndSortEstimates(estimates, {
     searchTerm,
     filterCategory,
+    filterTemplate,
     filterDesc,
     filterLength,
     filterWidth,
@@ -154,7 +156,7 @@ export function useEstimatesView({
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, filterCategory, filterDesc, filterLength, filterWidth, filterHeight, sortBy]);
+  }, [searchTerm, filterCategory, filterTemplate, filterDesc, filterLength, filterWidth, filterHeight, sortBy]);
 
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages);
@@ -265,6 +267,7 @@ export function useEstimatesView({
   const clearAllFilters = useCallback(() => {
     setSearchTerm('');
     setFilterCategory('');
+    setFilterTemplate('');
     setFilterDesc('');
     setFilterLength('');
     setFilterWidth('');
@@ -272,6 +275,7 @@ export function useEstimatesView({
     setSortBy('date');
   }, [
     setFilterCategory,
+    setFilterTemplate,
     setFilterDesc,
     setFilterHeight,
     setFilterLength,
@@ -282,6 +286,7 @@ export function useEstimatesView({
 
   return {
     estimateCategories,
+    workTemplates,
     cart,
     setCart,
     setEditingEstimate,
@@ -299,6 +304,8 @@ export function useEstimatesView({
     setSearchTerm,
     filterCategory,
     setFilterCategory,
+    filterTemplate,
+    setFilterTemplate,
     filterDesc,
     setFilterDesc,
     filterLength,
