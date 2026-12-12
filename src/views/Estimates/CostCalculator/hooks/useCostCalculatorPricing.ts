@@ -155,6 +155,12 @@ export function useCostCalculatorPricing({
     setProfitPercentage(e.target.value);
   };
 
+  /** Profit % set from outside the footer (a work template's usual margin). */
+  const setProfitPercentageValue = (value: number | string) => {
+    pricingDriverRef.current = 'profitPercentage';
+    setProfitPercentage(value);
+  };
+
   const handleSellPriceChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     pricingDriverRef.current = 'sellPrice';
     setSellPrice(e.target.value);
@@ -237,6 +243,7 @@ export function useCostCalculatorPricing({
     setPendingPriceUpdate,
     pricingDriverRef,
     handlePercentageChange,
+    setProfitPercentageValue,
     handleSellPriceChange,
     applyPriceUpdates,
     savePriceLocal,

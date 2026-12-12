@@ -126,10 +126,33 @@ export function computeSectionSubtotal(
     .reduce((sum, m) => sum + safeFiniteNumber(m.qty) * safeFiniteNumber(m.price), 0);
 }
 
+/**
+ * Sections the calculator shows: every company section, or, for an estimate built from a work template,
+ * only its own sections in its own order. Sections still used by rows but gone from the list or the
+ * library are added at the end (marked deleted when the library no longer has them).
+ */
 export function buildSectionsToRender(
   worksOf: ReadonlyArray<WorksOf>,
-  materials: ReadonlyArray<EstimateMaterial>
+  materials: ReadonlyArray<EstimateMaterial>,
+  sectionIds?: ReadonlyArray<string> | null
 ): SectionViewItem[] {
+  if (Array.isArray(sectionIds)) {
+    const listed: SectionViewItem[] = sectionIds.map((id) => {
+      const found = (worksOf || []).find((w) => String(w.id) === String(id));
+      return found ?? { id: String(id), name: `قسم محذوف (${String(id).substring(0, 6)})`, isDeleted: true };
+    });
+    const extra = [
+      ...new Set(
+        (materials || [])
+          .map((m) => m.worksOf)
+          .filter((w): w is string => typeof w === 'string' && w.length > 0 && !sectionIds.includes(w))
+      ),
+    ].map((id): SectionViewItem => {
+      const found = (worksOf || []).find((w) => String(w.id) === id);
+      return found ?? { id, name: `قسم محذوف (${id.substring(0, 6)})`, isDeleted: true };
+    });
+    return [...listed, ...extra];
+  }
   const usedSectionIds = [
     ...new Set(
       (materials || [])
@@ -267,7 +290,10 @@ export function buildInitialCalculatorMaterials(params: {
       ...m,
       isVisible: m.isVisible !== false,
     }));
+    // An estimate built from a work template keeps exactly its own items: no other library item is added.
+    const fromTemplate = Array.isArray(editingEstimate.sectionIds);
     masterItems.forEach((mItem) => {
+      if (fromTemplate) return;
       const exists = loadedMaterials.some(
         (m) =>
           m.worksOf === mItem.worksOfId &&

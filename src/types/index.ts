@@ -183,6 +183,11 @@ export interface EstimateCalculatorDraft {
   profitPercentage: number | string;
   attachments: AttachmentItem[];
   initialStateStr: string;
+  templateId?: string | null;
+  templateVersion?: number | null;
+  sectionIds?: string[] | null;
+  /** The "start from which template?" question was answered for this draft. */
+  templatePicked?: boolean;
 }
 
 export interface WorkOrderSectionStatus {
@@ -227,6 +232,10 @@ export interface WorkOrderItem {
   date?: string;
   lastUpdated?: string;
   woId?: string;
+  /** Work template fields carried from the estimate (see Estimate). */
+  templateId?: string | null;
+  templateVersion?: number | null;
+  sectionIds?: string[] | null;
 }
 
 export interface EditableEstimateItem {
@@ -264,6 +273,10 @@ export interface EditableEstimateItem {
   woId?: string;
   _woId?: string;
   _woDate?: string;
+  /** Work template fields carried from the estimate (see Estimate). */
+  templateId?: string | null;
+  templateVersion?: number | null;
+  sectionIds?: string[] | null;
 }
 
 export interface WorkOrder {

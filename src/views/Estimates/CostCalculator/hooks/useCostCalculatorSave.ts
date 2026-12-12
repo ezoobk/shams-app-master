@@ -18,6 +18,7 @@ import {
   applyWorkOrderQualityGuard,
   reconcileSavedMastersAndItems,
 } from '../utils/costCalculatorSaveHelpers';
+import { addItemsToTemplate } from '../utils/templateRecipe';
 
 export interface UseCostCalculatorSaveParams {
   setViewState: (state: string) => void;
@@ -35,6 +36,10 @@ export interface UseCostCalculatorSaveParams {
   setPendingStructureData: React.Dispatch<React.SetStateAction<PendingStructureState | null>>;
   setPendingSaveData: React.Dispatch<React.SetStateAction<PendingSaveState | null>>;
   setShowClosePrompt: React.Dispatch<React.SetStateAction<boolean>>;
+  /** Work template fields of the estimate being edited (null when it is not built from one). */
+  templateId?: string | null;
+  templateVersion?: number | null;
+  sectionIds?: string[] | null;
 }
 
 export function useCostCalculatorSave({
@@ -53,6 +58,9 @@ export function useCostCalculatorSave({
   setPendingStructureData,
   setPendingSaveData,
   setShowClosePrompt,
+  templateId = null,
+  templateVersion = null,
+  sectionIds = null,
 }: UseCostCalculatorSaveParams) {
   const { hasPermission } = useAuth();
   const { fields: productFields } = useProductFields();
@@ -64,6 +72,8 @@ export function useCostCalculatorSave({
     editingContext,
     setEditingContext,
     calculatorDraftRef,
+    workTemplates,
+    setWorkTemplates,
   } = useEstimates();
   const { generateId } = useSettings();
   const { masterMaterials, setMasterMaterials, worksOf, setWorksOf, masterItems, setMasterItems } =
@@ -94,7 +104,8 @@ export function useCostCalculatorSave({
     resolvedChanges: PriceChangeEntry[] = [],
     finalMatsOverride: EstimateMaterial[] | null = null,
     newSections: WorksOf[] = [],
-    itemsToNotSave: Array<{ worksOfId: string; name: string }> = []
+    itemsToNotSave: Array<{ worksOfId: string; name: string }> = [],
+    itemsToAddToTemplate: Array<{ worksOfId: string; name: string }> = []
   ) => {
     if (isSavingEstimate) return;
     setIsSavingEstimate(true);
@@ -114,6 +125,20 @@ export function useCostCalculatorSave({
       });
       setMasterMaterials(updatedMasters);
       setMasterItems(updatedMasterItems);
+
+      // Items the user chose to add to the estimate's template too (with the row's material as default).
+      let savedTemplateVersion = templateVersion;
+      const template = templateId ? workTemplates.find((t) => t.id === templateId) : undefined;
+      if (template && itemsToAddToTemplate.length > 0) {
+        const updatedTemplate = addItemsToTemplate(template, itemsToAddToTemplate, finalMaterials, updatedMasterItems);
+        if (updatedTemplate.version !== template.version) {
+          setWorkTemplates(workTemplates.map((t) => (t.id === template.id ? updatedTemplate : t)));
+          // An estimate that matched the template before still matches it: it holds those items.
+          if ((Number(templateVersion) || 0) >= (Number(template.version) || 1)) {
+            savedTemplateVersion = updatedTemplate.version ?? savedTemplateVersion;
+          }
+        }
+      }
 
       const mappedMatsForServer = finalMaterials.map((mat) => ({
         price: Number(mat.price) || 0,
@@ -145,6 +170,16 @@ export function useCostCalculatorSave({
         profit: serverCalcRes.data.profit,
         profitPercentage: serverCalcRes.data.profitPercentage,
         attachments: [...attachments],
+        templateId,
+        templateVersion: templateId ? savedTemplateVersion : null,
+        sectionIds: Array.isArray(sectionIds)
+          ? sectionIds.filter(
+              (id) =>
+                worksOf.some((w) => w.id === id) ||
+                newSections.some((w) => w.id === id) ||
+                finalMaterials.some((m) => m.worksOf === id)
+            )
+          : null,
         date:
           !asNew && editingEstimate && editingEstimate.date
             ? editingEstimate.date
@@ -310,6 +345,7 @@ export function useCostCalculatorSave({
     let finalMats = [...originalMaterials];
     const newSections: WorksOf[] = [];
     const itemsToNotSave: Array<{ worksOfId: string; name: string }> = [];
+    const itemsToAddToTemplate: Array<{ worksOfId: string; name: string }> = [];
 
     missingSections.forEach((sec) => {
       if (sec.action === 'delete') finalMats = finalMats.filter((m) => m.worksOf !== sec.id);
@@ -326,11 +362,13 @@ export function useCostCalculatorSave({
         );
       } else if (item.action === 'keep') {
         itemsToNotSave.push({ worksOfId: item.worksOfId, name: item.name });
+      } else if (item.action === 'template') {
+        itemsToAddToTemplate.push({ worksOfId: item.worksOfId, name: item.name });
       }
     });
 
     setPendingStructureData(null);
-    executeSave(asNew, [], finalMats, newSections, itemsToNotSave);
+    executeSave(asNew, [], finalMats, newSections, itemsToNotSave, itemsToAddToTemplate);
   };
 
   return {

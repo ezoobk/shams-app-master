@@ -10,7 +10,8 @@ export interface MissingStructureItem {
   worksOfId: string;
   name: string;
   sectionName?: string;
-  action: 'delete' | 'keep' | 'restore';
+  /** 'template': add to the library and to the estimate's work template. */
+  action: 'delete' | 'keep' | 'restore' | 'template';
 }
 
 export interface PendingStructureState {
