@@ -19,6 +19,7 @@ import { Input } from '../../components/ui/Field';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { OvertimePeriodCard } from './Overtime/components/OvertimePeriodCard';
 import { OvertimeRejectModal } from './Overtime/components/OvertimeRejectModal';
+import { localDateISO } from '../../utils/localDate';
 
 export const OvertimeView: React.FC = () => {
   const {
@@ -35,7 +36,7 @@ export const OvertimeView: React.FC = () => {
   const confirm = useConfirm();
 
   // Selected date (defaults to today)
-  const todayStr = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const todayStr = useMemo(() => localDateISO(), []);
   const [selectedDate, setSelectedDate] = useState<string>(todayStr);
 
   // Filters & Search
@@ -360,7 +361,7 @@ export const OvertimeView: React.FC = () => {
             onClick={() => {
               const yest = new Date();
               yest.setDate(yest.getDate() - 1);
-              setSelectedDate(yest.toISOString().slice(0, 10));
+              setSelectedDate(localDateISO(yest));
             }}
           >
             أمس

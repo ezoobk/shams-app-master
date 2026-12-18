@@ -83,6 +83,35 @@ export interface EstimateCategory {
   name: string;
 }
 
+/** One item a work template shows under a section, with optional starting material and quantity. */
+export interface WorkTemplateItem {
+  masterItemId: string;
+  defaultMaterialId?: string | number | null;
+  defaultQty?: number;
+}
+
+/** A section (works_of) a work template passes through, in order, with the items shown under it. */
+export interface WorkTemplateSection {
+  worksOfId: string;
+  items: WorkTemplateItem[];
+}
+
+/**
+ * A kind of job the company does (kitchen, door, façade…): an ordered pick of its shared sections and
+ * items. Estimates built from it load only these. See docs/design/work-templates.md.
+ */
+export interface WorkTemplate {
+  id: string;
+  name: string;
+  categoryId?: string | null;
+  sections: WorkTemplateSection[];
+  defaultProfitPercentage?: number | null;
+  isActive?: boolean;
+  orderIndex?: number;
+  /** Bumped whenever sections, items or defaults change. */
+  version?: number;
+}
+
 export interface EstimateMaterial {
   id: number | string;
   itemName?: string;
@@ -130,6 +159,11 @@ export interface Estimate {
   specs?: EstimateSpecItem[];
   attachments?: AttachmentItem[];
   categoryId?: string;
+  /** Work template the estimate was built from, and the template version it last matched. */
+  templateId?: string | null;
+  templateVersion?: number | null;
+  /** Snapshot of this estimate's own sections (works_of ids) in order; absent = every company section. */
+  sectionIds?: string[] | null;
 }
 
 export interface EstimateCartItem extends Estimate {
@@ -149,6 +183,11 @@ export interface EstimateCalculatorDraft {
   profitPercentage: number | string;
   attachments: AttachmentItem[];
   initialStateStr: string;
+  templateId?: string | null;
+  templateVersion?: number | null;
+  sectionIds?: string[] | null;
+  /** The "start from which template?" question was answered for this draft. */
+  templatePicked?: boolean;
 }
 
 export interface WorkOrderSectionStatus {
@@ -193,6 +232,10 @@ export interface WorkOrderItem {
   date?: string;
   lastUpdated?: string;
   woId?: string;
+  /** Work template fields carried from the estimate (see Estimate). */
+  templateId?: string | null;
+  templateVersion?: number | null;
+  sectionIds?: string[] | null;
 }
 
 export interface EditableEstimateItem {
@@ -230,6 +273,10 @@ export interface EditableEstimateItem {
   woId?: string;
   _woId?: string;
   _woDate?: string;
+  /** Work template fields carried from the estimate (see Estimate). */
+  templateId?: string | null;
+  templateVersion?: number | null;
+  sectionIds?: string[] | null;
 }
 
 export interface WorkOrder {
@@ -315,12 +362,21 @@ export interface Invoice {
   isDraft?: boolean;
   isMaterialsInvoice?: boolean;
   deletedAt?: string;
+  /** Archived invoices only: 'returned' = sales return (استرجاع), otherwise deleted. Set by the server. */
+  archiveReason?: 'deleted' | 'returned';
+  returnedOn?: string | null;
+  returnedBy?: string | null;
+  returnedPaid?: number;
+  returnMode?: 'credit' | 'refund' | null;
+  refundPaymentId?: string | null;
   createdBy?: InvoiceCreator;
   attachments?: AttachmentItem[];
   /** Final invoice: the proforma it was converted from. */
   sourceProformaId?: string | null;
   /** Proforma: final invoices created from it. */
   convertedTo?: string[];
+  /** Where it was made: 'pos' for quick sales (docs/design/quick-sale-pos.md); empty for the invoice editor. */
+  source?: string | null;
 }
 
 export interface LetterTableContent {

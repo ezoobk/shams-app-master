@@ -5,6 +5,7 @@ import { processAttachmentFile } from '../../../utils/imageCompression';
 import type { PurchaseInvoice, PurchaseItem, Supplier, MasterMaterial } from '../../../types';
 import type { AttachmentFile } from '../types';
 import { findDuplicateParty } from '../../../config/partyNames';
+import { localDateISO, toDateInputValue } from '../../../utils/localDate';
 
 export function createEmptyPurchaseItem(suffix = ''): PurchaseItem {
   return {
@@ -81,7 +82,7 @@ export function buildPurchaseInvoicePayload(input: BuildPurchaseInvoicePayloadIn
 
   return {
     id: input.finalInvoiceId,
-    date: input.invoiceDate ? new Date(input.invoiceDate).toISOString() : new Date().toISOString(),
+    date: input.invoiceDate ? toDateInputValue(input.invoiceDate) : localDateISO(),
     supplierName: trimmedSupplier,
     supplierId: resolvedSupplierId,
     invoiceNumber: input.supplierInvoiceNumber.trim() || undefined,

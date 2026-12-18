@@ -131,6 +131,10 @@ export function useUsersView() {
     }));
   }, []);
 
+  const setPermissions = useCallback((permissions: Record<string, string[]>) => {
+    setForm((f) => ({ ...f, permissions }));
+  }, []);
+
   const handleSave = useCallback(async () => {
     if (!canManage) {
       setError('ليس لديك صلاحية لإضافة أو تعديل المستخدمين');
@@ -215,6 +219,7 @@ export function useUsersView() {
     startEdit,
     toggleAction,
     toggleAllPageActions,
+    setPermissions,
     handleSave,
     handleDeleteUser,
   };

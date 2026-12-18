@@ -31,6 +31,7 @@ import {
 } from '../../api/paymentsApi';
 import { printPaymentReceipt } from './printPaymentReceipt';
 import { useOpenDocuments } from './useOpenDocuments';
+import { localDateISO } from '../../utils/localDate';
 
 export interface VoucherFormModalProps {
   initialDirection?: PaymentDirection;
@@ -40,7 +41,7 @@ export interface VoucherFormModalProps {
   onSaved?: () => void;
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDateISO();
 
 /**
  * Issues a receipt (قبض) or payment (صرف) voucher from the treasury page: to a customer or supplier

@@ -14,6 +14,7 @@ import type {
   Invoice,
   AppUser,
 } from '../types';
+import { localDateTimeISO } from '../../../utils/localDate';
 
 export interface UseShippingOrderFormProps {
   shippingOrders: ShippingOrder[];
@@ -217,7 +218,7 @@ export function useShippingOrderForm({
       _originalId: newId,
       _isNew: true,
       _isCustomOrder: false,
-      date: new Date().toISOString(),
+      date: localDateTimeISO(),
       driver: null,
       destination: '',
       customerName: '',

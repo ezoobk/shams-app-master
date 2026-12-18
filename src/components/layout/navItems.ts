@@ -20,7 +20,10 @@ import {
   Building2,
   CalendarCheck,
   Tags,
+  LayoutTemplate,
   Hammer,
+  Zap,
+  Megaphone,
   type LucideIcon,
 } from 'lucide-react';
 import type { TranslationKey } from '../../i18n/i18nTypes';
@@ -70,9 +73,10 @@ const GROUP_DEFS: Array<{ id: NavGroup['id']; labelKey?: TranslationKey; items: 
         id: 'estimates',
         icon: FileText,
         labelKey: 'nav.estimates',
-        permitted: (can) => can('estimates', 'view') || can('estimateCategories', 'view'),
+        permitted: (can) => can('estimates', 'view') || can('estimateCategories', 'view') || can('workTemplates', 'view'),
       },
       { id: 'workOrders', icon: Factory, labelKey: 'nav.workOrders', permitted: (can) => can('workOrders', 'view') },
+      { id: 'pos', icon: Zap, labelKey: 'nav.pos', permitted: (can) => can('pos', 'view') },
       {
         id: 'invoices',
         icon: Archive,
@@ -80,6 +84,7 @@ const GROUP_DEFS: Array<{ id: NavGroup['id']; labelKey?: TranslationKey; items: 
         permitted: (can) => can('invoices', 'view') || can('drivers', 'view'),
       },
       { id: 'purchases', icon: ShoppingBag, labelKey: 'nav.purchases', permitted: (can) => can('purchases', 'view') },
+      { id: 'publicRequests', icon: Megaphone, labelKey: 'nav.publicRequests', permitted: (can) => can('publicRequests', 'view') },
     ],
   },
   {
@@ -131,6 +136,7 @@ const SECTION_DEFS: Array<{ key: string; parent: string; icon: LucideIcon; label
   { key: 'invoices-drivers', parent: 'invoices', icon: Truck, labelKey: 'search.drivers', params: { outboundTab: 'shipping', shippingView: 'drivers' } },
   { key: 'hr-attendance', parent: 'hr', icon: CalendarCheck, labelKey: 'search.attendance', params: { hrTab: 'attendance' } },
   { key: 'estimates-categories', parent: 'estimates', icon: Tags, labelKey: 'search.estimateCategories', params: { estimatesSubTab: 'categories' } },
+  { key: 'estimates-templates', parent: 'estimates', icon: LayoutTemplate, labelKey: 'search.workTemplates', params: { estimatesSubTab: 'templates' } },
   { key: 'materials-worksOf', parent: 'materials', icon: Hammer, labelKey: 'search.worksOf', params: { materialsSubTab: 'worksOf' } },
 ];
 

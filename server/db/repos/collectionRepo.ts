@@ -22,6 +22,11 @@ import {
 } from '../../services/storage/storageService';
 import { reserveStorageInTx } from '../../services/resourceQuotaService';
 
+/** The server's local day (UTC is yesterday's date between midnight and 2 am in Libya). */
+function localServerDay(d = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 const MAX_PAGE_LIMIT = 200;
 const BCRYPT_REGEX = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
 
@@ -168,7 +173,7 @@ async function prepareItemForUpsert(def: TableDef, item: ApiRecord, tenantId: st
       (zkLinked ? 'biometric' : prepared.salaryType === 'daily' ? 'manual' : 'auto_present');
   } else if (def.table === 'hr_attendance_logs') {
     const checkRaw = String(prepared.checkTime ?? '');
-    prepared.logDate = prepared.logDate || cleanDateInput(checkRaw) || new Date().toISOString().slice(0, 10);
+    prepared.logDate = prepared.logDate || cleanDateInput(checkRaw) || localServerDay();
   } else if (def.table === 'users') {
     if (typeof prepared.username === 'string') {
       prepared.username = prepared.username.trim();

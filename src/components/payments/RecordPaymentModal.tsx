@@ -25,6 +25,7 @@ import {
 } from '../../api/paymentsApi';
 import { PaymentStatusBadge } from './PaymentStatusBadge';
 import { printPaymentReceipt } from './printPaymentReceipt';
+import { localDateISO } from '../../utils/localDate';
 
 export interface PayableDocument {
   id: string;
@@ -41,7 +42,7 @@ export interface RecordPaymentModalProps {
   onClose: () => void;
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDateISO();
 
 /** Records receipts against a sales invoice or payments against a purchase invoice, and lists/deletes them. */
 export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({ partyType, document: doc, onClose }) => {

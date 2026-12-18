@@ -22,6 +22,8 @@ import {
   type ConversionProduct,
   type LineDecision,
 } from '../utils/proformaConversion';
+import { localDateTimeISO } from '../../../../utils/localDate';
+import { findInProduction, inProductionMessage } from '../utils/inProductionCheck';
 
 interface ConvertToFinalModalProps {
   proforma: Invoice;
@@ -98,7 +100,7 @@ export function ConvertToFinalModal({ proforma, onClose, onConverted }: ConvertT
       toast.error('ليس لديك صلاحية لإنشاء أوامر تصنيع.');
       return 0;
     }
-    const nowIso = new Date().toISOString();
+    const nowIso = localDateTimeISO();
     const created: WorkOrder[] = [];
     for (const { item, qty } of plan.remainder) {
       for (let i = 0; i < Math.ceil(qty); i++) {
@@ -147,6 +149,18 @@ export function ConvertToFinalModal({ proforma, onClose, onConverted }: ConvertT
       toast.warning('لا توجد بنود للتحويل: اربط منتجات أو اختر «بيع بدون رقم تسلسلي» لبند واحد على الأقل.');
       return;
     }
+    const notReady = findInProduction(plan.linkedSerials, workOrders);
+    if (
+      notReady.length > 0 &&
+      !(await confirm({
+        title: 'منتجات لم تجهز بعد',
+        message: inProductionMessage(notReady),
+        confirmLabel: 'إصدار الفاتورة النهائية',
+        cancelLabel: 'مراجعة الربط',
+        variant: 'primary',
+      }))
+    )
+      return;
     setBusy(true);
     try {
       // Percent discounts carry over; a fixed discount is shared pro rata with the converted part.
@@ -177,7 +191,7 @@ export function ConvertToFinalModal({ proforma, onClose, onConverted }: ConvertT
       const finalId = await generateIdAsync('invF', proforma.customerName);
       const finalInvoice: Invoice = {
         id: finalId,
-        date: new Date().toISOString(),
+        date: localDateTimeISO(),
         type: 'نهائية',
         customerName: proforma.customerName,
         customerId: proforma.customerId,

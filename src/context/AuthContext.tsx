@@ -15,6 +15,7 @@ import {
   normalizeUserPermissions,
 } from './authPermissions';
 import { resolveAuthenticatedTenantSync } from './authSessionHelpers';
+import { forgetSavedNavigation } from './navigationHelpers';
 import { useAuthActivityGuard } from './useAuthActivityGuard';
 import { useAuthUsersState } from './useAuthUsersState';
 import type { User } from '../types';
@@ -110,6 +111,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     clearTenantSlug();
     setTenantSlugState(resolveUrlTenantSlug() || 'shams');
     localStorage.removeItem('shams_last_activity');
+    forgetSavedNavigation();
     setSessionExpiredNotice(null);
     setCurrentUser(null);
     setTenantProfile(null);
@@ -206,6 +208,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   ): void => {
     const resolvedSlug =
       responseTenantSlug || user.tenantSlug || cleanSlug || undefined;
+    forgetSavedNavigation();
     const finalUser = applyAuthenticatedSession(user, resolvedSlug);
     window.dispatchEvent(
       new CustomEvent('shams-audit-log', {

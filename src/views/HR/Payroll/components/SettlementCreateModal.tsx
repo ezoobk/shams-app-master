@@ -7,6 +7,7 @@ import { SettlementFinancialBreakdown } from './SettlementFinancialBreakdown';
 import { Modal } from '../../../../components/ui/Modal';
 import { Button } from '../../../../components/ui/Button';
 import { Field, Input, Select } from '../../../../components/ui/Field';
+import { localDateISO } from '../../../../utils/localDate';
 
 type SettlementReason = 'resignation' | 'termination' | 'contract_end' | 'mutual_agreement' | 'other';
 
@@ -109,7 +110,7 @@ export const SettlementCreateModal: React.FC<SettlementCreateModalProps> = ({
                 const empId = e.target.value;
                 onEmpIdChange(empId);
                 if (empId) {
-                  const curDate = settlementDate || new Date().toISOString().slice(0, 10);
+                  const curDate = settlementDate || localDateISO();
                   const curMonth = curDate.slice(0, 7);
                   onStartDateChange(`${curMonth}-01`);
                   onEndDateChange(curDate);

@@ -7,6 +7,7 @@ import type { CalculateSettlementRequest, ServerSettlementResult } from '../../.
 import type { SettlementPreviewData } from '../types';
 import { useToast } from '../../../../context/ToastContext';
 import { useConfirm } from '../../../../context/ConfirmContext';
+import { localDateISO } from '../../../../utils/localDate';
 
 export interface UseSettlementProps {
   employees: HREmployee[];
@@ -35,7 +36,7 @@ export function useSettlement({
 
   const [settlementEmpId, setSettlementEmpId] = useState('');
   const [settlementDate, setSettlementDate] = useState(() =>
-    new Date().toISOString().slice(0, 10)
+    localDateISO()
   );
   const [settlementStartDate, setSettlementStartDate] = useState('');
   const [settlementEndDate, setSettlementEndDate] = useState('');
@@ -53,7 +54,7 @@ export function useSettlement({
 
   const openCreateModal = () => {
     setSettlementEmpId('');
-    setSettlementDate(new Date().toISOString().slice(0, 10));
+    setSettlementDate(localDateISO());
     setSettlementStartDate('');
     setSettlementEndDate('');
     setSettlementLeavePayout(0);
@@ -82,7 +83,7 @@ export function useSettlement({
       return;
     }
 
-    const sDate = settlementDate || new Date().toISOString().slice(0, 10);
+    const sDate = settlementDate || localDateISO();
     const sMonth = sDate.slice(0, 7);
     const startD = settlementStartDate || `${sMonth}-01`;
     const endD = settlementEndDate || sDate;
@@ -166,7 +167,7 @@ export function useSettlement({
       return;
     }
 
-    const sDate = settlementDate || new Date().toISOString().slice(0, 10);
+    const sDate = settlementDate || localDateISO();
     const sMonth = sDate.slice(0, 7);
     const startD = settlementStartDate || `${sMonth}-01`;
     const endD = settlementEndDate || sDate;

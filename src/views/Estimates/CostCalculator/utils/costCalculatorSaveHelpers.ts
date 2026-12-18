@@ -11,6 +11,7 @@ import type {
 } from '../../../../types';
 import type { MissingStructureItem, MissingStructureSection, PriceChangeEntry } from '../types';
 import { didSectionMaterialsChange, normalizeCalculatorText } from './costCalculatorMath';
+import { hasOwnSections, itemSections } from '../../../../utils/itemSections';
 
 export function analyzeMissingStructure(
   cleanedMaterials: ReadonlyArray<EstimateMaterial>,
@@ -141,10 +142,21 @@ export function applyWorkOrderQualityGuard(params: {
   estimateData: Estimate;
   finalWOItem: WorkOrderItem;
   worksOf: ReadonlyArray<WorksOf>;
-}): { finalWOItem: WorkOrderItem; revertedSectionNames: string[] } {
+}): {
+  finalWOItem: WorkOrderItem;
+  revertedSectionNames: string[];
+  /** Stages a template product gained (tracked as not done) or lost (status dropped) in this save. */
+  addedSectionNames: string[];
+  droppedSectionNames: string[];
+} {
   const { asNew, editingEstimate, estimateData, finalWOItem, worksOf } = params;
   const revertedSectionNames: string[] = [];
-  if (asNew) return { finalWOItem, revertedSectionNames };
+  const addedSectionNames: string[] = [];
+  const droppedSectionNames: string[] = [];
+  if (asNew) return { finalWOItem, revertedSectionNames, addedSectionNames, droppedSectionNames };
+  // A product built from a work template tracks only its own stages (docs/design/work-templates.md).
+  const ownSections = hasOwnSections(estimateData);
+  const stages = itemSections(estimateData, worksOf || []);
 
   let existingStatuses: WorkOrderSectionStatus[] = Array.isArray(editingEstimate.sectionStatuses)
     ? [...editingEstimate.sectionStatuses]
@@ -154,12 +166,28 @@ export function applyWorkOrderQualityGuard(params: {
     existingStatuses.length === 0 &&
     (editingEstimate.mfgStatus === 'جاهز' || editingEstimate.status === 'جاهز')
   ) {
-    existingStatuses = (worksOf || []).map((w) => ({
-      sectionId: String(w.id),
+    existingStatuses = stages.map((w) => ({
+      sectionId: w.id,
       sectionName: w.name,
       isCompleted: true,
       completedAt: editingEstimate.date || new Date().toISOString(),
     }));
+  }
+
+  if (ownSections) {
+    const stageIds = new Set(stages.map((st) => st.id));
+    existingStatuses.forEach((st) => {
+      if (!stageIds.has(String(st.sectionId))) droppedSectionNames.push(st.sectionName);
+    });
+    const byId = new Map(existingStatuses.map((st) => [String(st.sectionId), st] as const));
+    existingStatuses = stages.map((st) => {
+      const found = byId.get(st.id);
+      if (found) return { ...found, sectionName: st.isDeleted ? found.sectionName : st.name };
+      if (Array.isArray(editingEstimate.sectionStatuses) && editingEstimate.sectionStatuses.length > 0) {
+        addedSectionNames.push(st.name);
+      }
+      return { sectionId: st.id, sectionName: st.name, isCompleted: false };
+    });
   }
 
   const dimensionsChanged =
@@ -200,5 +228,5 @@ export function applyWorkOrderQualityGuard(params: {
     }
   }
 
-  return { finalWOItem: nextWOItem, revertedSectionNames };
+  return { finalWOItem: nextWOItem, revertedSectionNames, addedSectionNames, droppedSectionNames };
 }

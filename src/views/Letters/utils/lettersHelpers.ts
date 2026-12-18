@@ -2,6 +2,7 @@ import type { User } from '../../../context/AuthContext';
 import type { ExportFilters } from '../../../components/ui/ExportFilterModal';
 import type { Customer, Letter, LetterBlock } from '../../../types';
 import type { LegacyLetterFormState, LetterFormState, LetterSortConfig } from '../types';
+import { localDateISO } from '../../../utils/localDate';
 
 /** Builds initial letter editor form state seeded with the current user's signatory metadata. */
 export function createDefaultLetterForm(currentUser?: User | null): LetterFormState {
@@ -22,7 +23,7 @@ export function createDefaultLetterForm(currentUser?: User | null): LetterFormSt
 export function createDefaultLegacyLetterForm(): LegacyLetterFormState {
   return {
     id: '',
-    date: new Date().toISOString().split('T')[0],
+    date: localDateISO(),
     customerName: '',
     subject: '',
   };

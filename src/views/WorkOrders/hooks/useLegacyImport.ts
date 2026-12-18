@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useToast } from '../../../context/ToastContext';
 import type { WorkOrder, Invoice } from '../../../types';
 import type { LegacyWorkOrderRow } from '../types';
+import { localDateTimeISO } from '../../../utils/localDate';
 
 export interface UseLegacyImportProps {
   setWorkOrders: React.Dispatch<React.SetStateAction<WorkOrder[]>>;
@@ -82,7 +83,7 @@ export function useLegacyImport({
 
     const newWo: WorkOrder = {
       id: generateId('wo'),
-      date: new Date().toISOString(),
+      date: localDateTimeISO(),
       items: newWoItems,
       notes: 'أرصدة افتتاحية - جرد',
     };
@@ -97,7 +98,7 @@ export function useLegacyImport({
       const subtotal = custItems.reduce((sum, item) => sum + (Number(item.sellPrice) || 0), 0);
       return {
         id: generateId('invF', cust),
-        date: new Date().toISOString(),
+        date: localDateTimeISO(),
         type: 'نهائية',
         customerName: cust,
         items: custItems.map((i) => ({

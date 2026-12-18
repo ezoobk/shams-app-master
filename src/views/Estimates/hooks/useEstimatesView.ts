@@ -17,6 +17,7 @@ import { formatCurrency } from '../../../utils/formatters';
 import {
   buildProformaInvoiceFromCart,
   buildWorkOrdersFromCart,
+  workOrdersFromCartMessage,
   filterAndSortEstimates,
 } from '../utils/estimatesViewHelpers';
 import { useProductFields } from '../../../hooks/useProductFields';
@@ -38,7 +39,7 @@ export function useEstimatesView({
   setTabStates,
   setEditingInvoice,
 }: UseEstimatesViewParams) {
-  const { estimates, setEstimates, estimateCategories, cart, setCart, setEditingEstimate } =
+  const { estimates, setEstimates, estimateCategories, workTemplates, cart, setCart, setEditingEstimate } =
     useEstimates();
   const { generateId } = useSettings();
   const { fields: productFields } = useProductFields();
@@ -57,6 +58,7 @@ export function useEstimatesView({
 
   const [searchTerm, setSearchTerm] = useLocalStorage('est_searchTerm', '');
   const [filterCategory, setFilterCategory] = useLocalStorage('est_filterCat', '');
+  const [filterTemplate, setFilterTemplate] = useLocalStorage('est_filterTpl', '');
   const [filterDesc, setFilterDesc] = useLocalStorage('est_filterDesc', '');
   const [filterLength, setFilterLength] = useLocalStorage('est_filterLen', '');
   const [filterWidth, setFilterWidth] = useLocalStorage('est_filterWid', '');
@@ -143,6 +145,7 @@ export function useEstimatesView({
   const filteredEstimates = filterAndSortEstimates(estimates, {
     searchTerm,
     filterCategory,
+    filterTemplate,
     filterDesc,
     filterLength,
     filterWidth,
@@ -154,7 +157,7 @@ export function useEstimatesView({
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, filterCategory, filterDesc, filterLength, filterWidth, filterHeight, sortBy]);
+  }, [searchTerm, filterCategory, filterTemplate, filterDesc, filterLength, filterWidth, filterHeight, sortBy]);
 
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages);
@@ -205,12 +208,19 @@ export function useEstimatesView({
     [confirm, estimates, hasPermission, productFields, setEstimates, toast],
   );
 
-  const handleCreateWorkOrder = useCallback(() => {
+  const handleCreateWorkOrder = useCallback(async () => {
     if (!hasPermission('workOrders', 'create')) {
       toast.error('ليس لديك صلاحية لإنشاء أوامر تصنيع.');
       return;
     }
     if (cart.length === 0) return;
+    const ok = await confirm({
+      title: 'إنشاء أوامر تصنيع للمصنع',
+      message: workOrdersFromCartMessage(cart),
+      confirmLabel: 'إنشاء أوامر التصنيع',
+      variant: 'primary',
+    });
+    if (!ok) return;
     const newWOs = buildWorkOrdersFromCart(cart, generateId);
     setWorkOrders([...newWOs, ...workOrders]);
     newWOs.forEach((wo) => {
@@ -226,7 +236,7 @@ export function useEstimatesView({
     });
     setCart([]);
     setActiveTab('workOrders');
-  }, [cart, generateId, hasPermission, setActiveTab, setCart, setWorkOrders, toast, workOrders]);
+  }, [cart, confirm, generateId, hasPermission, setActiveTab, setCart, setWorkOrders, toast, workOrders]);
 
   const handleCreateProforma = useCallback(() => {
     if (!hasPermission('invoices', 'create')) {
@@ -265,6 +275,7 @@ export function useEstimatesView({
   const clearAllFilters = useCallback(() => {
     setSearchTerm('');
     setFilterCategory('');
+    setFilterTemplate('');
     setFilterDesc('');
     setFilterLength('');
     setFilterWidth('');
@@ -272,6 +283,7 @@ export function useEstimatesView({
     setSortBy('date');
   }, [
     setFilterCategory,
+    setFilterTemplate,
     setFilterDesc,
     setFilterHeight,
     setFilterLength,
@@ -282,6 +294,7 @@ export function useEstimatesView({
 
   return {
     estimateCategories,
+    workTemplates,
     cart,
     setCart,
     setEditingEstimate,
@@ -299,6 +312,8 @@ export function useEstimatesView({
     setSearchTerm,
     filterCategory,
     setFilterCategory,
+    filterTemplate,
+    setFilterTemplate,
     filterDesc,
     setFilterDesc,
     filterLength,

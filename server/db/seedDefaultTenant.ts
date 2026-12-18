@@ -1,5 +1,15 @@
 import type { PoolClient } from 'pg';
 
+export interface SeedTenantOptions {
+  slug?: string;
+  name?: string;
+  plan?: 'starter' | 'pro' | 'enterprise';
+  status?: 'trial' | 'active';
+  maxUsers?: number;
+  settings?: Record<string, unknown>;
+  onboardingCompleted?: boolean;
+}
+
 export interface SeedTenantResult {
   tenantId: string;
   slug: string;
@@ -11,23 +21,42 @@ const DEFAULT_TENANT_NAME = 'شركة شمس للأعمال المعدنية';
 const COUNTER_KEYS = ['ref', 'pinv', 'wo', 'sn', 'inv'] as const;
 
 /**
- * Ensures the default Shams factory tenant exists idempotently and updates
+ * Ensures the target tenant exists idempotently, keeps its subscription aligned, and updates
  * `tenant_counters` monotonically using GREATEST(current_value, EXCLUDED.current_value).
  */
 export async function ensureDefaultTenantAndSeedCounters(
   client: PoolClient,
-  storeCountersRaw?: unknown
+  storeCountersRaw?: unknown,
+  options?: SeedTenantOptions
 ): Promise<SeedTenantResult> {
+  const tenantSlug = options?.slug?.trim().toLowerCase() || DEFAULT_TENANT_SLUG;
+  const tenantName = options?.name?.trim() || DEFAULT_TENANT_NAME;
+  const plan = options?.plan ?? 'enterprise';
+  const status = options?.status ?? 'active';
+  const maxUsers = options?.maxUsers ?? (plan === 'starter' ? 3 : plan === 'pro' ? 10 : 100);
+  const settingsJson = JSON.stringify(options?.settings ?? {});
+  const onboardingCompleted = options?.onboardingCompleted ?? true;
+
   const tenantRes = await client.query<{ id: string }>(
-    `INSERT INTO public.tenants (name, slug, plan, status, max_users)
-     VALUES ($1, $2, 'enterprise', 'active', 100)
+    `INSERT INTO public.tenants (
+       name, slug, plan, status, max_users, settings, onboarding_completed, onboarding_completed_at
+     )
+     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, CASE WHEN $7 THEN NOW() ELSE NULL END)
      ON CONFLICT (slug)
      DO UPDATE SET
        name = EXCLUDED.name,
-       status = 'active',
+       plan = EXCLUDED.plan,
+       status = EXCLUDED.status,
+       max_users = EXCLUDED.max_users,
+       settings = CASE
+         WHEN EXCLUDED.settings <> '{}'::jsonb THEN EXCLUDED.settings
+         ELSE public.tenants.settings
+       END,
+       onboarding_completed = public.tenants.onboarding_completed OR EXCLUDED.onboarding_completed,
+       onboarding_completed_at = COALESCE(public.tenants.onboarding_completed_at, EXCLUDED.onboarding_completed_at),
        updated_at = NOW()
      RETURNING id`,
-    [DEFAULT_TENANT_NAME, DEFAULT_TENANT_SLUG]
+    [tenantName, tenantSlug, plan, status, maxUsers, settingsJson, onboardingCompleted]
   );
 
   const tenantId = tenantRes.rows[0]?.id;
@@ -35,9 +64,22 @@ export async function ensureDefaultTenantAndSeedCounters(
     throw new Error('[SeedTenant] تعذر إنشاء أو استرجاع المستأجر الافتراضي.');
   }
 
-  // Ensure session GUCs point to the default tenant before querying tenant_counters & scanning max
+  // Ensure session GUCs point to the target tenant before querying tenant_counters & scanning max
   await client.query("SELECT set_config('app.current_tenant', $1, true)", [tenantId]);
   await client.query("SELECT set_config('app.is_super_admin', 'true', true)");
+
+  await client.query(
+    `INSERT INTO public.subscriptions (
+       tenant_id, plan_code, status, billing_cycle, current_period_start, current_period_end
+     )
+     VALUES ($1, $2, $3, 'monthly', NOW(), NOW() + INTERVAL '365 days')
+     ON CONFLICT (tenant_id)
+     DO UPDATE SET
+       plan_code = EXCLUDED.plan_code,
+       status = EXCLUDED.status,
+       updated_at = NOW()`,
+    [tenantId, plan, status]
+  );
 
   const parsedStore =
     typeof storeCountersRaw === 'object' && storeCountersRaw !== null
@@ -63,9 +105,10 @@ export async function ensureDefaultTenantAndSeedCounters(
     }
   }
 
-  // Also scan existing migrated PG rows so counters never lag behind real document IDs
+  // Also scan existing migrated PG rows (including deleted_invoices) so counters never collide with real document IDs
   const refRows = await client.query<{ id: string }>(
     `SELECT id FROM public.invoices WHERE tenant_id = $1
+     UNION ALL SELECT id FROM public.deleted_invoices WHERE tenant_id = $1
      UNION ALL SELECT id FROM public.letters WHERE tenant_id = $1
      UNION ALL SELECT id FROM public.shipping_orders WHERE tenant_id = $1`,
     [tenantId]
@@ -130,5 +173,5 @@ export async function ensureDefaultTenantAndSeedCounters(
     countersSeeded[key] = Number(res.rows[0]?.current_value ?? initialLastIssued[key]);
   }
 
-  return { tenantId, slug: DEFAULT_TENANT_SLUG, countersSeeded };
+  return { tenantId, slug: tenantSlug, countersSeeded };
 }

@@ -24,6 +24,8 @@ import { createEstimateRouter } from './routes/estimateRoutes';
 import { createEventsRouter } from './routes/eventsRoutes';
 import { createInvoiceRouter } from './routes/invoiceRoutes';
 import { createOnboardingRouter } from './routes/onboardingRoutes';
+import { createPublicProfileRouter } from './routes/publicProfileRoutes';
+import { createPublicPurchaseRequestRouter, createTenantPurchaseRequestRouter } from './routes/purchaseRequestRoutes';
 import { createPayrollRouter } from './routes/payrollRoutes';
 import { createPgHrDataReader } from './routes/pgRouteDeps';
 import { withTenantTxRoute } from './middleware/routeHelpers';
@@ -36,6 +38,7 @@ import { createSuperAdminRouter } from './routes/superAdminRoutes';
 import { createAgentRouter } from './routes/agentRoutes';
 import { createSystemRouter } from './routes/systemRoutes';
 import { createPaymentRouter } from './routes/paymentRoutes';
+import { createPosRouter } from './routes/posRoutes';
 
 export interface CreateServerAppOptions {
   serveStatic?: boolean;
@@ -87,6 +90,8 @@ export function createServerApp(options: CreateServerAppOptions = {}): Express {
   app.use('/api', createTwoFactorRouter());
   app.use('/api', createPasswordResetRouter());
   app.use('/api', createOnboardingRouter());
+  app.use('/api', createPublicProfileRouter());
+  app.use('/api', createPublicPurchaseRequestRouter());
   app.use('/api', createSubscriptionRouter());
   app.use('/api', createAdminBillingRouter());
   app.use('/api', createSuperAdminRouter());
@@ -120,6 +125,9 @@ export function createServerApp(options: CreateServerAppOptions = {}): Express {
     createPayrollRouter({ reader: pgHrReader, wrapRoute: withTenantTxRoute })
   );
   app.use('/api/invoices', requireFeature('invoices'), createInvoiceRouter());
+  app.use('/api/purchase-requests', requireFeature('purchases'), createTenantPurchaseRequestRouter());
+  // Quick sale: invoice + receipt vouchers + sold serials in one transaction (docs/design/quick-sale-pos.md)
+  app.use('/api/pos', requireFeature('invoices'), createPosRouter());
   // The cost calculator is shared by the estimates and work-order screens.
   app.use('/api/estimates', requireFeature(['estimates', 'work_orders']), createEstimateRouter());
 

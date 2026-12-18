@@ -1,18 +1,27 @@
-import React, { useMemo } from 'react';
-import { Factory, Clock, PackageCheck, Wrench, Layers } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Factory, Clock, PackageCheck, Wrench, Layers, LayoutTemplate } from 'lucide-react';
 import { calculateDurationDays, formatCurrency } from '../../utils/formatters';
 import type { ResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import { KpiCard, HorizontalBarList, DonutBreakdownChart } from './ReportCharts';
-import { getItemLeadTimeDays, getWorkOrderItemCompletionDate, isWithinDateRange } from './reportUtils';
+import {
+  filterWorkOrdersByTemplate,
+  getItemLeadTimeDays,
+  getWorkOrderItemCompletionDate,
+  isWithinDateRange,
+  leadTimeByTemplate,
+  NO_TEMPLATE_REPORT_FILTER,
+} from './reportUtils';
+import { Select } from '../../components/ui/Field';
 import { TechniciansPerformanceSection } from './components/TechniciansPerformanceSection';
 import { ReadyUnsoldInventorySection } from './components/ReadyUnsoldInventorySection';
-import type { Invoice, WorkOrder, WorksOf } from '../../types';
+import type { Invoice, WorkOrder, WorksOf, WorkTemplate } from '../../types';
 import { colorSlices } from './chartPalette';
 
 interface ProductionTechniciansTabProps {
   workOrders: WorkOrder[];
   invoices: Invoice[];
   worksOf: WorksOf[];
+  workTemplates?: WorkTemplate[];
   startDate: string;
   endDate: string;
   canViewFinancials: boolean;
@@ -24,12 +33,26 @@ export const ProductionTechniciansTab: React.FC<ProductionTechniciansTabProps> =
   workOrders,
   invoices,
   worksOf,
+  workTemplates = [],
   startDate,
   endDate,
   canViewFinancials,
   viewMode,
   onViewModeChange,
 }) => {
+  // Work template filter (docs/design/work-templates.md): narrows the work order figures to one kind of job.
+  const [templateFilter, setTemplateFilter] = useState('');
+  const hasTemplates =
+    workTemplates.length > 0 || (workOrders || []).some((wo) => (wo.items || []).some((it) => it.templateId));
+  const scopedWorkOrders = useMemo(
+    () => filterWorkOrdersByTemplate(workOrders || [], templateFilter),
+    [workOrders, templateFilter]
+  );
+  const templateLeadTimes = useMemo(
+    () => (hasTemplates ? leadTimeByTemplate(workOrders || [], workTemplates, startDate, endDate) : []),
+    [hasTemplates, workOrders, workTemplates, startDate, endDate]
+  );
+
   const prod = useMemo(() => {
     const soldSNs = new Set<string>();
     (invoices || [])
@@ -76,7 +99,7 @@ export const ProductionTechniciansTab: React.FC<ProductionTechniciansTabProps> =
 
     const today = new Date();
 
-    (workOrders || []).forEach(wo => {
+    scopedWorkOrders.forEach(wo => {
       if (!wo || !isWithinDateRange(wo.date, startDate, endDate)) return;
       (wo.items || []).forEach((item) => {
         totalItems++;
@@ -216,11 +239,37 @@ export const ProductionTechniciansTab: React.FC<ProductionTechniciansTabProps> =
       totalProdCost,
       totalProdUnits
     };
-  }, [workOrders, invoices, worksOf, startDate, endDate]);
+  }, [scopedWorkOrders, invoices, worksOf, startDate, endDate]);
 
 
   return (
     <div className="space-y-6">
+      {hasTemplates && (
+        <div className="flex flex-wrap items-center gap-2">
+          <LayoutTemplate className="w-4 h-4 text-brand-ink" aria-hidden="true" />
+          <label htmlFor="production-template-filter" className="text-sm font-semibold text-ink">
+            قالب الأعمال:
+          </label>
+          <Select
+            id="production-template-filter"
+            className="w-48 text-sm"
+            value={templateFilter}
+            onChange={(e) => setTemplateFilter(e.target.value)}
+          >
+            <option value="">كل الأعمال</option>
+            <option value={NO_TEMPLATE_REPORT_FILTER}>بدون قالب</option>
+            {workTemplates.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </Select>
+          {templateFilter && (
+            <span className="text-xs text-ink-muted">يُطبَّق على أرقام أوامر التصنيع، وليس على إنتاجية الفنيين.</span>
+          )}
+        </div>
+      )}
+
       {/* KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <KpiCard
@@ -298,6 +347,26 @@ export const ProductionTechniciansTab: React.FC<ProductionTechniciansTabProps> =
           />
         </div>
       </div>
+
+      {hasTemplates && (
+        <div className="rounded-card border border-border-subtle bg-surface-card p-5 shadow-card">
+          <div className="flex items-center gap-2 mb-1">
+            <LayoutTemplate className="w-4 h-4 text-brand-ink" aria-hidden="true" />
+            <h3 className="font-black text-ink text-base">متوسط زمن الإنجاز حسب قالب الأعمال</h3>
+          </div>
+          <p className="text-xs text-ink-muted mb-4">من تاريخ أمر التصنيع حتى الجاهزية، لكل نوع من الأعمال خلال الفترة</p>
+          <HorizontalBarList
+            items={templateLeadTimes.map((t) => ({
+              id: t.id,
+              label: t.name,
+              value: t.avgDays ?? 0,
+              displayValue: t.avgDays !== null ? `${t.avgDays.toFixed(1)} يوم (${t.readyCount} جاهز)` : `${t.readyCount} جاهز`,
+              subLabel: `قيد التصنيع: ${t.inProgressCount}`,
+            }))}
+            emptyMessage="لا توجد أوامر تصنيع في هذه الفترة"
+          />
+        </div>
+      )}
 
       {/* Technicians Table & Ready Unsold Inventory */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

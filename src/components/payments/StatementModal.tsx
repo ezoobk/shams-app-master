@@ -11,6 +11,7 @@ import { formatCurrency } from '../../utils/formatters';
 import { getPartyStatement, type PartyStatement } from '../../api/paymentsApi';
 import type { PartyType, PaymentDirection } from '../../config/payments';
 import { VoucherFormModal } from './VoucherFormModal';
+import { localDateISO } from '../../utils/localDate';
 
 export interface StatementModalProps {
   partyType: PartyType;
@@ -81,7 +82,7 @@ export const StatementModal: React.FC<StatementModalProps> = ({ partyType, party
     wb.Workbook = { Views: [{ RTL: true }] };
     XLSX.utils.book_append_sheet(wb, ws, 'كشف حساب');
     const safeName = statement.partyName.replace(/[\\/:*?"<>|]+/g, '_').slice(0, 40);
-    XLSX.writeFile(wb, `كشف_حساب_${safeName}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    XLSX.writeFile(wb, `كشف_حساب_${safeName}_${localDateISO()}.xlsx`);
   };
 
   const print = () => {

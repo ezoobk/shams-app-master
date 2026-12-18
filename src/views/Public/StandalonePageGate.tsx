@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { ResetPasswordView } from '../Auth/ResetPasswordView';
 import { LegalView } from './LegalView';
+import { ShowcaseView } from './ShowcaseView';
+import { PurchaseRequestsPublicView } from './PurchaseRequestsPublicView';
 import { resolveStandalonePage } from './standalonePage';
 
 /** Shows recovery links and legal pages ahead of the sign-in gate; otherwise renders the app. */
@@ -26,5 +28,7 @@ export const StandalonePageGate: React.FC<{ children: React.ReactNode }> = ({ ch
 
   if (page?.kind === 'reset') return <ResetPasswordView key={page.token} token={page.token} />;
   if (page?.kind === 'legal') return <LegalView page={page.page} />;
+  if (page?.kind === 'customers') return <ShowcaseView />;
+  if (page?.kind === 'requests') return <PurchaseRequestsPublicView />;
   return <>{children}</>;
 };

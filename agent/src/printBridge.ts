@@ -147,6 +147,7 @@ function validateBridgeRequest(raw: unknown): PrintBridgeJobRequest {
       netTotal: Number(r.netTotal ?? 0),
       tafqeet: typeof r.tafqeet === 'string' ? r.tafqeet.slice(0, 250) : undefined,
       notes: typeof r.notes === 'string' ? r.notes.slice(0, 300) : undefined,
+      footer: typeof r.footer === 'string' ? r.footer.slice(0, 300) : undefined,
     },
   };
 }

@@ -2,6 +2,7 @@ import { numberToArabicWords } from '../../utils/formatters';
 import { FALLBACK_COMPANY_NAME_AR } from '../../config/platformBrand';
 import type { AppSettings, Invoice, InvoiceItem } from '../../types';
 import { RECEIVABLE_INVOICE_TYPE, remainingAmount as remainingAmountOf } from '../../config/payments';
+import { localDateISO } from '../../utils/localDate';
 
 export interface ThermalReceiptLineItem {
   desc: string;
@@ -28,6 +29,8 @@ export interface ThermalReceiptPayload {
   remainingAmount: number;
   tafqeet: string;
   notes: string;
+  /** Text under the receipt (quick sale setting), above the thank-you line. */
+  footer?: string;
 }
 
 function toSafeNumber(val: unknown, fallback = 0): number {
@@ -49,7 +52,7 @@ function resolveDateAndTime(rawDate: unknown): { dateStr: string; timeStr: strin
   if (!str) {
     const now = new Date();
     return {
-      dateStr: now.toISOString().slice(0, 10),
+      dateStr: localDateISO(now),
       timeStr: now.toTimeString().slice(0, 5),
     };
   }
@@ -92,7 +95,7 @@ function buildGroupedItems(rawItems: InvoiceItem[]): ThermalReceiptLineItem[] {
 
 /** Transforms an invoice + appSettings snapshot into normalized 80mm POS receipt data. */
 export function buildThermalReceiptData(
-  invoice: Partial<Invoice> & { isDraft?: boolean },
+  invoice: Partial<Invoice> & { isDraft?: boolean; receiptFooter?: string },
   appSettings: Partial<AppSettings>
 ): ThermalReceiptPayload {
   const items = buildGroupedItems(Array.isArray(invoice.items) ? invoice.items : []);
@@ -133,6 +136,7 @@ export function buildThermalReceiptData(
     remainingAmount,
     tafqeet: numberToArabicWords(netTotal),
     notes: String(invoice.notes || '').trim(),
+    ...(invoice.receiptFooter?.trim() ? { footer: invoice.receiptFooter.trim() } : {}),
   };
 }
 
@@ -224,6 +228,7 @@ export function buildThermalReceiptHtml(receipt: ThermalReceiptPayload): string 
     <div class="summary-row net-row"><span>الصافي النهائي:</span><span class="num">${formatThermalLyd(receipt.netTotal)} د.ل</span></div>
     <div class="tafqeet">${escapeHtml(receipt.tafqeet)}</div>
     ${notesBlock}
+    ${receipt.footer ? `<div class="footer" style="white-space: pre-wrap">${escapeHtml(receipt.footer)}</div>` : ''}
     <div class="footer">شكراً لتعاملكم معنا • ${escapeHtml(receipt.companyNameAr)}</div>
   </div>
 </body>

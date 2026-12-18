@@ -35,6 +35,7 @@ interface UserFormCardProps {
   onImageUpload: (field: 'signature' | 'stamp', e: React.ChangeEvent<HTMLInputElement>) => void;
   onToggleAction: (pageId: string, action: string) => void;
   onToggleAllPageActions: (pageId: string, enableAll: boolean) => void;
+  onSetPermissions: (permissions: Record<string, string[]>) => void;
   onSave: () => void;
   onReset: () => void;
 }
@@ -134,6 +135,7 @@ export const UserFormCard: React.FC<UserFormCardProps> = ({
   onImageUpload,
   onToggleAction,
   onToggleAllPageActions,
+  onSetPermissions,
   onSave,
   onReset,
 }) => {
@@ -280,6 +282,7 @@ export const UserFormCard: React.FC<UserFormCardProps> = ({
         permissions={form.permissions}
         onToggleAction={onToggleAction}
         onToggleAllPageActions={onToggleAllPageActions}
+        onSetPermissions={onSetPermissions}
       />
 
       {error && (

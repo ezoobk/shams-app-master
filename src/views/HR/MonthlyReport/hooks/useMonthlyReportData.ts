@@ -6,6 +6,7 @@ import type {
   HRMonthAttendanceAnalysis,
 } from '../../../../types';
 import type { ActiveSubTab, EmployeeMonthlySummary } from '../types';
+import { localYearMonth } from '../../../../utils/localDate';
 
 export interface UseMonthlyReportDataProps {
   employees: HREmployee[];
@@ -33,7 +34,7 @@ export function useMonthlyReportData({
   fetchMonthAttendanceBatch,
   fetchMonthAttendanceForEmployee,
 }: UseMonthlyReportDataProps) {
-  const currentYearMonth = useMemo(() => new Date().toISOString().slice(0, 7), []);
+  const currentYearMonth = useMemo(() => localYearMonth(), []);
   const [selectedMonth, setSelectedMonth] = useState<string>(currentYearMonth);
   const [activeSubTab, setActiveSubTab] = useState<ActiveSubTab>('matrix');
   const [selectedEmpId, setSelectedEmpId] = useState<string>(employees[0]?.id || '');

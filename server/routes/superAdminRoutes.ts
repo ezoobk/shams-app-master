@@ -1,9 +1,12 @@
 import { Router, type Request, type Response } from 'express';
+import { isValidUuid, txQuery } from '../db/tenantContext';
 import { z } from 'zod';
 import { withSuperAdminContext } from '../middleware/routeHelpers';
 import { listSuperAdminAuditLogsInTx } from '../services/superAdminAuditService';
 import {
+  listAllPlatformUsersInTx,
   listAllTenantsInTx,
+  setPlatformUserActiveInTx,
   updateTenantFeatureOverridesInTx,
   updateTenantPlanInTx,
   updateTenantStatusInTx,
@@ -12,6 +15,7 @@ import {
   getPlatformSystemHealthInTx,
   listAllAgentDevicesInTx,
 } from '../services/superAdminTelemetryService';
+import { markSessionsRevoked, refreshSessionRevocationsAfterResponse } from '../services/sessionRevocation';
 import { listAdminPlansInTx, updatePlanInTx } from '../services/planCatalogService';
 import { FEATURE_KEYS } from '../../src/config/featureMap';
 import { EDITABLE_PLAN_FEATURES } from '../../src/config/planEditing';
@@ -19,6 +23,11 @@ import { BILLING_CYCLES } from '../../src/config/billingCycles';
 
 const updateTenantStatusSchema = z.object({
   status: z.enum(['trial', 'active', 'past_due', 'suspended', 'cancelled']),
+  reason: z.string().trim().max(500).optional(),
+});
+
+const userActiveSchema = z.object({
+  active: z.boolean(),
   reason: z.string().trim().max(500).optional(),
 });
 
@@ -81,6 +90,39 @@ export function createSuperAdminRouter(): Router {
     })
   );
 
+  router.get(
+    '/admin/users',
+    ...withSuperAdminContext(async (req: Request, res: Response) => {
+      const search = typeof req.query.search === 'string' ? req.query.search.slice(0, 100) : undefined;
+      const tenantId = typeof req.query.tenantId === 'string' ? req.query.tenantId : undefined;
+      res.set('Cache-Control', 'no-store');
+      res.json({ success: true, data: await listAllPlatformUsersInTx({ search, tenantId }) });
+    })
+  );
+
+  router.post(
+    '/admin/users/:tenantId/:userId/active',
+    ...withSuperAdminContext(async (req: Request, res: Response) => {
+      const parsed = userActiveSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({ success: false, code: 'INVALID_USER_STATUS_INPUT', error: 'بيانات إيقاف المستخدم غير صالحة.' });
+        return;
+      }
+      const tenantId = typeof req.params.tenantId === 'string' ? req.params.tenantId : '';
+      const userId = typeof req.params.userId === 'string' ? req.params.userId : '';
+      const updated = await setPlatformUserActiveInTx({
+        tenantId,
+        userId,
+        active: parsed.data.active,
+        reason: parsed.data.reason,
+        actorUserId: req.user?.id || 'super_admin',
+        actorUsername: req.user?.username || 'super_admin',
+      });
+      if (!parsed.data.active) markSessionsRevoked(updated.tenantId, updated.id);
+      res.json({ success: true, data: updated });
+    })
+  );
+
   router.post(
     '/admin/tenants/:id/status',
     ...withSuperAdminContext(async (req: Request, res: Response) => {
@@ -95,6 +137,14 @@ export function createSuperAdminRouter(): Router {
         return;
       }
 
+      // Leaving «active/trial» revokes every user's sessions in the DB trigger (034).
+      if (parsed.data.status !== 'active' && parsed.data.status !== 'trial' && isValidUuid(tenantId)) {
+        const ids = await txQuery<{ id: string }>(
+          "SELECT id FROM public.users WHERE tenant_id = $1 AND role <> 'super_admin'",
+          [tenantId.trim().toLowerCase()]
+        );
+        refreshSessionRevocationsAfterResponse(res, { tenantId: tenantId.trim().toLowerCase(), userIds: ids.rows.map((r) => r.id) });
+      }
       const updated = await updateTenantStatusInTx({
         tenantId,
         actorTenantId: req.user?.tenantId ?? null,

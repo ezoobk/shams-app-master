@@ -1,5 +1,6 @@
 import type { HRDayAttendanceAnalysis, HREmployee } from '../../../../types';
 import type { AttendanceFilterState, AttendanceStats } from '../types';
+import { shiftLocalDate } from '../../../../utils/localDate';
 
 /** Formats a Date to local YYYY-MM-DD without UTC off-by-one shifts. */
 export function getLocalTodayISO(now: Date = new Date()): string {
@@ -11,12 +12,7 @@ export function getLocalTodayISO(now: Date = new Date()): string {
 
 /** Shifts a YYYY-MM-DD string by deltaDays (+1 or -1) cleanly. */
 export function shiftISODate(dateStr: string, deltaDays: number): string {
-  const parsed = new Date(dateStr);
-  if (Number.isNaN(parsed.getTime())) {
-    return getLocalTodayISO();
-  }
-  parsed.setDate(parsed.getDate() + deltaDays);
-  return parsed.toISOString().slice(0, 10);
+  return shiftLocalDate(dateStr, deltaDays);
 }
 
 /** Parses an "HH:mm" time string safely into total minutes from midnight. */

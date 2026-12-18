@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { resolvePublicEntryScreen } from '../src/views/Landing/landingVisibility';
 import { arCount } from '../src/utils/arabicCount';
+import { landingNavLinks } from '../src/views/Landing/landingNav';
 
 const base = { search: '', protocol: 'https:', userAgent: 'Mozilla/5.0', isReturningUser: false };
 
@@ -33,5 +34,19 @@ describe('arCount', () => {
     expect(arCount(15, noun)).toBe('15 جهازاً');
     expect(arCount(100, noun)).toBe('100 جهاز');
     expect(arCount(103, noun)).toBe('103 أجهزة');
+  });
+});
+
+describe('landingNavLinks', () => {
+  it('keeps section links on the landing page itself', () => {
+    const links = landingNavLinks('landing');
+    expect(links.find((l) => l.key === 'pricing')?.href).toBe('#pricing');
+    expect(links.some((l) => l.active)).toBe(false);
+  });
+  it('sends public pages back to the landing sections, even for returning users', () => {
+    const links = landingNavLinks('requests');
+    expect(links.find((l) => l.key === 'pricing')?.href).toBe('?mode=landing#pricing');
+    expect(links.find((l) => l.key === 'customers')?.href).toBe('?page=customers');
+    expect(links.filter((l) => l.active).map((l) => l.key)).toEqual(['requests']);
   });
 });

@@ -52,6 +52,11 @@ export const AdminAuditLogTab: React.FC<AdminAuditLogTabProps> = ({
             <option value="PLAN_UPDATED">تعديل الباقات والأسعار</option>
             <option value="ACCOUNT_RECOVERY_ISSUED">روابط استعادة الدخول</option>
             <option value="ACCOUNT_RECOVERY_DISMISSED">إغلاق طلبات الاستعادة</option>
+            <option value="USER_SUSPENDED">إيقاف المستخدمين</option>
+            <option value="USER_ACTIVATED">تفعيل المستخدمين</option>
+            <option value="PURCHASE_REQUEST_FROZEN">تجميد طلبات الشراء</option>
+            <option value="PURCHASE_REQUEST_UNFROZEN">فكّ تجميد طلبات الشراء</option>
+            <option value="PURCHASE_REQUEST_DELETED">حذف طلبات الشراء</option>
           </Select>
           <SuperAdminViewModeToggle viewMode={viewMode} onChange={onViewModeChange} />
         </div>

@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import type { WorkOrderSectionStatus } from '../../../types';
 import { calculateDurationDays, formatDurationDaysAr, parseDateSafely } from '../../../utils/formatters';
+import { hasOwnSections, itemSections } from '../../../utils/itemSections';
 
 export const getNowLocalISO = () => {
   const now = new Date();
@@ -36,6 +37,8 @@ export interface UseWorkOrderStatusProps {
     date?: string;
     materials?: Array<{ worksOf?: string | number; worksOfName?: string; isVisible?: boolean }>;
     sectionStatuses?: WorkOrderSectionStatus[];
+    /** Own section list of a product built from a work template. */
+    sectionIds?: string[] | null;
     mfgStatus?: string;
     status?: string;
     completedAt?: string;
@@ -58,24 +61,32 @@ export function useWorkOrderStatus({
   useEffect(() => {
     if (!isOpen || !item) return;
 
-    const sectionsMap = new Map<string, string>();
-    (worksOf || []).forEach((w) => {
-      if (w?.id) sectionsMap.set(String(w.id), w.name || 'قسم بدون اسم');
-    });
-
-    if (Array.isArray(item.materials)) {
-      item.materials.forEach((m) => {
-        if (m?.worksOf && !sectionsMap.has(String(m.worksOf))) {
-          sectionsMap.set(String(m.worksOf), m.worksOfName || `قسم ${m.worksOf}`);
-        }
-      });
-    }
-
     const existingStatuses = new Map<string, WorkOrderSectionStatus>();
     if (Array.isArray(item.sectionStatuses)) {
       item.sectionStatuses.forEach((s: WorkOrderSectionStatus) => {
         if (s?.sectionId) existingStatuses.set(String(s.sectionId), s);
       });
+    }
+
+    // A product built from a work template tracks only its own stages, in its own order.
+    const ownSections = hasOwnSections(item);
+    const sectionsMap = new Map<string, string>();
+    if (ownSections) {
+      itemSections(item, worksOf || []).forEach((s) => {
+        sectionsMap.set(s.id, s.isDeleted ? existingStatuses.get(s.id)?.sectionName || s.name : s.name);
+      });
+    } else {
+      (worksOf || []).forEach((w) => {
+        if (w?.id) sectionsMap.set(String(w.id), w.name || 'قسم بدون اسم');
+      });
+
+      if (Array.isArray(item.materials)) {
+        item.materials.forEach((m) => {
+          if (m?.worksOf && !sectionsMap.has(String(m.worksOf))) {
+            sectionsMap.set(String(m.worksOf), m.worksOfName || `قسم ${m.worksOf}`);
+          }
+        });
+      }
     }
 
     const isInitiallyReady = item.mfgStatus === 'جاهز' || item.status === 'جاهز';
@@ -102,11 +113,14 @@ export function useWorkOrderStatus({
       }
     });
 
-    existingStatuses.forEach((existing, secId) => {
-      if (!sectionsMap.has(secId)) {
-        mergedSections.push(existing);
-      }
-    });
+    // Stages a template product no longer has are dropped; others keep statuses of removed sections.
+    if (!ownSections) {
+      existingStatuses.forEach((existing, secId) => {
+        if (!sectionsMap.has(secId)) {
+          mergedSections.push(existing);
+        }
+      });
+    }
 
     setSections(mergedSections);
   }, [isOpen, item, worksOf]);

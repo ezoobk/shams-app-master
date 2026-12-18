@@ -23,6 +23,7 @@ import {
   filterRecentActivities,
 } from '../utils/dashboardMetrics';
 import { buildLatestWorkOrderMovements } from '../utils/dashboardMovements';
+import { localDateTimeISO } from '../../../utils/localDate';
 
 export function useDashboardData({
   setActiveTab,
@@ -214,7 +215,7 @@ export function useDashboardData({
       }
       const newInvoice: Invoice = {
         id: '',
-        date: new Date().toISOString(),
+        date: localDateTimeISO(),
         isDraft: true,
         type,
         customerName: '',

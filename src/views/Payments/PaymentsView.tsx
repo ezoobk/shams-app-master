@@ -38,12 +38,13 @@ import {
 } from '../../config/payments';
 import { deletePayment, listPayments, notifyPaymentTablesChanged, type PaymentView } from '../../api/paymentsApi';
 import { VoucherFormModal, printPaymentReceipt } from '../../components/payments';
+import { localDateISO } from '../../utils/localDate';
 
 const monthStart = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
 };
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDateISO();
 
 const purposeOf = (p: PaymentView) => {
   if (p.invoiceId || p.purchaseInvoiceId) {

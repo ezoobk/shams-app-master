@@ -6,7 +6,7 @@ import {
 } from '../thermalPrintUtils';
 
 export interface ThermalReceiptPrintTemplateProps {
-  data: Invoice & { isDraft?: boolean };
+  data: Invoice & { isDraft?: boolean; receiptFooter?: string };
   appSettings: AppSettings;
 }
 
@@ -112,6 +112,9 @@ export const ThermalReceiptPrintTemplate: React.FC<ThermalReceiptPrintTemplatePr
           )}
         </div>
 
+        {receipt.footer && (
+          <div className="text-center text-[10px] mt-3 whitespace-pre-wrap text-[#000]">{receipt.footer}</div>
+        )}
         <div className="text-center text-[10px] mt-3 pt-1.5 border-t border-dashed border-black text-[#000]">
           شكراً لتعاملكم معنا • {receipt.companyNameAr}
         </div>

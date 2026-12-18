@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { Pagination } from '../../components/ui/Pagination';
+import { pageSlice } from '../../components/ui/pageWindow';
 import { Building2, Cpu, Search, Users } from 'lucide-react';
 import {
   updateAdminTenantFeatures,
@@ -27,6 +29,8 @@ interface TenantsManagerTabProps {
   onViewModeChange: (mode: ResponsiveViewMode) => void;
   onRefresh: () => Promise<void>;
   onNotify: (msg: string, isError?: boolean) => void;
+  /** Search text to start with (e.g. a company opened from «مستخدمو المنصة»). */
+  initialSearch?: string;
 }
 
 export const TenantsManagerTab: React.FC<TenantsManagerTabProps> = ({
@@ -37,8 +41,9 @@ export const TenantsManagerTab: React.FC<TenantsManagerTabProps> = ({
   onViewModeChange,
   onRefresh,
   onNotify,
+  initialSearch = '',
 }) => {
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(initialSearch);
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -53,12 +58,17 @@ export const TenantsManagerTab: React.FC<TenantsManagerTabProps> = ({
   const [planReason, setPlanReason] = useState('');
   const [featuresTarget, setFeaturesTarget] = useState<AdminTenantSummary | null>(null);
 
-  const filtered = tenants.filter((t) => {
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+
+  const matching = tenants.filter((t) => {
     if (statusFilter !== 'all' && t.status !== statusFilter) return false;
     const q = search.trim().toLowerCase();
     if (!q) return true;
     return t.name.toLowerCase().includes(q) || t.slug.toLowerCase().includes(q);
   });
+  const paged = pageSlice(matching, page, pageSize);
+  const filtered = paged.pageItems;
 
   const handleActivate = async (tenant: AdminTenantSummary) => {
     setBusyId(tenant.id);
@@ -166,7 +176,10 @@ export const TenantsManagerTab: React.FC<TenantsManagerTabProps> = ({
             type="search"
             aria-label="بحث في الشركات"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             placeholder="بحث باسم الشركة أو المعرّف (slug)..."
             className="ps-9"
           />
@@ -175,7 +188,10 @@ export const TenantsManagerTab: React.FC<TenantsManagerTabProps> = ({
           <Select
             aria-label="تصفية حسب الحالة"
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
             className="flex-1 sm:flex-initial sm:w-44"
           >
             <option value="all">كل الحالات ({tenants.length})</option>
@@ -271,6 +287,30 @@ export const TenantsManagerTab: React.FC<TenantsManagerTabProps> = ({
         </Card>
       ) : (
         <TenantsCardsGrid tenants={filtered} {...tenantActions} />
+      )}
+
+      {matching.length > 0 && (
+        <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
+          <p className="text-sm text-ink-muted tabular-nums" role="status">
+            {paged.from}–{paged.to} من {matching.length} شركة
+          </p>
+          <Pagination currentPage={paged.page} totalPages={paged.totalPages} onPageChange={setPage} />
+          <Select
+            aria-label="عدد الشركات في الصفحة"
+            value={String(pageSize)}
+            onChange={(e) => {
+              setPageSize(Number(e.target.value));
+              setPage(1);
+            }}
+            className="sm:w-36"
+          >
+            {[10, 20, 50].map((n) => (
+              <option key={n} value={n}>
+                {n} في الصفحة
+              </option>
+            ))}
+          </Select>
+        </div>
       )}
 
       <TenantsActionModals

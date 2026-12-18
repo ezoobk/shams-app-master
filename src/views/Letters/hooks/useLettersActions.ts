@@ -14,6 +14,7 @@ import {
   resolveOrCreateCustomer,
   validateLetterForm,
 } from '../utils/lettersHelpers';
+import { localDateTimeISO } from '../../../utils/localDate';
 
 /** Orchestrates letter editor form state, navigation create triggers, edit resolution, and CRUD saves. */
 export function useLettersActions() {
@@ -79,7 +80,7 @@ export function useLettersActions() {
       const letterId = await generateIdAsync('letter', effectiveCustName, letterForm.subject);
       const newLetter: Letter = {
         id: letterId,
-        date: new Date().toISOString(),
+        date: localDateTimeISO(),
         ...letterForm,
         customerId: effectiveCustId,
         customerName: effectiveCustName,
@@ -131,7 +132,7 @@ export function useLettersActions() {
         const prevLetter = letters.find((l) => l.id === editingLetterId);
         const savedLetter: Letter & { lastUpdated: string } = {
           ...(prevLetter || {}),
-          date: prevLetter?.date || new Date().toISOString(),
+          date: prevLetter?.date || localDateTimeISO(),
           ...letterForm,
           id: editingLetterId,
           customerId: effectiveCustId,

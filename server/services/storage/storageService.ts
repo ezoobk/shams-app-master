@@ -14,7 +14,7 @@ import {
 } from './storageTypes';
 
 const BASE64_DATA_URL_REGEX = /^data:([^;,]+);base64,([A-Za-z0-9+/=\s]+)$/;
-const RAW_STORAGE_URI_REGEX = /^storage:\/\/(tenants\/.+)$/i;
+export const RAW_STORAGE_URI_REGEX = /^storage:\/\/(tenants\/.+)$/i;
 const DEFAULT_SIGNED_TTL_SECONDS = 900;
 
 let cachedDriver: StorageDriver | null = null;

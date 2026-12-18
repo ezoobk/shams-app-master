@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
+import { isSessionRevoked } from '../services/sessionRevocation';
 import { isValidUuid } from '../db/tenantContext';
 import { consumeEventTicket } from '../routes/eventsRoutes';
 import { lookupActiveAgentDeviceByKey } from '../services/agentDeviceService';
@@ -22,6 +23,8 @@ const PUBLIC_PATHS = new Set<string>([
   '/api/health',
   '/api/migration-status',
   '/api/public/branding',
+  '/api/public/showcase',
+  '/api/public/purchase-requests',
   '/api/storage/signed',
 ]);
 
@@ -231,7 +234,11 @@ async function authenticateAgentRequest(req: Request, res: Response, next: NextF
 export function authMiddleware(req: Request, res: Response, next: NextFunction): void {
   const fullPath = (req.originalUrl || req.path).split('?')[0];
 
-  if (PUBLIC_PATHS.has(fullPath)) {
+  if (
+    PUBLIC_PATHS.has(fullPath) ||
+    /^\/api\/public\/showcase\/[a-z0-9-]{1,80}\/logo$/i.test(fullPath) ||
+    (req.method === 'POST' && /^\/api\/public\/purchase-requests\/[0-9a-f-]{36}\/offers$/i.test(fullPath))
+  ) {
     next();
     return;
   }
@@ -288,6 +295,15 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
     res.status(401).json({
       success: false,
       error: 'رمز التوثيق غير صالح أو منتهي الصلاحية. يرجى تسجيل الدخول مجدداً',
+    });
+    return;
+  }
+
+  if (isSessionRevoked(decoded)) {
+    res.status(401).json({
+      success: false,
+      code: 'SESSION_REVOKED',
+      error: 'أُوقف هذا الحساب أو جُمّدت الشركة، فانتهت الجلسة. تواصل مع إدارة شركتك.',
     });
     return;
   }

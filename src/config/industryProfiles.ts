@@ -1,4 +1,4 @@
-import type { EstimateCategory, MasterItem, MasterMaterial, WorksOf } from '../types';
+import type { EstimateCategory, MasterItem, MasterMaterial, WorkTemplate, WorksOf } from '../types';
 
 /**
  * Industry profiles drive the product-spec labels shown on calculators, work orders, invoices and
@@ -34,6 +34,8 @@ export interface IndustryStarterData {
   masterMaterials: MasterMaterial[];
   worksOf: WorksOf[];
   masterItems: MasterItem[];
+  /** Suggested work templates, written with the starter ids above (mapped to the tenant's rows on load). */
+  workTemplates: WorkTemplate[];
 }
 
 export interface IndustryProfile {
@@ -59,6 +61,25 @@ const field = (
   required: options.required ?? false,
   showInPrint: options.showInPrint ?? true,
   placeholder: options.placeholder,
+});
+
+/** One starter template stage: a section id and its items, each `itemId` or `[itemId, materialId, qty]`. */
+type StarterStage = [string, Array<string | [string, string, number]>];
+
+const tpl = (id: string, name: string, categoryId: string | null, stages: StarterStage[]): WorkTemplate => ({
+  id,
+  name,
+  categoryId,
+  sections: stages.map(([worksOfId, items]) => ({
+    worksOfId,
+    items: items.map((it) =>
+      typeof it === 'string'
+        ? { masterItemId: it }
+        : { masterItemId: it[0], defaultMaterialId: it[1], defaultQty: it[2] }
+    ),
+  })),
+  isActive: true,
+  version: 1,
 });
 
 const hidden = (key: ProductFieldKey, label: string, type: ProductFieldConfig['type']): ProductFieldConfig =>
@@ -97,6 +118,17 @@ export const INDUSTRY_PROFILES: Record<IndustryKey, IndustryProfile> = {
         { id: 'starter-it-trailers-2', worksOfId: 'starter-wo-trailers-1', name: 'القاعدة' },
         { id: 'starter-it-trailers-3', worksOfId: 'starter-wo-trailers-2', name: 'الأبواب' },
       ],
+      workTemplates: [
+        tpl('starter-tpl-trailers-1', 'مقطورة سكنية', 'starter-cat-trailers-1', [
+          ['starter-wo-trailers-1', [['starter-it-trailers-1', 'starter-mat-trailers-1', 1], 'starter-it-trailers-2']],
+          ['starter-wo-trailers-2', ['starter-it-trailers-3']],
+          ['starter-wo-trailers-3', []],
+        ]),
+        tpl('starter-tpl-trailers-2', 'مقطورة نقل', 'starter-cat-trailers-2', [
+          ['starter-wo-trailers-1', [['starter-it-trailers-1', 'starter-mat-trailers-1', 1], 'starter-it-trailers-2']],
+          ['starter-wo-trailers-3', []],
+        ]),
+      ],
     },
   },
   aluminum: {
@@ -131,6 +163,22 @@ export const INDUSTRY_PROFILES: Record<IndustryKey, IndustryProfile> = {
         { id: 'starter-it-aluminum-1', worksOfId: 'starter-wo-aluminum-1', name: 'قص القطاعات' },
         { id: 'starter-it-aluminum-2', worksOfId: 'starter-wo-aluminum-2', name: 'تركيب الزجاج والجوانات' },
         { id: 'starter-it-aluminum-3', worksOfId: 'starter-wo-aluminum-3', name: 'التركيب والتشطيب' },
+      ],
+      workTemplates: [
+        tpl('starter-tpl-aluminum-1', 'نافذة سحاب', 'starter-cat-aluminum-1', [
+          ['starter-wo-aluminum-1', [['starter-it-aluminum-1', 'starter-mat-aluminum-1', 1]]],
+          ['starter-wo-aluminum-2', [['starter-it-aluminum-2', 'starter-mat-aluminum-2', 1]]],
+          ['starter-wo-aluminum-3', [['starter-it-aluminum-3', 'starter-mat-aluminum-3', 1]]],
+        ]),
+        tpl('starter-tpl-aluminum-2', 'باب مفصلي', 'starter-cat-aluminum-2', [
+          ['starter-wo-aluminum-1', [['starter-it-aluminum-1', 'starter-mat-aluminum-1', 1]]],
+          ['starter-wo-aluminum-3', [['starter-it-aluminum-3', 'starter-mat-aluminum-3', 1]]],
+        ]),
+        tpl('starter-tpl-aluminum-3', 'واجهة زجاج', 'starter-cat-aluminum-3', [
+          ['starter-wo-aluminum-1', [['starter-it-aluminum-1', 'starter-mat-aluminum-1', 1]]],
+          ['starter-wo-aluminum-2', [['starter-it-aluminum-2', 'starter-mat-aluminum-2', 1]]],
+          ['starter-wo-aluminum-3', ['starter-it-aluminum-3']],
+        ]),
       ],
     },
   },
@@ -168,6 +216,21 @@ export const INDUSTRY_PROFILES: Record<IndustryKey, IndustryProfile> = {
         { id: 'starter-it-blacksmith-2', worksOfId: 'starter-wo-blacksmith-2', name: 'الدهان النهائي' },
         { id: 'starter-it-blacksmith-3', worksOfId: 'starter-wo-blacksmith-3', name: 'التركيب بالموقع' },
       ],
+      workTemplates: [
+        tpl('starter-tpl-blacksmith-1', 'بوابة', 'starter-cat-blacksmith-1', [
+          ['starter-wo-blacksmith-1', [['starter-it-blacksmith-1', 'starter-mat-blacksmith-1', 1]]],
+          ['starter-wo-blacksmith-2', [['starter-it-blacksmith-2', 'starter-mat-blacksmith-4', 1]]],
+          ['starter-wo-blacksmith-3', ['starter-it-blacksmith-3']],
+        ]),
+        tpl('starter-tpl-blacksmith-2', 'هيكل هنجر', 'starter-cat-blacksmith-2', [
+          ['starter-wo-blacksmith-1', [['starter-it-blacksmith-1', 'starter-mat-blacksmith-1', 1]]],
+          ['starter-wo-blacksmith-3', ['starter-it-blacksmith-3']],
+        ]),
+        tpl('starter-tpl-blacksmith-3', 'حماية نوافذ', 'starter-cat-blacksmith-3', [
+          ['starter-wo-blacksmith-1', [['starter-it-blacksmith-1', 'starter-mat-blacksmith-1', 1]]],
+          ['starter-wo-blacksmith-2', [['starter-it-blacksmith-2', 'starter-mat-blacksmith-4', 1]]],
+        ]),
+      ],
     },
   },
   carpentry: {
@@ -202,6 +265,22 @@ export const INDUSTRY_PROFILES: Record<IndustryKey, IndustryProfile> = {
         { id: 'starter-it-carpentry-1', worksOfId: 'starter-wo-carpentry-1', name: 'تقطيع الألواح' },
         { id: 'starter-it-carpentry-2', worksOfId: 'starter-wo-carpentry-2', name: 'تجميع الوحدات' },
         { id: 'starter-it-carpentry-3', worksOfId: 'starter-wo-carpentry-3', name: 'الدهان النهائي' },
+      ],
+      workTemplates: [
+        tpl('starter-tpl-carpentry-1', 'مطبخ', 'starter-cat-carpentry-1', [
+          ['starter-wo-carpentry-1', [['starter-it-carpentry-1', 'starter-mat-carpentry-1', 1]]],
+          ['starter-wo-carpentry-2', [['starter-it-carpentry-2', 'starter-mat-carpentry-2', 1]]],
+          ['starter-wo-carpentry-3', [['starter-it-carpentry-3', 'starter-mat-carpentry-3', 1]]],
+        ]),
+        tpl('starter-tpl-carpentry-2', 'غرفة نوم', 'starter-cat-carpentry-2', [
+          ['starter-wo-carpentry-1', [['starter-it-carpentry-1', 'starter-mat-carpentry-1', 1]]],
+          ['starter-wo-carpentry-2', [['starter-it-carpentry-2', 'starter-mat-carpentry-2', 1]]],
+          ['starter-wo-carpentry-3', [['starter-it-carpentry-3', 'starter-mat-carpentry-3', 1]]],
+        ]),
+        tpl('starter-tpl-carpentry-3', 'باب داخلي', 'starter-cat-carpentry-3', [
+          ['starter-wo-carpentry-1', [['starter-it-carpentry-1', 'starter-mat-carpentry-1', 1]]],
+          ['starter-wo-carpentry-3', [['starter-it-carpentry-3', 'starter-mat-carpentry-3', 1]]],
+        ]),
       ],
     },
   },
@@ -238,6 +317,19 @@ export const INDUSTRY_PROFILES: Record<IndustryKey, IndustryProfile> = {
         { id: 'starter-it-contracting-2', worksOfId: 'starter-wo-contracting-2', name: 'البلاط والدهان' },
         { id: 'starter-it-contracting-3', worksOfId: 'starter-wo-contracting-3', name: 'الفحص والتسليم' },
       ],
+      workTemplates: [
+        tpl('starter-tpl-contracting-1', 'تشطيب شقة', 'starter-cat-contracting-2', [
+          ['starter-wo-contracting-2', [['starter-it-contracting-2', 'starter-mat-contracting-2', 1]]],
+          ['starter-wo-contracting-3', ['starter-it-contracting-3']],
+        ]),
+        tpl('starter-tpl-contracting-2', 'أعمال بناء', 'starter-cat-contracting-1', [
+          ['starter-wo-contracting-1', [['starter-it-contracting-1', 'starter-mat-contracting-1', 1]]],
+          ['starter-wo-contracting-3', ['starter-it-contracting-3']],
+        ]),
+        tpl('starter-tpl-contracting-3', 'صيانة دهان', 'starter-cat-contracting-3', [
+          ['starter-wo-contracting-2', [['starter-it-contracting-2', 'starter-mat-contracting-3', 1]]],
+        ]),
+      ],
     },
   },
   general: {
@@ -260,6 +352,12 @@ export const INDUSTRY_PROFILES: Record<IndustryKey, IndustryProfile> = {
         { id: 'starter-wo-general-2', name: 'التشطيب', orderIndex: 2 },
       ],
       masterItems: [],
+      workTemplates: [
+        tpl('starter-tpl-general-1', 'منتج', 'starter-cat-general-1', [
+          ['starter-wo-general-1', []],
+          ['starter-wo-general-2', []],
+        ]),
+      ],
     },
   },
 };

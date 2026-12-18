@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from 'react';
-import { FileText, Tags, Building2, Users, BookOpen, LayoutDashboard, Package, Layers, ShieldOff } from 'lucide-react';
+import { FileText, Tags, LayoutTemplate, Building2, Users, BookOpen, LayoutDashboard, Package, Layers, ShieldOff } from 'lucide-react';
 import { ErrorBoundary } from '../common/ErrorBoundary';
 import { SubTabNav } from '../ui/SubTabNav';
 import { LoadingSkeleton } from '../ui/LoadingSkeleton';
@@ -9,10 +9,12 @@ import { useNavigation } from '../../context/NavigationContext';
 import { DashboardView } from '../../views/Dashboard/DashboardView';
 import { EstimatesView } from '../../views/Estimates/EstimatesView';
 import { EstimateCategoriesView } from '../../views/Estimates/EstimateCategoriesView';
+import { WorkTemplatesView } from '../../views/WorkTemplates/WorkTemplatesView';
 import { CostCalculatorView } from '../../views/Estimates/CostCalculatorView';
 import { WorkOrdersView } from '../../views/WorkOrders/WorkOrdersView';
 import { OutboundLogView } from '../../views/Invoices/OutboundLogView';
 import { InvoiceEditorView } from '../../views/Invoices/InvoiceEditorView';
+import { PosView } from '../../views/Pos/PosView';
 import { PurchasesView } from '../../views/Purchases/PurchasesView';
 import { SuppliersView } from '../../views/Suppliers/SuppliersView';
 import { CustomersView } from '../../views/Customers/CustomersView';
@@ -27,6 +29,9 @@ import { AuditLogView } from '../../views/Audit/AuditLogView';
 import { SubscriptionBillingView } from '../../views/Billing/SubscriptionBillingView';
 
 const HRView = lazy(() => import('../../views/HR/HRView').then((m) => ({ default: m.HRView })));
+const PublicRequestsView = lazy(() =>
+  import('../../views/PublicRequests/PublicRequestsView').then((m) => ({ default: m.PublicRequestsView }))
+);
 const ReportsView = lazy(() => import('../../views/Reports/ReportsView').then((m) => ({ default: m.ReportsView })));
 const SuperAdminDashboardView = lazy(() =>
   import('../../views/SuperAdmin/SuperAdminDashboardView').then((m) => ({ default: m.SuperAdminDashboardView })),
@@ -39,7 +44,7 @@ import { useEstimates } from '../../context/EstimatesContext';
 import type { PrintStatsRecord } from '../../hooks/usePrintManager';
 import type { Invoice } from '../../types';
 import { resolveViewFeature } from '../../config/featureMap';
-import type { AccountsSubTab } from '../../context/navigationHelpers';
+import { resolveEstimatesSubTab, type AccountsSubTab, type EstimatesSubTab } from '../../context/navigationHelpers';
 import { PlanLockedScreen } from './PlanLockedScreen';
 
 export interface AppRouterProps {
@@ -72,14 +77,14 @@ export const AppRouter: React.FC<AppRouterProps> = ({
   const { activeTab, navParams, navigate, updateNavParams } = useNavigation();
   const setActiveTab = React.useCallback((tab: string) => navigate(tab), [navigate]);
   const customersSubTab = navParams.customersSubTab ?? 'overview';
-  const estimatesSubTab = navParams.estimatesSubTab ?? 'estimates';
+  const estimatesActiveSubTab = resolveEstimatesSubTab(navParams.estimatesSubTab, hasPermission);
   const materialsSubTab = navParams.materialsSubTab ?? 'materials';
   const purchasesSupplierFilter = navParams.supplierFilter ?? '';
 
   const { customers } = useCustomers();
   const { suppliers } = useSuppliers();
   const { masterMaterials, worksOf } = useMaterials();
-  const { estimates, estimateCategories } = useEstimates();
+  const { estimates, estimateCategories, workTemplates } = useEstimates();
   const { hasFeature, isLoading: subLoading, subscription } = useSubscription();
 
   if (!isPermitted) {
@@ -143,14 +148,18 @@ export const AppRouter: React.FC<AppRouterProps> = ({
                 ...(hasPermission('estimateCategories', 'view')
                   ? [{ id: 'categories', label: 'تصنيفات التقديرات', icon: Tags, count: estimateCategories?.length }]
                   : []),
+                ...(hasPermission('workTemplates', 'view')
+                  ? [{ id: 'templates', label: 'قوالب الأعمال', icon: LayoutTemplate, count: workTemplates?.length }]
+                  : []),
               ]}
-              activeTab={!hasPermission('estimates', 'view') ? 'categories' : estimatesSubTab}
-              onChange={(id) => updateNavParams({ estimatesSubTab: id as 'estimates' | 'categories' })}
+              activeTab={estimatesActiveSubTab}
+              onChange={(id) => updateNavParams({ estimatesSubTab: id as EstimatesSubTab })}
               title="التقديرات والعروض"
-              description="إدارة عروض الأسعار والتصنيفات"
+              description="إدارة عروض الأسعار والتصنيفات وقوالب الأعمال"
             />
-            {(!hasPermission('estimates', 'view') || estimatesSubTab === 'categories') &&
-            hasPermission('estimateCategories', 'view') ? (
+            {estimatesActiveSubTab === 'templates' ? (
+              <WorkTemplatesView />
+            ) : estimatesActiveSubTab === 'categories' ? (
               <EstimateCategoriesView />
             ) : (
               <EstimatesView
@@ -193,12 +202,22 @@ export const AppRouter: React.FC<AppRouterProps> = ({
           />
         )}
 
+        {/* 4b. Quick sale */}
+        {activeTab === 'pos' && <PosView />}
+
         {/* 5. Purchases */}
         {activeTab === 'purchases' && (
           <PurchasesView
             initialSupplierFilter={purchasesSupplierFilter}
             onClearSupplierFilter={() => updateNavParams({ supplierFilter: '' })}
           />
+        )}
+
+        {/* 5b. Public purchase requests (published on the landing site) */}
+        {activeTab === 'publicRequests' && (
+          <Suspense fallback={<LoadingSkeleton />}>
+            <PublicRequestsView />
+          </Suspense>
         )}
 
         {/* 6. Accounts: customers, suppliers, general accounts */}

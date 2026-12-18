@@ -16,6 +16,7 @@ import type {
   WorksOf,
 } from '../../../types/index';
 import { PrintProductSpecs } from '../PrintProductSpecs';
+import { itemSections } from '../../../utils/itemSections';
 
 interface GroupedInvoiceItem extends InvoiceItem {
   requestedQty: number;
@@ -248,7 +249,7 @@ export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
                 {data.type === 'نهائية' && <div>الرقم التسلسلي: <span className="font-bold font-mono">{item.serialNumber}</span></div>}
               </div>
             </div>
-            {worksOf.map(w => {
+            {itemSections(item, worksOf).map(w => {
               const sectionMats = visibleMaterials.filter((m) => m.worksOf === w.id && Number(m.qty) > 0 && m.name && m.name.trim() !== '');
               if (sectionMats.length === 0) return null;
               return (
