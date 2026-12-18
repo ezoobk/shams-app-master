@@ -17,6 +17,7 @@ import { formatCurrency } from '../../../utils/formatters';
 import {
   buildProformaInvoiceFromCart,
   buildWorkOrdersFromCart,
+  workOrdersFromCartMessage,
   filterAndSortEstimates,
 } from '../utils/estimatesViewHelpers';
 import { useProductFields } from '../../../hooks/useProductFields';
@@ -207,12 +208,19 @@ export function useEstimatesView({
     [confirm, estimates, hasPermission, productFields, setEstimates, toast],
   );
 
-  const handleCreateWorkOrder = useCallback(() => {
+  const handleCreateWorkOrder = useCallback(async () => {
     if (!hasPermission('workOrders', 'create')) {
       toast.error('ليس لديك صلاحية لإنشاء أوامر تصنيع.');
       return;
     }
     if (cart.length === 0) return;
+    const ok = await confirm({
+      title: 'إنشاء أوامر تصنيع للمصنع',
+      message: workOrdersFromCartMessage(cart),
+      confirmLabel: 'إنشاء أوامر التصنيع',
+      variant: 'primary',
+    });
+    if (!ok) return;
     const newWOs = buildWorkOrdersFromCart(cart, generateId);
     setWorkOrders([...newWOs, ...workOrders]);
     newWOs.forEach((wo) => {
@@ -228,7 +236,7 @@ export function useEstimatesView({
     });
     setCart([]);
     setActiveTab('workOrders');
-  }, [cart, generateId, hasPermission, setActiveTab, setCart, setWorkOrders, toast, workOrders]);
+  }, [cart, confirm, generateId, hasPermission, setActiveTab, setCart, setWorkOrders, toast, workOrders]);
 
   const handleCreateProforma = useCallback(() => {
     if (!hasPermission('invoices', 'create')) {

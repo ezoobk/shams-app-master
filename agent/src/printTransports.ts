@@ -40,6 +40,7 @@ export interface ThermalBridgeReceipt {
   netTotal: number;
   tafqeet?: string;
   notes?: string;
+  footer?: string;
 }
 
 export interface PrintBridgeTransport {
@@ -89,6 +90,7 @@ export function buildPlainReceiptText(receipt: ThermalBridgeReceipt): string {
   lines.push(`الصافي النهائي: ${receipt.netTotal.toFixed(3)} LYD`);
   if (receipt.tafqeet) lines.push(receipt.tafqeet);
   if (receipt.notes) lines.push(`ملاحظة: ${receipt.notes}`);
+  if (receipt.footer) lines.push(receipt.footer);
   return lines.join('\n');
 }
 

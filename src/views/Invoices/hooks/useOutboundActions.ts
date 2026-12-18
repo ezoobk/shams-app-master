@@ -6,6 +6,7 @@ import { logAudit } from '../../../context/AuditLogContext';
 import { useToast } from '../../../context/ToastContext';
 import { useConfirm } from '../../../context/ConfirmContext';
 import type { Invoice, ShippingOrder, OutboundGeneralRecord, WorkOrder, WorkOrderItem, AppUser } from '../types';
+import { localDateTimeISO } from '../../../utils/localDate';
 
 export interface UseOutboundActionsProps {
   hasPermission: (resource: string, action: string) => boolean;
@@ -87,7 +88,7 @@ export function useOutboundActions({
       isDraft: true,
       type,
       customerName: '',
-      date: new Date().toISOString(),
+      date: localDateTimeISO(),
       items: [],
       total: 0,
       discount: 0,

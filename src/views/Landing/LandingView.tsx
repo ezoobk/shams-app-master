@@ -1,22 +1,16 @@
 import { useEffect } from 'react';
-import { ArrowLeft, Building2, CheckCircle2, ChevronDown, Factory, LogIn, ShieldCheck, Smartphone } from 'lucide-react';
+import { ArrowLeft, Building2, CheckCircle2, ChevronDown, ShieldCheck, Smartphone } from 'lucide-react';
 import { PLATFORM_NAME_AR, PLATFORM_TAGLINE_AR } from '../../config/platformBrand';
 import { INDUSTRY_PROFILES, INDUSTRY_KEYS } from '../../config/industryProfiles';
 import { LANDING_FAQ, LANDING_FEATURES } from './landingContent';
 import { LandingPricing } from './LandingPricing';
 import { Button } from '../../components/ui/Button';
+import { LandingHeader } from './LandingHeader';
 
 interface LandingViewProps {
   onLogin: () => void;
   onRegister: () => void;
 }
-
-const NAV_LINKS = [
-  { href: '#features', label: 'المزايا' },
-  { href: '#industries', label: 'القطاعات' },
-  { href: '#pricing', label: 'الأسعار' },
-  { href: '#faq', label: 'الأسئلة الشائعة' },
-];
 
 const HERO_POINTS = [
   { icon: CheckCircle2, text: 'تجربة مجانية 14 يوماً' },
@@ -34,42 +28,16 @@ export function LandingView({ onLogin, onRegister }: LandingViewProps) {
     };
   }, []);
 
+  useEffect(() => {
+    // Links from the public pages land here as `?mode=landing#pricing`; the section did not exist when the
+    // browser tried to jump to it (the app was still loading), so jump once the page is on screen.
+    const id = window.location.hash.slice(1);
+    if (id && /^[a-z-]+$/.test(id)) document.getElementById(id)?.scrollIntoView();
+  }, []);
+
   return (
     <div dir="rtl" className="min-h-screen bg-surface-app text-ink font-sans">
-      <header className="sticky top-0 z-30 bg-surface-card/90 backdrop-blur border-b border-border-subtle">
-        <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
-          <a
-            href="#top"
-            className="flex items-center gap-2 min-w-0 rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
-          >
-            <span className="w-9 h-9 rounded-control bg-brand-primary flex items-center justify-center shrink-0">
-              <Factory className="w-5 h-5 text-white" aria-hidden="true" />
-            </span>
-            <span className="min-w-0 leading-tight">
-              <span className="block font-bold text-base truncate">{PLATFORM_NAME_AR}</span>
-              <span className="block text-xs text-ink-muted truncate">{PLATFORM_TAGLINE_AR}</span>
-            </span>
-          </a>
-          <nav
-            aria-label="أقسام الصفحة"
-            className="hidden md:flex items-center gap-6 text-sm font-medium text-ink-muted"
-          >
-            {NAV_LINKS.map((l) => (
-              <a key={l.href} href={l.href} className="hover:text-ink transition-colors">
-                {l.label}
-              </a>
-            ))}
-          </nav>
-          <div className="flex items-center gap-2 shrink-0">
-            <Button variant="ghost" icon={LogIn} onClick={onLogin}>
-              دخول
-            </Button>
-            <Button className="hidden sm:inline-flex" onClick={onRegister}>
-              جرّب مجاناً
-            </Button>
-          </div>
-        </div>
-      </header>
+      <LandingHeader current="landing" onLogin={onLogin} onRegister={onRegister} />
 
       <main id="top">
         <section className="bg-brand-soft">
@@ -181,6 +149,12 @@ export function LandingView({ onLogin, onRegister }: LandingViewProps) {
             © {new Date().getFullYear()} {PLATFORM_NAME_AR} · {PLATFORM_TAGLINE_AR}
           </span>
           <nav aria-label="الشروط والخصوصية" className="flex items-center gap-5">
+            <a href="?page=customers" className="hover:text-white hover:underline rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+              عملاؤنا
+            </a>
+            <a href="?page=requests" className="hover:text-white hover:underline rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+              طلبات شراء
+            </a>
             <a href="?page=terms" className="hover:text-white hover:underline rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
               شروط الاستخدام
             </a>

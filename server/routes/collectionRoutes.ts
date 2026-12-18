@@ -11,6 +11,7 @@ import {
   upsertCollection,
 } from '../db/repos/collectionRepo';
 import { TABLE_DEFINITIONS } from '../db/repos/tableDefinitions';
+import { hasPagePermission } from '../middleware/pagePermission';
 import { withTenantTxRoute } from '../middleware/routeHelpers';
 import {
   assertTenantFeatureInTx,
@@ -24,6 +25,7 @@ import {
 } from '../services/notifications/notificationTriggers';
 import { stripUserSecrets } from './authRoutes';
 import { scheduleTenantChangeBroadcast } from './eventsRoutes';
+import { refreshSessionRevocationsAfterResponse } from '../services/sessionRevocation';
 import { countActiveEmployeesInTx, enforceEmployeeQuotaAfterUpsertInTx } from '../services/resourceQuotaService';
 import { assertUniquePartyNamesInTx } from '../services/partyNameGuard';
 import { applyStoredCreditForDocumentsInTx, releaseDocumentAllocationsInTx } from '../services/paymentService';
@@ -66,6 +68,14 @@ function extractFilterOptions(query: Request['query']): CollectionFilterOptions 
     sortBy: parseQueryString(query.sortBy),
     sortDir,
   };
+}
+
+/**
+ * Quick sale layouts hold the limits a cashier sells under (discount limit, credit, payment methods), so
+ * only someone who may arrange them can write them.
+ */
+function canChangeTable(req: Request, table: string): boolean {
+  return table !== 'pos_layouts' || hasPagePermission(req.user, 'pos', 'configure');
 }
 
 /**
@@ -187,6 +197,10 @@ export function createCollectionRouter(): Router {
         });
         return;
       }
+      if (!canChangeTable(req, table)) {
+        res.status(403).json({ success: false, code: 'PERMISSION_DENIED', error: 'غير مصرح: لا تملك صلاحية تنسيق لوحات البيع السريع.' });
+        return;
+      }
       const requiredFeature = resolveTableFeatureRequirement(table);
       if (requiredFeature) {
         await assertTenantFeatureInTx(req, requiredFeature);
@@ -213,6 +227,11 @@ export function createCollectionRouter(): Router {
         const tenantId = req.tenantContext?.tenantId ?? req.user?.tenantId;
         if (tenantId) {
           await enforceUsersUpsertInTx(typedItems, tenantId);
+        }
+        // A user switched to inactive gets sessions_revoked_at from the DB trigger (034).
+        const deactivated = typedItems.filter((u) => u && u.isActive === false && typeof u.id === 'string').map((u) => String(u.id));
+        if (tenantId && deactivated.length > 0) {
+          refreshSessionRevocationsAfterResponse(res, { tenantId, userIds: deactivated });
         }
       }
 
@@ -275,6 +294,10 @@ export function createCollectionRouter(): Router {
         });
         return;
       }
+      if (!canChangeTable(req, table)) {
+        res.status(403).json({ success: false, code: 'PERMISSION_DENIED', error: 'غير مصرح: لا تملك صلاحية تنسيق لوحات البيع السريع.' });
+        return;
+      }
       const requiredFeature = resolveTableFeatureRequirement(table);
       if (requiredFeature) {
         await assertTenantFeatureInTx(req, requiredFeature);
@@ -288,6 +311,9 @@ export function createCollectionRouter(): Router {
 
       if (table === 'users') {
         await enforceUsersDeleteInTx(ids as Array<string | number>);
+        // Deleted users' open sessions end too (DB trigger, migration 034).
+        const delTenant = req.tenantContext?.tenantId ?? req.user?.tenantId;
+        if (delTenant) refreshSessionRevocationsAfterResponse(res, { tenantId: delTenant, userIds: ids.map(String) });
       }
 
       if (table === 'master_materials') {

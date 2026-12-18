@@ -15,6 +15,7 @@ import {
   isMonthLocked,
   validateTransactionForm,
 } from '../utils/transactionsHelpers';
+import { localDateISO, localYearMonth } from '../../../../utils/localDate';
 
 /** Encapsulates state, month lock enforcement, duplicate check, responsive viewMode, and CRUD for TransactionsView. */
 export function useTransactionsController() {
@@ -30,7 +31,7 @@ export function useTransactionsController() {
   const confirm = useConfirm();
 
   const [viewMode, setViewMode] = useResponsiveViewMode('hr_transactions_viewMode', 'table');
-  const currentYearMonth = useMemo(() => new Date().toISOString().slice(0, 7), []);
+  const currentYearMonth = useMemo(() => localYearMonth(), []);
   const [selectedMonth, setSelectedMonth] = useState<string>(currentYearMonth);
   const [filterType, setFilterType] = useState<string>('all');
   const [filterEmployeeId, setFilterEmployeeId] = useState<string>('all');
@@ -85,7 +86,7 @@ export function useTransactionsController() {
       employeeName: employees[0]?.name || '',
       type: 'advance',
       amount: 0,
-      date: new Date().toISOString().slice(0, 10),
+      date: localDateISO(),
       month: defaultMonth,
       reason: '',
       status: 'pending',

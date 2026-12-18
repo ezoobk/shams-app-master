@@ -55,6 +55,7 @@
     "onboarding:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyOnboarding.ts').verifyOnboardingCLI())\"",
     "quotas:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyQuotas.ts').verifyQuotasCLI())\"",
     "payments:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyPayments.ts').verifyPaymentsCLI())\"",
+    "pos:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyPos.ts').verifyPosCLI())\"",
     "billing:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyBilling.ts').verifyBillingCLI())\"",
     "invoices-sub:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifySubscriptionInvoices.ts').verifySubscriptionInvoicesCLI())\"",
     "agent:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyAgentIngestion.ts').verifyAgentIngestionCLI())\"",

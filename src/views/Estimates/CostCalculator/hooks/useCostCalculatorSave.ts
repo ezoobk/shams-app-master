@@ -19,6 +19,7 @@ import {
   reconcileSavedMastersAndItems,
 } from '../utils/costCalculatorSaveHelpers';
 import { addItemsToTemplate } from '../utils/templateRecipe';
+import { localDateTimeISO } from '../../../../utils/localDate';
 
 export interface UseCostCalculatorSaveParams {
   setViewState: (state: string) => void;
@@ -183,7 +184,7 @@ export function useCostCalculatorSave({
         date:
           !asNew && editingEstimate && editingEstimate.date
             ? editingEstimate.date
-            : new Date().toISOString(),
+            : localDateTimeISO(),
         lastUpdated: new Date().toISOString(),
       };
 

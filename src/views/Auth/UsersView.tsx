@@ -97,6 +97,7 @@ export const UsersView = () => {
             onImageUpload={vm.handleImageUpload}
             onToggleAction={vm.toggleAction}
             onToggleAllPageActions={vm.toggleAllPageActions}
+            onSetPermissions={vm.setPermissions}
             onSave={() => void vm.handleSave()}
             onReset={vm.resetForm}
           />

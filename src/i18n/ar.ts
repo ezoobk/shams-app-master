@@ -32,6 +32,8 @@ export const AR_TRANSLATIONS: TranslationDictionary = {
   'nav.estimates': 'التقديرات والعروض',
   'nav.workOrders': 'أوامر التصنيع',
   'nav.invoices': 'سجل الصادر',
+  'nav.pos': 'البيع السريع',
+  'nav.publicRequests': 'طلبات الشراء العامة',
   'nav.purchases': 'المشتريات والتوريد',
   'nav.payments': 'الخزينة والسندات',
   'nav.customers': 'الحسابات',

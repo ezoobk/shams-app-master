@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { RefText } from '../../../components/ui/RefText';
-import { Printer, FileEdit, Trash2 } from 'lucide-react';
+import { Printer, FileEdit, Trash2, Undo2 } from 'lucide-react';
+import { ReturnInvoiceDialog } from '../../../components/payments';
 import { Button, IconButton } from '../../../components/ui/Button';
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Card } from '../../../components/ui/Card';
@@ -103,6 +104,24 @@ export const GeneralOutboundTable: React.FC<GeneralOutboundTableProps> = ({
     }
   };
   const editLabel = (record: OutboundGeneralRecord) => (record.sourceType === 'shipping' ? 'تعديل أمر النقل' : 'تعديل الفاتورة');
+  const [returnTarget, setReturnTarget] = useState<Invoice | null>(null);
+  const returnButton = (record: OutboundGeneralRecord) => {
+    if (record.sourceType !== 'invoice') return null;
+    const inv = record.original as Invoice;
+    const allowed =
+      inv.type === 'نهائية' &&
+      !inv.isDraft &&
+      (hasPermission('invoices', 'return') || (inv.source === 'pos' && hasPermission('pos', 'return')));
+    return allowed ? (
+      <IconButton
+        icon={Undo2}
+        label="استرجاع الفاتورة"
+        size="sm"
+        className="text-warning-ink hover:bg-warning-soft hover:text-warning-ink"
+        onClick={() => setReturnTarget(inv)}
+      />
+    ) : null;
+  };
   const deleteButton = (record: OutboundGeneralRecord) =>
     hasPermission('invoices', 'delete') ? (
       <IconButton
@@ -149,6 +168,7 @@ export const GeneralOutboundTable: React.FC<GeneralOutboundTableProps> = ({
                       {canEdit(record) && (
                         <IconButton icon={FileEdit} label={editLabel(record)} size="sm" onClick={() => editRecord(record)} />
                       )}
+                      {returnButton(record)}
                       {deleteButton(record)}
                     </div>
                   </td>
@@ -196,7 +216,8 @@ export const GeneralOutboundTable: React.FC<GeneralOutboundTableProps> = ({
                       تعديل
                     </Button>
                   )}
-                  {deleteButton(record)}
+                  {returnButton(record)}
+                      {deleteButton(record)}
                 </div>
               </div>
             ))
@@ -213,6 +234,7 @@ export const GeneralOutboundTable: React.FC<GeneralOutboundTableProps> = ({
         totalPages={totalGeneralPages}
         setCurrentPage={setCurrentPage}
       />
+      {returnTarget && <ReturnInvoiceDialog invoice={returnTarget} onClose={() => setReturnTarget(null)} />}
     </Card>
   );
 };

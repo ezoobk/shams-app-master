@@ -67,6 +67,7 @@ const EXACT_TABLE_FEATURES: Record<string, FeatureKey> = {
   work_orders: 'work_orders',
   invoices: 'invoices',
   deleted_invoices: 'invoices',
+  pos_layouts: 'invoices',
   purchase_invoices: 'purchases',
   shipping_orders: 'shipping',
   drivers: 'shipping',
@@ -83,7 +84,9 @@ export const VIEW_FEATURES: Partial<Record<string, FeatureKey>> = {
   estimates: 'estimates',
   workOrders: 'work_orders',
   invoices: 'invoices',
+  pos: 'invoices',
   purchases: 'purchases',
+  publicRequests: 'purchases',
   hr: 'hr',
   reports: 'reports',
 };

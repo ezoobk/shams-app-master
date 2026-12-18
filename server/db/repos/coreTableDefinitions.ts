@@ -18,6 +18,8 @@ const INVOICE_COLUMNS: readonly ColumnDef[] = [
   c('attachments', 'attachments', 'json_array', []),
   c('source_proforma_id', 'sourceProformaId', 'text', null),
   c('converted_to', 'convertedTo', 'json_array', []),
+  // 'pos' for quick sales (docs/design/quick-sale-pos.md); NULL for the invoice editor.
+  c('source', 'source', 'text', null),
 ];
 
 export const CORE_TABLE_DEFINITIONS: Readonly<Record<string, TableDef>> = {
@@ -104,6 +106,21 @@ export const CORE_TABLE_DEFINITIONS: Readonly<Record<string, TableDef>> = {
     allowedSortCols: { id: 'id', name: 'name', orderIndex: 'order_index' },
     searchCols: ['id', 'name'],
   },
+  pos_layouts: {
+    table: 'pos_layouts',
+    columns: [
+      c('id', 'id', 'text'),
+      c('name', 'name', 'text', ''),
+      c('pages', 'pages', 'json_array', []),
+      c('settings', 'settings', 'json_object', {}),
+      c('is_default', 'isDefault', 'boolean', false),
+      c('assigned_user_ids', 'assignedUserIds', 'json_array', []),
+      c('order_index', 'orderIndex', 'int', 0),
+    ],
+    defaultOrderBy: 'order_index ASC, id ASC',
+    allowedSortCols: { id: 'id', name: 'name', orderIndex: 'order_index' },
+    searchCols: ['id', 'name'],
+  },
   estimates: {
     table: 'estimates',
     columns: [
@@ -160,7 +177,17 @@ export const CORE_TABLE_DEFINITIONS: Readonly<Record<string, TableDef>> = {
   },
   deleted_invoices: {
     table: 'deleted_invoices',
-    columns: [...INVOICE_COLUMNS, c('deleted_at', 'deletedAt', 'timestamptz', null)],
+    columns: [
+      ...INVOICE_COLUMNS,
+      c('deleted_at', 'deletedAt', 'timestamptz', null),
+      // Written only by the sales return (salesReturnService); a plain delete keeps the defaults.
+      { ...c('archive_reason', 'archiveReason', 'text', 'deleted'), readOnly: true },
+      { ...c('returned_on', 'returnedOn', 'date', null), readOnly: true },
+      { ...c('returned_by', 'returnedBy', 'text', null), readOnly: true },
+      { ...c('returned_paid', 'returnedPaid', 'numeric', 0), readOnly: true },
+      { ...c('return_mode', 'returnMode', 'text', null), readOnly: true },
+      { ...c('refund_payment_id', 'refundPaymentId', 'text', null), readOnly: true },
+    ],
     defaultOrderBy: 'date DESC NULLS LAST, id DESC',
     allowedSortCols: { id: 'id', date: 'date', customerName: 'customer_name', netTotal: 'net_total', deletedAt: 'deleted_at' },
     searchCols: ['id', 'customer_name', 'notes'],

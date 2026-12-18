@@ -58,6 +58,7 @@ const FALLBACK_TAB_ORDER = [
   'dashboard',
   'workOrders',
   'estimates',
+  'pos',
   'invoices',
   'purchases',
   'customers',
@@ -292,4 +293,11 @@ export function computePopStateTransition(
     },
     fellBack,
   };
+}
+
+/** Drops the page the browser saved, so the next sign-in opens on the dashboard and not the last page. */
+export function forgetSavedNavigation(
+  history: Pick<History, 'replaceState'> | null = typeof window !== 'undefined' ? window.history : null
+): void {
+  history?.replaceState(null, '');
 }

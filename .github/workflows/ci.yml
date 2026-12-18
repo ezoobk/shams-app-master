@@ -76,7 +76,7 @@ jobs:
           failed=()
           for script in \
             db:verify-rls db:verify-tenant-tx db:verify-repos server:verify storage:verify \
-            onboarding:verify quotas:verify payments:verify billing:verify invoices-sub:verify \
+            onboarding:verify quotas:verify payments:verify pos:verify billing:verify invoices-sub:verify \
             agent:verify agent-local:verify superadmin:verify jobs:verify notifications:verify \
             print-bridge:verify auth2fa:verify ops:verify docker:verify
           do

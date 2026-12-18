@@ -129,7 +129,7 @@ export async function listAllTenantsInTx(opts: {
     `${TENANT_SELECT_SQL}
      ${whereSql}
      ORDER BY (t.slug = 'shams') DESC, t.created_at DESC
-     LIMIT 200`,
+     LIMIT 1000`,
     params
   );
   return res.rows.map(mapTenantRow);
@@ -365,4 +365,186 @@ export async function updateTenantFeatureOverridesInTx(opts: {
   });
 
   return getTenantSummaryByIdInTx(targetId);
+}
+
+export interface AdminPlatformUserView {
+  tenantId: string;
+  tenantName: string;
+  tenantSlug: string;
+  tenantStatus: TenantStatusValue;
+  id: string;
+  username: string;
+  displayName: string;
+  role: 'admin' | 'user';
+  jobTitle: string;
+  isActive: boolean;
+  isOwner: boolean;
+  twoFactorEnabled: boolean;
+  /** Pages the user can open (admins: every page). */
+  pagesCount: number;
+  createdAt: string;
+}
+
+interface PlatformUserDbRow {
+  tenant_id: string;
+  tenant_name: string;
+  tenant_slug: string;
+  tenant_status: string;
+  id: string;
+  username: string;
+  display_name: string;
+  role: string;
+  job_title: string | null;
+  is_active: boolean;
+  is_owner: boolean;
+  two_factor_enabled: boolean;
+  pages_count: number;
+  created_at: string | Date;
+}
+
+/** Shortest search the users directory accepts, so an open page never lists everyone. */
+export const PLATFORM_USERS_MIN_SEARCH = 2;
+
+/**
+ * Company users (platform owners excluded) for the super admin's directory: only those of one company, or
+ * those matching a search of at least two letters. With neither, nothing is returned.
+ * No password hashes, secrets or permissions detail leave the database.
+ */
+export async function listAllPlatformUsersInTx(
+  opts: { search?: string; tenantId?: string; userId?: string } = {}
+): Promise<AdminPlatformUserView[]> {
+  const params: unknown[] = [];
+  let where = "WHERE u.role <> 'super_admin' AND u.tenant_id IS NOT NULL";
+  const cleanSearch = opts.search?.trim() ?? '';
+  const tenantId = opts.tenantId && isValidUuid(opts.tenantId) ? opts.tenantId.trim().toLowerCase() : '';
+  if (!tenantId && cleanSearch.length < PLATFORM_USERS_MIN_SEARCH) return [];
+  if (tenantId) {
+    params.push(tenantId);
+    where += ` AND u.tenant_id = $${params.length}`;
+  }
+  if (opts.userId) {
+    params.push(opts.userId);
+    where += ` AND u.id = $${params.length}`;
+  }
+  if (cleanSearch.length >= PLATFORM_USERS_MIN_SEARCH) {
+    params.push(`%${cleanSearch.toLowerCase()}%`);
+    const n = params.length;
+    where += ` AND (LOWER(u.username) LIKE $${n} OR LOWER(u.display_name) LIKE $${n} OR LOWER(COALESCE(u.job_title, '')) LIKE $${n} OR LOWER(t.name) LIKE $${n} OR LOWER(t.slug) LIKE $${n})`;
+  }
+  const res = await txQuery<PlatformUserDbRow>(
+    `SELECT u.tenant_id, t.name AS tenant_name, t.slug AS tenant_slug, t.status AS tenant_status,
+            u.id, u.username, u.display_name, u.role, u.job_title, u.is_active, u.is_owner,
+            COALESCE(f.is_enabled, FALSE) AS two_factor_enabled,
+            (SELECT COUNT(*)::int FROM jsonb_each(CASE WHEN jsonb_typeof(u.permissions) = 'object' THEN u.permissions ELSE '{}'::jsonb END) e
+              WHERE jsonb_typeof(e.value) = 'array' AND jsonb_array_length(e.value) > 0) AS pages_count,
+            u.created_at
+     FROM public.users u
+     JOIN public.tenants t ON t.id = u.tenant_id
+     LEFT JOIN public.user_totp_factors f ON f.tenant_id = u.tenant_id AND f.user_id = u.id
+     ${where}
+     ORDER BY t.name, u.is_owner DESC, (u.role = 'admin') DESC, u.display_name
+     LIMIT 500`,
+    params
+  );
+  return res.rows.map((r) => ({
+    tenantId: r.tenant_id,
+    tenantName: r.tenant_name,
+    tenantSlug: r.tenant_slug,
+    tenantStatus: r.tenant_status as TenantStatusValue,
+    id: r.id,
+    username: r.username,
+    displayName: r.display_name || r.username,
+    role: r.role === 'admin' ? 'admin' : 'user',
+    jobTitle: r.job_title || '',
+    isActive: Boolean(r.is_active),
+    isOwner: Boolean(r.is_owner),
+    twoFactorEnabled: Boolean(r.two_factor_enabled),
+    pagesCount: Number(r.pages_count) || 0,
+    createdAt: toIsoOrNull(r.created_at) ?? '',
+  }));
+}
+
+/**
+ * Suspends or re-activates one company user. Suspending also cuts off the user's open sessions
+ * (`sessions_revoked_at`); the company owner and its last active admin cannot be suspended, and
+ * re-activating respects the plan's user seats. Every change is written to the platform audit log.
+ */
+export async function setPlatformUserActiveInTx(opts: {
+  tenantId: string;
+  userId: string;
+  active: boolean;
+  reason?: string;
+  actorUserId: string;
+  actorUsername: string;
+}): Promise<AdminPlatformUserView> {
+  if (!isValidUuid(opts.tenantId) || !opts.userId.trim()) {
+    throw new BillingServiceError(400, 'INVALID_USER_ID', 'معرّف المستخدم غير صالح.');
+  }
+  const tenantId = opts.tenantId.trim().toLowerCase();
+  const userId = opts.userId.trim();
+  const reason = opts.reason?.trim() || '';
+  if (!opts.active && reason.length < 3) {
+    throw new BillingServiceError(400, 'SUSPEND_REASON_REQUIRED', 'اكتب سبب الإيقاف (3 أحرف على الأقل).');
+  }
+
+  const found = await txQuery<{ username: string; display_name: string; role: string; is_active: boolean; is_owner: boolean }>(
+    `SELECT username, display_name, role, is_active, is_owner FROM public.users
+     WHERE tenant_id = $1 AND id = $2 AND role <> 'super_admin' FOR UPDATE`,
+    [tenantId, userId]
+  );
+  const user = found.rows[0];
+  if (!user) throw new BillingServiceError(404, 'USER_NOT_FOUND', 'لم يتم العثور على المستخدم.');
+
+  if (user.is_active !== opts.active) {
+    if (!opts.active) {
+      if (user.is_owner) {
+        throw new BillingServiceError(
+          409,
+          'OWNER_CANNOT_BE_SUSPENDED',
+          'لا يمكن إيقاف مالك الشركة. لإيقاف الشركة كلها استعمل «تجميد» في إدارة الشركات.'
+        );
+      }
+      if (user.role === 'admin') {
+        const others = await txQuery<{ n: number }>(
+          `SELECT COUNT(*)::int AS n FROM public.users
+           WHERE tenant_id = $1 AND id <> $2 AND role = 'admin' AND is_active = TRUE`,
+          [tenantId, userId]
+        );
+        if ((others.rows[0]?.n ?? 0) === 0) {
+          throw new BillingServiceError(409, 'LAST_ACTIVE_ADMIN', 'لا يمكن إيقاف آخر مدير نشط في الشركة.');
+        }
+      }
+    } else {
+      const summary = await getTenantSummaryByIdInTx(tenantId);
+      if (summary.maxUsers !== null && summary.activeUsersCount >= summary.maxUsers) {
+        throw new BillingServiceError(
+          409,
+          'SEAT_LIMIT_REACHED',
+          `باقة الشركة تسمح بـ ${summary.maxUsers} مستخدمين نشطين وكلها مستعملة. أوقف مستخدماً آخر أو رقِّ الباقة.`
+        );
+      }
+    }
+
+    await txQuery(
+      `UPDATE public.users
+       SET is_active = $3,
+           sessions_revoked_at = CASE WHEN $3 THEN sessions_revoked_at ELSE NOW() END,
+           updated_at = NOW()
+       WHERE tenant_id = $1 AND id = $2`,
+      [tenantId, userId, opts.active]
+    );
+    await recordSuperAdminAuditInTx({
+      actorUserId: opts.actorUserId,
+      actorUsername: opts.actorUsername,
+      actionType: opts.active ? 'USER_ACTIVATED' : 'USER_SUSPENDED',
+      targetTenantId: tenantId,
+      targetEntityId: userId,
+      reason: reason || (opts.active ? 'إعادة تفعيل المستخدم' : ''),
+      details: { username: user.username, displayName: user.display_name, role: user.role },
+    });
+  }
+
+  const row = (await listAllPlatformUsersInTx({ tenantId, userId }))[0];
+  if (!row) throw new BillingServiceError(404, 'USER_NOT_FOUND', 'لم يتم العثور على المستخدم.');
+  return row;
 }

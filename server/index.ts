@@ -4,6 +4,7 @@ import { closePool, getPool } from './db/pool';
 import { getDefaultAppLogger } from './middleware/requestLogger';
 import { closeSseHub } from './routes/eventsRoutes';
 import { closeReportQueue } from './services/queue/reportQueue';
+import { ensureSessionRevocationSync, stopSessionRevocationSync } from './services/sessionRevocation';
 
 async function startStandaloneServer(): Promise<void> {
   loadLocalEnvIfPresent(process.cwd());
@@ -20,6 +21,7 @@ async function startStandaloneServer(): Promise<void> {
   const app = createServerApp({ serveStatic });
   // Behind a tunnel or proxy on the same machine, SERVER_HOST=127.0.0.1 keeps the API off the local network.
   const host = process.env.SERVER_HOST?.trim() || '0.0.0.0';
+  ensureSessionRevocationSync();
   const server = app.listen(port, host, () => {
     logger.info(
       { port, host, serveStatic, engine: 'postgresql17-force-rls' },
@@ -45,6 +47,7 @@ async function startStandaloneServer(): Promise<void> {
     shuttingDown = true;
     logger.info({ signal }, 'shams_api_shutdown_initiated');
     closeSseHub();
+    stopSessionRevocationSync();
     server.close(async () => {
       try {
         await closeReportQueue().catch(() => undefined);

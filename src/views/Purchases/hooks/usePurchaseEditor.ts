@@ -11,6 +11,7 @@ import {
   processAndUploadPurchaseAttachments,
   savePurchaseInvoiceWithReservation,
 } from './purchaseEditorHelpers';
+import { localDateISO } from '../../../utils/localDate';
 
 export interface UsePurchaseEditorProps {
   purchaseInvoices: PurchaseInvoice[];
@@ -44,7 +45,7 @@ export function usePurchaseEditor({
   const [saveError, setSaveError] = useState<string | null>(null);
   const reservedInvoiceRef = useRef<string | null>(null);
 
-  const [invoiceDate, setInvoiceDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [invoiceDate, setInvoiceDate] = useState(() => localDateISO());
   const [selectedSupplierId, setSelectedSupplierId] = useState('');
   const [supplierName, setSupplierName] = useState('');
   const [supplierInvoiceNumber, setSupplierInvoiceNumber] = useState('');
@@ -94,7 +95,7 @@ export function usePurchaseEditor({
     }
     reservedInvoiceRef.current = null;
     setEditingInvoiceId(null);
-    setInvoiceDate(new Date().toISOString().split('T')[0]);
+    setInvoiceDate(localDateISO());
     setSelectedSupplierId('');
     setSupplierName('');
     setSupplierInvoiceNumber('');
@@ -118,7 +119,7 @@ export function usePurchaseEditor({
     }
     reservedInvoiceRef.current = null;
     setEditingInvoiceId(inv.id);
-    setInvoiceDate(inv.date ? inv.date.split('T')[0] : new Date().toISOString().split('T')[0]);
+    setInvoiceDate(inv.date ? inv.date.split('T')[0] : localDateISO());
     setSelectedSupplierId(inv.supplierId || (inv.supplierName ? '__manual__' : ''));
     setSupplierName(inv.supplierName || '');
     setSupplierInvoiceNumber(inv.invoiceNumber || '');

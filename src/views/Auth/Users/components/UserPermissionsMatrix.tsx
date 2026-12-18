@@ -1,54 +1,53 @@
-import React from 'react';
-import { Check, KeyRound, Layers, LayoutDashboard, Zap } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Check, ChevronDown, KeyRound, Wand2 } from 'lucide-react';
 import { ACTION_LABELS, PAGE_PERMISSIONS } from '../../../../context/AuthContext';
+import { useConfirm } from '../../../../context/ConfirmContext';
 import { Badge } from '../../../../components/ui/Badge';
 import { Button } from '../../../../components/ui/Button';
+import {
+  ROLE_TEMPLATES,
+  grantedCount,
+  permissionSections,
+  templatePermissions,
+} from '../../../../config/userRoleTemplates';
 
 interface UserPermissionsMatrixProps {
   role: 'admin' | 'user';
   permissions: Record<string, string[]>;
   onToggleAction: (pageId: string, action: string) => void;
   onToggleAllPageActions: (pageId: string, enableAll: boolean) => void;
+  /** Replaces every permission at once (a ready role, or clearing all). */
+  onSetPermissions: (permissions: Record<string, string[]>) => void;
 }
 
-const DASHBOARD_INFO_ACTIONS = [
-  'view',
-  'view_stats',
-  'view_invoices_summary',
-  'view_purchases_summary',
-  'view_wo_movements',
-  'view_hr_card',
-  'view_recent_activity',
+/** Dashboard actions shown in two sub-groups. */
+const DASHBOARD_GROUPS = [
+  {
+    title: 'بطاقات المعلومات',
+    actions: [
+      'view',
+      'view_stats',
+      'view_invoices_summary',
+      'view_purchases_summary',
+      'view_wo_movements',
+      'view_hr_card',
+      'view_recent_activity',
+    ],
+  },
+  {
+    title: 'أزرار الاختصارات',
+    actions: ['qa_estimates', 'qa_final_invoices', 'qa_work_orders', 'qa_shipping', 'qa_letters', 'view_hr_shortcuts'],
+  },
 ];
 
-const DASHBOARD_SHORTCUT_ACTIONS = [
-  'qa_estimates',
-  'qa_final_invoices',
-  'qa_work_orders',
-  'qa_shipping',
-  'qa_letters',
-  'view_hr_shortcuts',
-];
-
-interface PermChipProps {
-  label: string;
-  selected: boolean;
-  locked: boolean;
-  onToggle: () => void;
-}
-
-/** One permission toggle. Admins see every chip selected and locked. */
-const PermChip: React.FC<PermChipProps> = ({ label, selected, locked, onToggle }) => (
+const PermChip: React.FC<{ label: string; selected: boolean; onToggle: () => void }> = ({ label, selected, onToggle }) => (
   <button
     type="button"
     aria-pressed={selected}
-    disabled={locked}
     onClick={onToggle}
-    className={`flex min-h-9 items-center gap-1.5 rounded-control border px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft-strong ${
+    className={`flex min-h-8 items-center gap-1.5 rounded-control border px-2.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft-strong ${
       selected
-        ? locked
-          ? 'cursor-default border-transparent bg-brand-soft text-brand-ink'
-          : 'border-brand-primary bg-brand-primary text-white'
+        ? 'border-brand-primary bg-brand-primary text-white'
         : 'border-border-strong bg-surface-card text-ink-muted hover:text-ink'
     }`}
   >
@@ -64,120 +63,178 @@ const PermChip: React.FC<PermChipProps> = ({ label, selected, locked, onToggle }
   </button>
 );
 
-const groupBox = (isAdmin: boolean, hasAny: boolean) =>
-  `rounded-control border p-4 transition-colors ${
-    isAdmin
-      ? 'border-border-subtle bg-surface-muted'
-      : hasAny
-        ? 'border-brand-primary/40 bg-brand-soft/30'
-        : 'border-border-subtle bg-surface-card'
-  }`;
-
-/** Granular mobile-friendly permission toggles for Dashboard cards/shortcuts and every application module. */
+/**
+ * Page permissions, compact: pages grouped by section and collapsed, each showing how many of its actions
+ * are granted; a ready role fills everything in one click and can then be adjusted.
+ */
 export const UserPermissionsMatrix: React.FC<UserPermissionsMatrixProps> = ({
   role,
   permissions,
   onToggleAction,
   onToggleAllPageActions,
+  onSetPermissions,
 }) => {
+  const confirm = useConfirm();
   const isAdmin = role === 'admin';
+  const sections = useMemo(() => permissionSections(), []);
+  const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const toggleOpen = (pageId: string) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(pageId)) next.delete(pageId);
+      else next.add(pageId);
+      return next;
+    });
+  const allPages = sections.flatMap((s) => s.pages);
+  const pagesWithAccess = allPages.filter((p) => grantedCount(p, permissions).granted > 0).length;
+  const hasAny = pagesWithAccess > 0;
 
-  const chips = (pageId: string, actions: string[], activeActions: string[]) =>
-    actions.map((action) => (
-      <PermChip
-        key={action}
-        label={ACTION_LABELS[action] || action}
-        selected={isAdmin || activeActions.includes(action)}
-        locked={isAdmin}
-        onToggle={() => onToggleAction(pageId, action)}
-      />
-    ));
+  const applyTemplate = async (id: string) => {
+    const t = ROLE_TEMPLATES.find((x) => x.id === id);
+    if (!t) return;
+    if (
+      hasAny &&
+      !(await confirm({
+        title: `تطبيق دور «${t.label}»`,
+        message: `ستُستبدل الصلاحيات المحددة الآن بصلاحيات دور «${t.label}» (${t.description}). يمكنك تعديلها بعد ذلك صفحة صفحة.`,
+        confirmLabel: 'تطبيق',
+        variant: 'primary',
+      }))
+    )
+      return;
+    onSetPermissions(templatePermissions(id));
+  };
+
+  const header = (
+    <h4 id="user-perms-title" className="mb-3 flex flex-wrap items-center gap-2 text-sm font-bold text-ink">
+      <KeyRound className="h-4 w-4 shrink-0 text-brand-ink" aria-hidden />
+      صلاحيات الصفحات والإجراءات
+      {!isAdmin && (
+        <Badge tone={hasAny ? 'brand' : 'neutral'}>
+          {hasAny ? `يصل إلى ${pagesWithAccess} من ${allPages.length} صفحة` : 'لا صلاحيات بعد'}
+        </Badge>
+      )}
+    </h4>
+  );
+
+  if (isAdmin) {
+    return (
+      <section className="mt-6 mb-6" aria-labelledby="user-perms-title">
+        {header}
+        <p className="rounded-control border border-border-subtle bg-surface-muted p-3 text-sm text-ink-muted">
+          المدير يملك كل الصلاحيات تلقائياً، فلا حاجة لاختيارها. لتحديد صلاحيات بعينها اختر الدور «مستخدم».
+        </p>
+      </section>
+    );
+  }
+
+  const chipsFor = (pageId: string, actions: string[]) => {
+    const mine = permissions[pageId] || [];
+    return actions
+      .filter((a) => PAGE_PERMISSIONS[pageId]?.actions.includes(a))
+      .map((action) => (
+        <PermChip
+          key={action}
+          label={ACTION_LABELS[action] || action}
+          selected={mine.includes(action)}
+          onToggle={() => onToggleAction(pageId, action)}
+        />
+      ));
+  };
 
   return (
     <section className="mt-6 mb-6" aria-labelledby="user-perms-title">
-      <h4 id="user-perms-title" className="mb-3 flex flex-wrap items-center gap-2 text-sm font-bold text-ink">
-        <KeyRound className="h-4 w-4 shrink-0 text-brand-ink" aria-hidden />
-        صلاحيات الصفحات والإجراءات
-        {isAdmin && <Badge tone="brand">المدير يملك كافة الصلاحيات تلقائياً</Badge>}
-      </h4>
+      {header}
 
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        {Object.entries(PAGE_PERMISSIONS).map(([pageId, config]) => {
-          const activeActions = permissions[pageId] || [];
-          const allSelected = config.actions.length > 0 && config.actions.every((a) => activeActions.includes(a));
-          const hasAny = activeActions.length > 0;
+      <div className="mb-3 rounded-control border border-border-subtle bg-surface-muted p-3">
+        <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-ink">
+          <Wand2 className="h-3.5 w-3.5 text-brand-ink" aria-hidden />
+          ابدأ من دور جاهز ثم عدّل ما تريد:
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {ROLE_TEMPLATES.map((t) => (
+            <Button key={t.id} variant="secondary" size="sm" title={t.description} onClick={() => void applyTemplate(t.id)}>
+              {t.label}
+            </Button>
+          ))}
+          {hasAny && (
+            <Button variant="ghost" size="sm" onClick={() => onSetPermissions({})}>
+              إلغاء كل الصلاحيات
+            </Button>
+          )}
+        </div>
+      </div>
 
-          if (pageId === 'dashboard') {
-            return (
-              <div key={pageId} className={`lg:col-span-2 ${groupBox(isAdmin, hasAny)}`}>
-                <div className="mb-4 flex flex-col justify-between gap-3 border-b border-border-subtle pb-3.5 sm:flex-row sm:items-center">
-                  <div className="flex min-w-0 items-start gap-3 sm:items-center">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-brand-soft text-brand-ink">
-                      <LayoutDashboard className="h-5 w-5" aria-hidden />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 text-base font-bold text-ink">
-                        {config.label}
-                        <Badge tone="brand">تخصيص البطاقات والاختصارات</Badge>
-                      </div>
-                      <p className="mt-0.5 text-xs text-ink-muted">
-                        اختر بدقة بطاقات المعلومات والإجماليات وأزرار الاختصارات التي تظهر لهذا المستخدم في لوحة التحكم
-                      </p>
+      <div className="mb-2 flex justify-end gap-1">
+        <Button variant="ghost" size="sm" onClick={() => setOpen(new Set(allPages))}>
+          فتح الكل
+        </Button>
+        <Button variant="ghost" size="sm" onClick={() => setOpen(new Set())}>
+          طيّ الكل
+        </Button>
+      </div>
+
+      <div className="space-y-3">
+        {sections.map((section) => (
+          <div key={section.id}>
+            <div className="mb-1 px-1 text-xs font-black text-ink-muted">{section.label}</div>
+            <ul className="divide-y divide-border-subtle overflow-hidden rounded-control border border-border-subtle bg-surface-card">
+              {section.pages.map((pageId) => {
+                const config = PAGE_PERMISSIONS[pageId];
+                const { granted, total } = grantedCount(pageId, permissions);
+                const isOpen = open.has(pageId);
+                const all = granted === total && total > 0;
+                const panelId = `perm-panel-${pageId}`;
+                return (
+                  <li key={pageId}>
+                    <div className={`flex items-center gap-2 px-3 py-2 ${granted > 0 ? 'bg-brand-soft/30' : ''}`}>
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        aria-controls={panelId}
+                        onClick={() => toggleOpen(pageId)}
+                        className="flex min-w-0 flex-1 items-center gap-2 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft-strong rounded"
+                      >
+                        <ChevronDown
+                          className={`h-4 w-4 shrink-0 text-ink-muted transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                          aria-hidden
+                        />
+                        <span className="truncate font-bold text-ink">{config.label}</span>
+                        <Badge tone={granted === 0 ? 'neutral' : all ? 'success' : 'brand'} className="shrink-0">
+                          {granted === 0 ? 'بلا وصول' : all ? 'كامل' : `${granted} من ${total}`}
+                        </Badge>
+                      </button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="shrink-0"
+                        onClick={() => onToggleAllPageActions(pageId, !all)}
+                      >
+                        {all ? 'إلغاء الكل' : 'الكل'}
+                      </Button>
                     </div>
-                  </div>
-                  {!isAdmin && (
-                    <Button
-                      variant="soft"
-                      size="sm"
-                      onClick={() => onToggleAllPageActions(pageId, !allSelected)}
-                      className="shrink-0 self-start sm:self-auto"
-                    >
-                      {allSelected ? 'إلغاء تحديد لوحة التحكم' : 'تحديد كافة بطاقات واختصارات لوحة التحكم'}
-                    </Button>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  {[
-                    {
-                      title: '1. بطاقات المعلومات والإجماليات المعروضة',
-                      icon: Layers,
-                      actions: DASHBOARD_INFO_ACTIONS,
-                    },
-                    { title: '2. أزرار واختصارات الإجراءات السريعة', icon: Zap, actions: DASHBOARD_SHORTCUT_ACTIONS },
-                  ].map(({ title, icon: Icon, actions }) => (
-                    <div
-                      key={title}
-                      className="rounded-control border border-border-subtle bg-surface-card p-3.5 sm:p-4"
-                    >
-                      <div className="mb-3 flex items-center gap-2 border-b border-border-subtle pb-2.5 text-xs font-black text-ink">
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface-muted text-brand-ink">
-                          <Icon className="h-3.5 w-3.5" aria-hidden />
-                        </span>
-                        {title}
+                    {isOpen && (
+                      <div id={panelId} className="border-t border-border-subtle px-3 py-3">
+                        {pageId === 'dashboard' ? (
+                          <div className="space-y-3">
+                            {DASHBOARD_GROUPS.map((g) => (
+                              <div key={g.title}>
+                                <div className="mb-1.5 text-xs font-bold text-ink-muted">{g.title}</div>
+                                <div className="flex flex-wrap gap-1.5">{chipsFor(pageId, g.actions)}</div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5">{chipsFor(pageId, config.actions)}</div>
+                        )}
                       </div>
-                      <div className="flex flex-wrap gap-2">{chips(pageId, actions, activeActions)}</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            );
-          }
-
-          return (
-            <div key={pageId} className={groupBox(isAdmin, hasAny)}>
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-2">
-                <div className="font-bold text-ink">{config.label}</div>
-                {!isAdmin && (
-                  <Button variant="ghost" size="sm" onClick={() => onToggleAllPageActions(pageId, !allSelected)}>
-                    {allSelected ? 'إلغاء الكل' : 'تحديد الكل'}
-                  </Button>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-2">{chips(pageId, config.actions, activeActions)}</div>
-            </div>
-          );
-        })}
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
       </div>
     </section>
   );

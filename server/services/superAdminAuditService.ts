@@ -12,7 +12,12 @@ export interface SuperAdminAuditEntryInput {
     | 'TENANT_FEATURES_CHANGED'
     | 'PLAN_UPDATED'
     | 'ACCOUNT_RECOVERY_ISSUED'
-    | 'ACCOUNT_RECOVERY_DISMISSED';
+    | 'ACCOUNT_RECOVERY_DISMISSED'
+    | 'USER_SUSPENDED'
+    | 'USER_ACTIVATED'
+    | 'PURCHASE_REQUEST_FROZEN'
+    | 'PURCHASE_REQUEST_UNFROZEN'
+    | 'PURCHASE_REQUEST_DELETED';
   targetTenantId?: string | null;
   targetEntityId?: string | null;
   reason?: string | null;

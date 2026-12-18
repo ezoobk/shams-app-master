@@ -22,6 +22,8 @@ import {
   Tags,
   LayoutTemplate,
   Hammer,
+  Zap,
+  Megaphone,
   type LucideIcon,
 } from 'lucide-react';
 import type { TranslationKey } from '../../i18n/i18nTypes';
@@ -74,6 +76,7 @@ const GROUP_DEFS: Array<{ id: NavGroup['id']; labelKey?: TranslationKey; items: 
         permitted: (can) => can('estimates', 'view') || can('estimateCategories', 'view') || can('workTemplates', 'view'),
       },
       { id: 'workOrders', icon: Factory, labelKey: 'nav.workOrders', permitted: (can) => can('workOrders', 'view') },
+      { id: 'pos', icon: Zap, labelKey: 'nav.pos', permitted: (can) => can('pos', 'view') },
       {
         id: 'invoices',
         icon: Archive,
@@ -81,6 +84,7 @@ const GROUP_DEFS: Array<{ id: NavGroup['id']; labelKey?: TranslationKey; items: 
         permitted: (can) => can('invoices', 'view') || can('drivers', 'view'),
       },
       { id: 'purchases', icon: ShoppingBag, labelKey: 'nav.purchases', permitted: (can) => can('purchases', 'view') },
+      { id: 'publicRequests', icon: Megaphone, labelKey: 'nav.publicRequests', permitted: (can) => can('publicRequests', 'view') },
     ],
   },
   {

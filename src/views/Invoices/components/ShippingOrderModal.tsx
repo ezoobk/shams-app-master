@@ -15,6 +15,7 @@ import type { ShippingOrder, ShippingOrderItem, ShippingOrderDriver, AppUser, Wo
 import type { useShippingCustomerSelect } from '../hooks/useShippingCustomerSelect';
 import type { useFactoryProducts } from '../hooks/useFactoryProducts';
 import { useConfirm } from '../../../context/ConfirmContext';
+import { toDateInputValue } from '../../../utils/localDate';
 
 export interface ShippingOrderModalProps {
   editingShippingOrder: ShippingOrder;
@@ -271,7 +272,7 @@ export const ShippingOrderModal: React.FC<ShippingOrderModalProps> = ({
               <Input
                 id={id}
                 type="date"
-                value={order.date ? new Date(order.date).toISOString().split('T')[0] : ''}
+                value={toDateInputValue(order.date)}
                 onChange={(e) => {
                   if (!e.target.value) return;
                   setEditingShippingOrder({ ...order, date: new Date(e.target.value).toISOString() });

@@ -8,6 +8,9 @@ import { useWorkOrders } from '../../../../context/WorkOrdersContext';
 import type { Invoice } from '../../../../types';
 import { copyableInvoiceItems } from '../utils/invoiceEditorMath';
 import { formatCurrency } from '../../../../utils/formatters';
+import { localDateTimeISO } from '../../../../utils/localDate';
+import { useConfirm } from '../../../../context/ConfirmContext';
+import { findInProduction, inProductionMessage } from '../utils/inProductionCheck';
 
 export interface UseInvoiceEditorSaveParams {
   inv: Invoice;
@@ -17,7 +20,8 @@ export interface UseInvoiceEditorSaveParams {
 
 export function useInvoiceEditorSave({ inv, editingInvoice, closeEditor }: UseInvoiceEditorSaveParams) {
   const { setInvoices } = useInvoices();
-  const { setWorkOrders } = useWorkOrders();
+  const { workOrders, setWorkOrders } = useWorkOrders();
+  const confirm = useConfirm();
   const { generateIdAsync } = useSettings();
   const toast = useToast();
 
@@ -40,6 +44,27 @@ export function useInvoiceEditorSave({ inv, editingInvoice, closeEditor }: UseIn
     if (!inv.customerName) {
       toast.warning('يجب تحديد اسم الزبون.');
       return;
+    }
+    if (inv.type === 'نهائية') {
+      // Products this save sells for the first time; warn when some are still being made.
+      const alreadyHere = new Set(
+        (editingInvoice.isDraft || asNewBranch ? [] : editingInvoice.items).map((i) => i.serialNumber)
+      );
+      const newlySold = copyItems
+        .map((i) => i.serialNumber)
+        .filter((sn): sn is string => Boolean(sn) && !alreadyHere.has(sn));
+      const notReady = findInProduction(newlySold, workOrders);
+      if (
+        notReady.length > 0 &&
+        !(await confirm({
+          title: 'منتجات لم تجهز بعد',
+          message: inProductionMessage(notReady),
+          confirmLabel: 'حفظ الفاتورة',
+          cancelLabel: 'رجوع',
+          variant: 'primary',
+        }))
+      )
+        return;
     }
     setIsSaving(true);
     setSaveError(null);
@@ -78,7 +103,7 @@ export function useInvoiceEditorSave({ inv, editingInvoice, closeEditor }: UseIn
         delete finalInvoiceData.deletedAt;
         const targetType = inv.type === 'مبدئية' ? 'invP' : inv.type === 'إنتاجية' ? 'invTech' : 'invF';
         finalInvoiceData.id = await generateIdAsync(targetType, inv.customerName);
-        finalInvoiceData.date = new Date().toISOString();
+        finalInvoiceData.date = localDateTimeISO();
       }
 
       const upsertRes = await bulkUpsert('invoices', [finalInvoiceData]);

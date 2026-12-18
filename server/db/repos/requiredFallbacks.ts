@@ -35,6 +35,7 @@ const REQUIRED_NAME_TABLES = new Set([
   'master_items',
   'estimate_categories',
   'work_templates',
+  'pos_layouts',
   'suppliers',
 ]);
 
@@ -46,7 +47,9 @@ const REQUIRED_NAME_TABLES = new Set([
 export function ensureRequiredColumnsForUpsert(table: string, record: ApiRecord): ApiRecord {
   const out: ApiRecord = { ...record };
   const nowIso = new Date().toISOString();
-  const todayIso = nowIso.slice(0, 10);
+  // The server's own day: the UTC date is yesterday's between midnight and 2 am in Libya.
+  const now = new Date();
+  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
   out.id = toNonNullText(out.id, '');
   if (REQUIRED_NAME_TABLES.has(table)) {

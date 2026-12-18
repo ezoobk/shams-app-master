@@ -6,6 +6,7 @@ import { uploadStorageFiles } from '../../../api/storageApi';
 import { logAudit } from '../../../context/AuditLogContext';
 import { useToast } from '../../../context/ToastContext';
 import { useConfirm } from '../../../context/ConfirmContext';
+import { localDateTimeISO } from '../../../utils/localDate';
 
 export interface UseShippingModalProps {
   workOrders: WorkOrder[];
@@ -152,7 +153,7 @@ export function useShippingModal({
 
       const newOrder: ShippingOrder = {
         id: newOrderId,
-        date: new Date().toISOString(),
+        date: localDateTimeISO(),
         driver,
         destination: cleanDest,
         customerName,

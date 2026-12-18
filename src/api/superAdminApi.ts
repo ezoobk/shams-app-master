@@ -273,3 +273,41 @@ export function fetchAdminAuditLogs(actionType = 'all', limit = 100) {
     `/api/admin/audit-logs?actionType=${encodeURIComponent(actionType)}&limit=${limit}`
   );
 }
+
+export interface AdminPlatformUserView {
+  tenantId: string;
+  tenantName: string;
+  tenantSlug: string;
+  tenantStatus: TenantStatusType;
+  id: string;
+  username: string;
+  displayName: string;
+  role: 'admin' | 'user';
+  jobTitle: string;
+  isActive: boolean;
+  isOwner: boolean;
+  twoFactorEnabled: boolean;
+  pagesCount: number;
+  createdAt: string;
+}
+
+/** Users of one company and/or matching a search (2+ letters); the server returns none for neither. */
+export function fetchAdminPlatformUsers(query: { search?: string; tenantId?: string }) {
+  const params = new URLSearchParams();
+  if (query.search?.trim()) params.set('search', query.search.trim());
+  if (query.tenantId) params.set('tenantId', query.tenantId);
+  const qs = params.toString();
+  return adminRequest<AdminPlatformUserView[]>(`/api/admin/users${qs ? `?${qs}` : ''}`);
+}
+
+export function setAdminPlatformUserActive(
+  tenantId: string,
+  userId: string,
+  payload: { active: boolean; reason?: string }
+) {
+  return adminRequest<AdminPlatformUserView>(
+    `/api/admin/users/${encodeURIComponent(tenantId)}/${encodeURIComponent(userId)}/active`,
+    'POST',
+    payload
+  );
+}

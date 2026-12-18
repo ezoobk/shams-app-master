@@ -25,6 +25,7 @@ import { LocalPrintBridgeCard } from './LocalPrintBridgeCard';
 import { TwoFactorAuthCard } from './TwoFactorAuthCard';
 import { AppearanceSettingsCard } from './AppearanceSettingsCard';
 import { IndustryProfileCard } from './IndustryProfileCard';
+import { PublicProfileCard } from './PublicProfileCard';
 import { PrintLayoutSettingsSection } from './PrintLayout/PrintLayoutSettingsSection';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { uploadStorageFile, resolveStorageAssetUrl } from '../../api/storageApi';
@@ -459,6 +460,7 @@ export const SettingsView = () => {
             isReadOnly={isReadOnly}
           />
           <IndustryProfileCard canManage={canManage && !isReadOnly} />
+          <PublicProfileCard canManage={canManage && !isReadOnly} />
         </>
       )}
     </PageContainer>

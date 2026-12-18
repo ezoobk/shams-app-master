@@ -21,6 +21,7 @@ describe('Phase 2: shared feature map', () => {
     expect(resolveTableFeature('estimates')).toBe('estimates');
     expect(resolveTableFeature('estimate_categories')).toBe('estimates');
     expect(resolveTableFeature('work_templates')).toBe('estimates');
+    expect(resolveTableFeature('pos_layouts')).toBe('invoices');
     expect(resolveTableFeature('work_orders')).toBe('work_orders');
     expect(resolveTableFeature('invoices')).toBe('invoices');
     expect(resolveTableFeature('deleted_invoices')).toBe('invoices');

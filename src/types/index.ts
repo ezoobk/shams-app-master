@@ -362,12 +362,21 @@ export interface Invoice {
   isDraft?: boolean;
   isMaterialsInvoice?: boolean;
   deletedAt?: string;
+  /** Archived invoices only: 'returned' = sales return (استرجاع), otherwise deleted. Set by the server. */
+  archiveReason?: 'deleted' | 'returned';
+  returnedOn?: string | null;
+  returnedBy?: string | null;
+  returnedPaid?: number;
+  returnMode?: 'credit' | 'refund' | null;
+  refundPaymentId?: string | null;
   createdBy?: InvoiceCreator;
   attachments?: AttachmentItem[];
   /** Final invoice: the proforma it was converted from. */
   sourceProformaId?: string | null;
   /** Proforma: final invoices created from it. */
   convertedTo?: string[];
+  /** Where it was made: 'pos' for quick sales (docs/design/quick-sale-pos.md); empty for the invoice editor. */
+  source?: string | null;
 }
 
 export interface LetterTableContent {

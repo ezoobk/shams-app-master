@@ -1,10 +1,10 @@
 import React, { createContext, useContext } from 'react';
-import { useDatabaseCollection } from '../hooks/useDatabaseCollection';
+import { useDatabaseCollection, type CollectionSetter } from '../hooks/useDatabaseCollection';
 import type { Customer } from '../types';
 
 interface CustomersContextType {
   customers: Customer[];
-  setCustomers: (customers: Customer[] | ((prev: Customer[]) => Customer[])) => void;
+  setCustomers: CollectionSetter<Customer>;
 }
 
 const CustomersContext = createContext<CustomersContextType | undefined>(undefined);

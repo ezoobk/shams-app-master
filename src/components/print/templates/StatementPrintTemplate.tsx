@@ -4,6 +4,7 @@ import { CompanyPrintHeader } from '../CompanyPrintHeader';
 import { formatCurrency } from '../../../utils/formatters';
 import type { AppSettings } from '../../../types/index';
 import type { PartyStatement } from '../../../api/paymentsApi';
+import { localDateISO } from '../../../utils/localDate';
 
 export interface StatementPrintData {
   statement: PartyStatement;
@@ -31,7 +32,7 @@ export const StatementPrintTemplate: React.FC<StatementPrintTemplateProps> = ({ 
           كشف حساب {st.partyType === 'customer' ? 'عميل' : st.partyType === 'supplier' ? 'مورد' : 'عام'}
         </h1>
         <div className="text-slate-600 text-sm">
-          الفترة: من {fmtDate(st.from)} إلى {st.to ? fmtDate(st.to) : fmtDate(new Date().toISOString())}
+          الفترة: من {fmtDate(st.from)} إلى {st.to ? fmtDate(st.to) : fmtDate(localDateISO())}
         </div>
       </div>
 

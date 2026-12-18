@@ -16,6 +16,7 @@ import {
 } from '../utils/attendanceHelpers';
 import { buildViewingSlots } from '../utils/attendanceSlotHelpers';
 import { useAttendanceActions } from './useAttendanceActions';
+import { localDateISO } from '../../../../utils/localDate';
 
 /** Encapsulates daily attendance fetch, filters, view mode, navigation shortcuts, and exports. */
 export function useAttendanceController() {
@@ -55,7 +56,7 @@ export function useAttendanceController() {
 
   const handlePrevDay = () => setSelectedDate(prev => shiftISODate(prev, -1));
   const handleNextDay = () => setSelectedDate(prev => shiftISODate(prev, 1));
-  const handleSetToday = () => setSelectedDate(new Date().toISOString().slice(0, 10));
+  const handleSetToday = () => setSelectedDate(localDateISO());
 
   const departments = useMemo(() => extractDepartments(employees), [employees]);
 

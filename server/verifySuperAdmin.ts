@@ -6,7 +6,7 @@ import { createServerApp } from './app';
 import { loadLocalEnvIfPresent } from './db/migrate';
 import { closePool, createPool } from './db/pool';
 import { ensurePlatformTenant, seedSuperAdmin } from './db/seedSuperAdmin';
-import { signAuthToken } from './middleware/auth';
+import { signAuthToken, verifyAuthToken } from './middleware/auth';
 import { closeSseHub } from './routes/eventsRoutes';
 import { uploadTenantFileBuffer } from './services/storage/storageService';
 import { httpJson } from './verifyBillingHelpers';
@@ -107,7 +107,7 @@ export async function verifySuperAdmin(): Promise<void> {
     await assert.rejects(() => seedSuperAdmin({ username: takenName, password: 'StrongSuperPass#2026!' }), /محجوز بالفعل/);
 
     // 3) Strict 403 SUPER_ADMIN_REQUIRED across all `/api/admin/*` endpoints for tenant admin
-    for (const ep of ['/api/admin/tenants', '/api/admin/agents', '/api/admin/system-health', '/api/admin/audit-logs', '/api/admin/billing/receipts', '/api/admin/vouchers', '/api/admin/password-resets', '/api/admin/plans']) {
+    for (const ep of ['/api/admin/tenants', '/api/admin/agents', '/api/admin/system-health', '/api/admin/audit-logs', '/api/admin/billing/receipts', '/api/admin/vouchers', '/api/admin/password-resets', '/api/admin/plans', '/api/admin/users']) {
       const r = await httpJson(baseUrl, ep, {}, tenantB.token);
       assert.equal(r.status, 403, `Expected 403 on GET ${ep}`);
       assert.equal(r.body.code, 'SUPER_ADMIN_REQUIRED');
@@ -134,7 +134,12 @@ export async function verifySuperAdmin(): Promise<void> {
 
     assert.equal((await httpJson(baseUrl, `/api/admin/tenants/${tenantB.tenant.id}/status`, { method: 'POST', body: JSON.stringify({ status: 'suspended', reason: 'تجميد اختباري' }) }, superToken)).status, 200);
     assert.equal((await httpJson(baseUrl, '/api/auth/login', { method: 'POST', body: JSON.stringify({ username: `sup_b_${runSuffix}`, password: 'TenantBPass#2026' }) })).status, 403);
+    assert.equal((await httpJson(baseUrl, '/api/subscription/status', {}, tenantB.token)).body.code, 'SESSION_REVOKED', 'freezing ends the open session');
     assert.equal((await httpJson(baseUrl, `/api/admin/tenants/${tenantB.tenant.id}/status`, { method: 'POST', body: JSON.stringify({ status: 'active' }) }, superToken)).status, 200);
+    // After un-freezing, the company signs in again (a fresh token, as a new sign-in would issue).
+    await new Promise((r) => setTimeout(r, 1100));
+    tenantB.token = signAuthToken(verifyAuthToken(tenantB.token) as NonNullable<ReturnType<typeof verifyAuthToken>>);
+    assert.equal((await httpJson(baseUrl, '/api/subscription/status', {}, tenantB.token)).status, 200);
 
     // 5) Plan downgrade seat conflict (409) + open-ended enterprise plan override
     assert.equal((await httpJson(baseUrl, `/api/admin/tenants/${tenantB.tenant.id}/plan`, { method: 'POST', body: JSON.stringify({ planCode: 'pro', billingCycle: 'monthly', durationDays: 45, reason: 'ترقية اختبارية' }) }, superToken)).status, 200);
@@ -316,11 +321,299 @@ export async function verifySuperAdmin(): Promise<void> {
     const agentsJson = JSON.stringify(agentsRes.body.data);
     assert.ok(!agentsJson.includes('api_key_hash') && !agentsJson.includes('apiKeyHash'));
 
+    // 8b) Platform users directory: every company's users, no platform owners, no secrets
+    // Nothing is listed until the owner searches (2+ letters) or picks a company
+    for (const qs of ['', '?search=a', '?search=%20%20', '?tenantId=not-a-uuid']) {
+      const empty = await httpJson(baseUrl, `/api/admin/users${qs}`, {}, superToken);
+      assert.equal(empty.status, 200);
+      assert.deepEqual(empty.body.data, [], `no users listed for "${qs}"`);
+    }
+    const listOf = async (tenantId: string) =>
+      (await httpJson(baseUrl, `/api/admin/users?tenantId=${tenantId}`, {}, superToken)).body.data as Array<{ tenantId: string; username: string; role: string; isOwner: boolean; id: string }>;
+    const usersRes = await httpJson(baseUrl, `/api/admin/users?search=${encodeURIComponent(runSuffix)}`, {}, superToken);
+    assert.equal(usersRes.status, 200);
+    const platformUsers = [...(await listOf(tenantB.tenant.id)), ...(await listOf(tenantC.tenant.id))];
+    assert.ok((await listOf(tenantB.tenant.id)).every((u) => u.tenantId === tenantB.tenant.id), 'company filter keeps to that company');
+    const bUsers = platformUsers.filter((u) => u.tenantId === tenantB.tenant.id);
+    assert.ok(bUsers.length >= 1 && bUsers.some((u) => u.isOwner), 'company B owner is listed');
+    assert.ok(platformUsers.some((u) => u.tenantId === tenantC.tenant.id), 'company C is listed');
+    assert.ok(!platformUsers.some((u) => u.username === superUsername || u.role === 'super_admin'), 'platform owners are not listed');
+    assert.ok((usersRes.body.data as unknown[]).length >= 2, 'search by name finds the test companies users');
+    const usersJson = JSON.stringify([...platformUsers, ...(usersRes.body.data as unknown[])]);
+    assert.ok(!/password|hash|secret|totp|backup/i.test(usersJson), 'no password or 2FA secrets in the directory');
+    const searched = (await httpJson(baseUrl, `/api/admin/users?search=${encodeURIComponent(bUsers[0].username)}`, {}, superToken)).body.data as Array<{ tenantId: string }>;
+    assert.ok(searched.length >= 1 && searched.every((u) => u.tenantId === tenantB.tenant.id), 'search narrows to the company');
+
+    // 8c) Suspend / activate a company user: open session cut off at once, owner protected, audited
+    const staffId = `staff-${runSuffix}`;
+    const staffName = `sup_staff_${runSuffix}`;
+    const staffPass = 'StaffPass#2026';
+    await ownerPool.query(
+      `INSERT INTO public.users (tenant_id, id, username, display_name, password_hash, role, permissions, data, is_active, is_owner)
+       VALUES ($1, $2, $3, 'موظف تحقق', $4, 'user', '{"dashboard":["view"]}'::jsonb, '{}'::jsonb, TRUE, FALSE)`,
+      [tenantC.tenant.id, staffId, staffName, await bcrypt.hash(staffPass, 10)]
+    );
+    const staffLogin = await httpJson(baseUrl, '/api/auth/login', { method: 'POST', body: JSON.stringify({ username: staffName, password: staffPass }) });
+    assert.equal(staffLogin.status, 200);
+    const staffToken = (staffLogin.body.data as { token: string }).token;
+    assert.equal((await httpJson(baseUrl, '/api/collection/users', {}, staffToken)).status === 401, false, 'staff session works before suspension');
+
+    const userActive = (tenantId: string, userId: string, body: unknown, token = superToken) =>
+      httpJson(baseUrl, `/api/admin/users/${tenantId}/${encodeURIComponent(userId)}/active`, { method: 'POST', body: JSON.stringify(body) }, token);
+    assert.equal((await userActive(tenantC.tenant.id, staffId, { active: false, reason: 'x' }, tenantC.token)).status, 403, 'company admin cannot use it');
+    assert.equal((await userActive(tenantC.tenant.id, staffId, { active: false })).body.code, 'SUSPEND_REASON_REQUIRED');
+    const ownerC = platformUsers.find((u) => u.tenantId === tenantC.tenant.id && u.isOwner) as unknown as { id: string };
+    assert.equal((await userActive(tenantC.tenant.id, ownerC.id, { active: false, reason: 'اختبار' })).body.code, 'OWNER_CANNOT_BE_SUSPENDED');
+    assert.equal((await userActive(tenantC.tenant.id, 'no-such-user', { active: false, reason: 'اختبار' })).status, 404);
+
+    const suspended = await userActive(tenantC.tenant.id, staffId, { active: false, reason: 'ترك العمل' });
+    assert.equal(suspended.status, 200);
+    assert.equal((suspended.body.data as { isActive: boolean }).isActive, false);
+    const cut = await httpJson(baseUrl, '/api/collection/users', {}, staffToken);
+    assert.equal(cut.status, 401, 'open session is cut off at once');
+    assert.equal(cut.body.code, 'SESSION_REVOKED');
+    assert.equal((await httpJson(baseUrl, '/api/auth/login', { method: 'POST', body: JSON.stringify({ username: staffName, password: staffPass }) })).status === 200, false, 'suspended user cannot sign in');
+    assert.ok((await ownerPool.query('SELECT sessions_revoked_at FROM public.users WHERE tenant_id = $1 AND id = $2', [tenantC.tenant.id, staffId])).rows[0].sessions_revoked_at, 'revocation stored for other API processes');
+
+    assert.equal((await userActive(tenantC.tenant.id, staffId, { active: true })).status, 200);
+    assert.equal((await ownerPool.query('SELECT is_active FROM public.users WHERE tenant_id = $1 AND id = $2', [tenantC.tenant.id, staffId])).rows[0].is_active, true);
+    await new Promise((r) => setTimeout(r, 1100));
+    // A token issued after activation (as a new sign-in would) works; the login rate limit is already spent here.
+    const freshToken = signAuthToken({ id: staffId, username: staffName, displayName: 'موظف تحقق', role: 'user', tenantId: tenantC.tenant.id, permissions: { dashboard: ['view'] } });
+    assert.notEqual((await httpJson(baseUrl, '/api/collection/users', {}, freshToken)).status, 401, 'new session after activation works');
+    assert.equal((await httpJson(baseUrl, '/api/collection/users', {}, staffToken)).status, 401, 'the old session stays cut off');
+    const userAudit = JSON.stringify((await httpJson(baseUrl, '/api/admin/audit-logs?actionType=USER_SUSPENDED&limit=5', {}, superToken)).body.data);
+    assert.ok(userAudit.includes('ترك العمل') && userAudit.includes(staffName), 'suspension audited with its reason');
+    assert.ok(JSON.stringify((await httpJson(baseUrl, '/api/admin/audit-logs?actionType=USER_ACTIVATED&limit=5', {}, superToken)).body.data).includes(staffName));
+
+    // 8d) The company admin suspending a user from the company users page also ends the open session
+    assert.notEqual((await httpJson(baseUrl, '/api/collection/users', {}, freshToken)).status, 401);
+    const companyUsers = (await httpJson(baseUrl, '/api/collection/users', {}, tenantC.token)).body.data as Array<Record<string, unknown>>;
+    const staffRow = companyUsers.find((u) => u.id === staffId);
+    assert.ok(staffRow, 'company admin sees the staff user');
+    const saveRes = await httpJson(baseUrl, '/api/collection/users/upsert', { method: 'POST', body: JSON.stringify([{ ...staffRow, isActive: false }]) }, tenantC.token);
+    assert.equal(saveRes.status, 200, `company admin suspends the user (${JSON.stringify(saveRes.body)})`);
+    const cutByCompany = await httpJson(baseUrl, '/api/collection/users', {}, freshToken);
+    assert.equal(cutByCompany.status, 401, 'session ended right after the company admin suspends');
+    assert.equal(cutByCompany.body.code, 'SESSION_REVOKED');
+    assert.notEqual((await httpJson(baseUrl, '/api/collection/users', {}, tenantC.token)).status, 401, 'the company admin keeps working');
+
+    // 8d') Deleting a user (what the company users page offers) ends the open session too
+    const tempId = `temp-${runSuffix}`;
+    await ownerPool.query(
+      `INSERT INTO public.users (tenant_id, id, username, display_name, password_hash, role, permissions, data, is_active, is_owner)
+       VALUES ($1, $2, $3, 'موظف مؤقت', $4, 'user', '{"dashboard":["view"]}'::jsonb, '{}'::jsonb, TRUE, FALSE)`,
+      [tenantC.tenant.id, tempId, `sup_temp_${runSuffix}`, await bcrypt.hash('TempPass#2026', 10)]
+    );
+    const tempToken = signAuthToken({ id: tempId, username: `sup_temp_${runSuffix}`, displayName: 'موظف مؤقت', role: 'user', tenantId: tenantC.tenant.id, permissions: { dashboard: ['view'] } });
+    assert.notEqual((await httpJson(baseUrl, '/api/collection/users', {}, tempToken)).status, 401);
+    assert.equal((await httpJson(baseUrl, '/api/collection/users/delete', { method: 'POST', body: JSON.stringify({ ids: [tempId] }) }, tenantC.token)).status, 200);
+    const cutByDelete = await httpJson(baseUrl, '/api/collection/users', {}, tempToken);
+    assert.equal(cutByDelete.status, 401, 'deleted user session ends at once');
+    assert.equal(cutByDelete.body.code, 'SESSION_REVOKED');
+
+    // 8e) Freezing a whole company ends every open session in it
+    const freezeC = await httpJson(baseUrl, `/api/admin/tenants/${tenantC.tenant.id}/status`, { method: 'POST', body: JSON.stringify({ status: 'suspended', reason: 'اختبار الخروج الفوري' }) }, superToken);
+    assert.equal(freezeC.status, 200);
+    const cutByFreeze = await httpJson(baseUrl, '/api/collection/users', {}, tenantC.token);
+    assert.equal(cutByFreeze.status, 401, 'company admin session ended when the company is frozen');
+    assert.equal(cutByFreeze.body.code, 'SESSION_REVOKED');
+    const bStill = await httpJson(baseUrl, '/api/admin/users', {}, superToken);
+    assert.equal(bStill.status, 200, 'platform owner keeps working');
+    assert.equal((await httpJson(baseUrl, `/api/admin/tenants/${tenantC.tenant.id}/status`, { method: 'POST', body: JSON.stringify({ status: 'active' }) }, superToken)).status, 200);
+    assert.equal((await httpJson(baseUrl, '/api/collection/users', {}, tenantC.token)).status, 401, 'old sessions stay ended after un-freezing');
+
+    // 8f) «عملاؤنا» public showcase: hidden by default, only filled fields, settings permission, safe logos
+    const showcase = async () =>
+      (await httpJson(baseUrl, '/api/public/showcase', {})).body.data as Array<Record<string, unknown> & { slug: string }>;
+    const profileBody = {
+      isListed: false, displayName: 'شركة العرض ب', tagline: 'نجارة وديكور', about: 'نبذة اختبارية', industry: 'نجارة',
+      city: 'بنغازي', phone: '091 234 5678', whatsapp: '0912345678', email: '', website: 'example.ly', showLogo: true,
+    };
+    assert.equal((await httpJson(baseUrl, '/api/public/showcase', {})).status, 200, 'showcase needs no sign-in');
+    assert.equal((await httpJson(baseUrl, '/api/tenant/public-profile', {}, tenantB.token)).body.data, null, 'no profile until saved');
+    assert.ok(!(await showcase()).some((c) => c.slug === tenantB.tenant.slug), 'companies are hidden by default');
+    const seatToken = signAuthToken({ id: `u-seat-1-${runSuffix}`, username: `seat_1_${runSuffix}`, role: 'user', tenantId: tenantB.tenant.id, permissions: {} });
+    assert.equal((await httpJson(baseUrl, '/api/tenant/public-profile', { method: 'PUT', body: JSON.stringify(profileBody) }, seatToken)).status, 403, 'needs settings permission');
+    assert.equal((await httpJson(baseUrl, '/api/tenant/public-profile', { method: 'PUT', body: JSON.stringify(profileBody) }, tenantB.token)).status, 200);
+    assert.ok(!(await showcase()).some((c) => c.slug === tenantB.tenant.slug), 'saved but not listed stays hidden');
+    const putProfile = (body: unknown, token = tenantB.token) =>
+      httpJson(baseUrl, '/api/tenant/public-profile', { method: 'PUT', body: JSON.stringify(body) }, token);
+    assert.equal((await putProfile({ ...profileBody, isListed: true, displayName: '' })).body.code, 'INVALID_PUBLIC_PROFILE');
+    assert.equal((await putProfile({ ...profileBody, website: 'javascript:alert(1)' })).status, 400, 'unsafe website refused');
+    assert.equal((await putProfile({ ...profileBody, isListed: true })).status, 200);
+    const listedB = (await showcase()).find((c) => c.slug === tenantB.tenant.slug);
+    assert.ok(listedB, 'listed company appears');
+    assert.equal(listedB.displayName, 'شركة العرض ب');
+    assert.equal(listedB.website, 'https://example.ly/');
+    assert.ok(!('email' in listedB), 'empty fields are left out');
+    assert.ok(!/tenant_?id|"id"|owner|password|plan/i.test(JSON.stringify(listedB)), 'no internal data in the public card');
+
+    // Logo: inline image served; an outside address is never followed
+    const logoUrl = `/api/public/showcase/${tenantB.tenant.slug}/logo`;
+    assert.equal((await fetch(`${baseUrl}${logoUrl}`)).status, 404, 'no logo yet');
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    await ownerPool.query(
+      `INSERT INTO public.store (tenant_id, key, value) VALUES ($1, 'shams_appSettings', $2::jsonb)
+       ON CONFLICT (tenant_id, key) DO UPDATE SET value = public.store.value || EXCLUDED.value`,
+      [tenantB.tenant.id, JSON.stringify({ logoBase64: png })]
+    );
+    const logoRes = await fetch(`${baseUrl}${logoUrl}`);
+    assert.equal(logoRes.status, 200);
+    assert.equal(logoRes.headers.get('content-type'), 'image/png');
+    await ownerPool.query(
+      `UPDATE public.store SET value = value || '{"logoBase64":"https://evil.example/x.png"}'::jsonb WHERE tenant_id = $1 AND key = 'shams_appSettings'`,
+      [tenantB.tenant.id]
+    );
+    const evil = await fetch(`${baseUrl}${logoUrl}`, { redirect: 'manual' });
+    assert.equal(evil.status, 404, 'outside logo address is not redirected to');
+    await putProfile({ ...profileBody, isListed: true, showLogo: false });
+    assert.equal((await showcase()).find((c) => c.slug === tenantB.tenant.slug)?.hasLogo, false);
+
+    // A frozen company disappears; un-listing hides it again
+    assert.equal((await httpJson(baseUrl, `/api/admin/tenants/${tenantB.tenant.id}/status`, { method: 'POST', body: JSON.stringify({ status: 'suspended', reason: 'اختبار صفحة عملاؤنا' }) }, superToken)).status, 200);
+    assert.ok(!(await showcase()).some((c) => c.slug === tenantB.tenant.slug), 'frozen company is not shown');
+    assert.equal((await httpJson(baseUrl, `/api/admin/tenants/${tenantB.tenant.id}/status`, { method: 'POST', body: JSON.stringify({ status: 'active' }) }, superToken)).status, 200);
+    assert.ok((await showcase()).some((c) => c.slug === tenantB.tenant.slug), 'shown again after un-freezing');
+    await new Promise((r) => setTimeout(r, 1100));
+    tenantB.token = signAuthToken(verifyAuthToken(tenantB.token) as NonNullable<ReturnType<typeof verifyAuthToken>>);
+    assert.equal((await putProfile({ ...profileBody, isListed: false })).status, 200);
+    assert.ok(!(await showcase()).some((c) => c.slug === tenantB.tenant.slug), 'un-listing hides it');
+
+    // 8g) Public purchase requests: publish, offers, freeze (company and platform), award, limits, isolation
+    const pubList = async () =>
+      (await httpJson(baseUrl, '/api/public/purchase-requests', {})).body.data as Array<Record<string, unknown> & { id: string }>;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    type Loose = { status: number; body: { data: any; code?: string } };
+    const ppr = async (path: string, init: RequestInit = {}, token = tenantB.token): Promise<Loose> =>
+      (await httpJson(baseUrl, `/api/purchase-requests${path}`, init, token)) as Loose;
+    const libyaDay = (offset = 0) =>
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tripoli', year: 'numeric', month: '2-digit', day: '2-digit' }).format(
+        new Date(Date.now() + offset * 86_400_000)
+      );
+    const reqBody = {
+      item: 'صاج مجلفن 1.5 مم', quantity: 40, unit: 'لوح', city: 'مصراتة', deadline: libyaDay(7), note: 'تسليم في الورشة',
+      contactName: 'م. سالم', contactPhone: '0912345678', contactWhatsapp: '0912345678', contactEmail: '',
+    };
+    assert.equal((await httpJson(baseUrl, '/api/public/purchase-requests', {})).status, 200, 'public list needs no sign-in');
+    const seatFresh = signAuthToken({ id: `u-seat-1-${runSuffix}`, username: `seat_1_${runSuffix}`, role: 'user', tenantId: tenantB.tenant.id, permissions: {} });
+    assert.equal((await ppr('', {}, seatFresh)).status, 403, 'needs the publicRequests permission');
+    assert.equal((await ppr('', { method: 'POST', body: JSON.stringify({ ...reqBody, deadline: libyaDay(-1) }) })).body.code, 'DEADLINE_PASSED');
+    assert.equal((await ppr('', { method: 'POST', body: JSON.stringify({ ...reqBody, deadline: libyaDay(120) }) })).body.code, 'DEADLINE_TOO_FAR');
+    assert.equal(
+      (await ppr('', { method: 'POST', body: JSON.stringify({ ...reqBody, contactPhone: '', contactWhatsapp: '' }) })).body.code,
+      'CONTACT_REQUIRED'
+    );
+    const created = await ppr('', { method: 'POST', body: JSON.stringify(reqBody) });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    const reqId = (created.body.data as { id: string }).id;
+    const shown = (await pubList()).find((r) => r.id === reqId);
+    assert.ok(shown, 'published at once');
+    assert.equal(shown.buyerLabel, 'ورشة في مصراتة', 'company name hidden while its «عملاؤنا» card is hidden');
+    assert.equal(shown.buyerSlug, null);
+    assert.equal((shown.contact as Record<string, string>).contactPhone, '0912345678', 'direct contact shown');
+    assert.ok(!/tenant_?id|created_by|source|admin_/i.test(JSON.stringify(shown)), 'no internal fields on the public card');
+
+    // Another company can't see or touch it
+    const tenantCFresh = signAuthToken(verifyAuthToken(tenantC.token) as NonNullable<ReturnType<typeof verifyAuthToken>>);
+    assert.ok(!((await ppr('', {}, tenantCFresh)).body.data as Array<{ id: string }>).some((r) => r.id === reqId), 'other company does not see it');
+    assert.equal((await ppr(`/${reqId}`, { method: 'PUT', body: JSON.stringify(reqBody) }, tenantCFresh)).status, 404);
+    assert.equal((await ppr(`/${reqId}`, { method: 'DELETE' }, tenantCFresh)).status, 404);
+
+    // Offers from the public form
+    const offerUrl = `/api/public/purchase-requests/${reqId}/offers`;
+    const offer = { supplierName: 'مورد الاختبار', supplierCompany: 'شركة التوريد', supplierPhone: '0923334444', price: 5200, note: 'التسليم خلال 3 أيام' };
+    assert.equal((await httpJson(baseUrl, offerUrl, { method: 'POST', body: JSON.stringify({ ...offer, website: 'http://spam' }) })).status, 201);
+    assert.equal((await ppr('/new-offers-count')).body.data.count, 0, 'hidden-field offer is dropped');
+    assert.equal((await httpJson(baseUrl, offerUrl, { method: 'POST', body: JSON.stringify({ ...offer, supplierPhone: '12' }) })).status, 400);
+    for (let i = 0; i < 3; i += 1) {
+      assert.equal((await httpJson(baseUrl, offerUrl, { method: 'POST', body: JSON.stringify(offer) })).status, 201);
+    }
+    const fourth = await httpJson(baseUrl, offerUrl, { method: 'POST', body: JSON.stringify(offer) });
+    assert.equal(fourth.status, 429);
+    assert.equal(fourth.body.code, 'PPR_PHONE_LIMIT_REQUEST', 'per-phone limit per request');
+    assert.equal((await ppr('/new-offers-count')).body.data.count, 3);
+    const offers = (await ppr(`/${reqId}/offers`)).body.data as Array<{ id: string; isNew: boolean; price: number }>;
+    assert.equal(offers.length, 3);
+    assert.ok(offers.every((o) => o.isNew) && offers[0].price === 5200);
+    assert.equal((await ppr('/new-offers-count')).body.data.count, 0, 'opening the offers marks them seen');
+    assert.equal(((await ppr(`/${reqId}/offers`)).body.data as Array<{ isNew: boolean }>)[0].isNew, false);
+
+    // Company freeze hides it; offers to it are refused; reshow brings it back
+    assert.equal((await ppr(`/${reqId}`, { method: 'PUT', body: JSON.stringify({ ...reqBody, publish: false }) })).body.data.status, 'frozen');
+    assert.ok(!(await pubList()).some((r) => r.id === reqId), 'frozen request hidden');
+    assert.equal((await httpJson(baseUrl, offerUrl, { method: 'POST', body: JSON.stringify({ ...offer, supplierPhone: '0925556666' }) })).status, 404);
+    assert.equal((await ppr(`/${reqId}`, { method: 'PUT', body: JSON.stringify({ ...reqBody, publish: true }) })).body.data.isPublic, true);
+
+    // Platform freeze: reason required, company can't reshow until unfrozen, reason visible to the company
+    const adminFreeze = (body: unknown) =>
+      httpJson(baseUrl, `/api/admin/purchase-requests/${reqId}/freeze`, { method: 'POST', body: JSON.stringify(body) }, superToken);
+    assert.equal((await httpJson(baseUrl, '/api/admin/purchase-requests', {}, tenantB.token)).status, 403, 'admin list is super-admin only');
+    assert.ok(((await httpJson(baseUrl, '/api/admin/purchase-requests', {}, superToken)).body.data as Array<{ id: string }>).some((r) => r.id === reqId));
+    assert.equal((await adminFreeze({ frozen: true, reason: '' })).body.code, 'FREEZE_REASON_REQUIRED');
+    assert.equal((await adminFreeze({ frozen: true, reason: 'مخالف لشروط النشر' })).status, 200);
+    assert.ok(!(await pubList()).some((r) => r.id === reqId), 'platform-frozen request hidden');
+    const afterReshow = (await ppr(`/${reqId}`, { method: 'PUT', body: JSON.stringify({ ...reqBody, note: 'بعد التعديل', publish: true }) })).body.data;
+    assert.equal(afterReshow.isPublic, false, 'company cannot reshow a platform-frozen request');
+    assert.equal(afterReshow.adminFreezeReason, 'مخالف لشروط النشر', 'company sees the reason');
+    assert.equal((await adminFreeze({ frozen: false })).status, 200);
+    assert.ok((await pubList()).some((r) => r.id === reqId), 'back after the platform unfreezes it');
+
+    // Award closes it
+    const accept = await ppr(`/${reqId}/offers/${offers[0].id}/decision`, { method: 'POST', body: JSON.stringify({ decision: 'accepted' }) });
+    assert.equal(accept.body.data.status, 'awarded');
+    assert.ok(!(await pubList()).some((r) => r.id === reqId), 'awarded request leaves the site');
+    assert.equal((await ppr(`/${reqId}`, { method: 'PUT', body: JSON.stringify(reqBody) })).body.code, 'REQUEST_AWARDED');
+
+    // Deadline passing closes it automatically
+    const exp = await ppr('', { method: 'POST', body: JSON.stringify({ ...reqBody, item: 'طلب سينتهي' }) });
+    const expId = (exp.body.data as { id: string }).id;
+    await ownerPool.query("UPDATE public.public_purchase_requests SET deadline = deadline - 30 WHERE id = $1", [expId]);
+    assert.ok(!(await pubList()).some((r) => r.id === expId), 'expired request hidden');
+    assert.equal(((await ppr('')).body.data as Array<{ id: string; status: string }>).find((r) => r.id === expId)?.status, 'closed');
+
+    // Open-requests limit (10 open or frozen)
+    for (let i = 0; i < 10; i += 1) {
+      const r = await ppr('', { method: 'POST', body: JSON.stringify({ ...reqBody, item: `طلب حد ${i + 1}` }) });
+      assert.equal(r.status, 201, `limit fill ${i + 1}`);
+    }
+    assert.equal((await ppr('', { method: 'POST', body: JSON.stringify({ ...reqBody, item: 'طلب زائد' }) })).body.code, 'ACTIVE_LIMIT_REACHED');
+
+    // A listed «عملاؤنا» card shows the company name; a frozen company hides all its requests
+    await putProfile({ ...profileBody, isListed: true });
+    assert.ok((await pubList()).some((r) => r.buyerLabel === 'شركة العرض ب' && r.buyerSlug === tenantB.tenant.slug));
+    await ownerPool.query("UPDATE public.tenants SET status = 'suspended' WHERE id = $1", [tenantB.tenant.id]);
+    assert.ok(!(await pubList()).some((r) => r.buyerSlug === tenantB.tenant.slug || r.buyerLabel === 'ورشة في مصراتة'), 'frozen company requests hidden');
+    await ownerPool.query("UPDATE public.tenants SET status = 'active' WHERE id = $1", [tenantB.tenant.id]);
+    await putProfile({ ...profileBody, isListed: false });
+
+    // Delete: company on its own, platform with a reason; audit kept
+    const first = ((await ppr('')).body.data as Array<{ id: string; item: string }>).find((r) => r.item === 'طلب حد 1');
+    assert.ok(first);
+    assert.equal((await ppr(`/${first.id}`, { method: 'DELETE' })).status, 200);
+    assert.equal(
+      (await httpJson(baseUrl, `/api/admin/purchase-requests/${expId}/delete`, { method: 'POST', body: JSON.stringify({ reason: '' }) }, superToken)).body.code,
+      'DELETE_REASON_REQUIRED'
+    );
+    assert.equal(
+      (await httpJson(baseUrl, `/api/admin/purchase-requests/${expId}/delete`, { method: 'POST', body: JSON.stringify({ reason: 'حذف اختبار' }) }, superToken)).status,
+      200
+    );
+    assert.ok(!((await ppr('')).body.data as Array<{ id: string }>).some((r) => r.id === expId || r.id === first.id), 'deleted');
+    const pprAudit = await ownerPool.query<{ action_type: string }>(
+      "SELECT action_type FROM public.super_admin_audit_logs WHERE action_type LIKE 'PURCHASE_REQUEST_%' AND target_tenant_id = $1",
+      [tenantB.tenant.id]
+    );
+    const pprActions = pprAudit.rows.map((r) => r.action_type);
+    for (const a of ['PURCHASE_REQUEST_FROZEN', 'PURCHASE_REQUEST_UNFROZEN', 'PURCHASE_REQUEST_DELETED']) {
+      assert.ok(pprActions.includes(a), `audit ${a}`);
+    }
+
     // 9) Prove ownerPool ALSO blocked by Append-Only trigger on UPDATE/DELETE
     await assert.rejects(() => ownerPool.query("UPDATE public.super_admin_audit_logs SET reason = 'owner_tamper'"), (err: unknown) => (err as { code?: string })?.code === '42501');
     await assert.rejects(() => ownerPool.query('DELETE FROM public.super_admin_audit_logs'), (err: unknown) => (err as { code?: string })?.code === '42501');
 
-    console.log('[superadmin:verify] PASS: 403 RBAC, append-only 42501, CLI seeder, 409 self-lockout/seats, cross-tenant PNG/PDF preview, plan editor, password recovery links, secret-free health/agents & audit verified.');
+    console.log('[superadmin:verify] PASS: 403 RBAC, append-only 42501, CLI seeder, 409 self-lockout/seats, cross-tenant PNG/PDF preview, plan editor, password recovery links, platform users directory, user suspend/activate, company-admin suspend/delete and company freeze (sessions cut off at once), «عملاؤنا» showcase, public purchase requests, secret-free health/agents & audit verified.');
   } finally {
     server.closeAllConnections();
     await new Promise<void>((r) => server.close(() => r()));

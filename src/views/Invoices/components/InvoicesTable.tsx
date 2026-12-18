@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { RefText } from '../../../components/ui/RefText';
-import { Printer, Receipt, FileEdit, Trash2, Wallet } from 'lucide-react';
+import { Printer, Receipt, FileEdit, Trash2, Undo2, Wallet } from 'lucide-react';
 import { Button, IconButton } from '../../../components/ui/Button';
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Card } from '../../../components/ui/Card';
 import { OutboundTableFooter, RefChip, SortableTh } from './OutboundTableParts';
 import { formatCurrency } from '../../../utils/formatters';
 import { RECEIVABLE_INVOICE_TYPE, remainingAmount } from '../../../config/payments';
-import { PaymentStatusBadge, RecordPaymentModal, type PayableDocument } from '../../../components/payments';
+import { PaymentStatusBadge, RecordPaymentModal, ReturnInvoiceDialog, type PayableDocument } from '../../../components/payments';
 import type { ResponsiveViewMode } from '../../../hooks/useResponsiveViewMode';
 import type { PrintData } from '../../../types';
 import type { Invoice } from '../types';
@@ -50,6 +50,30 @@ export const InvoicesTable: React.FC<InvoicesTableProps> = ({
   setExportModalTarget,
 }) => {
   const [paymentTarget, setPaymentTarget] = useState<PayableDocument | null>(null);
+  const [returnTarget, setReturnTarget] = useState<Invoice | null>(null);
+  const canReturn = (inv: Invoice) =>
+    inv.type === RECEIVABLE_INVOICE_TYPE &&
+    !inv.isDraft &&
+    (hasPermission('invoices', 'return') || (inv.source === 'pos' && hasPermission('pos', 'return')));
+  const returnButton = (inv: Invoice) =>
+    filterType !== 'محذوفة' && canReturn(inv) ? (
+      <IconButton
+        icon={Undo2}
+        label="استرجاع الفاتورة"
+        size="sm"
+        className="text-warning-ink hover:bg-warning-soft hover:text-warning-ink"
+        onClick={() => setReturnTarget(inv)}
+      />
+    ) : null;
+  const archivedBadge = (inv: Invoice) =>
+    inv.archiveReason === 'returned' ? (
+      <Badge tone="warning">
+        مسترجعة{inv.returnedOn ? ` في: ${new Date(`${inv.returnedOn}T12:00:00`).toLocaleDateString('ar-LY')}` : ''}
+        {inv.returnMode === 'refund' ? ' · رُدّ المبلغ' : inv.returnMode === 'credit' ? ' · رصيد للعميل' : ''}
+      </Badge>
+    ) : (
+      <Badge tone="danger">حُذفت في: {deletedOn(inv)}</Badge>
+    );
   const canSeePayments = hasPermission('payments', 'view');
   const isReceivable = (inv: Invoice) => inv.type === RECEIVABLE_INVOICE_TYPE && filterType !== 'محذوفة';
   const openPayments = (inv: Invoice) =>
@@ -176,11 +200,12 @@ export const InvoicesTable: React.FC<InvoicesTableProps> = ({
                   </td>
                   <td className="px-4 py-3 text-center">
                     {isDeletedView ? (
-                      <Badge tone="danger">حُذفت في: {deletedOn(inv)}</Badge>
+                      archivedBadge(inv)
                     ) : (
                       <div className="flex gap-1 justify-center">
                         {rowActions(inv)}
                         {hasPermission('invoices', 'edit') && <IconButton icon={FileEdit} label="تعديل" size="sm" onClick={() => openEditor(inv)} />}
+                        {returnButton(inv)}
                         {deleteButton(inv)}
                       </div>
                     )}
@@ -244,6 +269,7 @@ export const InvoicesTable: React.FC<InvoicesTableProps> = ({
                 <div className="flex flex-wrap justify-between items-center gap-2 border-t border-border-subtle pt-3">
                   <div className="flex flex-wrap gap-1">
                     {rowActions(inv)}
+                    {returnButton(inv)}
                     {!isDeletedView && deleteButton(inv)}
                   </div>
                   {!isDeletedView && (
@@ -251,7 +277,7 @@ export const InvoicesTable: React.FC<InvoicesTableProps> = ({
                       تعديل / عرض
                     </Button>
                   )}
-                  {isDeletedView && inv.deletedAt && <Badge tone="danger">حُذفت في: {deletedOn(inv)}</Badge>}
+                  {isDeletedView && (inv.deletedAt || inv.archiveReason === 'returned') && archivedBadge(inv)}
                 </div>
               </div>
             ))
@@ -268,6 +294,7 @@ export const InvoicesTable: React.FC<InvoicesTableProps> = ({
         totalPages={totalInvoicesPages}
         setCurrentPage={setCurrentPage}
       />
+      {returnTarget && <ReturnInvoiceDialog invoice={returnTarget} onClose={() => setReturnTarget(null)} />}
       {paymentTarget && <RecordPaymentModal partyType="customer" document={paymentTarget} onClose={() => setPaymentTarget(null)} />}
     </Card>
   );

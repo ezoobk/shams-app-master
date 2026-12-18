@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
-import { ArrowRight, Factory } from 'lucide-react';
 import { PLATFORM_NAME_AR } from '../../config/platformBrand';
+import { LandingHeader } from '../Landing/LandingHeader';
 import { SupportContact } from '../../components/ui/SupportContact';
 import { LEGAL_DOCUMENTS } from './legalContent';
 import type { LegalPageId } from './standalonePage';
@@ -23,18 +23,7 @@ export const LegalView: React.FC<{ page: LegalPageId }> = ({ page }) => {
 
   return (
     <div dir="rtl" className="min-h-screen bg-surface-app text-ink">
-      <header className="bg-surface-card border-b border-border-subtle">
-        <div className="max-w-3xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
-          <span className="inline-flex items-center gap-2 font-bold">
-            <Factory className="w-5 h-5 text-brand-ink" aria-hidden="true" />
-            {PLATFORM_NAME_AR}
-          </span>
-          <a href={window.location.pathname} className={`inline-flex items-center gap-1.5 text-sm ${linkClass}`}>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            العودة إلى المنصة
-          </a>
-        </div>
-      </header>
+      <LandingHeader current="legal" />
       <main className="max-w-3xl mx-auto px-4 py-8 sm:py-12">
         <h1 className="text-2xl sm:text-3xl font-bold">{doc.title}</h1>
         <p className="mt-1 text-xs text-ink-muted">

@@ -14,6 +14,7 @@ import { CostCalculatorView } from '../../views/Estimates/CostCalculatorView';
 import { WorkOrdersView } from '../../views/WorkOrders/WorkOrdersView';
 import { OutboundLogView } from '../../views/Invoices/OutboundLogView';
 import { InvoiceEditorView } from '../../views/Invoices/InvoiceEditorView';
+import { PosView } from '../../views/Pos/PosView';
 import { PurchasesView } from '../../views/Purchases/PurchasesView';
 import { SuppliersView } from '../../views/Suppliers/SuppliersView';
 import { CustomersView } from '../../views/Customers/CustomersView';
@@ -28,6 +29,9 @@ import { AuditLogView } from '../../views/Audit/AuditLogView';
 import { SubscriptionBillingView } from '../../views/Billing/SubscriptionBillingView';
 
 const HRView = lazy(() => import('../../views/HR/HRView').then((m) => ({ default: m.HRView })));
+const PublicRequestsView = lazy(() =>
+  import('../../views/PublicRequests/PublicRequestsView').then((m) => ({ default: m.PublicRequestsView }))
+);
 const ReportsView = lazy(() => import('../../views/Reports/ReportsView').then((m) => ({ default: m.ReportsView })));
 const SuperAdminDashboardView = lazy(() =>
   import('../../views/SuperAdmin/SuperAdminDashboardView').then((m) => ({ default: m.SuperAdminDashboardView })),
@@ -198,12 +202,22 @@ export const AppRouter: React.FC<AppRouterProps> = ({
           />
         )}
 
+        {/* 4b. Quick sale */}
+        {activeTab === 'pos' && <PosView />}
+
         {/* 5. Purchases */}
         {activeTab === 'purchases' && (
           <PurchasesView
             initialSupplierFilter={purchasesSupplierFilter}
             onClearSupplierFilter={() => updateNavParams({ supplierFilter: '' })}
           />
+        )}
+
+        {/* 5b. Public purchase requests (published on the landing site) */}
+        {activeTab === 'publicRequests' && (
+          <Suspense fallback={<LoadingSkeleton />}>
+            <PublicRequestsView />
+          </Suspense>
         )}
 
         {/* 6. Accounts: customers, suppliers, general accounts */}

@@ -19,6 +19,11 @@ export const ADMIN_ACTION_LABELS: Record<string, { label: string; tone: BadgeTon
   PLAN_UPDATED: { label: 'تعديل باقة المنصة', tone: 'warning' },
   ACCOUNT_RECOVERY_ISSUED: { label: 'إصدار رابط استعادة', tone: 'warning' },
   ACCOUNT_RECOVERY_DISMISSED: { label: 'إغلاق طلب استعادة', tone: 'neutral' },
+  USER_SUSPENDED: { label: 'إيقاف مستخدم', tone: 'danger' },
+  USER_ACTIVATED: { label: 'تفعيل مستخدم', tone: 'success' },
+  PURCHASE_REQUEST_FROZEN: { label: 'تجميد طلب شراء', tone: 'warning' },
+  PURCHASE_REQUEST_UNFROZEN: { label: 'فكّ تجميد طلب شراء', tone: 'success' },
+  PURCHASE_REQUEST_DELETED: { label: 'حذف طلب شراء', tone: 'danger' },
 };
 
 /** Badge for an admin action, falling back to the raw action code. */

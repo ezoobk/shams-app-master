@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Crown, Building2, Receipt, Ticket, Activity, KeyRound, ShieldCheck, RefreshCw, Tags } from 'lucide-react';
+import { Crown, Building2, Users, Receipt, Ticket, Activity, KeyRound, ShieldCheck, RefreshCw, Tags, Megaphone } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { Button } from '../../components/ui/Button';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -24,6 +24,8 @@ import {
   type VoucherRecordView,
 } from '../../api/superAdminApi';
 import { TenantsManagerTab } from './TenantsManagerTab';
+import { PlatformUsersTab } from './PlatformUsersTab';
+import { PurchaseRequestsAdminTab } from './PurchaseRequestsAdminTab';
 import { ReceiptsReviewTab } from './ReceiptsReviewTab';
 import { VouchersManagerTab } from './VouchersManagerTab';
 import { PlansTab } from './PlansTab';
@@ -31,7 +33,7 @@ import { PasswordResetsTab } from './PasswordResetsTab';
 import { AgentsAndHealthTab } from './AgentsAndHealthTab';
 import { AdminAuditLogTab } from './AdminAuditLogTab';
 
-type AdminSubTab = 'tenants' | 'plans' | 'receipts' | 'vouchers' | 'recovery' | 'health' | 'audit';
+type AdminSubTab = 'tenants' | 'users' | 'requests' | 'plans' | 'receipts' | 'vouchers' | 'recovery' | 'health' | 'audit';
 
 export const SuperAdminDashboardView: React.FC = () => {
   const { currentUser, tenantProfile } = useAuth();
@@ -41,6 +43,7 @@ export const SuperAdminDashboardView: React.FC = () => {
   const [notice, setNotice] = useState<{ msg: string; isError: boolean } | null>(null);
 
   const [tenants, setTenants] = useState<AdminTenantSummary[]>([]);
+  const [tenantSearch, setTenantSearch] = useState('');
   const [receipts, setReceipts] = useState<AdminReceiptView[]>([]);
   const [receiptStatusFilter, setReceiptStatusFilter] = useState('all');
   const [vouchers, setVouchers] = useState<VoucherRecordView[]>([]);
@@ -90,6 +93,8 @@ export const SuperAdminDashboardView: React.FC = () => {
   const positive = (n: number) => (n > 0 ? n : undefined);
   const tabs: SubTabItem[] = [
     { id: 'tenants', label: 'إدارة الشركات', icon: Building2, count: positive(tenants.length) },
+    { id: 'users', label: 'مستخدمو المنصة', icon: Users },
+    { id: 'requests', label: 'طلبات الشراء', icon: Megaphone },
     { id: 'plans', label: 'الباقات والأسعار', icon: Tags },
     { id: 'receipts', label: 'مراجعة الإيصالات', icon: Receipt, count: positive(pendingReceiptsCount) },
     { id: 'vouchers', label: 'أكواد القسائم', icon: Ticket },
@@ -130,12 +135,17 @@ export const SuperAdminDashboardView: React.FC = () => {
       <SubTabNav
         tabs={tabs}
         activeTab={subTab}
-        onChange={(id) => setSubTab(id as AdminSubTab)}
+        onChange={(id) => {
+          if (id === 'tenants') setTenantSearch('');
+          setSubTab(id as AdminSubTab);
+        }}
         ariaLabel="أقسام الإدارة العليا"
       />
 
       {subTab === 'tenants' && (
         <TenantsManagerTab
+          key={tenantSearch}
+          initialSearch={tenantSearch}
           tenants={tenants}
           plans={plans}
           currentTenantId={tenantProfile?.id ?? null}
@@ -145,6 +155,17 @@ export const SuperAdminDashboardView: React.FC = () => {
           onNotify={notify}
         />
       )}
+      {subTab === 'users' && (
+        <PlatformUsersTab
+          tenants={tenants}
+          onNotify={notify}
+          onOpenTenant={(tenantId) => {
+            setTenantSearch(tenants.find((t) => t.id === tenantId)?.slug ?? '');
+            setSubTab('tenants');
+          }}
+        />
+      )}
+      {subTab === 'requests' && <PurchaseRequestsAdminTab tenants={tenants} onNotify={notify} />}
       {subTab === 'plans' && <PlansTab plans={plans} onRefresh={refreshAll} onNotify={notify} />}
       {subTab === 'receipts' && (
         <ReceiptsReviewTab

@@ -9,6 +9,7 @@ import {
   calculatePayrollTotals,
 } from '../utils/payrollCalculations';
 import type { PayrollTotals } from '../types';
+import { localYearMonth } from '../../../../utils/localDate';
 
 export interface UsePayrollDataProps {
   payrollRecords: HRPayrollRecord[];
@@ -28,7 +29,7 @@ export function usePayrollData({
   hrRevision,
   fetchPayrollForMonth,
 }: UsePayrollDataProps) {
-  const currentYearMonth = useMemo(() => new Date().toISOString().slice(0, 7), []);
+  const currentYearMonth = useMemo(() => localYearMonth(), []);
 
   const [selectedMonth, setSelectedMonth] = useState<string>('');
   const [startDate, setStartDate] = useState<string>('');

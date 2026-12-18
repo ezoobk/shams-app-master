@@ -10,6 +10,8 @@ export type PaymentMethod = 'cash' | 'bank_transfer' | 'cheque' | 'card' | 'othe
 
 /** Sales invoices that create a receivable. Proforma and technician invoices never do. */
 export const RECEIVABLE_INVOICE_TYPE = 'نهائية';
+/** Category of the voucher that pays a returned invoice back to the customer. */
+export const SALES_RETURN_CATEGORY = 'sales_return';
 
 export class PaymentServiceError extends Error {
   readonly statusCode: number;
@@ -45,6 +47,8 @@ export interface PaymentView {
   notes: string | null;
   createdBy: string | null;
   createdAt: string;
+  /** Set on a refund voucher: the returned invoice it pays back. */
+  returnedInvoiceId: string | null;
   /** Invoices this voucher was spread over (oldest first); empty for single-invoice or on-account vouchers. */
   allocations: PaymentAllocation[];
 }
@@ -65,6 +69,7 @@ interface PaymentRow {
   notes: string | null;
   created_by: string | null;
   created_at: string | Date;
+  returned_invoice_id?: string | null;
 }
 
 const round3 = (n: number): number => Math.round(n * 1000) / 1000;
@@ -97,6 +102,7 @@ function mapPayment(r: PaymentRow): PaymentView {
     notes: r.notes,
     createdBy: r.created_by,
     createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at),
+    returnedInvoiceId: r.returned_invoice_id ?? null,
     allocations: [],
   };
 }
@@ -556,6 +562,37 @@ export async function createPaymentInTx(input: CreatePaymentInput): Promise<Paym
   return view;
 }
 
+/**
+ * Pays a returned invoice back to its customer (or the walk-in cash customer): a voucher out of the till
+ * that shows on the customer's statement and cancels what they had paid on that invoice.
+ */
+export async function createSalesRefundInTx(input: {
+  tenantId: string;
+  returnedInvoiceId: string;
+  customerId: string | null;
+  customerName: string;
+  amount: number;
+  method: PaymentMethod;
+  date: string;
+  createdBy: string;
+}): Promise<PaymentView> {
+  const amount = round3(input.amount);
+  if (!(amount > 0)) throw new PaymentServiceError(400, 'INVALID_AMOUNT', 'مبلغ الردّ يجب أن يكون أكبر من صفر.');
+  const id = await nextPaymentId(input.tenantId, 'out', input.date);
+  const res = await txQuery<PaymentRow>(
+    `INSERT INTO public.payments (
+       tenant_id, id, party_type, direction, category, party_id, party_name, invoice_id, purchase_invoice_id,
+       amount, method, reference, date, notes, created_by, auto_apply_credit, returned_invoice_id
+     ) VALUES ($1, $2, 'customer', 'out', $3, $4, $5, NULL, NULL, $6, $7, NULL, $8, $9, $10, false, $11)
+     RETURNING *`,
+    [
+      input.tenantId, id, SALES_RETURN_CATEGORY, input.customerId, input.customerName, amount, input.method,
+      input.date, `ردّ قيمة الفاتورة المسترجعة ${input.returnedInvoiceId}`, input.createdBy, input.returnedInvoiceId,
+    ]
+  );
+  return mapPayment(res.rows[0]);
+}
+
 export async function listPaymentsInTx(filters: {
   partyType?: VoucherPartyType;
   direction?: PaymentDirection;
@@ -592,6 +629,24 @@ export async function listPaymentsInTx(filters: {
 
 /** Deleting a voucher also removes its allocations (FK cascade), which re-opens the invoices it settled. */
 export async function deletePaymentInTx(id: string): Promise<PaymentView> {
+  // A return settled its invoice's money once: its refund, and the receipts that refund cancels, stay.
+  const locked = await txQuery<{ ref: string }>(
+    `SELECT COALESCE(p.returned_invoice_id, d.id) AS ref
+     FROM public.payments p
+     LEFT JOIN public.payment_allocations a ON a.tenant_id = p.tenant_id AND a.payment_id = p.id
+     LEFT JOIN public.deleted_invoices d ON d.tenant_id = p.tenant_id AND d.archive_reason = 'returned'
+       AND d.id IN (p.invoice_id, a.invoice_id)
+     WHERE p.id = $1 AND ((p.direction = 'out' AND p.returned_invoice_id IS NOT NULL) OR d.id IS NOT NULL)
+     LIMIT 1`,
+    [id]
+  );
+  if (locked.rows[0]) {
+    throw new PaymentServiceError(
+      409,
+      'PAYMENT_OF_RETURNED_INVOICE',
+      `لا يمكن حذف هذا السند لأنه جزء من استرجاع الفاتورة ${locked.rows[0].ref}.`
+    );
+  }
   const allocations = (await loadAllocations([id])).get(id) ?? [];
   const res = await txQuery<PaymentRow & { tenant_id: string }>('DELETE FROM public.payments WHERE id = $1 RETURNING *', [id]);
   const row = res.rows[0];
@@ -861,6 +916,18 @@ function buildMovements(
         ref: p.id,
         description: `${p.direction === 'in' ? 'سند قبض' : 'سند صرف'} - ${method}${detail ? ` (${detail})` : ''}`,
         amount: p.direction === 'in' ? -p.amount : p.amount,
+        sortKey: `${p.date}|1|${p.createdAt}`,
+      });
+      continue;
+    }
+    if (partyType === 'customer' && p.direction === 'out') {
+      // A refund of a returned invoice: money paid back raises the balance again.
+      movements.push({
+        date: p.date,
+        kind: 'payment',
+        ref: p.id,
+        description: `سند صرف - ${method} (ردّ قيمة الفاتورة المسترجعة ${p.returnedInvoiceId || ''})`,
+        amount: p.amount,
         sortKey: `${p.date}|1|${p.createdAt}`,
       });
       continue;
