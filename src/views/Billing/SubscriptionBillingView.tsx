@@ -3,7 +3,9 @@ import { Crown, Users, CalendarClock, Check, ShieldCheck } from 'lucide-react';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { useResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import {
+  fetchCheckoutQuote,
   fetchPaymentMethodsCatalog,
+  type PlanCatalogItem,
   fetchSubscriptionInvoices,
   fetchTenantReceipts,
   type BankAccountInfo,
@@ -15,7 +17,8 @@ import {
 import { PaymentMethodsPanel } from './PaymentMethodsPanel';
 import { ReceiptsHistoryCard } from './ReceiptsHistoryCard';
 import { SubscriptionInvoicesCard } from './SubscriptionInvoicesCard';
-import { BILLING_CYCLES, BILLING_CYCLE_DAYS, BILLING_CYCLE_LABELS_AR, cycleSavingsPercent, priceForCycle } from '../../config/billingCycles';
+import { BILLING_CYCLES, BILLING_CYCLE_DAYS, BILLING_CYCLE_LABELS_AR, cycleSavingsPercent } from '../../config/billingCycles';
+import { computeCheckout, normalizeCustomPrices, planBillingCycles, type CheckoutBreakdown } from '../../config/planPricing';
 import { planFeatureLines, planHasDevices, planHasEmployees } from '../../config/planMarketing';
 import { ResourceUsageCard } from './ResourceUsageCard';
 import { formatStorageMb } from './formatStorage';
@@ -23,13 +26,19 @@ import { Badge } from '../../components/ui/Badge';
 import { PageContainer } from '../../components/ui/PageContainer';
 import { PageHeader } from '../../components/ui/PageHeader';
 
-const CYCLE_OPTIONS: Array<{ id: BillingCycle; label: string }> = BILLING_CYCLES.map((id) => ({
-  id,
-  label: `${BILLING_CYCLE_LABELS_AR[id]} (${BILLING_CYCLE_DAYS[id]} يوم)`,
-}));
+const cycleLabel = (id: BillingCycle) => `${BILLING_CYCLE_LABELS_AR[id]} (${BILLING_CYCLE_DAYS[id]} يوم)`;
 
 export const SubscriptionBillingView: React.FC = () => {
-  const { subscription, plans, isReadOnly, refreshSubscription } = useSubscription();
+  const { subscription, plans: publicPlans, isReadOnly, refreshSubscription } = useSubscription();
+  // The company's own plan stays renewable when it is archived or hidden from the public list.
+  const plans: PlanCatalogItem[] = React.useMemo(() => {
+    const own = subscription?.currentPlan;
+    if (!own || publicPlans.some((p) => p.code === own.code)) return publicPlans;
+    return [...publicPlans, own];
+  }, [publicPlans, subscription?.currentPlan]);
+  const [discount, setDiscount] = useState<{ code: string; breakdown: CheckoutBreakdown; key: string } | null>(null);
+  const [discountBusy, setDiscountBusy] = useState(false);
+  const [discountError, setDiscountError] = useState('');
   const [viewMode, setViewMode] = useResponsiveViewMode('billing_viewMode', 'table');
 
   const [selectedPlanCode, setSelectedPlanCode] = useState<string>('pro');
@@ -76,14 +85,48 @@ export const SubscriptionBillingView: React.FC = () => {
     await Promise.all([refreshSubscription(), loadBillingData()]);
   };
 
-  const getPlanPrice = (planCode: string, cycle: BillingCycle): number => {
-    const plan = plans.find((p) => p.code === planCode);
-    if (!plan) return 0;
-    return priceForCycle(plan, cycle);
-  };
+  const breakdownFor = (plan: PlanCatalogItem, cycle: BillingCycle): CheckoutBreakdown =>
+    computeCheckout({
+      plan,
+      cycle,
+      // A company price belongs to the plan it was agreed on.
+      customPrices: subscription?.planCode === plan.code ? normalizeCustomPrices(subscription?.customPrices) : {},
+      setupFeePaid: subscription?.setupFeePaid ?? true,
+    });
 
   const activePlanObj = plans.find((p) => p.code === selectedPlanCode) || plans[0];
-  const expectedAmount = activePlanObj ? getPlanPrice(activePlanObj.code, billingCycle) : 0;
+  const activeCycles = activePlanObj ? planBillingCycles(activePlanObj) : [...BILLING_CYCLES];
+  // Cycles offered by any plan on the page; a plan without the chosen cycle shows it is not offered.
+  const cycleOptions = BILLING_CYCLES.filter((c) => plans.some((p) => planBillingCycles(p).includes(c)));
+  const effectiveCycle: BillingCycle = activeCycles.includes(billingCycle) ? billingCycle : activeCycles[0] ?? 'monthly';
+  const quoteKey = `${activePlanObj?.code}:${effectiveCycle}`;
+  const appliedDiscount = discount && discount.key === quoteKey ? discount : null;
+  const baseBreakdown = activePlanObj ? breakdownFor(activePlanObj, effectiveCycle) : null;
+  const breakdown = appliedDiscount?.breakdown ?? baseBreakdown;
+  const expectedAmount = breakdown?.total ?? 0;
+
+  const applyDiscount = async (code: string, planCode = activePlanObj?.code, cycle = effectiveCycle) => {
+    if (!planCode) return;
+    setDiscountBusy(true);
+    setDiscountError('');
+    const res = await fetchCheckoutQuote({ planCode, billingCycle: cycle, discountCode: code });
+    setDiscountBusy(false);
+    if (!res.success || !res.data) {
+      setDiscount(null);
+      setDiscountError(res.error || 'كود الخصم غير صالح.');
+      return;
+    }
+    setDiscount({ code: res.data.discountCode ?? code, breakdown: res.data, key: `${planCode}:${cycle}` });
+  };
+
+  // An applied code is checked again for the new plan or cycle (it may not cover it).
+  const lastCode = discount?.code;
+  React.useEffect(() => {
+    if (lastCode && discount && discount.key !== quoteKey) {
+      void applyDiscount(lastCode);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quoteKey]);
 
   const seatsLabel =
     subscription?.maxUsers === null
@@ -136,8 +179,9 @@ export const SubscriptionBillingView: React.FC = () => {
             role="group"
             aria-label="دورة الفوترة"
           >
-            {CYCLE_OPTIONS.map((c) => {
-              const active = billingCycle === c.id;
+            {cycleOptions.map((id) => {
+              const c = { id, label: cycleLabel(id) };
+              const active = effectiveCycle === c.id;
               return (
                 <button
                   key={c.id}
@@ -159,8 +203,11 @@ export const SubscriptionBillingView: React.FC = () => {
           {plans.map((plan) => {
             const isSelected = selectedPlanCode === plan.code;
             const isCurrent = subscription?.planCode === plan.code;
-            const price = getPlanPrice(plan.code, billingCycle);
-            const savings = cycleSavingsPercent(plan, billingCycle);
+            const offered = planBillingCycles(plan).includes(billingCycle);
+            const shownCycle = offered ? billingCycle : planBillingCycles(plan)[0];
+            const planBreakdown = breakdownFor(plan, shownCycle);
+            const price = planBreakdown.listAmount;
+            const savings = planBreakdown.hasCustomPrice ? 0 : cycleSavingsPercent(plan, shownCycle);
             const quota = (included: boolean, max: number | null | undefined) =>
               !included ? 'غير مشمول' : max == null ? 'غير محدود' : `حتى ${max}`;
 
@@ -179,15 +226,26 @@ export const SubscriptionBillingView: React.FC = () => {
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <span className="font-bold text-base text-ink">{plan.nameAr}</span>
-                    {isCurrent && <Badge tone="brand">باقتك الحالية</Badge>}
+                    {isCurrent ? <Badge tone="brand">باقتك الحالية</Badge> : plan.badgeAr ? <Badge tone="info">{plan.badgeAr}</Badge> : null}
                   </div>
                   <div className="mb-3 flex items-center gap-2 flex-wrap">
                     <span className="text-2xl font-bold text-ink whitespace-nowrap">
                       <span className="tabular-nums">{price}</span>{' '}
                       <span className="text-sm font-semibold text-ink-muted">{plan.currency}</span>
                     </span>
+                    {!offered && <Badge tone="neutral">{BILLING_CYCLE_LABELS_AR[shownCycle]}</Badge>}
+                    {planBreakdown.hasCustomPrice && <Badge tone="brand">سعرك الخاص</Badge>}
                     {savings > 0 && <Badge tone="success">وفّر {savings}%</Badge>}
                   </div>
+                  {plan.descriptionAr && <p className="text-xs text-ink-muted mb-3">{plan.descriptionAr}</p>}
+                  {planBreakdown.setupFeeAmount > 0 && (
+                    <p className="text-xs text-ink-muted mb-3">
+                      + رسوم إعداد {planBreakdown.setupFeeAmount} {plan.currency} مرة واحدة
+                    </p>
+                  )}
+                  {!subscription?.setupFeePaid && plan.setupFee > 0 && planBreakdown.setupFeeAmount === 0 && (
+                    <p className="text-xs text-success-ink mb-3">بلا رسوم إعداد مع الدفع {BILLING_CYCLE_LABELS_AR[shownCycle]}</p>
+                  )}
                   <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs mb-4 rounded-control bg-surface-muted p-3">
                     <PlanLimit label="المستخدمون" value={plan.maxUsers === null ? 'غير محدود' : `حتى ${plan.maxUsers}`} />
                     <PlanLimit label="الموظفون" value={quota(planHasEmployees(plan), plan.maxEmployees)} />
@@ -221,12 +279,21 @@ export const SubscriptionBillingView: React.FC = () => {
         </div>
       </section>
 
-      {activePlanObj && (
+      {activePlanObj && breakdown && (
         <PaymentMethodsPanel
           selectedPlanCode={activePlanObj.code}
           selectedPlanNameAr={activePlanObj.nameAr}
-          billingCycle={billingCycle}
+          billingCycle={effectiveCycle}
           expectedAmount={expectedAmount}
+          breakdown={breakdown}
+          appliedDiscountCode={appliedDiscount?.code ?? null}
+          discountBusy={discountBusy}
+          discountError={discountError}
+          onApplyDiscount={(code) => void applyDiscount(code)}
+          onClearDiscount={() => {
+            setDiscount(null);
+            setDiscountError('');
+          }}
           currency={activePlanObj.currency}
           bankAccounts={bankAccounts}
           providers={providers}

@@ -6,6 +6,8 @@ import {
   txQuery,
 } from '../db/tenantContext';
 import { applyFeatureOverrides } from '../../src/config/featureMap';
+import { planBillingCycles, normalizeCustomPrices, type CustomPrices } from '../../src/config/planPricing';
+import type { BillingCycle } from '../../src/config/billingCycles';
 
 export interface PlanCatalogItem {
   code: string;
@@ -22,6 +24,15 @@ export interface PlanCatalogItem {
   maxStorageMb: number | null;
   features: string[];
   sortOrder: number;
+  descriptionAr: string;
+  badgeAr: string;
+  /** Shown on the landing and subscription pages. */
+  isPublic: boolean;
+  /** False once archived: no new purchases, current subscribers keep it. */
+  isActive: boolean;
+  billingCycles: BillingCycle[];
+  setupFee: number;
+  setupFeeWaivedCycles: BillingCycle[];
 }
 
 export interface TenantSubscriptionStatus {
@@ -43,7 +54,14 @@ export interface TenantSubscriptionStatus {
   maxStorageMb: number | null;
   /** Current consumption; only filled by `GET /api/subscription/status`. */
   usage?: TenantResourceUsage;
+  /** The company's own plan, also when it is archived or hidden from the public list (for renewing). */
+  currentPlan?: PlanCatalogItem | null;
   features: string[];
+  /** Prices set for this company by the platform owner (per cycle); empty = plan prices. */
+  customPrices: CustomPrices;
+  customPriceNote: string;
+  /** False until the first paid receipt that carried the plan's setup fee (or a waiver). */
+  setupFeePaid: boolean;
   isReadOnly: boolean;
   readOnlyReason: 'trial_expired' | 'subscription_expired' | 'past_due' | 'suspended' | 'cancelled' | null;
   daysRemaining: number | null;
@@ -66,6 +84,13 @@ export interface PlanDbRow {
   max_storage_mb: number | null;
   features: unknown;
   sort_order: number;
+  description_ar: string | null;
+  badge_ar: string | null;
+  is_public: boolean | null;
+  is_active: boolean | null;
+  billing_cycles: unknown;
+  setup_fee: string | number | null;
+  setup_fee_waived_cycles: unknown;
 }
 
 interface SubJoinRow {
@@ -84,6 +109,9 @@ interface SubJoinRow {
   max_storage_mb: number | null;
   features: unknown;
   feature_overrides: unknown;
+  custom_prices: unknown;
+  custom_price_note: string | null;
+  setup_fee_paid_at: string | Date | null;
 }
 
 function toIsoStringOrNull(val: string | Date | null | undefined): string | null {
@@ -232,7 +260,8 @@ function evaluateSubscriptionHealth(
 /** Catalog columns read into `PlanDbRow`. */
 export const PLAN_COLUMNS_SQL =
   'code, name_ar, name_en, price_monthly, price_quarterly, price_semiannual, price_yearly, ' +
-  'currency, max_users, max_devices, max_employees, max_storage_mb, features, sort_order';
+  'currency, max_users, max_devices, max_employees, max_storage_mb, features, sort_order, ' +
+  'description_ar, badge_ar, is_public, is_active, billing_cycles, setup_fee, setup_fee_waived_cycles';
 
 export function mapPlanRow(row: PlanDbRow): PlanCatalogItem {
   return {
@@ -250,18 +279,32 @@ export function mapPlanRow(row: PlanDbRow): PlanCatalogItem {
     maxStorageMb: nullableInt(row.max_storage_mb),
     features: parseFeaturesList(row.features),
     sortOrder: Number(row.sort_order) || 0,
+    descriptionAr: row.description_ar ?? '',
+    badgeAr: row.badge_ar ?? '',
+    isPublic: row.is_public !== false,
+    isActive: row.is_active !== false,
+    billingCycles: planBillingCycles({ billingCycles: parseFeaturesList(row.billing_cycles) }),
+    setupFee: Number(row.setup_fee) || 0,
+    setupFeeWaivedCycles: planBillingCycles({ billingCycles: parseFeaturesList(row.setup_fee_waived_cycles) }).filter(
+      (c) => parseFeaturesList(row.setup_fee_waived_cycles).includes(c)
+    ),
   };
 }
 
 /**
  * Returns the public catalog of active subscription plans.
  */
+export async function fetchPlanByCodeInTx(code: string): Promise<PlanCatalogItem | null> {
+  const res = await txQuery<PlanDbRow>(`SELECT ${PLAN_COLUMNS_SQL} FROM public.plans WHERE code = $1 LIMIT 1`, [code]);
+  return res.rows[0] ? mapPlanRow(res.rows[0]) : null;
+}
+
 export async function getPublicPlans(): Promise<PlanCatalogItem[]> {
   const pool = getPool();
   const res = await pool.query<PlanDbRow>(
     `SELECT ${PLAN_COLUMNS_SQL}
      FROM public.plans
-     WHERE is_active = TRUE
+     WHERE is_active = TRUE AND is_public = TRUE
      ORDER BY sort_order ASC, code ASC`
   );
   return res.rows.map(mapPlanRow);
@@ -281,7 +324,7 @@ export async function fetchTenantSubscriptionStatusInTx(
     `SELECT s.tenant_id, s.plan_code, s.status, s.billing_cycle,
             s.trial_ends_at, s.current_period_start, s.current_period_end,
             p.name_ar, p.name_en, p.max_users, p.max_devices, p.max_employees, p.max_storage_mb,
-            p.features, s.feature_overrides
+            p.features, s.feature_overrides, s.custom_prices, s.custom_price_note, s.setup_fee_paid_at
      FROM public.subscriptions s
      JOIN public.plans p ON p.code = s.plan_code
      WHERE s.tenant_id = $1
@@ -296,7 +339,8 @@ export async function fetchTenantSubscriptionStatusInTx(
               'monthly'::text AS billing_cycle, t.trial_ends_at,
               t.created_at AS current_period_start, t.trial_ends_at AS current_period_end,
               p.name_ar, p.name_en, p.max_users, p.max_devices, p.max_employees, p.max_storage_mb,
-              p.features, '{}'::jsonb AS feature_overrides
+              p.features, '{}'::jsonb AS feature_overrides, '{}'::jsonb AS custom_prices,
+              ''::text AS custom_price_note, NULL::timestamptz AS setup_fee_paid_at
        FROM public.tenants t
        JOIN public.plans p ON p.code = COALESCE(NULLIF(t.plan, ''), 'starter')
        WHERE t.id = $1
@@ -338,6 +382,9 @@ export async function fetchTenantSubscriptionStatusInTx(
     maxStorageMb: nullableInt(row.max_storage_mb),
     // Effective entitlements: plan features adjusted by super-admin per-tenant add/remove overrides.
     features: applyFeatureOverrides(parseFeaturesList(row.features), row.feature_overrides),
+    customPrices: normalizeCustomPrices(row.custom_prices),
+    customPriceNote: row.custom_price_note ?? '',
+    setupFeePaid: row.setup_fee_paid_at !== null && row.setup_fee_paid_at !== undefined,
     isReadOnly: health.isReadOnly,
     readOnlyReason: health.readOnlyReason,
     daysRemaining: health.daysRemaining,

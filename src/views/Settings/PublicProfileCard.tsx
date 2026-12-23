@@ -6,6 +6,7 @@ import { Card, CardHeader } from '../../components/ui/Card';
 import { Field, Input, Textarea } from '../../components/ui/Field';
 import { useSettings } from '../../context/SettingsContext';
 import { useToast } from '../../context/ToastContext';
+import { useSubscription } from '../../context/SubscriptionContext';
 import { INDUSTRY_PROFILES, resolveIndustryKey } from '../../config/industryProfiles';
 import {
   EMPTY_PUBLIC_PROFILE,
@@ -33,6 +34,9 @@ const FIELDS: Array<{ key: TextKey; label: string; hint?: string; dir?: 'ltr'; t
  * fields filled in here are shown. The first time, it is prefilled from the company settings.
  */
 export const PublicProfileCard: React.FC<{ canManage: boolean }> = ({ canManage }) => {
+  const { hasFeature, isLoading: subLoading } = useSubscription();
+  // Listing is a plan module; without it the card stays readable but cannot be switched on.
+  const showcaseInPlan = subLoading || hasFeature('showcase');
   const { appSettings } = useSettings();
   const toast = useToast();
   const [profile, setProfile] = useState<PublicProfileInput | null>(null);
@@ -106,14 +110,16 @@ export const PublicProfileCard: React.FC<{ canManage: boolean }> = ({ canManage 
             <input
               type="checkbox"
               className="mt-1 h-4 w-4"
-              checked={profile.isListed}
-              disabled={readOnly}
+              checked={profile.isListed && showcaseInPlan}
+              disabled={readOnly || !showcaseInPlan}
               onChange={(e) => set('isListed', e.target.checked)}
             />
             <span>
               <span className="block font-bold text-ink">إظهار شركتي في صفحة «عملاؤنا»</span>
               <span className="block text-xs text-ink-muted">
-                يراها أي زائر للموقع. يمكنك إخفاؤها في أي وقت بإزالة هذه العلامة والحفظ.
+                {showcaseInPlan
+                  ? 'يراها أي زائر للموقع. يمكنك إخفاؤها في أي وقت بإزالة هذه العلامة والحفظ.'
+                  : 'الظهور في «عملاؤنا» غير مشمول في باقتك الحالية. راجع صفحة الاشتراك لمعرفة الباقات التي تشمله.'}
               </span>
             </span>
           </label>

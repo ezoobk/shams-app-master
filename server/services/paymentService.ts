@@ -433,6 +433,11 @@ export interface CreatePaymentInput {
    * invoices, oldest first, and any excess stays on the account as a credit.
    */
   autoAllocate?: boolean;
+  /**
+   * Receipt taken on an open work order (deposit, progress payment): kept on the order and never spread
+   * over the customer's other invoices. Closing the order moves it onto the final invoice.
+   */
+  openWorkOrderId?: string | null;
 }
 
 /**
@@ -534,8 +539,13 @@ export async function createPaymentInTx(input: CreatePaymentInput): Promise<Paym
   // A customer/supplier voucher not tied to one invoice always settles the party's open invoices (oldest
   // first) and keeps any excess as credit for invoices saved later, so the invoices archive and the account
   // statement never disagree. `autoAllocate` is kept in the input for older clients but no longer opts out.
+  const openWorkOrderId = input.openWorkOrderId?.trim() || null;
+  if (openWorkOrderId && (input.partyType !== 'customer' || invoiceId || !party)) {
+    throw new PaymentServiceError(400, 'INVALID_ALLOCATION', 'دفعة أمر العمل تُسجّل على عميل الأمر فقط.');
+  }
   const spread =
     party !== null &&
+    !openWorkOrderId &&
     !invoiceId &&
     !purchaseInvoiceId &&
     (input.partyType === 'customer' || input.partyType === 'supplier');
@@ -544,13 +554,13 @@ export async function createPaymentInTx(input: CreatePaymentInput): Promise<Paym
   const res = await txQuery<PaymentRow>(
     `INSERT INTO public.payments (
        tenant_id, id, party_type, direction, category, party_id, party_name, invoice_id, purchase_invoice_id,
-       amount, method, reference, date, notes, created_by, auto_apply_credit
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+       amount, method, reference, date, notes, created_by, auto_apply_credit, open_work_order_id
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
      RETURNING *`,
     [
       input.tenantId, id, input.partyType, direction, category, partyId, partyName, invoiceId, purchaseInvoiceId,
       amount, input.method, input.reference?.trim() || null, date, input.notes?.trim() || null, input.createdBy,
-      spread,
+      spread, openWorkOrderId,
     ]
   );
   const view = mapPayment(res.rows[0]);

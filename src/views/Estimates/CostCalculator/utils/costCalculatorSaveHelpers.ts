@@ -145,7 +145,7 @@ export function applyWorkOrderQualityGuard(params: {
 }): {
   finalWOItem: WorkOrderItem;
   revertedSectionNames: string[];
-  /** Stages a template product gained (tracked as not done) or lost (status dropped) in this save. */
+  /** Stages a product with its own section list gained (tracked as not done) or lost (status dropped) in this save. */
   addedSectionNames: string[];
   droppedSectionNames: string[];
 } {
@@ -154,7 +154,7 @@ export function applyWorkOrderQualityGuard(params: {
   const addedSectionNames: string[] = [];
   const droppedSectionNames: string[] = [];
   if (asNew) return { finalWOItem, revertedSectionNames, addedSectionNames, droppedSectionNames };
-  // A product built from a work template tracks only its own stages (docs/design/work-templates.md).
+  // A product with its own section list tracks only those stages.
   const ownSections = hasOwnSections(estimateData);
   const stages = itemSections(estimateData, worksOf || []);
 

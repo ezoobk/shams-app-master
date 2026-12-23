@@ -43,7 +43,7 @@ export function useDashboardData({
   const { isLoading: subLoading, hasFeature } = useSubscription();
   const { navigate } = useNavigation();
   const toast = useToast();
-  const hrFeatureAllowed = !subLoading && hasFeature('hr');
+  const hrFeatureAllowed = !subLoading && hasFeature('attendance');
 
   // Granular dashboard permissions
   // Quick actions need both the permission and the module in the tenant's plan/overrides.
@@ -245,10 +245,11 @@ export function useDashboardData({
     [currentUser, hasPermission, setActiveTab, setEditingInvoice, setTabStates, toast]
   );
 
+  // «أمر تصنيع»: the Work Orders page offers "from an estimate" or "open work order".
   const handleGoToEstimates = useCallback(() => {
-    setActiveTab('estimates');
+    navigate('workOrders', { workOrdersCreate: true });
     window.scrollTo(0, 0);
-  }, [setActiveTab]);
+  }, [navigate]);
 
   const handleGoToShippingQueue = useCallback(() => {
     navigate('workOrders', {

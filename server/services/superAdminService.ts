@@ -1,6 +1,7 @@
 import { isValidUuid, txQuery } from '../db/tenantContext';
 import { BillingServiceError, getBillingCycleDays, toIsoOrNull, type BillingCycleType } from './billingService';
 import { recordSuperAdminAuditInTx } from './superAdminAuditService';
+import { normalizeCustomPrices, type CustomPrices } from '../../src/config/planPricing';
 import { applyFeatureOverrides, normalizeFeatureOverrides, type FeatureOverrides } from '../../src/config/featureMap';
 
 export type TenantStatusValue = 'trial' | 'active' | 'past_due' | 'suspended' | 'cancelled';
@@ -27,6 +28,10 @@ export interface AdminTenantSummary {
   featureOverrides: FeatureOverrides;
   /** Effective entitlements (plan + overrides). */
   features: string[];
+  /** Company price per cycle set by the platform owner; empty = plan prices. */
+  customPrices: CustomPrices;
+  customPriceNote: string;
+  setupFeePaid: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -50,6 +55,9 @@ interface TenantSummaryDbRow {
   current_period_end: string | Date | null;
   plan_features: unknown;
   feature_overrides: unknown;
+  custom_prices: unknown;
+  custom_price_note: string | null;
+  setup_fee_paid_at: string | Date | null;
   created_at: string | Date;
   updated_at: string | Date;
 }
@@ -76,6 +84,9 @@ function mapTenantRow(r: TenantSummaryDbRow): AdminTenantSummary {
     planFeatures,
     featureOverrides: normalizeFeatureOverrides(r.feature_overrides),
     features: applyFeatureOverrides(planFeatures, r.feature_overrides),
+    customPrices: normalizeCustomPrices(r.custom_prices),
+    customPriceNote: r.custom_price_note ?? '',
+    setupFeePaid: r.setup_fee_paid_at !== null && r.setup_fee_paid_at !== undefined,
     createdAt: toIsoOrNull(r.created_at) ?? new Date().toISOString(),
     updatedAt: toIsoOrNull(r.updated_at) ?? new Date().toISOString(),
   };
@@ -98,6 +109,9 @@ const TENANT_SELECT_SQL = `
          s.current_period_end,
          p.features AS plan_features,
          COALESCE(s.feature_overrides, '{}'::jsonb) AS feature_overrides,
+         COALESCE(s.custom_prices, '{}'::jsonb) AS custom_prices,
+         COALESCE(s.custom_price_note, '') AS custom_price_note,
+         s.setup_fee_paid_at,
          t.created_at,
          t.updated_at
   FROM public.tenants t
@@ -216,7 +230,7 @@ export async function updateTenantPlanInTx(opts: {
   tenantId: string;
   actorUserId: string;
   actorUsername: string;
-  planCode: 'starter' | 'pro' | 'enterprise';
+  planCode: string;
   billingCycle: BillingCycleType;
   durationDays?: number | null;
   reason?: string;

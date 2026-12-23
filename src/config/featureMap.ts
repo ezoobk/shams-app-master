@@ -14,26 +14,49 @@ export const FEATURE_KEYS = [
   'suppliers',
   'reports',
   'hr',
+  'attendance',
   'zkteco',
   'shipping',
   'notifications',
   'priority_support',
   'executive_reports',
+  'pos',
+  'sales_returns',
+  'public_requests',
+  'showcase',
+  'composite_materials',
 ] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 
 /** Modules a tenant can be sold/granted individually (shown in the super-admin overrides editor). */
 export const SELLABLE_FEATURES: FeatureKey[] = [
   'estimates',
+  'composite_materials',
   'work_orders',
   'invoices',
+  'pos',
+  'sales_returns',
   'purchases',
+  'public_requests',
   'shipping',
+  'attendance',
   'hr',
   'zkteco',
   'notifications',
   'reports',
+  'showcase',
 ];
+
+/** Advertised on plan cards but unlocking nothing of their own yet. */
+export const MARKETING_ONLY_FEATURES: FeatureKey[] = ['executive_reports', 'priority_support'];
+
+/**
+ * A module that includes another: full HR covers attendance. Applied to every plan and tenant, so a plan
+ * with HR never needs attendance listed separately, while a plan can sell attendance alone.
+ */
+export const IMPLIED_FEATURES: Partial<Record<FeatureKey, FeatureKey[]>> = {
+  hr: ['attendance'],
+};
 
 export const FEATURE_LABELS_AR: Record<FeatureKey, string> = {
   core: 'الأساسيات',
@@ -45,11 +68,17 @@ export const FEATURE_LABELS_AR: Record<FeatureKey, string> = {
   suppliers: 'الموردون',
   reports: 'التقارير',
   hr: 'الموارد البشرية والرواتب',
+  attendance: 'الحضور والانصراف',
   zkteco: 'ربط أجهزة البصمة',
   shipping: 'أوامر النقل والسائقون',
   notifications: 'إشعارات واتساب و SMS',
   priority_support: 'الدعم ذو الأولوية',
   executive_reports: 'التقارير التنفيذية',
+  pos: 'البيع السريع',
+  sales_returns: 'استرجاع المبيعات',
+  public_requests: 'طلبات الشراء العامة',
+  showcase: 'الظهور في صفحة «عملاؤنا»',
+  composite_materials: 'المواد المركّبة',
 };
 
 export function isFeatureKey(value: unknown): value is FeatureKey {
@@ -63,20 +92,29 @@ export function isFeatureKey(value: unknown): value is FeatureKey {
 const EXACT_TABLE_FEATURES: Record<string, FeatureKey> = {
   estimates: 'estimates',
   estimate_categories: 'estimates',
+  // Work templates were removed (migration 042); the table is kept, readable with estimates.
   work_templates: 'estimates',
   work_orders: 'work_orders',
   invoices: 'invoices',
   deleted_invoices: 'invoices',
-  pos_layouts: 'invoices',
+  pos_layouts: 'pos',
   purchase_invoices: 'purchases',
   shipping_orders: 'shipping',
   drivers: 'shipping',
+  // Attendance on its own: the people, their shifts and leaves, and the punches.
+  hr_employees: 'attendance',
+  hr_shifts: 'attendance',
+  hr_leaves: 'attendance',
+  hr_attendance_logs: 'attendance',
 };
 
 /** Feature required to read or write a `/api/collection/:table` table, or `null` when ungated. */
 export function resolveTableFeature(table: string): FeatureKey | null {
+  const exact = EXACT_TABLE_FEATURES[table];
+  if (exact) return exact;
+  // Payroll, overtime, advances and settlements stay with full HR.
   if (table.startsWith('hr_')) return 'hr';
-  return EXACT_TABLE_FEATURES[table] ?? null;
+  return null;
 }
 
 /** Feature required to open a main navigation tab, or `null` when the tab is always available. */
@@ -84,10 +122,10 @@ export const VIEW_FEATURES: Partial<Record<string, FeatureKey>> = {
   estimates: 'estimates',
   workOrders: 'work_orders',
   invoices: 'invoices',
-  pos: 'invoices',
+  pos: 'pos',
   purchases: 'purchases',
-  publicRequests: 'purchases',
-  hr: 'hr',
+  publicRequests: 'public_requests',
+  hr: 'attendance',
   reports: 'reports',
 };
 
@@ -117,6 +155,15 @@ export function applyFeatureOverrides(planFeatures: readonly string[], rawOverri
   for (const k of add) result.add(k);
   for (const k of remove) {
     if (k !== 'core') result.delete(k);
+  }
+  return withImpliedFeatures(Array.from(result));
+}
+
+/** Adds the modules that come with another (HR → attendance). */
+export function withImpliedFeatures(features: readonly string[]): string[] {
+  const result = new Set<string>(features);
+  for (const key of features) {
+    for (const implied of (isFeatureKey(key) && IMPLIED_FEATURES[key]) || []) result.add(implied);
   }
   return Array.from(result);
 }

@@ -4,6 +4,7 @@ import { CalculateInvoiceSchema } from '../schemas/serviceSchemas';
 import { calculateInvoiceTotals, numberToArabicWords } from '../services/invoiceService';
 import { withTenantTxRoute } from '../middleware/routeHelpers';
 import { hasPagePermission } from '../middleware/pagePermission';
+import { requireFeature } from '../middleware/quotaGuard';
 import { returnInvoiceInTx } from '../services/salesReturnService';
 import { scheduleTenantChangeBroadcast } from './eventsRoutes';
 
@@ -57,6 +58,7 @@ export function createInvoiceRouter(): Router {
   // Sales return (استرجاع) of a final invoice: `invoices.return`, or `pos.return` for quick-sale invoices.
   router.post(
     '/:id/return',
+    requireFeature('sales_returns'),
     ...withTenantTxRoute(async (req: Request, res: Response) => {
       const parsed = ReturnRequestSchema.safeParse(req.body ?? {});
       if (!parsed.success) {

@@ -35,6 +35,10 @@ export function useDatabaseObject<T>(
           }
           setIsLoading(false);
           isInitialized.current = true;
+        } else if (mounted && res.code === 'PERMISSION_DENIED') {
+          // The page this belongs to is closed to this user: keep the defaults.
+          setIsLoading(false);
+          isInitialized.current = true;
         } else if (mounted) {
           const isRateLimited = res.status === 429 || (res.error && res.error.includes('429'));
           if ((isRateLimited || !res.success) && attempt < 2) {

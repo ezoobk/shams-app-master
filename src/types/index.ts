@@ -83,35 +83,6 @@ export interface EstimateCategory {
   name: string;
 }
 
-/** One item a work template shows under a section, with optional starting material and quantity. */
-export interface WorkTemplateItem {
-  masterItemId: string;
-  defaultMaterialId?: string | number | null;
-  defaultQty?: number;
-}
-
-/** A section (works_of) a work template passes through, in order, with the items shown under it. */
-export interface WorkTemplateSection {
-  worksOfId: string;
-  items: WorkTemplateItem[];
-}
-
-/**
- * A kind of job the company does (kitchen, door, façade…): an ordered pick of its shared sections and
- * items. Estimates built from it load only these. See docs/design/work-templates.md.
- */
-export interface WorkTemplate {
-  id: string;
-  name: string;
-  categoryId?: string | null;
-  sections: WorkTemplateSection[];
-  defaultProfitPercentage?: number | null;
-  isActive?: boolean;
-  orderIndex?: number;
-  /** Bumped whenever sections, items or defaults change. */
-  version?: number;
-}
-
 export interface EstimateMaterial {
   id: number | string;
   itemName?: string;
@@ -159,7 +130,7 @@ export interface Estimate {
   specs?: EstimateSpecItem[];
   attachments?: AttachmentItem[];
   categoryId?: string;
-  /** Work template the estimate was built from, and the template version it last matched. */
+  /** Work template the estimate was built from (templates were removed; kept as history). */
   templateId?: string | null;
   templateVersion?: number | null;
   /** Snapshot of this estimate's own sections (works_of ids) in order; absent = every company section. */
@@ -183,11 +154,9 @@ export interface EstimateCalculatorDraft {
   profitPercentage: number | string;
   attachments: AttachmentItem[];
   initialStateStr: string;
-  templateId?: string | null;
-  templateVersion?: number | null;
   sectionIds?: string[] | null;
-  /** The "start from which template?" question was answered for this draft. */
-  templatePicked?: boolean;
+  /** The "how do you start?" question (blank or copy) was answered for this draft. */
+  startPicked?: boolean;
 }
 
 export interface WorkOrderSectionStatus {
@@ -479,7 +448,8 @@ export type PrintDocumentType =
   | 'HR_SETTLEMENT'
   | 'HR_OVERTIME_DAILY'
   | 'STATEMENT'
-  | 'PAYMENT_VOUCHER';
+  | 'PAYMENT_VOUCHER'
+  | 'OPEN_WORK_ORDER';
 
 export interface PrintPayload {
   id?: string | number;

@@ -63,7 +63,7 @@ export const PaymentVoucherPrintTemplate: React.FC<PaymentVoucherPrintTemplatePr
       value: (
         <span>
           <span className="font-black text-lg font-mono dir-ltr inline-block">{formatCurrency(p.amount)}</span>
-          <span className="block text-sm text-slate-700 mt-0.5">({numberToArabicWords(p.amount)} فقط لا غير)</span>
+          <span className="block text-sm text-slate-700 mt-0.5">({numberToArabicWords(p.amount)})</span>
         </span>
       ),
     },

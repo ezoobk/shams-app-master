@@ -14,9 +14,15 @@ describe('plan cards only promise what the plan includes', () => {
       'حتى 15 موظفاً في الموارد البشرية',
       'جهاز بصمة واحد',
     ]);
+    expect(planQuotaLines({ features: ['core', 'attendance', 'zkteco'], ...quotas })[1]).toBe('حتى 15 موظفاً في الحضور والانصراف');
   });
-  it('does not advertise keys that unlock nothing', () => {
-    expect(planFeatureLines({ features: ['core', 'customers', 'reports', 'executive_reports'] })).toEqual(['التقارير']);
+  it('advertises marketing modules and skips what another listed module covers', () => {
+    expect(planFeatureLines({ features: ['core', 'customers', 'reports', 'executive_reports'] })).toEqual([
+      'التقارير',
+      'التقارير التنفيذية',
+    ]);
+    expect(planFeatureLines({ features: ['hr', 'attendance'] })).toEqual(['الموارد البشرية والرواتب']);
+    expect(planFeatureLines({ features: ['attendance'] })).toEqual(['الحضور والانصراف']);
   });
 });
 

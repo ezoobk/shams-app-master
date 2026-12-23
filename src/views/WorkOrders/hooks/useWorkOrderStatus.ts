@@ -35,9 +35,9 @@ export interface UseWorkOrderStatusProps {
   item: {
     _woDate?: string;
     date?: string;
-    materials?: Array<{ worksOf?: string | number; worksOfName?: string; isVisible?: boolean }>;
+    materials?: Array<{ worksOf?: string | number; worksOfName?: string; isVisible?: boolean; qty?: number | string }>;
     sectionStatuses?: WorkOrderSectionStatus[];
-    /** Own section list of a product built from a work template. */
+    /** Own section list of a product (its estimate was limited to some sections). */
     sectionIds?: string[] | null;
     mfgStatus?: string;
     status?: string;
@@ -68,7 +68,7 @@ export function useWorkOrderStatus({
       });
     }
 
-    // A product built from a work template tracks only its own stages, in its own order.
+    // A product with its own section list tracks only those stages, in its own order.
     const ownSections = hasOwnSections(item);
     const sectionsMap = new Map<string, string>();
     if (ownSections) {
@@ -113,7 +113,7 @@ export function useWorkOrderStatus({
       }
     });
 
-    // Stages a template product no longer has are dropped; others keep statuses of removed sections.
+    // Stages such a product no longer has are dropped; others keep statuses of removed sections.
     if (!ownSections) {
       existingStatuses.forEach((existing, secId) => {
         if (!sectionsMap.has(secId)) {
@@ -129,7 +129,7 @@ export function useWorkOrderStatus({
     const counts = new Map<string, number>();
     if (item && Array.isArray(item.materials)) {
       item.materials.forEach((m) => {
-        if (m.isVisible === false) return;
+        if (m.isVisible === false || !(Number(m.qty) > 0)) return;
         const key = String(m.worksOf || 'other');
         counts.set(key, (counts.get(key) || 0) + 1);
       });

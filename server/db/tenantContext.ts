@@ -93,6 +93,20 @@ export async function txQuery<T extends QueryResultRow = QueryResultRow>(
   return client.query<T>(sql, params ? [...params] : undefined);
 }
 
+/**
+ * Runs `fn` with the platform context switched on for the active transaction, for a platform admin saving
+ * their own `users` row (RLS refuses it otherwise). No effect for anyone else.
+ */
+export async function withOwnPlatformAccountInTx<T>(fn: () => Promise<T>): Promise<T> {
+  const ctx = requireTenantContext();
+  if (ctx.role !== 'super_admin' || ctx.isSuperAdmin) return fn();
+  await txQuery("SELECT set_config('app.is_super_admin', 'true', true)");
+  // On failure the transaction rolls back, and the transaction-local setting goes with it.
+  const result = await fn();
+  await txQuery("SELECT set_config('app.is_super_admin', 'false', true)");
+  return result;
+}
+
 function validateTenantContext(ctx: TenantContextData | undefined): TenantContextData {
   if (!ctx) {
     throw new TenantContextError(
@@ -104,6 +118,10 @@ function validateTenantContext(ctx: TenantContextData | undefined): TenantContex
     if (ctx.tenantId !== null && !isValidUuid(ctx.tenantId)) {
       throw new TenantContextError('[TenantTx] صيغة tenantId غير صالحة لحساب المدير العام.', 403);
     }
+    return ctx;
+  }
+  // A platform admin without a company: RLS matches no row, so company pages are empty instead of an error.
+  if (ctx.role === 'super_admin' && ctx.tenantId === null) {
     return ctx;
   }
   if (!isValidUuid(ctx.tenantId)) {

@@ -1,3 +1,4 @@
+import { PLAN_CODE_PATTERN } from '../../src/config/planEditing';
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { withSuperAdminContext } from '../middleware/routeHelpers';
@@ -19,7 +20,7 @@ const rejectSchema = z.object({
 });
 
 const generateVouchersSchema = z.object({
-  planCode: z.enum(['starter', 'pro', 'enterprise']),
+  planCode: z.string().trim().regex(PLAN_CODE_PATTERN, 'رمز الباقة غير صالح.'),
   billingCycle: z.enum(BILLING_CYCLES).default('monthly'),
   durationDays: z.coerce.number().int().min(1).max(3650).optional(),
   count: z.coerce.number().int().min(1).max(20).default(1),

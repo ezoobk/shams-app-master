@@ -1,7 +1,7 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { TenantContextError, withTenantTransaction, type TenantRouteHandler } from '../db/tenantContext';
 import { getDefaultAppLogger, getRequestLogContext, sanitizeUrlForLog } from './requestLogger';
-import { tenantContextMiddleware } from './tenantTransaction';
+import { platformContextMiddleware, tenantContextMiddleware } from './tenantTransaction';
 
 export type FlexibleRouteHandler = (req: Request, res: Response) => Promise<unknown> | unknown;
 
@@ -14,6 +14,17 @@ export function withTenantTxRoute(handler: FlexibleRouteHandler): [RequestHandle
     await handler(req, res);
   };
   return [tenantContextMiddleware, withTenantTransaction(normalized)];
+}
+
+/**
+ * For a signed-in user's own row in `users`: RLS refuses writes to a `super_admin` row without the platform
+ * context. The handler must pin every query to `req.user.id` and their tenant.
+ */
+export function withOwnAccountTxRoute(handler: FlexibleRouteHandler): [RequestHandler, RequestHandler] {
+  const normalized: TenantRouteHandler = async (req, res) => {
+    await handler(req, res);
+  };
+  return [platformContextMiddleware, withTenantTransaction(normalized)];
 }
 
 /**
@@ -38,7 +49,7 @@ export function withSuperAdminContext(
   const normalized: TenantRouteHandler = async (req, res) => {
     await handler(req, res);
   };
-  return [requireSuperAdmin, tenantContextMiddleware, withTenantTransaction(normalized)];
+  return [requireSuperAdmin, platformContextMiddleware, withTenantTransaction(normalized)];
 }
 
 /**

@@ -8,7 +8,6 @@ import type {
   EditableEstimateItem,
   EstimateEditingContext,
   EstimateCalculatorDraft,
-  WorkTemplate,
 } from '../types';
 
 interface EstimatesContextType {
@@ -16,8 +15,6 @@ interface EstimatesContextType {
   setEstimates: React.Dispatch<React.SetStateAction<Estimate[]>>;
   estimateCategories: EstimateCategory[];
   setEstimateCategories: React.Dispatch<React.SetStateAction<EstimateCategory[]>>;
-  workTemplates: WorkTemplate[];
-  setWorkTemplates: React.Dispatch<React.SetStateAction<WorkTemplate[]>>;
   cart: EstimateCartItem[];
   setCart: React.Dispatch<React.SetStateAction<EstimateCartItem[]>>;
   editingEstimate: EditableEstimateItem | null;
@@ -33,7 +30,6 @@ export const EstimatesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [estimates, setEstimates] = useDatabaseCollection<Estimate>('estimates', []);
   // No sample rows: new tenants start empty and load industry starter data from Settings.
   const [estimateCategories, setEstimateCategories] = useDatabaseCollection<EstimateCategory>('estimate_categories', []);
-  const [workTemplates, setWorkTemplates] = useDatabaseCollection<WorkTemplate>('work_templates', []);
   const [cart, setCart] = useDatabaseObject<EstimateCartItem[]>('shams_cart', []);
   const [editingEstimate, setEditingEstimate] = React.useState<EditableEstimateItem | null>(null);
   const [editingContext, setEditingContext] = React.useState<EstimateEditingContext | null>(null);
@@ -43,7 +39,6 @@ export const EstimatesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     <EstimatesContext.Provider value={{ 
       estimates, setEstimates, 
       estimateCategories, setEstimateCategories, 
-      workTemplates, setWorkTemplates,
       cart, setCart,
       editingEstimate, setEditingEstimate,
       editingContext, setEditingContext,

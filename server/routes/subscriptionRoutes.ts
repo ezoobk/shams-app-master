@@ -1,3 +1,4 @@
+import { PLAN_CODE_PATTERN } from '../../src/config/planEditing';
 import express, { Router, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { withTenantTxRoute, wrapAsyncHandler } from '../middleware/routeHelpers';
@@ -8,6 +9,7 @@ import {
   listTenantReceiptsInTx,
   redeemVoucherInTx,
   submitBankTransferReceiptInTx,
+  quoteCheckoutInTx,
 } from '../services/billingService';
 import { getPaymentProvider, listPaymentProvidersCatalog } from '../services/payments/paymentProvider';
 import { uploadBase64DataUrl, uploadTenantFileBuffer } from '../services/storage/storageService';
@@ -18,6 +20,7 @@ import {
 } from '../services/subscriptionInvoiceService';
 import {
   fetchTenantResourceUsageInTx,
+  fetchPlanByCodeInTx,
   fetchTenantSubscriptionStatusInTx,
   getPublicPlans,
 } from '../services/subscriptionService';
@@ -25,13 +28,20 @@ import { scheduleLifecycleNotificationAfterCommit } from '../services/notificati
 import { BILLING_CYCLES } from '../../src/config/billingCycles';
 
 const submitReceiptSchema = z.object({
-  planCode: z.enum(['starter', 'pro', 'enterprise']),
+  planCode: z.string().trim().regex(PLAN_CODE_PATTERN, 'رمز الباقة غير صالح.'),
   billingCycle: z.enum(BILLING_CYCLES).default('monthly'),
   bankName: z.string().trim().min(2, 'اسم المصرف مطلوب').max(120),
   bankReference: z.string().trim().min(2, 'رقم المرجع المصرفي مطلوب').max(120),
   amount: z.coerce.number().positive('المبلغ يجب أن يكون أكبر من صفر'),
   receiptStorageKey: z.string().trim().min(10, 'مفتاح صورة إشعار الدفع مطلوب'),
   notes: z.string().trim().max(500).optional(),
+  discountCode: z.string().trim().max(32).optional(),
+});
+
+const quoteSchema = z.object({
+  planCode: z.string().trim().regex(PLAN_CODE_PATTERN, 'رمز الباقة غير صالح.'),
+  billingCycle: z.enum(BILLING_CYCLES),
+  discountCode: z.string().trim().max(32).optional(),
 });
 
 const redeemVoucherSchema = z.object({
@@ -39,7 +49,7 @@ const redeemVoucherSchema = z.object({
 });
 
 const initiateProviderSchema = z.object({
-  planCode: z.enum(['starter', 'pro', 'enterprise']).default('pro'),
+  planCode: z.string().trim().regex(PLAN_CODE_PATTERN, 'رمز الباقة غير صالح.').default('pro'),
   billingCycle: z.enum(BILLING_CYCLES).default('monthly'),
 });
 
@@ -88,6 +98,7 @@ export function createSubscriptionRouter(): Router {
         return;
       }
       status.usage = await fetchTenantResourceUsageInTx(tenantId);
+      status.currentPlan = await fetchPlanByCodeInTx(status.planCode);
       if (status.expiryAlertLevel === 'expiring_soon' && status.daysRemaining !== null) {
         const expiryDate = (status.currentPeriodEnd || status.trialEndsAt || '').slice(0, 10);
         scheduleLifecycleNotificationAfterCommit(res, {
@@ -193,6 +204,25 @@ export function createSubscriptionRouter(): Router {
 
       const uploaded = await uploadBase64DataUrl(tenantId, 'receipts', dataUrl);
       res.json({ success: true, data: uploaded });
+    })
+  );
+
+  router.post(
+    '/subscription/quote',
+    requireTenantAdminRole,
+    ...withTenantTxRoute(async (req: Request, res: Response) => {
+      const tenantId = req.tenantContext?.tenantId;
+      if (!tenantId) {
+        res.status(403).json({ success: false, error: 'سياق الشركة غير متوفر (403).' });
+        return;
+      }
+      const parsed = quoteSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({ success: false, code: 'INVALID_QUOTE_INPUT', error: parsed.error.issues[0]?.message || 'بيانات غير صالحة.' });
+        return;
+      }
+      const { quote } = await quoteCheckoutInTx({ tenantId, ...parsed.data });
+      res.json({ success: true, data: quote });
     })
   );
 

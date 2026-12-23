@@ -45,7 +45,7 @@ function getBrowserHistory(): HistoryAdapter | null {
 export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { currentUser, hasPermission } = useAuth();
   const { hasFeature, isLoading: subLoading } = useSubscription();
-  const hrFeatureAllowed = subLoading || hasFeature('hr');
+  const hrFeatureAllowed = subLoading || hasFeature('attendance');
   const userId = currentUser?.id;
 
   const [navState, setNavState] = useState<NavigationHistoryState>(() =>
@@ -88,7 +88,7 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   // Redirect to permitted fallback once subscription resolves
   useEffect(() => {
     if (subLoading) return;
-    const hrAllowed = hasFeature('hr');
+    const hrAllowed = hasFeature('attendance');
     if (isTabPermittedForNavigation(navStateRef.current.tab, hasPermission, hrAllowed)) return;
     applyResetState(hrAllowed, userId);
   }, [subLoading, hasFeature, hasPermission, userId, applyResetState]);
@@ -97,7 +97,7 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const handlePopState = (event: PopStateEvent) => {
-      const hrAllowed = subLoading || hasFeature('hr');
+      const hrAllowed = subLoading || hasFeature('attendance');
       const { state: restored, fellBack } = computePopStateTransition(
         event.state,
         hasPermission,

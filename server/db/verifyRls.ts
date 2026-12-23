@@ -21,6 +21,7 @@ const EXPECTED_RLS_TABLES = [
   'pos_sales',
   'estimates',
   'work_orders',
+  'open_work_orders',
   'invoices',
   'deleted_invoices',
   'letters',

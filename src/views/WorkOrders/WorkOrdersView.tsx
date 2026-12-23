@@ -31,6 +31,11 @@ import { WorkOrdersPagination } from './components/WorkOrdersPagination';
 import { WorkOrdersSelectionBar } from './components/WorkOrdersSelectionBar';
 import { WorkOrdersModalsHost } from './components/WorkOrdersModalsHost';
 import { useProductFields } from '../../hooks/useProductFields';
+import { useSubscription } from '../../context/SubscriptionContext';
+import { SubTabNav } from '../../components/ui/SubTabNav';
+import { ClipboardList, Factory } from 'lucide-react';
+import { NewWorkOrderChoiceModal } from './open/NewWorkOrderChoiceModal';
+import { OpenWorkOrdersPanel } from './open/OpenWorkOrdersPanel';
 
 export interface WorkOrdersViewProps {
   setViewState?: (state: string, targetTab?: string) => void;
@@ -110,8 +115,23 @@ export const WorkOrdersView: React.FC<WorkOrdersViewProps> = ({
   });
 
   // Print & Gallery Hook
-  const { activeTab } = useNavigation();
+  const { activeTab, navParams, navigate, updateNavParams } = useNavigation();
   const printState = useWorkOrderPrint({ setPrintData });
+  const { hasFeature } = useSubscription();
+
+  // Products made from estimates, or open work orders (no estimate, no template).
+  const section = navParams.workOrdersSection ?? 'products';
+  const [showNewChoice, setShowNewChoice] = useState(false);
+  const [openCreateRequest, setOpenCreateRequest] = useState(0);
+  const canCreate = hasPermission('workOrders', 'create');
+  const canFromEstimate = hasFeature('estimates') && hasPermission('estimates', 'view');
+  useEffect(() => {
+    // Dashboard «أمر تصنيع» arrives with workOrdersCreate.
+    if (navParams.workOrdersCreate) {
+      if (canCreate) setShowNewChoice(true);
+      updateNavParams({ workOrdersCreate: undefined });
+    }
+  }, [navParams.workOrdersCreate, canCreate, updateNavParams]);
 
   // Escape key handler
   useEffect(() => {
@@ -194,65 +214,101 @@ export const WorkOrdersView: React.FC<WorkOrdersViewProps> = ({
         viewMode={filterState.viewMode}
         onViewModeChange={filterState.setViewMode}
         onOpenLegacyImportModal={() => legacyImport.setShowLegacyImportModal(true)}
+        showProductTools={section === 'products'}
+        onCreate={canCreate ? () => setShowNewChoice(true) : undefined}
       />
 
-      <WorkOrdersFilterBar
-        searchTerm={filterState.searchTerm}
-        filterMfgStatus={filterState.filterMfgStatus}
-        filterSaleStatus={filterState.filterSaleStatus}
-        filterShipping={filterState.filterShipping}
-        filterProductivity={filterState.filterProductivity}
-        filterProductivitySpecialty={filterState.filterProductivitySpecialty}
-        filterDesc={filterState.filterDesc}
-        filterLength={filterState.filterLength}
-        filterWidth={filterState.filterWidth}
-        filterHeight={filterState.filterHeight}
-        availableProductivitySpecialties={filterState.availableProductivitySpecialties}
-        uniqueDescriptions={filterState.uniqueDescriptions}
-        onSearchChange={filterState.setSearchTerm}
-        onMfgStatusChange={filterState.setFilterMfgStatus}
-        onSaleStatusChange={filterState.setFilterSaleStatus}
-        onShippingChange={filterState.setFilterShipping}
-        onProductivityChange={filterState.setFilterProductivity}
-        onProductivitySpecialtyChange={filterState.setFilterProductivitySpecialty}
-        onDescChange={filterState.setFilterDesc}
-        onLengthChange={filterState.setFilterLength}
-        onWidthChange={filterState.setFilterWidth}
-        onHeightChange={filterState.setFilterHeight}
-        onClearFilters={filterState.handleClearFilters}
+      <SubTabNav
+        ariaLabel="أقسام أوامر التصنيع"
+        tabs={[
+          { id: 'products', label: 'منتجات أوامر التصنيع', icon: Factory },
+          { id: 'open', label: 'أوامر العمل المفتوحة', icon: ClipboardList },
+        ]}
+        activeTab={section}
+        onChange={(id) => updateNavParams({ workOrdersSection: id as 'products' | 'open' })}
       />
 
-      {filterState.viewMode === 'table' ? (
-        <WorkOrdersTable
-          {...commonViewProps}
-          sortConfig={filterState.sortConfig}
-          onSort={filterState.handleSort}
-        />
+      <NewWorkOrderChoiceModal
+        isOpen={showNewChoice}
+        onClose={() => setShowNewChoice(false)}
+        onOpenOrder={() => {
+          setShowNewChoice(false);
+          updateNavParams({ workOrdersSection: 'open' });
+          setOpenCreateRequest((n) => n + 1);
+        }}
+        onFromEstimate={
+          canFromEstimate
+            ? () => {
+                setShowNewChoice(false);
+                navigate('estimates');
+              }
+            : null
+        }
+      />
+
+      {section === 'open' ? (
+        <OpenWorkOrdersPanel createRequest={openCreateRequest} />
       ) : (
-        <WorkOrdersGrid {...commonViewProps} />
+        <>
+          <WorkOrdersFilterBar
+            searchTerm={filterState.searchTerm}
+            filterMfgStatus={filterState.filterMfgStatus}
+            filterSaleStatus={filterState.filterSaleStatus}
+            filterShipping={filterState.filterShipping}
+            filterProductivity={filterState.filterProductivity}
+            filterProductivitySpecialty={filterState.filterProductivitySpecialty}
+            filterDesc={filterState.filterDesc}
+            filterLength={filterState.filterLength}
+            filterWidth={filterState.filterWidth}
+            filterHeight={filterState.filterHeight}
+            availableProductivitySpecialties={filterState.availableProductivitySpecialties}
+            uniqueDescriptions={filterState.uniqueDescriptions}
+            onSearchChange={filterState.setSearchTerm}
+            onMfgStatusChange={filterState.setFilterMfgStatus}
+            onSaleStatusChange={filterState.setFilterSaleStatus}
+            onShippingChange={filterState.setFilterShipping}
+            onProductivityChange={filterState.setFilterProductivity}
+            onProductivitySpecialtyChange={filterState.setFilterProductivitySpecialty}
+            onDescChange={filterState.setFilterDesc}
+            onLengthChange={filterState.setFilterLength}
+            onWidthChange={filterState.setFilterWidth}
+            onHeightChange={filterState.setFilterHeight}
+            onClearFilters={filterState.handleClearFilters}
+          />
+
+          {filterState.viewMode === 'table' ? (
+            <WorkOrdersTable
+              {...commonViewProps}
+              sortConfig={filterState.sortConfig}
+              onSort={filterState.handleSort}
+            />
+          ) : (
+            <WorkOrdersGrid {...commonViewProps} />
+          )}
+
+          <WorkOrdersPagination
+            currentPage={filterState.currentPage}
+            totalPages={filterState.totalPages}
+            totalCount={filterState.sortedFlattenedItems.length}
+            rowsPerPage={filterState.rowsPerPage}
+            onPageChange={filterState.setCurrentPage}
+            onOpenExportModal={() => setShowExportModal(true)}
+          />
+
+          <WorkOrdersSelectionBar
+            selectedCount={selectionState.selectedItemsForInvoice.length}
+            mixedSaleStatus={selectionState.mixedSaleStatus}
+            allUnsold={selectionState.allUnsold}
+            allSold={selectionState.allSold}
+            finalCustomer={selectionState.finalCustomer}
+            hasInvoicesCreatePermission={hasPermission('invoices', 'create')}
+            onFinalCustomerChange={selectionState.setFinalCustomer}
+            onOpenTechnicianInvoiceModal={() => setShowTechnicianInvoiceModal(true)}
+            onCreateFinalInvoice={selectionState.createFinalInvoice}
+            onPrepareShippingModal={handlePrepareShippingModal}
+          />
+        </>
       )}
-
-      <WorkOrdersPagination
-        currentPage={filterState.currentPage}
-        totalPages={filterState.totalPages}
-        totalCount={filterState.sortedFlattenedItems.length}
-        rowsPerPage={filterState.rowsPerPage}
-        onPageChange={filterState.setCurrentPage}
-        onOpenExportModal={() => setShowExportModal(true)}
-      />
-
-      <WorkOrdersSelectionBar
-        selectedCount={selectionState.selectedItemsForInvoice.length}
-        mixedSaleStatus={selectionState.mixedSaleStatus}
-        allUnsold={selectionState.allUnsold}
-        allSold={selectionState.allSold}
-        finalCustomer={selectionState.finalCustomer}
-        hasInvoicesCreatePermission={hasPermission('invoices', 'create')}
-        onFinalCustomerChange={selectionState.setFinalCustomer}
-        onOpenTechnicianInvoiceModal={() => setShowTechnicianInvoiceModal(true)}
-        onCreateFinalInvoice={selectionState.createFinalInvoice}
-        onPrepareShippingModal={handlePrepareShippingModal}
-      />
 
       <WorkOrdersModalsHost
         showExportModal={showExportModal}

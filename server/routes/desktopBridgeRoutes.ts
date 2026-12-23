@@ -4,11 +4,16 @@ import { TABLE_DEFINITIONS } from '../db/repos/tableDefinitions';
 import { requireTenantContext, txQuery } from '../db/tenantContext';
 import { requireFeature } from '../middleware/quotaGuard';
 import { withTenantTxRoute } from '../middleware/routeHelpers';
+import { hasStorePermissionInTx, PermissionDeniedError } from '../middleware/tablePermission';
 import { getTenantAgentStatsSummaryInTx } from '../services/agentDeviceService';
 import { stripUserSecrets } from './authRoutes';
 
 function isAdminRole(role: string | undefined): boolean {
   return role === 'admin' || role === 'super_admin';
+}
+
+async function assertStoreKey(req: Request, key: string, action: 'read' | 'write'): Promise<void> {
+  if (!(await hasStorePermissionInTx(req, key, action))) throw new PermissionDeniedError();
 }
 
 function sendNotImplemented(res: Response, code: string, error: string): void {
@@ -52,7 +57,8 @@ export function createDesktopBridgeRouter(): Router {
   router.get(
     '/zkteco/stats',
     requireFeature('zkteco'),
-    ...withTenantTxRoute(async (_req: Request, res: Response) => {
+    ...withTenantTxRoute(async (req: Request, res: Response) => {
+      await assertStoreKey(req, 'zk_sync_stats', 'read');
       const stats = await getStoreObject('zk_sync_stats');
       const lastSync = await getStoreObject('zk_last_sync');
       const agentSummary = await getTenantAgentStatsSummaryInTx();
@@ -72,7 +78,8 @@ export function createDesktopBridgeRouter(): Router {
   router.get(
     '/zkteco/settings',
     requireFeature('zkteco'),
-    ...withTenantTxRoute(async (_req: Request, res: Response) => {
+    ...withTenantTxRoute(async (req: Request, res: Response) => {
+      await assertStoreKey(req, 'shams_hr_settings', 'read');
       const settings = await getStoreObject('shams_hr_settings');
       res.json({ success: true, data: settings });
     })
@@ -82,6 +89,7 @@ export function createDesktopBridgeRouter(): Router {
     '/zkteco/settings',
     requireFeature('zkteco'),
     ...withTenantTxRoute(async (req: Request, res: Response) => {
+      await assertStoreKey(req, 'shams_hr_settings', 'write');
       await setStoreObject('shams_hr_settings', req.body);
       res.json({ success: true });
     })
@@ -90,7 +98,9 @@ export function createDesktopBridgeRouter(): Router {
   // ── Cloud Tenant JSON Export & Local Backup 501 Bridges ───────────────────
   router.get(
     '/backups/export',
-    ...withTenantTxRoute(async (_req: Request, res: Response) => {
+    ...withTenantTxRoute(async (req: Request, res: Response) => {
+      // The export holds every table of the company: same permission as the backups page.
+      await assertStoreKey(req, 'shams_backup_config', 'read');
       const ctx = requireTenantContext();
       const tablesData: Record<string, unknown[]> = {};
 
@@ -135,7 +145,8 @@ export function createDesktopBridgeRouter(): Router {
 
   router.get(
     '/backups',
-    ...withTenantTxRoute(async (_req: Request, res: Response) => {
+    ...withTenantTxRoute(async (req: Request, res: Response) => {
+      await assertStoreKey(req, 'shams_backup_config', 'read');
       const cfg = (await getStoreObject<Record<string, unknown>>('shams_backup_config')) ?? {
         autoBackupEnabled: false,
         time1: '02:00',
@@ -153,7 +164,8 @@ export function createDesktopBridgeRouter(): Router {
 
   router.get(
     '/backups/config',
-    ...withTenantTxRoute(async (_req: Request, res: Response) => {
+    ...withTenantTxRoute(async (req: Request, res: Response) => {
+      await assertStoreKey(req, 'shams_backup_config', 'read');
       const cfg = (await getStoreObject<Record<string, unknown>>('shams_backup_config')) ?? {
         autoBackupEnabled: false,
         time1: '02:00',

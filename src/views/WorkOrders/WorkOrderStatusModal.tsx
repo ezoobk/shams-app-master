@@ -21,7 +21,7 @@ export interface WorkOrderStatusModalProps {
     height?: number | string;
     _woDate?: string;
     date?: string;
-    materials?: Array<{ worksOf?: string | number; worksOfName?: string; isVisible?: boolean }>;
+    materials?: Array<{ worksOf?: string | number; worksOfName?: string; isVisible?: boolean; qty?: number | string }>;
     sectionStatuses?: WorkOrderSectionStatus[];
     sectionIds?: string[] | null;
     mfgStatus?: string;
@@ -147,7 +147,7 @@ export const WorkOrderStatusModal: React.FC<WorkOrderStatusModalProps> = ({
 
         {sections.length === 0 ? (
           <p className="text-center py-8 text-ink-muted text-sm">
-            لم يتم العثور على أقسام تصنيع مسجلة. يرجى مراجعة إعدادات أنواع الأعمال.
+            لم يتم العثور على أقسام تصنيع مسجلة. يرجى مراجعة «التقديرات ← أقسام الأعمال والبنود».
           </p>
         ) : (
           <ol className="space-y-2.5">
@@ -173,7 +173,7 @@ export const WorkOrderStatusModal: React.FC<WorkOrderStatusModalProps> = ({
                         <div className="flex flex-wrap items-center gap-2">
                           <h4 className="font-bold text-ink text-sm">{sec.sectionName}</h4>
                           <Badge tone={matCount > 0 ? 'info' : 'neutral'}>
-                            {matCount > 0 ? `${matCount} مواد مسجلة` : 'بدون مواد'}
+                            {matCount > 0 ? `المواد: ${matCount}` : 'بدون مواد'}
                           </Badge>
                           {sec.isCompleted && secDurationText && (
                             <Badge tone="success">مدة التنفيذ: {secDurationText}</Badge>

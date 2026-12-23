@@ -32,7 +32,7 @@ export const VouchersManagerTab: React.FC<VouchersManagerTabProps> = ({
   onRefresh,
   onNotify,
 }) => {
-  const [planCode, setPlanCode] = useState<'starter' | 'pro' | 'enterprise'>('pro');
+  const [planCode, setPlanCode] = useState<string>('pro');
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
   const [durationDays, setDurationDays] = useState('30');
   const [count, setCount] = useState('1');
@@ -90,7 +90,7 @@ export const VouchersManagerTab: React.FC<VouchersManagerTabProps> = ({
                 <Select
                   id={id}
                   value={planCode}
-                  onChange={(e) => setPlanCode(e.target.value as 'starter' | 'pro' | 'enterprise')}
+                  onChange={(e) => setPlanCode(e.target.value)}
                 >
                   {plans.map((p) => (
                     <option key={p.code} value={p.code}>

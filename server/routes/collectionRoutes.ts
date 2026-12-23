@@ -11,8 +11,14 @@ import {
   upsertCollection,
 } from '../db/repos/collectionRepo';
 import { TABLE_DEFINITIONS } from '../db/repos/tableDefinitions';
-import { hasPagePermission } from '../middleware/pagePermission';
+import {
+  assertTablePermissionInTx,
+  filterPermittedUpsertInTx,
+  hasStorePermissionInTx,
+  PermissionDeniedError,
+} from '../middleware/tablePermission';
 import { withTenantTxRoute } from '../middleware/routeHelpers';
+import { txQuery } from '../db/tenantContext';
 import {
   assertTenantFeatureInTx,
   enforceUsersDeleteInTx,
@@ -71,14 +77,6 @@ function extractFilterOptions(query: Request['query']): CollectionFilterOptions 
 }
 
 /**
- * Quick sale layouts hold the limits a cashier sells under (discount limit, credit, payment methods), so
- * only someone who may arrange them can write them.
- */
-function canChangeTable(req: Request, table: string): boolean {
-  return table !== 'pos_layouts' || hasPagePermission(req.user, 'pos', 'configure');
-}
-
-/**
  * Collection, Store, Estimate attachment, Work Order detail, and Audit Log routes backed strictly by
  * RLS-enforced PostgreSQL repositories (`collectionRepo`).
  */
@@ -90,6 +88,7 @@ export function createCollectionRouter(): Router {
     '/collection/audit_logs/:id',
     ...withTenantTxRoute(async (req: Request, res: Response) => {
       const itemId = typeof req.params.id === 'string' ? req.params.id : '';
+      await assertTablePermissionInTx(req, 'audit_logs', 'read');
       const entry = await getById('audit_logs', itemId);
       if (!entry) {
         res.status(404).json({ success: false, error: 'Audit log not found' });
@@ -118,6 +117,8 @@ export function createCollectionRouter(): Router {
       if (requiredFeature) {
         await assertTenantFeatureInTx(req, requiredFeature);
       }
+
+      await assertTablePermissionInTx(req, table, 'read');
 
       const filters = extractFilterOptions(req.query);
       const pageParam = parsePositiveInt(req.query.page);
@@ -160,6 +161,7 @@ export function createCollectionRouter(): Router {
     '/estimates/:id/attachments',
     ...withTenantTxRoute(async (req: Request, res: Response) => {
       const estId = typeof req.params.id === 'string' ? req.params.id : '';
+      await assertTablePermissionInTx(req, 'estimates', 'read');
       const attachments = await getEstimateAttachments(estId);
       if (attachments === null) {
         res.status(404).json({ success: false, error: 'Estimate not found' });
@@ -173,6 +175,7 @@ export function createCollectionRouter(): Router {
     '/work_orders/:id',
     ...withTenantTxRoute(async (req: Request, res: Response) => {
       const woId = typeof req.params.id === 'string' ? req.params.id : '';
+      await assertTablePermissionInTx(req, 'work_orders', 'read');
       const order = await getById('work_orders', woId);
       if (!order) {
         res.status(404).json({ success: false, error: 'Work order not found' });
@@ -197,10 +200,6 @@ export function createCollectionRouter(): Router {
         });
         return;
       }
-      if (!canChangeTable(req, table)) {
-        res.status(403).json({ success: false, code: 'PERMISSION_DENIED', error: 'غير مصرح: لا تملك صلاحية تنسيق لوحات البيع السريع.' });
-        return;
-      }
       const requiredFeature = resolveTableFeatureRequirement(table);
       if (requiredFeature) {
         await assertTenantFeatureInTx(req, requiredFeature);
@@ -212,7 +211,11 @@ export function createCollectionRouter(): Router {
         return;
       }
 
-      const typedItems = items as Array<Record<string, unknown>>;
+      const typedItems = await filterPermittedUpsertInTx(req, table, items as Array<Record<string, unknown>>);
+      if (typedItems.length === 0) {
+        res.json({ success: true });
+        return;
+      }
       if (table === 'users') {
         if (req.user?.role !== 'super_admin') {
           const escalatesPrivilege = typedItems.some((u) => u && u.role === 'super_admin');
@@ -242,6 +245,21 @@ export function createCollectionRouter(): Router {
       const tenantId = req.tenantContext?.tenantId ?? req.user?.tenantId;
       const employeesBefore =
         table === 'hr_employees' && tenantId ? await countActiveEmployeesInTx(tenantId) : null;
+      if (table === 'master_materials') {
+        // New kits need the composite materials module; kits made earlier keep working and stay editable.
+        const kitIds = typedItems
+          .filter((item) => (item as { kind?: unknown }).kind === 'kit')
+          .map((item) => String((item as { id?: unknown }).id ?? ''));
+        if (kitIds.length > 0) {
+          const existing = await txQuery<{ id: string }>(
+            `SELECT id FROM public.master_materials WHERE id = ANY($1::text[]) AND kind = 'kit'`,
+            [kitIds]
+          );
+          if (existing.rows.length < new Set(kitIds).size) {
+            await assertTenantFeatureInTx(req, 'composite_materials');
+          }
+        }
+      }
       const upsertSummary = await upsertCollection(table, typedItems);
       if (employeesBefore !== null && tenantId) {
         await enforceEmployeeQuotaAfterUpsertInTx(tenantId, employeesBefore);
@@ -294,14 +312,12 @@ export function createCollectionRouter(): Router {
         });
         return;
       }
-      if (!canChangeTable(req, table)) {
-        res.status(403).json({ success: false, code: 'PERMISSION_DENIED', error: 'غير مصرح: لا تملك صلاحية تنسيق لوحات البيع السريع.' });
-        return;
-      }
       const requiredFeature = resolveTableFeatureRequirement(table);
       if (requiredFeature) {
         await assertTenantFeatureInTx(req, requiredFeature);
       }
+
+      await assertTablePermissionInTx(req, table, 'delete');
 
       const ids = (req.body as { ids?: unknown } | undefined)?.ids;
       if (!Array.isArray(ids) || ids.length === 0) {
@@ -339,6 +355,7 @@ export function createCollectionRouter(): Router {
     '/store/:key',
     ...withTenantTxRoute(async (req: Request, res: Response) => {
       const key = typeof req.params.key === 'string' ? req.params.key : '';
+      if (!(await hasStorePermissionInTx(req, key, 'read'))) throw new PermissionDeniedError();
       const val = await getStoreObject(key);
       res.json({ success: true, data: val });
     })
@@ -348,7 +365,14 @@ export function createCollectionRouter(): Router {
     '/store/:key',
     ...withTenantTxRoute(async (req: Request, res: Response) => {
       const key = typeof req.params.key === 'string' ? req.params.key : '';
-      await setStoreObject(key, req.body);
+      let value: unknown = req.body;
+      if (!(await hasStorePermissionInTx(req, key, 'write'))) {
+        // The print preview saves the page scale for whoever prints; nothing else of the settings is taken.
+        const printScale = Number((req.body as { printScale?: unknown } | null)?.printScale);
+        if (key !== 'shams_appSettings' || !(printScale >= 50 && printScale <= 150)) throw new PermissionDeniedError();
+        value = { ...(await getStoreObject<Record<string, unknown>>(key)), printScale };
+      }
+      await setStoreObject(key, value);
       res.json({ success: true });
     })
   );

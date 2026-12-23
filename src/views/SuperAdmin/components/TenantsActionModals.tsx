@@ -14,8 +14,8 @@ interface TenantsActionModalsProps {
   onConfirmFreeze: (e: React.FormEvent) => void;
   planTarget: AdminTenantSummary | null;
   plans: AdminPlanView[];
-  nextPlan: 'starter' | 'pro' | 'enterprise';
-  onNextPlanChange: (val: 'starter' | 'pro' | 'enterprise') => void;
+  nextPlan: string;
+  onNextPlanChange: (val: string) => void;
   nextCycle: BillingCycle;
   onNextCycleChange: (val: BillingCycle) => void;
   openEnded: boolean;
@@ -123,11 +123,12 @@ export const TenantsActionModals: React.FC<TenantsActionModalsProps> = ({
                 <Select
                   id={id}
                   value={nextPlan}
-                  onChange={(e) => onNextPlanChange(e.target.value as 'starter' | 'pro' | 'enterprise')}
+                  onChange={(e) => onNextPlanChange(e.target.value)}
                 >
                   {plans.map((p) => (
                     <option key={p.code} value={p.code}>
                       {p.nameAr} ({p.maxUsers === null ? 'مستخدمون بلا حد' : `المستخدمون: ${p.maxUsers}`})
+                      {p.isActive === false ? ' · مؤرشفة' : ''}
                     </option>
                   ))}
                 </Select>

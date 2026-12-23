@@ -127,7 +127,7 @@ export function computeSectionSubtotal(
 }
 
 /**
- * Sections the calculator shows: every company section, or, for an estimate built from a work template,
+ * Sections the calculator shows: every company section, or, for an estimate limited to some sections,
  * only its own sections in its own order. Sections still used by rows but gone from the list or the
  * library are added at the end (marked deleted when the library no longer has them).
  */
@@ -290,10 +290,10 @@ export function buildInitialCalculatorMaterials(params: {
       ...m,
       isVisible: m.isVisible !== false,
     }));
-    // An estimate built from a work template keeps exactly its own items: no other library item is added.
-    const fromTemplate = Array.isArray(editingEstimate.sectionIds);
+    // An estimate with its own section list keeps exactly its own items: no other library item is added.
+    const ownSections = Array.isArray(editingEstimate.sectionIds);
     masterItems.forEach((mItem) => {
-      if (fromTemplate) return;
+      if (ownSections) return;
       const exists = loadedMaterials.some(
         (m) =>
           m.worksOf === mItem.worksOfId &&

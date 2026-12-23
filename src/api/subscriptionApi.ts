@@ -21,6 +21,14 @@ export interface PlanCatalogItem {
   maxStorageMb: number | null;
   features: string[];
   sortOrder: number;
+  descriptionAr: string;
+  badgeAr: string;
+  isPublic: boolean;
+  /** False once archived: hidden from new purchases, current subscribers keep it. */
+  isActive: boolean;
+  billingCycles: BillingCycle[];
+  setupFee: number;
+  setupFeeWaivedCycles: BillingCycle[];
 }
 
 export interface TenantResourceUsage {
@@ -47,7 +55,14 @@ export interface TenantSubscriptionStatus {
   maxEmployees?: number | null;
   maxStorageMb?: number | null;
   usage?: TenantResourceUsage;
+  /** The company's own plan, also when archived or hidden (so it can renew). */
+  currentPlan?: PlanCatalogItem | null;
   features: string[];
+  /** Prices the platform set for this company, per cycle (empty = plan prices). */
+  customPrices?: Partial<Record<BillingCycle, number>>;
+  customPriceNote?: string;
+  /** False while the plan's one-time setup fee is still owed. */
+  setupFeePaid?: boolean;
   isReadOnly: boolean;
   readOnlyReason: 'trial_expired' | 'subscription_expired' | 'past_due' | 'suspended' | 'cancelled' | null;
   daysRemaining: number | null;
@@ -116,6 +131,9 @@ export interface PaymentReceiptView {
   bankName: string | null;
   bankReference: string | null;
   amount: number;
+  listAmount?: number | null;
+  setupFeeAmount?: number;
+  discountAmount?: number;
   currency: string;
   receiptStorageKey: string | null;
   receiptUrl: string | null;
@@ -136,6 +154,21 @@ export interface SubmitBankReceiptInput {
   amount: number;
   receiptStorageKey: string;
   notes?: string;
+  discountCode?: string;
+}
+
+export interface CheckoutQuote {
+  planCode: string;
+  planNameAr: string;
+  billingCycle: BillingCycle;
+  currency: string;
+  listAmount: number;
+  planAmount: number;
+  hasCustomPrice: boolean;
+  setupFeeAmount: number;
+  discountAmount: number;
+  total: number;
+  discountCode: string | null;
 }
 
 export interface VoucherRedeemResult {
@@ -225,6 +258,14 @@ export async function submitBankTransferReceipt(
   input: SubmitBankReceiptInput
 ): Promise<ApiResult<PaymentReceiptView>> {
   return subscriptionRequest<PaymentReceiptView>('/api/subscription/receipts', 'POST', input);
+}
+
+export async function fetchCheckoutQuote(input: {
+  planCode: string;
+  billingCycle: BillingCycle;
+  discountCode?: string;
+}): Promise<ApiResult<CheckoutQuote>> {
+  return subscriptionRequest<CheckoutQuote>('/api/subscription/quote', 'POST', input);
 }
 
 export async function redeemVoucherCode(code: string): Promise<ApiResult<VoucherRedeemResult>> {

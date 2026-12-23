@@ -7,6 +7,8 @@ import {
   type BankAccountInfo,
 } from './payments/paymentProvider';
 import { BILLING_CYCLE_DAYS, type BillingCycle } from '../../src/config/billingCycles';
+import { computeCheckout, normalizeCustomPrices, planBillingCycles, type CheckoutBreakdown } from '../../src/config/planPricing';
+import { DISCOUNT_CODE_PATTERN } from '../../src/config/planEditing';
 
 export type BillingCycleType = BillingCycle;
 
@@ -40,6 +42,10 @@ export interface PaymentReceiptView {
   bankName: string | null;
   bankReference: string | null;
   amount: number;
+  /** What the company was asked when sending it (cycle price, setup fee, discount); null on older receipts. */
+  listAmount: number | null;
+  setupFeeAmount: number;
+  discountAmount: number;
   currency: string;
   receiptStorageKey: string | null;
   receiptUrl: string | null;
@@ -64,6 +70,10 @@ export interface ReceiptDbRow {
   bank_name: string | null;
   bank_reference: string | null;
   amount: string | number;
+  list_amount?: string | number | null;
+  discount_code_id?: string | null;
+  setup_fee_amount?: string | number | null;
+  discount_amount?: string | number | null;
   currency: string;
   receipt_storage_key: string | null;
   status: string;
@@ -85,6 +95,105 @@ export interface PlanBillingRow {
   price_quarterly: string | number;
   price_semiannual: string | number;
   price_yearly: string | number;
+  is_active?: boolean;
+  billing_cycles?: unknown;
+  setup_fee?: string | number | null;
+  setup_fee_waived_cycles?: unknown;
+}
+
+const asStringList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+
+export interface CheckoutQuote extends CheckoutBreakdown {
+  planCode: string;
+  planNameAr: string;
+  billingCycle: BillingCycle;
+  currency: string;
+  /** Applied discount code, upper-cased; null when none was given. */
+  discountCode: string | null;
+  discountCodeId: string | null;
+}
+
+/**
+ * What this company would pay for a plan and cycle right now. Archived plans can be bought only by
+ * their current subscribers; the cycle must be one the plan sells; an unusable discount code is an error.
+ */
+export async function quoteCheckoutInTx(opts: {
+  tenantId: string;
+  planCode: string;
+  billingCycle: BillingCycle;
+  discountCode?: string | null;
+}): Promise<{ quote: CheckoutQuote; plan: PlanBillingRow }> {
+  const planRes = await txQuery<PlanBillingRow>(
+    `SELECT p.code, p.name_ar, p.max_users, p.currency, p.price_monthly, p.price_quarterly, p.price_semiannual,
+            p.price_yearly, p.is_active, p.billing_cycles, p.setup_fee, p.setup_fee_waived_cycles
+     FROM public.plans p
+     WHERE p.code = $1
+       AND (p.is_active = TRUE OR EXISTS (
+         SELECT 1 FROM public.subscriptions s WHERE s.tenant_id = $2 AND s.plan_code = p.code))
+     LIMIT 1`,
+    [opts.planCode, opts.tenantId]
+  );
+  const plan = planRes.rows[0];
+  if (!plan) {
+    throw new BillingServiceError(400, 'PLAN_NOT_FOUND', 'الباقة المحددة غير متوفرة.');
+  }
+  const offer = {
+    priceMonthly: Number(plan.price_monthly) || 0,
+    priceQuarterly: Number(plan.price_quarterly) || 0,
+    priceSemiannual: Number(plan.price_semiannual) || 0,
+    priceYearly: Number(plan.price_yearly) || 0,
+    billingCycles: asStringList(plan.billing_cycles),
+    setupFee: Number(plan.setup_fee) || 0,
+    setupFeeWaivedCycles: asStringList(plan.setup_fee_waived_cycles),
+  };
+  if (!planBillingCycles(offer).includes(opts.billingCycle)) {
+    throw new BillingServiceError(400, 'CYCLE_NOT_OFFERED', 'دورة الدفع المختارة غير متاحة لهذه الباقة.');
+  }
+
+  const subRes = await txQuery<{ plan_code: string; custom_prices: unknown; setup_fee_paid_at: Date | null }>(
+    'SELECT plan_code, custom_prices, setup_fee_paid_at FROM public.subscriptions WHERE tenant_id = $1 LIMIT 1',
+    [opts.tenantId]
+  );
+  const sub = subRes.rows[0];
+  // A company price belongs to the plan it was agreed on; moving to another plan uses that plan's prices.
+  const customPrices = sub && sub.plan_code === plan.code ? normalizeCustomPrices(sub.custom_prices) : {};
+
+  let discount: { id: string; code: string; kind: 'percent' | 'fixed'; value: number } | null = null;
+  const rawCode = opts.discountCode?.trim().toUpperCase() || '';
+  if (rawCode) {
+    if (!DISCOUNT_CODE_PATTERN.test(rawCode)) {
+      throw new BillingServiceError(400, 'DISCOUNT_CODE_INVALID', 'كود الخصم غير صالح.');
+    }
+    const found = await txQuery<{ id: string; code: string; kind: 'percent' | 'fixed'; value: string }>(
+      'SELECT id, code, kind, value FROM public.check_discount_code($1, $2, $3)',
+      [rawCode, plan.code, opts.billingCycle]
+    );
+    const row = found.rows[0];
+    if (!row) {
+      throw new BillingServiceError(400, 'DISCOUNT_CODE_INVALID', 'كود الخصم غير صالح أو منتهٍ أو لا يشمل هذه الباقة.');
+    }
+    discount = { id: row.id, code: row.code, kind: row.kind, value: Number(row.value) };
+  }
+
+  const breakdown = computeCheckout({
+    plan: offer,
+    cycle: opts.billingCycle,
+    customPrices,
+    setupFeePaid: Boolean(sub?.setup_fee_paid_at),
+    discount,
+  });
+  return {
+    plan,
+    quote: {
+      ...breakdown,
+      planCode: plan.code,
+      planNameAr: plan.name_ar,
+      billingCycle: opts.billingCycle,
+      currency: plan.currency || 'د.ل',
+      discountCode: discount?.code ?? null,
+      discountCodeId: discount?.id ?? null,
+    },
+  };
 }
 
 function getVoucherPepper(): string {
@@ -144,6 +253,9 @@ export async function hydrateReceiptRow(row: ReceiptDbRow): Promise<PaymentRecei
     bankName: row.bank_name,
     bankReference: row.bank_reference,
     amount: Number(row.amount) || 0,
+    listAmount: row.list_amount === null || row.list_amount === undefined ? null : Number(row.list_amount),
+    setupFeeAmount: Number(row.setup_fee_amount) || 0,
+    discountAmount: Number(row.discount_amount) || 0,
     currency: row.currency || 'د.ل',
     receiptStorageKey: row.receipt_storage_key,
     receiptUrl,
@@ -165,7 +277,7 @@ export function getBillingBankAccounts(): BankAccountInfo[] {
 export async function listTenantReceiptsInTx(): Promise<PaymentReceiptView[]> {
   const res = await txQuery<ReceiptDbRow>(
     `SELECT id, tenant_id, plan_code, billing_cycle, payment_method, bank_name,
-            bank_reference, amount, currency, receipt_storage_key, status,
+            bank_reference, amount, list_amount, setup_fee_amount, discount_amount, discount_code_id, currency, receipt_storage_key, status,
             reviewed_by, reviewed_at, rejection_reason, period_days,
             subscription_invoice_id, notes, created_at
      FROM public.payment_receipts
@@ -184,6 +296,7 @@ export async function submitBankTransferReceiptInTx(input: {
   amount: number;
   receiptStorageKey: string;
   notes?: string;
+  discountCode?: string | null;
 }): Promise<PaymentReceiptView> {
   if (/^data:/i.test(input.receiptStorageKey.trim())) {
     throw new BillingServiceError(
@@ -209,17 +322,12 @@ export async function submitBankTransferReceiptInTx(input: {
     );
   }
 
-  const planRes = await txQuery<PlanBillingRow>(
-    `SELECT code, name_ar, max_users, currency, price_monthly, price_quarterly, price_semiannual, price_yearly
-     FROM public.plans
-     WHERE code = $1 AND is_active = TRUE
-     LIMIT 1`,
-    [input.planCode]
-  );
-  const plan = planRes.rows[0];
-  if (!plan) {
-    throw new BillingServiceError(400, 'PLAN_NOT_FOUND', 'الباقة المحددة غير متوفرة.');
-  }
+  const { plan, quote } = await quoteCheckoutInTx({
+    tenantId: input.tenantId,
+    planCode: input.planCode,
+    billingCycle: input.billingCycle,
+    discountCode: input.discountCode,
+  });
 
   const activeUsersRes = await txQuery<{ cnt: number }>(
     "SELECT COUNT(*)::int AS cnt FROM public.users WHERE tenant_id = $1 AND is_active = TRUE AND role <> 'super_admin'",
@@ -242,11 +350,11 @@ export async function submitBankTransferReceiptInTx(input: {
       `INSERT INTO public.payment_receipts (
          tenant_id, plan_code, billing_cycle, payment_method, bank_name,
          bank_reference, amount, currency, receipt_storage_key, status,
-         period_days, notes
+         period_days, notes, list_amount, setup_fee_amount, discount_amount, discount_code_id
        )
-       VALUES ($1, $2, $3, 'bank_transfer', $4, $5, $6, $7, $8, 'pending_review', $9, $10)
+       VALUES ($1, $2, $3, 'bank_transfer', $4, $5, $6, $7, $8, 'pending_review', $9, $10, $11, $12, $13, $14)
        RETURNING id, tenant_id, plan_code, billing_cycle, payment_method, bank_name,
-                 bank_reference, amount, currency, receipt_storage_key, status,
+                 bank_reference, amount, list_amount, setup_fee_amount, discount_amount, discount_code_id, currency, receipt_storage_key, status,
                  reviewed_by, reviewed_at, rejection_reason, period_days, notes, created_at`,
       [
         input.tenantId,
@@ -259,6 +367,10 @@ export async function submitBankTransferReceiptInTx(input: {
         cleanKey,
         periodDays,
         input.notes?.trim() || null,
+        quote.listAmount,
+        quote.setupFeeAmount,
+        quote.discountAmount,
+        quote.discountCodeId,
       ]
     );
     return hydrateReceiptRow(inserted.rows[0]);

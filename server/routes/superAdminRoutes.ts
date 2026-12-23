@@ -16,9 +16,10 @@ import {
   listAllAgentDevicesInTx,
 } from '../services/superAdminTelemetryService';
 import { markSessionsRevoked, refreshSessionRevocationsAfterResponse } from '../services/sessionRevocation';
-import { listAdminPlansInTx, updatePlanInTx } from '../services/planCatalogService';
+import { listDiscountCodesInTx, saveDiscountCodeInTx, setTenantPricingInTx } from '../services/companyPricingService';
+import { createPlanInTx, listAdminPlansInTx, setPlanArchivedInTx, updatePlanInTx } from '../services/planCatalogService';
 import { FEATURE_KEYS } from '../../src/config/featureMap';
-import { EDITABLE_PLAN_FEATURES } from '../../src/config/planEditing';
+import { DISCOUNT_CODE_PATTERN, EDITABLE_PLAN_FEATURES, PLAN_CODE_PATTERN } from '../../src/config/planEditing';
 import { BILLING_CYCLES } from '../../src/config/billingCycles';
 
 const updateTenantStatusSchema = z.object({
@@ -31,8 +32,10 @@ const userActiveSchema = z.object({
   reason: z.string().trim().max(500).optional(),
 });
 
+const planCodeSchema = z.string().trim().regex(PLAN_CODE_PATTERN, 'رمز الباقة غير صالح.');
+
 const updateTenantPlanSchema = z.object({
-  planCode: z.enum(['starter', 'pro', 'enterprise']),
+  planCode: planCodeSchema,
   billingCycle: z.enum(BILLING_CYCLES).default('monthly'),
   durationDays: z.union([z.coerce.number().int().min(1).max(3650), z.null()]).optional(),
   reason: z.string().trim().max(500).optional(),
@@ -47,7 +50,7 @@ const updateTenantFeaturesSchema = z.object({
 
 const planPriceSchema = z
   .number('السعر يجب أن يكون رقماً.')
-  .min(1, 'السعر يجب أن لا يقل عن 1.')
+  .min(0, 'السعر لا يكون سالباً.')
   .max(1_000_000, 'السعر أكبر من المسموح.')
   .multipleOf(0.001, 'السعر يقبل 3 خانات عشرية كحد أقصى.');
 const planLimitSchema = (min: number) =>
@@ -57,7 +60,8 @@ const planLimitSchema = (min: number) =>
     .min(min, `الحد يجب أن لا يقل عن ${min}.`)
     .max(100_000_000, 'الحد أكبر من المسموح.')
     .nullable();
-const updatePlanSchema = z.object({
+const cycleListSchema = z.array(z.enum(BILLING_CYCLES)).max(BILLING_CYCLES.length);
+const planBodySchema = z.object({
   nameAr: z.string().trim().min(2, 'اسم الباقة بالعربية مطلوب.').max(80),
   nameEn: z.string().trim().min(2, 'اسم الباقة بالإنجليزية مطلوب.').max(80),
   priceMonthly: planPriceSchema,
@@ -69,8 +73,48 @@ const updatePlanSchema = z.object({
   maxDevices: planLimitSchema(0),
   maxStorageMb: planLimitSchema(1),
   features: z.array(z.enum(EDITABLE_PLAN_FEATURES as [string, ...string[]])).max(EDITABLE_PLAN_FEATURES.length),
-  updatedAt: z.string().min(1),
+  descriptionAr: z.string().trim().max(300).default(''),
+  badgeAr: z.string().trim().max(40).default(''),
+  isPublic: z.boolean().default(true),
+  billingCycles: cycleListSchema.min(1, 'اختر دورة دفع واحدة على الأقل.'),
+  setupFee: planPriceSchema.default(0),
+  setupFeeWaivedCycles: cycleListSchema.default([]),
+  sortOrder: z.number().int().min(0).max(1000).default(0),
   reason: z.string().trim().max(500).optional(),
+});
+// Edits from older screens omit the newer fields; the plan keeps its current values for them.
+const updatePlanSchema = planBodySchema.extend({
+  descriptionAr: z.string().trim().max(300).optional(),
+  badgeAr: z.string().trim().max(40).optional(),
+  isPublic: z.boolean().optional(),
+  billingCycles: cycleListSchema.min(1, 'اختر دورة دفع واحدة على الأقل.').optional(),
+  setupFee: planPriceSchema.optional(),
+  setupFeeWaivedCycles: cycleListSchema.optional(),
+  sortOrder: z.number().int().min(0).max(1000).optional(),
+  updatedAt: z.string().min(1),
+  // Opt-in: the plan editor sends both (checked by default there); other callers change the plan only.
+  keepFeaturesForSubscribers: z.boolean().default(false),
+  keepPricesForSubscribers: z.boolean().default(false),
+});
+const createPlanSchema = planBodySchema.extend({ code: planCodeSchema });
+const archivePlanSchema = z.object({ archived: z.boolean(), reason: z.string().trim().max(500).optional() });
+
+const tenantPricingSchema = z.object({
+  customPrices: z.partialRecord(z.enum(BILLING_CYCLES), planPriceSchema).default({}),
+  note: z.string().trim().max(300).default(''),
+  setupFeePaid: z.boolean().optional(),
+});
+
+const discountCodeSchema = z.object({
+  code: z.string().trim().toUpperCase().regex(DISCOUNT_CODE_PATTERN, 'الكود: 3 إلى 32 حرفاً لاتينياً كبيراً أو رقماً أو - أو _.'),
+  description: z.string().trim().max(200).default(''),
+  kind: z.enum(['percent', 'fixed']),
+  value: z.number('قيمة الخصم يجب أن تكون رقماً.').positive('قيمة الخصم يجب أن تكون أكبر من صفر.').max(1_000_000),
+  planCodes: z.array(planCodeSchema).max(50).default([]),
+  billingCycles: cycleListSchema.default([]),
+  maxUses: z.number().int().min(1).max(1_000_000).nullable().default(null),
+  expiresAt: z.iso.datetime({ offset: true }).nullable().default(null),
+  isActive: z.boolean().default(true),
 });
 
 /**
@@ -158,6 +202,51 @@ export function createSuperAdminRouter(): Router {
   );
 
   router.post(
+    '/admin/tenants/:id/pricing',
+    ...withSuperAdminContext(async (req: Request, res: Response) => {
+      const parsed = tenantPricingSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({ success: false, code: 'INVALID_PRICING_INPUT', error: parsed.error.issues[0]?.message || 'بيانات السعر غير صالحة.' });
+        return;
+      }
+      const data = await setTenantPricingInTx({
+        tenantId: typeof req.params.id === 'string' ? req.params.id : '',
+        customPrices: parsed.data.customPrices,
+        note: parsed.data.note,
+        setupFeePaid: parsed.data.setupFeePaid,
+        actorUserId: req.user?.id || 'super_admin',
+        actorUsername: req.user?.username || 'super_admin',
+      });
+      res.json({ success: true, data });
+    })
+  );
+
+  router.get(
+    '/admin/discount-codes',
+    ...withSuperAdminContext(async (_req: Request, res: Response) => {
+      res.json({ success: true, data: await listDiscountCodesInTx() });
+    })
+  );
+
+  router.post(
+    ['/admin/discount-codes', '/admin/discount-codes/:id'],
+    ...withSuperAdminContext(async (req: Request, res: Response) => {
+      const parsed = discountCodeSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({ success: false, code: 'INVALID_DISCOUNT_INPUT', error: parsed.error.issues[0]?.message || 'بيانات الكود غير صالحة.' });
+        return;
+      }
+      const data = await saveDiscountCodeInTx({
+        id: typeof req.params.id === 'string' ? req.params.id : undefined,
+        input: parsed.data,
+        actorUserId: req.user?.id || 'super_admin',
+        actorUsername: req.user?.username || 'super_admin',
+      });
+      res.json({ success: true, data });
+    })
+  );
+
+  router.post(
     '/admin/tenants/:id/plan',
     ...withSuperAdminContext(async (req: Request, res: Response) => {
       const tenantId = typeof req.params.id === 'string' ? req.params.id : '';
@@ -216,6 +305,49 @@ export function createSuperAdminRouter(): Router {
   );
 
   router.post(
+    '/admin/plans',
+    ...withSuperAdminContext(async (req: Request, res: Response) => {
+      const parsed = createPlanSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({
+          success: false,
+          code: 'INVALID_PLAN_INPUT',
+          error: parsed.error.issues[0]?.message || 'بيانات الباقة غير صالحة.',
+        });
+        return;
+      }
+      const { code, reason, ...input } = parsed.data;
+      const created = await createPlanInTx({
+        code,
+        input,
+        reason,
+        actorUserId: req.user?.id || 'super_admin',
+        actorUsername: req.user?.username || 'super_admin',
+      });
+      res.json({ success: true, data: created });
+    })
+  );
+
+  router.post(
+    '/admin/plans/:code/archive',
+    ...withSuperAdminContext(async (req: Request, res: Response) => {
+      const parsed = archivePlanSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({ success: false, code: 'INVALID_PLAN_INPUT', error: 'بيانات الأرشفة غير صالحة.' });
+        return;
+      }
+      const updated = await setPlanArchivedInTx({
+        code: typeof req.params.code === 'string' ? req.params.code : '',
+        archived: parsed.data.archived,
+        reason: parsed.data.reason,
+        actorUserId: req.user?.id || 'super_admin',
+        actorUsername: req.user?.username || 'super_admin',
+      });
+      res.json({ success: true, data: updated });
+    })
+  );
+
+  router.post(
     '/admin/plans/:code',
     ...withSuperAdminContext(async (req: Request, res: Response) => {
       const parsed = updatePlanSchema.safeParse(req.body ?? {});
@@ -227,10 +359,11 @@ export function createSuperAdminRouter(): Router {
         });
         return;
       }
-      const { updatedAt, reason, ...input } = parsed.data;
+      const { updatedAt, reason, keepFeaturesForSubscribers, keepPricesForSubscribers, ...input } = parsed.data;
       const updated = await updatePlanInTx({
         code: typeof req.params.code === 'string' ? req.params.code : '',
         input,
+        options: { keepFeaturesForSubscribers, keepPricesForSubscribers },
         expectedUpdatedAt: updatedAt,
         reason,
         actorUserId: req.user?.id || 'super_admin',

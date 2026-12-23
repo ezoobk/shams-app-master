@@ -184,14 +184,15 @@ export async function verifySuperAdmin(): Promise<void> {
       assert.ok(original.usage.tenantsCount >= 1 && original.usage.peakUsers >= 4);
       const savePlan = (patch: Record<string, unknown>) => {
         const { nameAr, nameEn, priceMonthly, priceQuarterly, priceSemiannual, priceYearly, maxUsers, maxEmployees, maxDevices, maxStorageMb, updatedAt } = original;
-        const features = original.features.filter((f) => !['core', 'customers', 'suppliers', 'executive_reports'].includes(f));
+        const features = original.features.filter((f) => !['core', 'customers', 'suppliers'].includes(f));
         const body = { nameAr, nameEn, priceMonthly, priceQuarterly, priceSemiannual, priceYearly, maxUsers, maxEmployees, maxDevices, maxStorageMb, updatedAt, features, ...patch };
         return httpJson(baseUrl, '/api/admin/plans/enterprise', { method: 'POST', body: JSON.stringify(body) }, superToken);
       };
       for (const bad of [{ priceMonthly: 0 }, { priceMonthly: 10.1234 }, { maxUsers: 0 }, { features: ['bogus'] }, { features: ['zkteco'] }]) {
         assert.equal((await savePlan(bad)).status, 400, `must reject ${JSON.stringify(bad)}`);
       }
-      const edited = await savePlan({ priceMonthly: 765.125, maxUsers: 4, features: ['invoices', 'hr', 'zkteco'] });
+      // executive_reports is an editable (advertised) feature since the feature split, so it is sent explicitly.
+      const edited = await savePlan({ priceMonthly: 765.125, maxUsers: 4, features: ['invoices', 'hr', 'zkteco', 'executive_reports'] });
       assert.equal(edited.status, 200, String(edited.body.error));
       const stale = await savePlan({ priceMonthly: 999 });
       assert.equal(stale.status, 409);
@@ -211,7 +212,12 @@ export async function verifySuperAdmin(): Promise<void> {
       const appPool = createPool(appUrl);
       try {
         assert.equal((await appPool.query("UPDATE public.plans SET price_monthly = 1 WHERE code = 'enterprise'")).rowCount, 0);
-        await assert.rejects(() => appPool.query("UPDATE public.plans SET is_active = FALSE WHERE code = 'enterprise'"), (err: unknown) => (err as { code?: string })?.code === '42501');
+        assert.equal((await appPool.query("UPDATE public.plans SET is_active = FALSE WHERE code = 'enterprise'")).rowCount, 0);
+        await assert.rejects(() => appPool.query("UPDATE public.plans SET currency = 'USD' WHERE code = 'enterprise'"), (err: unknown) => (err as { code?: string })?.code === '42501');
+        await assert.rejects(
+          () => appPool.query("INSERT INTO public.plans (code, name_ar, name_en) VALUES ('rogue', 'x', 'x')"),
+          (err: unknown) => (err as { code?: string })?.code === '42501'
+        );
       } finally {
         await appPool.end();
       }

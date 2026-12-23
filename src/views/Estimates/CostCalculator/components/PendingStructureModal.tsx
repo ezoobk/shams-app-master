@@ -7,9 +7,6 @@ import { Modal } from '../../../../components/ui/Modal';
 export interface PendingStructureModalProps {
   pendingStructureData: PendingStructureState;
   onChange: (next: PendingStructureState) => void;
-  /** Work template of the estimate: items typed in its sections can be added to it too. */
-  templateName?: string;
-  templateSectionIds?: string[];
   onCancel: () => void;
   onConfirm: () => void;
 }
@@ -17,13 +14,10 @@ export interface PendingStructureModalProps {
 export const PendingStructureModal: React.FC<PendingStructureModalProps> = ({
   pendingStructureData,
   onChange,
-  templateName,
-  templateSectionIds = [],
   onCancel,
   onConfirm,
 }) => {
   type Action = 'delete' | 'keep' | 'restore';
-  type ItemAction = Action | 'template';
   const row =
     'bg-surface-card p-3 rounded-control border border-border-subtle flex flex-col md:flex-row md:items-center gap-3';
 
@@ -91,7 +85,7 @@ export const PendingStructureModal: React.FC<PendingStructureModalProps> = ({
                     className="md:w-auto text-sm"
                     value={item.action}
                     onChange={(e) => {
-                      const action = e.target.value as ItemAction;
+                      const action = e.target.value as Action;
                       onChange({
                         ...pendingStructureData,
                         missingItems: pendingStructureData.missingItems.map((it, idx) =>
@@ -103,9 +97,6 @@ export const PendingStructureModal: React.FC<PendingStructureModalProps> = ({
                     <option value="delete">حذف البند ومواده من هذا التقدير</option>
                     <option value="keep">إبقاء في التقدير فقط دون إضافته للنظام</option>
                     <option value="restore">إضافة البند إلى النظام</option>
-                    {templateName && templateSectionIds.includes(item.worksOfId) && (
-                      <option value="template">إضافة البند إلى النظام وإلى قالب «{templateName}»</option>
-                    )}
                   </Select>
                 </li>
               ))}

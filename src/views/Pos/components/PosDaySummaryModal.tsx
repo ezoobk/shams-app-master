@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { RotateCcw, Undo2 } from "lucide-react";
 import { IconButton } from "../../../components/ui/Button";
 import { ReturnInvoiceDialog } from "../../../components/payments";
+import { useSubscription } from "../../../context/SubscriptionContext";
 import { useAuth } from "../../../context/AuthContext";
 import type { ReturnableInvoice } from "../../../config/salesReturn";
 import { getPosDaySummary } from "../../../api/posApi";
@@ -35,7 +36,9 @@ export const PosDaySummaryModal: React.FC<{ onClose: () => void }> = ({
   const [loading, setLoading] = useState(true);
   const [returning, setReturning] = useState<ReturnableInvoice | null>(null);
   const { hasPermission } = useAuth();
-  const canReturn = hasPermission("pos", "return") || hasPermission("invoices", "return");
+  const { hasFeature } = useSubscription();
+  const canReturn =
+    hasFeature("sales_returns") && (hasPermission("pos", "return") || hasPermission("invoices", "return"));
 
   const load = useCallback(async () => {
     setLoading(true);

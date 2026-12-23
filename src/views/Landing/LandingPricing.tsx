@@ -11,6 +11,7 @@ import {
 } from '../../config/billingCycles';
 import { planFeatureLines, planQuotaLines, TRIAL_PLAN_CODE } from '../../config/planMarketing';
 import { formatStorageMb } from '../Billing/formatStorage';
+import { planBillingCycles } from '../../config/planPricing';
 import { Button } from '../../components/ui/Button';
 
 const formatMoney = (value: number) => value.toLocaleString('ar-LY', { maximumFractionDigits: 2 });
@@ -42,7 +43,10 @@ export function LandingPricing({ onStart }: { onStart: () => void }) {
   }, []);
 
   const trialPlanName = plans?.find((p) => p.code === TRIAL_PLAN_CODE)?.nameAr;
-  const highlighted = plans && plans.length >= 3 ? plans[1].code : null;
+  // A plan badge (set in the plan editor) wins; otherwise the middle of three plans is recommended.
+  const badged = plans?.find((p) => p.badgeAr);
+  const highlighted = badged ? badged.code : plans && plans.length >= 3 ? plans[1].code : null;
+  const cycles = plans ? BILLING_CYCLES.filter((c) => plans.some((p) => planBillingCycles(p).includes(c))) : [...BILLING_CYCLES];
 
   return (
     <section id="pricing" className="py-16 sm:py-20 scroll-mt-16">
@@ -55,7 +59,7 @@ export function LandingPricing({ onStart }: { onStart: () => void }) {
         </div>
 
         <div role="group" aria-label="مدة الاشتراك" className="flex flex-wrap justify-center gap-2 mb-10">
-          {BILLING_CYCLES.map((c) => (
+          {cycles.map((c) => (
             <button
               key={c}
               type="button"
@@ -87,9 +91,12 @@ export function LandingPricing({ onStart }: { onStart: () => void }) {
         {plans && (
           <ul className="grid gap-6 md:grid-cols-3 items-stretch">
             {plans.map((plan) => {
-              const price = priceForCycle(plan, cycle);
-              const months = BILLING_CYCLE_MONTHS[cycle];
-              const saving = cycleSavingsPercent(plan, cycle);
+              const planCycles = planBillingCycles(plan);
+              const shown = planCycles.includes(cycle) ? cycle : planCycles[0];
+              const price = priceForCycle(plan, shown);
+              const months = BILLING_CYCLE_MONTHS[shown];
+              const saving = cycleSavingsPercent(plan, shown);
+              const fee = plan.setupFee > 0 && !plan.setupFeeWaivedCycles.includes(shown) ? plan.setupFee : 0;
               const isHighlighted = plan.code === highlighted;
               return (
                 <li
@@ -103,20 +110,28 @@ export function LandingPricing({ onStart }: { onStart: () => void }) {
                   {isHighlighted && (
                     <span className="absolute -top-3 start-6 inline-flex items-center gap-1 rounded-full bg-brand-primary px-3 py-1 text-xs font-bold text-white">
                       <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                      موصى بها
+                      {plan.badgeAr || 'موصى بها'}
                     </span>
                   )}
                   <h3 className="text-lg font-bold text-ink">{plan.nameAr}</h3>
                   <p className="mt-4 flex items-baseline gap-1.5">
                     <span className="text-3xl font-bold text-ink tabular-nums">{formatMoney(price)}</span>
                     <span className="text-sm text-ink-muted">
-                      {plan.currency} / {BILLING_CYCLE_LABELS_AR[cycle]}
+                      {plan.currency} / {BILLING_CYCLE_LABELS_AR[shown]}
                     </span>
                   </p>
                   <p className="mt-1 min-h-5 text-xs text-ink-muted">
                     {months > 1 && `≈ ${formatMoney(price / months)} ${plan.currency} شهرياً`}
                     {saving > 0 && <span className="ms-2 font-bold text-success-ink">وفّر {saving}%</span>}
                   </p>
+                  {plan.descriptionAr && <p className="mt-2 text-sm text-ink-muted">{plan.descriptionAr}</p>}
+                  {plan.setupFee > 0 && (
+                    <p className="mt-1 text-xs text-ink-muted">
+                      {fee > 0
+                        ? `+ رسوم إعداد ${formatMoney(fee)} ${plan.currency} مرة واحدة`
+                        : 'بلا رسوم إعداد مع هذه المدة'}
+                    </p>
+                  )}
 
                   <ul className="mt-6 space-y-2.5 text-sm text-ink flex-1">
                     {planLines(plan).map((line) => (

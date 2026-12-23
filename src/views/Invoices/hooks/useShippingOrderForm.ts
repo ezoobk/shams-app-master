@@ -15,6 +15,7 @@ import type {
   AppUser,
 } from '../types';
 import { localDateTimeISO } from '../../../utils/localDate';
+import type { CollectionSetter } from '../../../hooks/useDatabaseCollection';
 
 export interface UseShippingOrderFormProps {
   shippingOrders: ShippingOrder[];
@@ -25,7 +26,7 @@ export interface UseShippingOrderFormProps {
   currentUser: AppUser | null;
   users: AppUser[];
   customers: Customer[];
-  setCustomers: React.Dispatch<React.SetStateAction<Customer[]>>;
+  setCustomers: CollectionSetter<Customer>;
   drivers: ShippingOrderDriver[];
   generateIdAsync: (type: string, prefix?: string) => Promise<string>;
   hasPermission: (resource: string, action: string) => boolean;

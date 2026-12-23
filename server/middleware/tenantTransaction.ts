@@ -1,4 +1,4 @@
-import type { NextFunction, Request, Response } from 'express';
+import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import {
   isValidUuid,
   runWithTenantContext,
@@ -9,8 +9,12 @@ import {
  * Extracts tenant identity exclusively from verified `req.user` (never from body, query, or headers),
  * rejects missing/malformed non-super-admin `tenantId` with HTTP 403, and binds context into AsyncLocalStorage
  * without reserving a DB connection.
+ *
+ * The RLS bypass follows the route, not the role: `company` routes hold a `super_admin` to their own company
+ * like any member (voucher numbers repeat between companies, so a bypass there mixes their data), and only
+ * `platform` routes may see every company.
  */
-export function tenantContextMiddleware(req: Request, res: Response, next: NextFunction): void {
+function bindTenantContext(scope: 'company' | 'platform', req: Request, res: Response, next: NextFunction): void {
   const user = req.user;
   if (!user) {
     res.status(401).json({
@@ -49,7 +53,7 @@ export function tenantContextMiddleware(req: Request, res: Response, next: NextF
 
   const ctx: TenantContextData = {
     tenantId: resolvedTenantId,
-    isSuperAdmin,
+    isSuperAdmin: isSuperAdmin && scope === 'platform',
     userId: String(user.id || ''),
     role,
   };
@@ -57,3 +61,9 @@ export function tenantContextMiddleware(req: Request, res: Response, next: NextF
   req.tenantContext = ctx;
   runWithTenantContext(ctx, () => next());
 }
+
+/** Company pages: everyone, the platform admin included, is limited to their own company. */
+export const tenantContextMiddleware: RequestHandler = (req, res, next) => bindTenantContext('company', req, res, next);
+
+/** Platform administration and a platform admin's own account row. Never use it for company data. */
+export const platformContextMiddleware: RequestHandler = (req, res, next) => bindTenantContext('platform', req, res, next);

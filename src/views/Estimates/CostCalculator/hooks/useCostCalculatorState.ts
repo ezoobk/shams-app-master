@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useAuth } from '../../../../context/AuthContext';
 import { useConfirm } from '../../../../context/ConfirmContext';
 import { useEstimates } from '../../../../context/EstimatesContext';
 import { useMaterials } from '../../../../context/MaterialsContext';
 import { useToast } from '../../../../context/ToastContext';
-import type { EstimateMaterial, EstimateSpecsDraft, MasterMaterial, WorkTemplate } from '../../../../types';
+import type { Estimate, EstimateMaterial, EstimateSpecsDraft, MasterMaterial } from '../../../../types';
 import type {
   MaterialModalState,
   NewMaterialFormState,
@@ -13,25 +12,12 @@ import type {
   PriceModalState,
 } from '../types';
 import { buildInitialCalculatorMaterials, normalizeCalculatorText } from '../utils/costCalculatorMath';
-import {
-  applyRecipeUpdate,
-  buildTemplateMaterials,
-  defaultRecipeChoices,
-  diffRecipe,
-  librarySectionRows,
-  templateFromEstimate,
-  templateSectionIds,
-  type RecipeChoices,
-  type RecipeDiff,
-} from '../utils/templateRecipe';
-import { isTemplateNameTaken } from '../../../WorkTemplates/workTemplateUtils';
+import { blankEstimateStart, copyEstimateForNew, librarySectionRows } from '../utils/estimateStart';
 import { useCostCalculatorAttachments } from './useCostCalculatorAttachments';
 import { useCostCalculatorPricing } from './useCostCalculatorPricing';
 
 export function useCostCalculatorState() {
-  const { estimateCategories, editingEstimate, editingContext, calculatorDraftRef, workTemplates, setWorkTemplates } =
-    useEstimates();
-  const { hasPermission } = useAuth();
+  const { estimates, estimateCategories, editingEstimate, editingContext, calculatorDraftRef } = useEstimates();
   const { masterMaterials, setMasterMaterials, worksOf, masterItems } = useMaterials();
   const toast = useToast();
   const confirm = useConfirm();
@@ -67,36 +53,21 @@ export function useCostCalculatorState() {
     })
   );
 
-  // Work template the estimate is built from (docs/design/work-templates.md).
+  // The estimate's own section list (null = every company section).
   const restoringDraft = Boolean(initialDraft && isSameEstimate);
-  const [templateId, setTemplateId] = useState<string | null>(() =>
-    restoringDraft ? initialDraft?.templateId ?? null : editingEstimate?.templateId ?? null
-  );
-  const [templateVersion, setTemplateVersion] = useState<number | null>(() =>
-    restoringDraft ? initialDraft?.templateVersion ?? null : editingEstimate?.templateVersion ?? null
-  );
   const [sectionIds, setSectionIds] = useState<string[] | null>(() => {
     const source = restoringDraft ? initialDraft?.sectionIds : editingEstimate?.sectionIds;
     return Array.isArray(source) ? source.map(String) : null;
   });
-  const [templatePicked, setTemplatePicked] = useState<boolean>(() =>
-    restoringDraft ? Boolean(initialDraft?.templatePicked) : Boolean(editingEstimate)
+  // A new estimate first asks how to start: blank with chosen sections, or a copy of a previous estimate.
+  const [startPicked, setStartPicked] = useState<boolean>(() =>
+    restoringDraft ? Boolean(initialDraft?.startPicked) : Boolean(editingEstimate)
   );
-  const [recipeUpdate, setRecipeUpdate] = useState<{ diff: RecipeDiff; choices: RecipeChoices } | null>(null);
-  const [recipePromptOpen, setRecipePromptOpen] = useState(false);
-
-  const activeTemplates = useMemo(
-    () =>
-      workTemplates
-        .filter((t) => t.isActive !== false && (t.sections || []).length > 0)
-        .sort((a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0)),
-    [workTemplates]
+  const copySources = useMemo(
+    () => (estimates || []).filter((e) => Array.isArray(e.materials) && e.materials.length > 0),
+    [estimates]
   );
-  const currentTemplate = templateId ? workTemplates.find((t) => t.id === templateId) : undefined;
-  const canUpdateRecipe = Boolean(currentTemplate && currentTemplate.isActive !== false && sectionIds);
-  const isTemplateOutdated =
-    canUpdateRecipe && (Number(templateVersion) || 0) < (Number(currentTemplate?.version) || 1);
-  const showTemplatePicker = !templatePicked && activeTemplates.length > 0;
+  const showStartChooser = !startPicked && (worksOf.length > 1 || copySources.length > 0);
 
   const attachmentsState = useCostCalculatorAttachments(editingEstimate, initialDraft, isSameEstimate);
   const { attachments } = attachmentsState;
@@ -130,90 +101,40 @@ export function useCostCalculatorState() {
   });
 
   const { sellPrice, profitPercentage, setProfitPercentageValue } = pricing;
-  const recipeLibrary = { worksOf, masterItems, masterMaterials };
 
-  /** Starts a new estimate from a template, or (null) from every company section as before. */
-  const applyTemplate = (template: WorkTemplate | null) => {
-    setTemplatePicked(true);
-    if (!template) return;
-    setMaterials(buildTemplateMaterials(template, recipeLibrary));
-    setSectionIds(templateSectionIds(template, recipeLibrary));
-    setTemplateId(template.id);
-    setTemplateVersion(Number(template.version) || 1);
-    if (template.categoryId && estimateCategories.some((c) => c.id === template.categoryId)) {
-      setSpecs((s) => ({ ...s, categoryId: s.categoryId || String(template.categoryId) }));
+  /** Starts a blank estimate with the ticked sections (all ticked = every company section, as before). */
+  const startBlank = (selectedIds: string[]) => {
+    setStartPicked(true);
+    const next = blankEstimateStart(selectedIds, worksOf, materials);
+    setSectionIds(next.sectionIds);
+    setMaterials(next.materials);
+  };
+
+  /** Starts from a copy of a previous estimate, at today's material prices. */
+  const startFromCopy = (source: Estimate) => {
+    setStartPicked(true);
+    const copy = copyEstimateForNew(source, masterMaterials);
+    setSpecs(copy.specs);
+    setMaterials(copy.materials);
+    setSectionIds(copy.sectionIds);
+    setProfitPercentageValue(copy.profitPercentage);
+    if (copy.sectionIds) {
+      setExpandedSections((prev) => ({ ...prev, ...Object.fromEntries(copy.sectionIds!.map((id) => [id, true])) }));
     }
-    if (template.defaultProfitPercentage !== null && template.defaultProfitPercentage !== undefined) {
-      setProfitPercentageValue(template.defaultProfitPercentage);
-    }
+    toast.info(
+      copy.repricedCount > 0
+        ? `نُسخ التقدير بأسعار المواد الحالية (تغيّر سعر ${copy.repricedCount} من المواد). غيّر المواصفات قبل الحفظ.`
+        : 'نُسخ التقدير بأسعار المواد الحالية. غيّر المواصفات قبل الحفظ.'
+    );
   };
 
   /** Adds a library section (with empty rows for its items) to this estimate only. */
   const addLibrarySection = (worksOfId: string) => {
     if (!sectionIds || sectionIds.includes(worksOfId)) return;
     setSectionIds([...sectionIds, worksOfId]);
-    setMaterials((prev) => [...prev, ...librarySectionRows(worksOfId, recipeLibrary)]);
+    setMaterials((prev) => [...prev, ...librarySectionRows(worksOfId, masterItems)]);
     setExpandedSections((prev) => ({ ...prev, [worksOfId]: true }));
   };
-
-  /** Opens the "update recipe" confirmation with what the template's current version would change. */
-  const openRecipeUpdate = () => {
-    setRecipePromptOpen(false);
-    if (!currentTemplate || !sectionIds) return;
-    const diff = diffRecipe(materials, sectionIds, currentTemplate, recipeLibrary);
-    setRecipeUpdate({ diff, choices: defaultRecipeChoices(diff) });
-  };
-
-  const confirmRecipeUpdate = () => {
-    if (!recipeUpdate || !currentTemplate || !sectionIds) return;
-    const merged = applyRecipeUpdate(materials, sectionIds, currentTemplate, recipeLibrary, recipeUpdate.choices);
-    setMaterials(merged.materials);
-    setSectionIds(merged.sectionIds);
-    setTemplateVersion(Number(currentTemplate.version) || 1);
-    setExpandedSections((prev) => ({
-      ...prev,
-      ...Object.fromEntries(merged.sectionIds.map((id) => [id, prev[id] ?? true])),
-    }));
-    setRecipeUpdate(null);
-    toast.success('تم تحديث الوصفة. راجع التقدير ثم احفظه لاعتماد التحديث.');
-  };
-
-  // "حفظ كقالب": a new template from this estimate; the estimate itself is left as it is.
-  const canSaveAsTemplate = hasPermission('workTemplates', 'create');
-  const [saveAsTemplateOpen, setSaveAsTemplateOpen] = useState(false);
-  const isNewTemplateNameTaken = (name: string) => isTemplateNameTaken(name, workTemplates);
-  const saveAsTemplate = async (name: string) => {
-    if (isNewTemplateNameTaken(name)) return;
-    const template = templateFromEstimate({
-      id: `TPL${Date.now()}`,
-      name,
-      materials,
-      sectionIds,
-      categoryId: specs.categoryId || null,
-      profitPercentage: Math.round((Number(profitPercentage) || 0) * 100) / 100 || null,
-      orderIndex: workTemplates.reduce((max, t) => Math.max(max, Number(t.orderIndex) || 0), 0) + 1,
-      lib: recipeLibrary,
-    });
-    if (template.sections.length === 0) {
-      toast.warning('لا توجد أقسام معبّأة في التقدير لإنشاء قالب منها.');
-      return;
-    }
-    setSaveAsTemplateOpen(false);
-    try {
-      await setWorkTemplates((prev) => [...prev, template]);
-      toast.success(`تم إنشاء القالب «${template.name}». يمكنك تعديله من «قوالب الأعمال».`);
-    } catch {
-      toast.error('تعذر حفظ القالب. يرجى المحاولة مرة أخرى.');
-    }
-  };
-
-  // Opening an estimate whose template changed since: offer to pull the change in (once).
-  const recipePromptCheckedRef = useRef(!editingEstimate || restoringDraft);
-  useEffect(() => {
-    if (recipePromptCheckedRef.current || workTemplates.length === 0) return;
-    recipePromptCheckedRef.current = true;
-    if (isTemplateOutdated) setRecipePromptOpen(true);
-  }, [workTemplates, isTemplateOutdated]);
 
   const [initialStateStr] = useState(() => {
     if (initialDraft && isSameEstimate && initialDraft.initialStateStr) {
@@ -235,10 +156,8 @@ export function useCostCalculatorState() {
       profitPercentage,
       attachments,
       initialStateStr,
-      templateId,
-      templateVersion,
       sectionIds,
-      templatePicked,
+      startPicked,
     };
   }, [
     specs,
@@ -249,10 +168,8 @@ export function useCostCalculatorState() {
     editingEstimate,
     initialStateStr,
     calculatorDraftRef,
-    templateId,
-    templateVersion,
     sectionIds,
-    templatePicked,
+    startPicked,
   ]);
 
   const addMaterial = (worksOfId?: string) => {
@@ -459,27 +376,12 @@ export function useCostCalculatorState() {
     toggleVisibility,
     selectModalMaterial,
     submitNewMaterial,
-    templateId,
-    templateVersion,
     sectionIds,
-    activeTemplates,
-    currentTemplate,
-    canUpdateRecipe,
-    isTemplateOutdated,
-    showTemplatePicker,
-    applyTemplate,
+    copySources,
+    showStartChooser,
+    startBlank,
+    startFromCopy,
     addLibrarySection,
-    recipeUpdate,
-    setRecipeUpdate,
-    openRecipeUpdate,
-    confirmRecipeUpdate,
-    recipePromptOpen,
-    setRecipePromptOpen,
-    canSaveAsTemplate,
-    saveAsTemplateOpen,
-    setSaveAsTemplateOpen,
-    isNewTemplateNameTaken,
-    saveAsTemplate,
     ...attachmentsState,
     ...pricing,
   };

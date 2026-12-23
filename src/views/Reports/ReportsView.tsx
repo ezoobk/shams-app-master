@@ -40,7 +40,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ setActiveTab, printSta
     workOrders,
     estimates,
     estimateCategories,
-    workTemplates,
     worksOf,
     shippingOrders,
     drivers,
@@ -209,7 +208,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ setActiveTab, printSta
             workOrders={workOrders}
             invoices={invoices}
             worksOf={worksOf}
-            workTemplates={workTemplates}
             startDate={startDate}
             endDate={endDate}
             canViewFinancials={canViewFinancials}
