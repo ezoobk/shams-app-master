@@ -102,8 +102,9 @@ export function createOnboardingRouter(): Router {
 
       let registered: RegisteredTenantRow | undefined;
       try {
+        // NULL days: the database sets the length of the free trial (migration 043).
         const result = await pool.query<RegisteredTenantRow>(
-          'SELECT * FROM public.public_register_tenant($1, $2, $3, $4, $5, $6, $7, $8, $9, 14, $10)',
+          'SELECT * FROM public.public_register_tenant($1, $2, $3, $4, $5, $6, $7, $8, $9, NULL, $10)',
           [
             input.companyName,
             input.companyNameEn,

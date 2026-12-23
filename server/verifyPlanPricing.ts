@@ -137,7 +137,7 @@ export async function verifyPlanPricing(): Promise<void> {
     assert.equal(status.currentPlan?.code, planCode);
 
     // 7. Archive: hidden from new companies, still renewable by its subscriber; the trial plan cannot be archived
-    assert.equal((await sa('/api/admin/plans/pro/archive', { archived: true })).body.code, 'PLAN_IS_TRIAL');
+    assert.equal((await sa('/api/admin/plans/enterprise/archive', { archived: true })).body.code, 'PLAN_IS_TRIAL');
     assert.equal((await sa(`/api/admin/plans/${planCode}/archive`, { archived: true })).status, 200);
     assert.equal((await readPlan()).isActive, false);
     assert.equal((await quote('monthly')).status, 200, 'subscriber can still renew an archived plan');

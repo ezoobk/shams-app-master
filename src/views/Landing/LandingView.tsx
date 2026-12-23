@@ -13,7 +13,7 @@ interface LandingViewProps {
 }
 
 const HERO_POINTS = [
-  { icon: CheckCircle2, text: 'تجربة مجانية 14 يوماً' },
+  { icon: CheckCircle2, text: 'تجربة مجانية شهرين بكل المزايا' },
   { icon: ShieldCheck, text: 'بيانات كل شركة معزولة' },
   { icon: Smartphone, text: 'يعمل على الجوال والحاسوب' },
 ];

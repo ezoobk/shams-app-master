@@ -223,7 +223,7 @@ export const RegisterTenantView: React.FC<RegisterTenantViewProps> = ({ onBackTo
             </span>
             <div>
               <h1 className="text-lg font-bold text-ink">تسجيل شركة جديدة</h1>
-              <p className="text-xs text-ink-muted">تجربة مجانية 14 يوماً · الخطوة {step} من 2</p>
+              <p className="text-xs text-ink-muted">تجربة مجانية شهرين بكل المزايا · الخطوة {step} من 2</p>
             </div>
           </div>
           {step === 1 && (
@@ -325,7 +325,7 @@ export const RegisterTenantView: React.FC<RegisterTenantViewProps> = ({ onBackTo
             <div role="status" className="rounded-card bg-success-soft p-3 text-xs text-success-ink space-y-2">
               <p className="font-bold flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>تم إنشاء المنشأة وبدء الفترة التجريبية (14 يوماً) بنجاح!</span>
+                <span>تم إنشاء المنشأة وبدء الفترة التجريبية (شهران بكل المزايا) بنجاح!</span>
               </p>
               {registeredSession && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-surface-card px-3 py-2">
