@@ -1,7 +1,7 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { TenantContextError, withTenantTransaction, type TenantRouteHandler } from '../db/tenantContext';
 import { getDefaultAppLogger, getRequestLogContext, sanitizeUrlForLog } from './requestLogger';
-import { tenantContextMiddleware } from './tenantTransaction';
+import { platformContextMiddleware, tenantContextMiddleware } from './tenantTransaction';
 
 export type FlexibleRouteHandler = (req: Request, res: Response) => Promise<unknown> | unknown;
 
@@ -38,7 +38,7 @@ export function withSuperAdminContext(
   const normalized: TenantRouteHandler = async (req, res) => {
     await handler(req, res);
   };
-  return [requireSuperAdmin, tenantContextMiddleware, withTenantTransaction(normalized)];
+  return [requireSuperAdmin, platformContextMiddleware, withTenantTransaction(normalized)];
 }
 
 /**

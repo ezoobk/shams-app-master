@@ -7,7 +7,7 @@ import {
   setStoreObject,
   upsertCollection,
 } from '../db/repos/collectionRepo';
-import { requireTenantContext, txQuery } from '../db/tenantContext';
+import { requireTenantContext, txQuery, withOwnPlatformAccountInTx } from '../db/tenantContext';
 import { signAuthToken } from '../middleware/auth';
 import { withTenantTxRoute, wrapAsyncHandler } from '../middleware/routeHelpers';
 import {
@@ -271,7 +271,7 @@ export function createOnboardingRouter(): Router {
             ...(input.stamp !== undefined ? { stamp: input.stamp } : {}),
             ...(input.signature !== undefined ? { signature: input.signature } : {}),
           };
-          await upsertCollection('users', [nextUser]);
+          await withOwnPlatformAccountInTx(() => upsertCollection('users', [nextUser]));
           const hydratedUser = await getById('users', req.user.id);
           if (hydratedUser) {
             updatedUser = { ...stripUserSecrets(hydratedUser), tenantId: ctx.tenantId };
