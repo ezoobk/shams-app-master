@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowDown, ArrowUp, Edit, Paperclip, Printer, ShoppingCart, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Copy, Edit, Paperclip, Printer, ShoppingCart, Trash2 } from 'lucide-react';
 import type { Estimate, EstimateCategory } from '../../../types';
 import { formatCurrency, parseDateSafely } from '../../../utils/formatters';
 import { getEstimateDate } from '../utils/estimatesViewHelpers';
@@ -20,6 +20,8 @@ interface EstimatesTableProps {
   onAddToCart: (est: Estimate) => void;
   onPrint: (est: Estimate) => void;
   onEdit: (est: Estimate) => void;
+  /** Shown when the user may create estimates: a new estimate copied from this one. */
+  onCopy?: (est: Estimate) => void;
   onDelete: (est: Estimate) => void;
   onOpenAttachments: (est: Estimate) => void;
   onEditDenied: () => void;
@@ -37,6 +39,7 @@ export const EstimatesTable: React.FC<EstimatesTableProps> = ({
   onAddToCart,
   onPrint,
   onEdit,
+  onCopy,
   onDelete,
   onOpenAttachments,
   onEditDenied,
@@ -165,6 +168,7 @@ export const EstimatesTable: React.FC<EstimatesTableProps> = ({
                     />
                     {canPrint && <IconButton icon={Printer} label="طباعة وعرض سريع" size="sm" onClick={stop(() => onPrint(est))} />}
                     {canEdit && <IconButton icon={Edit} label="تعديل" size="sm" onClick={() => onEdit(est)} />}
+                {onCopy && <IconButton icon={Copy} label="نسخ إلى تقدير جديد" size="sm" onClick={stop(() => onCopy(est))} />}
                     {canDelete && (
                       <IconButton
                         icon={Trash2}

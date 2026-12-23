@@ -7,12 +7,13 @@ const usage = { tenantsCount: 2, pendingReceiptsCount: 0, peakUsers: 6, peakEmpl
 describe('plan editor rules', () => {
   it('keeps keys the editor does not manage', () => {
     expect(mergePlanFeatures(['core', 'customers', 'invoices', 'executive_reports'], ['hr'])).toEqual([
-      'core', 'customers', 'executive_reports', 'hr',
+      'core', 'customers', 'hr',
     ]);
   });
-  it('needs HR for fingerprint devices', () => {
+  it('needs attendance or HR for fingerprint devices', () => {
     expect(isDeviceModuleOrphaned(['zkteco'])).toBe(true);
     expect(isDeviceModuleOrphaned(['zkteco', 'hr'])).toBe(false);
+    expect(isDeviceModuleOrphaned(['zkteco', 'attendance'])).toBe(false);
   });
   it('is silent when nothing is taken away or nobody is subscribed', () => {
     expect(planChangeWarnings(plan, { ...plan, maxUsers: null }, usage)).toEqual([]);

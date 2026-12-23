@@ -137,6 +137,9 @@ export async function verifyPlatformAdminIsolation(): Promise<void> {
     check(users.length === 1 && users[0].username === `isoa_${run}`, 'admin users page lists the own company users only');
     assert.equal((await httpJson(baseUrl, '/api/general-accounts', other.token, send('POST', { name: 'حساب الشركة الأخرى' }))).status, 201);
     check((await count('/api/general-accounts', admin)) === 0, 'admin general accounts list the own company only');
+    const otherOrder = await httpJson(baseUrl, '/api/open-work-orders', other.token, send('POST', { title: 'أمر الشركة الأخرى', customerId }));
+    assert.equal(otherOrder.status, 201, JSON.stringify(otherOrder.body));
+    check((await count('/api/open-work-orders', admin)) === 0, 'admin open work orders list the own company only');
 
     // 3. Without a company the ordinary pages show nothing
     check((await count('/api/payments', adminNoCompany)) <= 0, 'admin without a company sees no vouchers');
@@ -154,6 +157,7 @@ export async function verifyPlatformAdminIsolation(): Promise<void> {
     // 5. What the platform admin still needs
     const me = await httpJson(baseUrl, '/api/auth/me', admin);
     check(me.status === 200 && (me.body.user as { id?: string })?.id === adminId, 'admin reads the own profile');
+    check((await httpJson(baseUrl, '/api/auth/me/nav-preferences', admin, send('PUT', {}))).status === 200, 'admin saves the own menu preferences');
     const signature = await httpJson(baseUrl, '/api/tenant/onboarding', admin, send('PUT', { signature: null, markCompleted: false }));
     check(signature.status === 200, `admin saves the own signature (${signature.status} ${String(signature.body.error ?? '')})`);
     check((await httpJson(baseUrl, '/api/subscription/status', admin)).status === 200, 'admin reads the own company subscription');

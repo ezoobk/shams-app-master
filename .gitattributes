@@ -3,6 +3,8 @@
 ###############################################################################
 * text=auto
 *.sh text eol=lf
+# Migrations store function bodies as written: the same line ends on every machine.
+*.sql text eol=lf
 
 ###############################################################################
 # Set default behavior for command prompt diff.

@@ -18,6 +18,7 @@ import { Badge } from '../../components/ui/Badge';
 import { Card } from '../../components/ui/Card';
 import { Input, Select } from '../../components/ui/Field';
 import { TenantsActionModals } from './components/TenantsActionModals';
+import { TenantPricingModal } from './components/TenantPricingModal';
 import { TenantFeaturesModal } from './components/TenantFeaturesModal';
 import type { FeatureKey } from '../../config/featureMap';
 
@@ -51,12 +52,13 @@ export const TenantsManagerTab: React.FC<TenantsManagerTabProps> = ({
   const [freezeReason, setFreezeReason] = useState('');
 
   const [planTarget, setPlanTarget] = useState<AdminTenantSummary | null>(null);
-  const [nextPlan, setNextPlan] = useState<'starter' | 'pro' | 'enterprise'>('pro');
+  const [nextPlan, setNextPlan] = useState<string>('pro');
   const [nextCycle, setNextCycle] = useState<BillingCycle>('monthly');
   const [openEnded, setOpenEnded] = useState(false);
   const [customDays, setCustomDays] = useState('30');
   const [planReason, setPlanReason] = useState('');
   const [featuresTarget, setFeaturesTarget] = useState<AdminTenantSummary | null>(null);
+  const [pricingTarget, setPricingTarget] = useState<AdminTenantSummary | null>(null);
 
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -106,11 +108,7 @@ export const TenantsManagerTab: React.FC<TenantsManagerTabProps> = ({
 
   const openPlanModal = (tenant: AdminTenantSummary) => {
     setPlanTarget(tenant);
-    setNextPlan(
-      tenant.planCode === 'starter' || tenant.planCode === 'pro' || tenant.planCode === 'enterprise'
-        ? tenant.planCode
-        : 'pro',
-    );
+    setNextPlan(tenant.planCode || 'pro');
     setNextCycle('monthly');
     setOpenEnded(false);
     setCustomDays('30');
@@ -157,6 +155,7 @@ export const TenantsManagerTab: React.FC<TenantsManagerTabProps> = ({
     busyId,
     onOpenPlanModal: openPlanModal,
     onOpenFeaturesModal: setFeaturesTarget,
+    onOpenPricingModal: setPricingTarget,
     onActivate: (t: AdminTenantSummary) => void handleActivate(t),
     onOpenFreezeModal: (t: AdminTenantSummary) => {
       setFreezeTarget(t);
@@ -335,6 +334,20 @@ export const TenantsManagerTab: React.FC<TenantsManagerTabProps> = ({
         onSavePlan={(e) => void handleSavePlan(e)}
         busyId={busyId}
       />
+
+      {pricingTarget && (
+        <TenantPricingModal
+          key={pricingTarget.id}
+          tenant={pricingTarget}
+          plan={plans.find((p) => p.code === pricingTarget.planCode) ?? null}
+          onClose={() => setPricingTarget(null)}
+          onSaved={async () => {
+            onNotify(`حُفظ سعر شركة "${pricingTarget.name}".`);
+            setPricingTarget(null);
+            await onRefresh();
+          }}
+        />
+      )}
 
       {featuresTarget && (
         <TenantFeaturesModal

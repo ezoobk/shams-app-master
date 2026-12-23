@@ -8,7 +8,7 @@ export const PERMISSION_SECTIONS: Array<{ id: string; label: string; pages: stri
   {
     id: 'resources',
     label: 'الموارد والتقارير',
-    pages: ['materials', 'worksOf', 'estimateCategories', 'workTemplates', 'hr', 'reports'],
+    pages: ['materials', 'worksOf', 'estimateCategories', 'hr', 'reports'],
   },
   { id: 'system', label: 'إدارة النظام', pages: ['settings', 'users', 'auditLog'] },
 ];
@@ -70,7 +70,6 @@ export const ROLE_TEMPLATES: Array<{ id: string; label: string; description: str
       estimates: ['view'],
       materials: ['view'],
       worksOf: ['view'],
-      workTemplates: ['view'],
     },
   },
   {

@@ -14,6 +14,7 @@ import {
   buildGlobalRateLimiter,
   buildHelmetMiddleware,
 } from './middleware/security';
+import { requireTablePermission } from './middleware/tablePermission';
 import { createAttendanceRouter } from './routes/attendanceRoutes';
 import { createAuthRouter } from './routes/authRoutes';
 import { createTwoFactorRouter } from './routes/twoFactorRoutes';
@@ -39,6 +40,7 @@ import { createAgentRouter } from './routes/agentRoutes';
 import { createSystemRouter } from './routes/systemRoutes';
 import { createPaymentRouter } from './routes/paymentRoutes';
 import { createPosRouter } from './routes/posRoutes';
+import { createOpenWorkOrderRouter } from './routes/openWorkOrderRoutes';
 
 export interface CreateServerAppOptions {
   serveStatic?: boolean;
@@ -116,20 +118,23 @@ export function createServerApp(options: CreateServerAppOptions = {}): Express {
   const pgHrReader = createPgHrDataReader();
   app.use(
     '/api/attendance',
-    requireFeature('hr'),
+    requireFeature('attendance'),
+    requireTablePermission('hr_attendance_logs', 'read'),
     createAttendanceRouter({ reader: pgHrReader, wrapRoute: withTenantTxRoute })
   );
   app.use(
     '/api/payroll',
     requireFeature('hr'),
+    requireTablePermission('hr_payroll_records', 'read'),
     createPayrollRouter({ reader: pgHrReader, wrapRoute: withTenantTxRoute })
   );
   app.use('/api/invoices', requireFeature('invoices'), createInvoiceRouter());
-  app.use('/api/purchase-requests', requireFeature('purchases'), createTenantPurchaseRequestRouter());
+  app.use('/api/purchase-requests', requireFeature('public_requests'), createTenantPurchaseRequestRouter());
   // Quick sale: invoice + receipt vouchers + sold serials in one transaction (docs/design/quick-sale-pos.md)
-  app.use('/api/pos', requireFeature('invoices'), createPosRouter());
+  app.use('/api/pos', requireFeature('pos'), createPosRouter());
   // The cost calculator is shared by the estimates and work-order screens.
   app.use('/api/estimates', requireFeature(['estimates', 'work_orders']), createEstimateRouter());
+  app.use('/api/open-work-orders', requireFeature('work_orders'), createOpenWorkOrderRouter());
 
   // Payments ledger, account statements and balances (Phase 4)
   app.use('/api', createPaymentRouter());

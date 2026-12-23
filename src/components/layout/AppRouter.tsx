@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from 'react';
-import { FileText, Tags, LayoutTemplate, Building2, Users, BookOpen, LayoutDashboard, Package, Layers, ShieldOff } from 'lucide-react';
+import { FileText, Tags, Building2, Users, BookOpen, LayoutDashboard, Layers, ShieldOff } from 'lucide-react';
 import { ErrorBoundary } from '../common/ErrorBoundary';
 import { SubTabNav } from '../ui/SubTabNav';
 import { LoadingSkeleton } from '../ui/LoadingSkeleton';
@@ -9,7 +9,6 @@ import { useNavigation } from '../../context/NavigationContext';
 import { DashboardView } from '../../views/Dashboard/DashboardView';
 import { EstimatesView } from '../../views/Estimates/EstimatesView';
 import { EstimateCategoriesView } from '../../views/Estimates/EstimateCategoriesView';
-import { WorkTemplatesView } from '../../views/WorkTemplates/WorkTemplatesView';
 import { CostCalculatorView } from '../../views/Estimates/CostCalculatorView';
 import { WorkOrdersView } from '../../views/WorkOrders/WorkOrdersView';
 import { OutboundLogView } from '../../views/Invoices/OutboundLogView';
@@ -77,15 +76,14 @@ export const AppRouter: React.FC<AppRouterProps> = ({
   const { activeTab, navParams, navigate, updateNavParams } = useNavigation();
   const setActiveTab = React.useCallback((tab: string) => navigate(tab), [navigate]);
   const customersSubTab = navParams.customersSubTab ?? 'overview';
+  const { hasFeature, isLoading: subLoading, subscription } = useSubscription();
   const estimatesActiveSubTab = resolveEstimatesSubTab(navParams.estimatesSubTab, hasPermission);
-  const materialsSubTab = navParams.materialsSubTab ?? 'materials';
   const purchasesSupplierFilter = navParams.supplierFilter ?? '';
 
   const { customers } = useCustomers();
   const { suppliers } = useSuppliers();
-  const { masterMaterials, worksOf } = useMaterials();
-  const { estimates, estimateCategories, workTemplates } = useEstimates();
-  const { hasFeature, isLoading: subLoading, subscription } = useSubscription();
+  const { worksOf } = useMaterials();
+  const { estimates, estimateCategories } = useEstimates();
 
   if (!isPermitted) {
     return (
@@ -148,17 +146,17 @@ export const AppRouter: React.FC<AppRouterProps> = ({
                 ...(hasPermission('estimateCategories', 'view')
                   ? [{ id: 'categories', label: 'تصنيفات التقديرات', icon: Tags, count: estimateCategories?.length }]
                   : []),
-                ...(hasPermission('workTemplates', 'view')
-                  ? [{ id: 'templates', label: 'قوالب الأعمال', icon: LayoutTemplate, count: workTemplates?.length }]
+                ...(hasPermission('worksOf', 'view')
+                  ? [{ id: 'sections', label: 'أقسام الأعمال والبنود', icon: Layers, count: worksOf?.length }]
                   : []),
               ]}
               activeTab={estimatesActiveSubTab}
               onChange={(id) => updateNavParams({ estimatesSubTab: id as EstimatesSubTab })}
               title="التقديرات والعروض"
-              description="إدارة عروض الأسعار والتصنيفات وقوالب الأعمال"
+              description="إدارة عروض الأسعار والتصنيفات وأقسام الأعمال"
             />
-            {estimatesActiveSubTab === 'templates' ? (
-              <WorkTemplatesView />
+            {estimatesActiveSubTab === 'sections' ? (
+              <WorksOfView selectedWorkId={selectedWorkId} setSelectedWorkId={setSelectedWorkId} />
             ) : estimatesActiveSubTab === 'categories' ? (
               <EstimateCategoriesView />
             ) : (
@@ -260,32 +258,7 @@ export const AppRouter: React.FC<AppRouterProps> = ({
 
         {/* 7. Materials & Works */}
         {activeTab === 'materials' && viewState !== 'edit_invoice' && (
-          <div>
-            <SubTabNav
-              tabs={[
-                ...(hasPermission('materials', 'view')
-                  ? [{ id: 'materials', label: 'قائمة المواد والتسعير', icon: Package, count: masterMaterials?.length }]
-                  : []),
-                ...(hasPermission('worksOf', 'view')
-                  ? [{ id: 'worksOf', label: 'أنواع الأعمال والبنود الرئيسية', icon: Layers, count: worksOf?.length }]
-                  : []),
-              ]}
-              activeTab={!hasPermission('materials', 'view') ? 'worksOf' : materialsSubTab}
-              onChange={(id) => updateNavParams({ materialsSubTab: id as 'materials' | 'worksOf' })}
-              title="المواد والأصناف"
-              description="تسعير المواد وتهيئة أقسام وبنود الأعمال"
-            />
-            {(!hasPermission('materials', 'view') || materialsSubTab === 'worksOf') &&
-            hasPermission('worksOf', 'view') ? (
-              <WorksOfView selectedWorkId={selectedWorkId} setSelectedWorkId={setSelectedWorkId} />
-            ) : (
-              <MaterialsView
-                setActiveTab={setActiveTab}
-                setViewState={setViewState}
-                setEditingInvoice={setEditingInvoice}
-              />
-            )}
-          </div>
+          <MaterialsView setActiveTab={setActiveTab} setViewState={setViewState} setEditingInvoice={setEditingInvoice} />
         )}
         {activeTab === 'materials' && viewState === 'edit_invoice' && editingInvoice && (
           <InvoiceEditorView

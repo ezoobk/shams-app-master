@@ -36,7 +36,8 @@ export default function App() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const refreshHr = useCallback(() => setHrRefreshKey((prev) => prev + 1), []);
-  const nav = useAppNav({ hasPermission, role: currentUser?.role, onRefreshHr: refreshHr });
+  const navUserKey = currentUser ? `${currentUser.tenantId ?? 'platform'}:${currentUser.id}` : null;
+  const nav = useAppNav({ hasPermission, role: currentUser?.role, userKey: navUserKey, onRefreshHr: refreshHr });
   const [selectedWorkId, setSelectedWorkId] = useState<string | null>(null);
   const [editingInvoice, setEditingInvoice] = useState<import('./types').Invoice | null>(null);
 

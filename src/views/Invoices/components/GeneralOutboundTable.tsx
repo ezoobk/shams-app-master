@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useSubscription } from '../../../context/SubscriptionContext';
 import { RefText } from '../../../components/ui/RefText';
 import { Printer, FileEdit, Trash2, Undo2 } from 'lucide-react';
 import { ReturnInvoiceDialog } from '../../../components/payments';
@@ -105,10 +106,12 @@ export const GeneralOutboundTable: React.FC<GeneralOutboundTableProps> = ({
   };
   const editLabel = (record: OutboundGeneralRecord) => (record.sourceType === 'shipping' ? 'تعديل أمر النقل' : 'تعديل الفاتورة');
   const [returnTarget, setReturnTarget] = useState<Invoice | null>(null);
+  const { hasFeature } = useSubscription();
   const returnButton = (record: OutboundGeneralRecord) => {
     if (record.sourceType !== 'invoice') return null;
     const inv = record.original as Invoice;
     const allowed =
+      hasFeature('sales_returns') &&
       inv.type === 'نهائية' &&
       !inv.isDraft &&
       (hasPermission('invoices', 'return') || (inv.source === 'pos' && hasPermission('pos', 'return')));

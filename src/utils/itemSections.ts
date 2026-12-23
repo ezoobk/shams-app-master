@@ -1,7 +1,7 @@
 /**
  * The sections (works_of) a product passes through, in order.
  *
- * A product built from a work template keeps its own list (`sectionIds`, docs/design/work-templates.md):
+ * A product whose estimate was limited to some sections keeps its own list (`sectionIds`):
  * only those sections, in that order, then any section its rows still use that is not listed. Other
  * products follow every company section, as before.
  */

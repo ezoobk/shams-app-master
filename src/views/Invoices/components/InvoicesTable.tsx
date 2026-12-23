@@ -8,6 +8,7 @@ import { OutboundTableFooter, RefChip, SortableTh } from './OutboundTableParts';
 import { formatCurrency } from '../../../utils/formatters';
 import { RECEIVABLE_INVOICE_TYPE, remainingAmount } from '../../../config/payments';
 import { PaymentStatusBadge, RecordPaymentModal, ReturnInvoiceDialog, type PayableDocument } from '../../../components/payments';
+import { useSubscription } from '../../../context/SubscriptionContext';
 import type { ResponsiveViewMode } from '../../../hooks/useResponsiveViewMode';
 import type { PrintData } from '../../../types';
 import type { Invoice } from '../types';
@@ -51,7 +52,9 @@ export const InvoicesTable: React.FC<InvoicesTableProps> = ({
 }) => {
   const [paymentTarget, setPaymentTarget] = useState<PayableDocument | null>(null);
   const [returnTarget, setReturnTarget] = useState<Invoice | null>(null);
+  const { hasFeature } = useSubscription();
   const canReturn = (inv: Invoice) =>
+    hasFeature('sales_returns') &&
     inv.type === RECEIVABLE_INVOICE_TYPE &&
     !inv.isDraft &&
     (hasPermission('invoices', 'return') || (inv.source === 'pos' && hasPermission('pos', 'return')));

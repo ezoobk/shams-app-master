@@ -21,21 +21,27 @@ export interface NavigationParams {
   /** Outbound invoices archive limited to one customer (by id, or by name for invoices without an id). */
   customerFilter?: { id: string; name: string };
   estimatesSubTab?: EstimatesSubTab;
-  materialsSubTab?: 'materials' | 'worksOf';
   lettersCreate?: boolean;
+  /** Work Orders page: products from estimates, or open work orders. */
+  workOrdersSection?: 'products' | 'open';
+  /** Work Orders page: open the "new order" choice on arrival. */
+  workOrdersCreate?: boolean;
+  /** Work Orders page: the open work order shown in the editor (kept across the print preview). */
+  openWorkOrderId?: string;
 }
 
-export type EstimatesSubTab = 'estimates' | 'categories' | 'templates';
+export type EstimatesSubTab = 'estimates' | 'categories' | 'sections';
 
 /** The Estimates sub-tab to show: the one asked for if this user may open it, else the first one they may. */
 export function resolveEstimatesSubTab(requested: EstimatesSubTab | undefined, hasPermission: PermissionCheckFn): EstimatesSubTab {
   const allowed: Record<EstimatesSubTab, boolean> = {
     estimates: hasPermission('estimates', 'view'),
     categories: hasPermission('estimateCategories', 'view'),
-    templates: hasPermission('workTemplates', 'view'),
+    sections: hasPermission('worksOf', 'view'),
   };
+  // Old links may still ask for the removed work templates tab; they land on the first allowed tab.
   if (requested && allowed[requested]) return requested;
-  return (['estimates', 'categories', 'templates'] as const).find((t) => allowed[t]) ?? 'estimates';
+  return (['estimates', 'categories', 'sections'] as const).find((t) => allowed[t]) ?? 'estimates';
 }
 
 export interface NavigationHistoryState {
@@ -72,8 +78,8 @@ const LEGACY_TAB_MAP: Record<string, { tab: string; extra: Partial<NavigationPar
   drivers: { tab: 'invoices', extra: { outboundTab: 'shipping', shippingView: 'drivers' } },
   accounts: { tab: 'customers', extra: {} },
   estimateCategories: { tab: 'estimates', extra: { estimatesSubTab: 'categories' } },
-  workTemplates: { tab: 'estimates', extra: { estimatesSubTab: 'templates' } },
-  worksOf: { tab: 'materials', extra: { materialsSubTab: 'worksOf' } },
+  workTemplates: { tab: 'estimates', extra: {} },
+  worksOf: { tab: 'estimates', extra: { estimatesSubTab: 'sections' } },
 };
 
 export function sanitizeNavigationParams(params?: NavigationParams): NavigationParams {
@@ -100,8 +106,12 @@ export function sanitizeNavigationParams(params?: NavigationParams): NavigationP
     next.customerFilter = { id: String(params.customerFilter.id ?? ''), name: params.customerFilter.name };
   }
   if (params.estimatesSubTab !== undefined) next.estimatesSubTab = params.estimatesSubTab;
-  if (params.materialsSubTab !== undefined) next.materialsSubTab = params.materialsSubTab;
   if (params.lettersCreate !== undefined) next.lettersCreate = params.lettersCreate;
+  if (params.workOrdersSection === 'products' || params.workOrdersSection === 'open') {
+    next.workOrdersSection = params.workOrdersSection;
+  }
+  if (params.workOrdersCreate === true) next.workOrdersCreate = true;
+  if (typeof params.openWorkOrderId === 'string' && params.openWorkOrderId) next.openWorkOrderId = params.openWorkOrderId;
   if (params.workOrdersFilter) {
     const wo: WorkOrdersNavFilter = {};
     if (params.workOrdersFilter.mfgStatus !== undefined) wo.mfgStatus = params.workOrdersFilter.mfgStatus;
@@ -143,8 +153,10 @@ export function areNavParamsEqual(a: NavigationParams, b: NavigationParams): boo
     a.customerFilter?.id !== b.customerFilter?.id ||
     a.customerFilter?.name !== b.customerFilter?.name ||
     a.estimatesSubTab !== b.estimatesSubTab ||
-    a.materialsSubTab !== b.materialsSubTab ||
-    a.lettersCreate !== b.lettersCreate
+    a.lettersCreate !== b.lettersCreate ||
+    a.workOrdersSection !== b.workOrdersSection ||
+    a.workOrdersCreate !== b.workOrdersCreate ||
+    a.openWorkOrderId !== b.openWorkOrderId
   ) {
     return false;
   }
@@ -180,10 +192,9 @@ export function isTabPermittedForNavigation(
     return (
       hasPermission('estimates', 'view') ||
       hasPermission('estimateCategories', 'view') ||
-      hasPermission('workTemplates', 'view')
+      hasPermission('worksOf', 'view')
     );
   }
-  if (tab === 'materials') return hasPermission('materials', 'view') || hasPermission('worksOf', 'view');
   if (tab === 'hr') return hasPermission('hr', 'view') && hrFeatureAllowed;
   return hasPermission(tab, 'view');
 }

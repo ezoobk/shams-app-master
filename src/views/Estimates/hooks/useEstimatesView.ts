@@ -5,6 +5,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useConfirm } from '../../../context/ConfirmContext';
 import { useCustomers } from '../../../context/CustomersContext';
 import { useEstimates } from '../../../context/EstimatesContext';
+import { useMaterials } from '../../../context/MaterialsContext';
 import { useNavigation } from '../../../context/NavigationContext';
 import { usePrint } from '../../../context/PrintContext';
 import { useSettings } from '../../../context/SettingsContext';
@@ -22,6 +23,7 @@ import {
 } from '../utils/estimatesViewHelpers';
 import { useProductFields } from '../../../hooks/useProductFields';
 import { formatProductSpecs } from '../../../config/industryProfiles';
+import { copyEstimateForNew } from '../CostCalculator/utils/estimateStart';
 
 interface UseEstimatesViewParams {
   setViewState: (state: string, targetTab?: string) => void;
@@ -39,8 +41,9 @@ export function useEstimatesView({
   setTabStates,
   setEditingInvoice,
 }: UseEstimatesViewParams) {
-  const { estimates, setEstimates, estimateCategories, workTemplates, cart, setCart, setEditingEstimate } =
+  const { estimates, setEstimates, estimateCategories, cart, setCart, setEditingEstimate, calculatorDraftRef } =
     useEstimates();
+  const { masterMaterials } = useMaterials();
   const { generateId } = useSettings();
   const { fields: productFields } = useProductFields();
   const { workOrders, setWorkOrders } = useWorkOrders();
@@ -58,7 +61,6 @@ export function useEstimatesView({
 
   const [searchTerm, setSearchTerm] = useLocalStorage('est_searchTerm', '');
   const [filterCategory, setFilterCategory] = useLocalStorage('est_filterCat', '');
-  const [filterTemplate, setFilterTemplate] = useLocalStorage('est_filterTpl', '');
   const [filterDesc, setFilterDesc] = useLocalStorage('est_filterDesc', '');
   const [filterLength, setFilterLength] = useLocalStorage('est_filterLen', '');
   const [filterWidth, setFilterWidth] = useLocalStorage('est_filterWid', '');
@@ -142,10 +144,36 @@ export function useEstimatesView({
     [setEditingEstimate, setViewState],
   );
 
+  /** Opens the calculator on a new estimate copied from this one, at today's material prices. */
+  const handleCopyEstimate = useCallback(
+    (est: Estimate) => {
+      const copy = copyEstimateForNew(est, masterMaterials);
+      calculatorDraftRef.current = {
+        estimateId: null,
+        specs: copy.specs,
+        materials: copy.materials,
+        sellPrice: '',
+        profitPercentage: copy.profitPercentage,
+        attachments: [],
+        initialStateStr: '',
+        sectionIds: copy.sectionIds,
+        startPicked: true,
+      };
+      setEditingEstimate(null);
+      setViewState('calculator');
+      window.scrollTo(0, 0);
+      toast.info(
+        copy.repricedCount > 0
+          ? `نُسخ التقدير بأسعار المواد الحالية (تغيّر سعر ${copy.repricedCount} من المواد). غيّر المواصفات قبل الحفظ.`
+          : 'نُسخ التقدير بأسعار المواد الحالية. غيّر المواصفات قبل الحفظ.',
+      );
+    },
+    [calculatorDraftRef, masterMaterials, setEditingEstimate, setViewState, toast],
+  );
+
   const filteredEstimates = filterAndSortEstimates(estimates, {
     searchTerm,
     filterCategory,
-    filterTemplate,
     filterDesc,
     filterLength,
     filterWidth,
@@ -157,7 +185,7 @@ export function useEstimatesView({
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, filterCategory, filterTemplate, filterDesc, filterLength, filterWidth, filterHeight, sortBy]);
+  }, [searchTerm, filterCategory, filterDesc, filterLength, filterWidth, filterHeight, sortBy]);
 
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages);
@@ -275,7 +303,6 @@ export function useEstimatesView({
   const clearAllFilters = useCallback(() => {
     setSearchTerm('');
     setFilterCategory('');
-    setFilterTemplate('');
     setFilterDesc('');
     setFilterLength('');
     setFilterWidth('');
@@ -283,7 +310,6 @@ export function useEstimatesView({
     setSortBy('date');
   }, [
     setFilterCategory,
-    setFilterTemplate,
     setFilterDesc,
     setFilterHeight,
     setFilterLength,
@@ -294,7 +320,6 @@ export function useEstimatesView({
 
   return {
     estimateCategories,
-    workTemplates,
     cart,
     setCart,
     setEditingEstimate,
@@ -312,8 +337,6 @@ export function useEstimatesView({
     setSearchTerm,
     filterCategory,
     setFilterCategory,
-    filterTemplate,
-    setFilterTemplate,
     filterDesc,
     setFilterDesc,
     filterLength,
@@ -335,6 +358,7 @@ export function useEstimatesView({
     totalPages,
     handleOpenAttachments,
     handleEditEstimate,
+    handleCopyEstimate,
     addToCart,
     handleDeleteEstimate,
     handleCreateWorkOrder,

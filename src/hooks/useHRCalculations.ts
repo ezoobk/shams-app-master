@@ -31,7 +31,9 @@ const HR_COLLECTION_KEYS = new Set([
 
 export function useHRCalculations() {
   const { isLoading: subLoading, hasFeature } = useSubscription();
-  const hrAllowed = !subLoading && hasFeature('hr');
+  // Attendance analysis comes with the attendance module; payroll and settlements need full HR.
+  const hrAllowed = !subLoading && hasFeature('attendance');
+  const payrollAllowed = !subLoading && hasFeature('hr');
   const [hrRevision, setHrRevision] = useState(0);
 
   const dayBatchCacheRef = useRef<Map<string, HRDayAttendanceAnalysis[]>>(new Map());
@@ -57,7 +59,7 @@ export function useHRCalculations() {
 
   useEffect(() => {
     invalidateHRCache();
-  }, [hrAllowed, invalidateHRCache]);
+  }, [hrAllowed, payrollAllowed, invalidateHRCache]);
 
   useEffect(() => {
     const handleTableEvent = (e: Event) => {
@@ -200,7 +202,7 @@ export function useHRCalculations() {
       periodEnd?: string,
       signal?: AbortSignal
     ): Promise<HRPayrollItem[]> => {
-      if (!yearMonth || !isAuthenticated() || !hrAllowed) return [];
+      if (!yearMonth || !isAuthenticated() || !payrollAllowed) return [];
       const key = `${yearMonth}|${periodStart || ''}|${periodEnd || ''}`;
       const cached = payrollCacheRef.current.get(key);
       if (cached) return cached;
@@ -212,7 +214,7 @@ export function useHRCalculations() {
       }
       return [];
     },
-    [hrAllowed]
+    [payrollAllowed]
   );
 
   const fetchDayOvertimePeriods = useCallback(
@@ -236,7 +238,7 @@ export function useHRCalculations() {
       params: CalculateSettlementRequest,
       signal?: AbortSignal
     ): Promise<ServerSettlementResult | null> => {
-      if (!params.employeeId || !params.month || !params.terminationDate || !isAuthenticated() || !hrAllowed) {
+      if (!params.employeeId || !params.month || !params.terminationDate || !isAuthenticated() || !payrollAllowed) {
         return null;
       }
       const res = await apiCalculateSettlement(params, signal);
@@ -245,7 +247,7 @@ export function useHRCalculations() {
       }
       return null;
     },
-    [hrAllowed]
+    [payrollAllowed]
   );
 
   return {

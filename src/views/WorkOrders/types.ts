@@ -33,7 +33,7 @@ export interface FlattenedWorkOrderItem {
   completedAt?: string;
   completionDays?: number;
   sectionStatuses?: WorkOrderSectionStatus[];
-  /** Own section list of a product built from a work template. */
+  /** Own section list of a product (its estimate was limited to some sections). */
   sectionIds?: string[] | null;
   attachments?: Array<{ name?: string; type?: string; data?: string; hasData?: boolean }>;
   materials?: EstimateMaterial[];

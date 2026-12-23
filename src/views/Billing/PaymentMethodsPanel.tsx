@@ -1,4 +1,8 @@
 import React, { useState } from 'react';
+import { BadgePercent } from 'lucide-react';
+import { Button } from '../../components/ui/Button';
+import { Input } from '../../components/ui/Field';
+import type { CheckoutBreakdown } from '../../config/planPricing';
 import { Landmark, Ticket, AlertCircle, CheckCircle2, CreditCard, Wallet } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { Card, CardHeader } from '../../components/ui/Card';
@@ -11,22 +15,38 @@ interface PaymentMethodsPanelProps {
   selectedPlanNameAr: string;
   billingCycle: BillingCycle;
   expectedAmount: number;
+  /** How the amount is made up (company price, setup fee, discount). */
+  breakdown: CheckoutBreakdown;
   currency: string;
   bankAccounts: BankAccountInfo[];
   providers: PaymentProviderDescriptor[];
+  appliedDiscountCode: string | null;
+  discountBusy: boolean;
+  discountError: string;
+  onApplyDiscount: (code: string) => void;
+  onClearDiscount: () => void;
   onActivatedOrSubmitted: () => Promise<void>;
 }
+
+const fmt = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 3 });
 
 export const PaymentMethodsPanel: React.FC<PaymentMethodsPanelProps> = ({
   selectedPlanCode,
   selectedPlanNameAr,
   billingCycle,
   expectedAmount,
+  breakdown,
   currency,
   bankAccounts,
   providers,
+  appliedDiscountCode,
+  discountBusy,
+  discountError,
+  onApplyDiscount,
+  onClearDiscount,
   onActivatedOrSubmitted,
 }) => {
+  const [codeText, setCodeText] = useState('');
   const [activeMethod, setActiveMethod] = useState<'bank_transfer' | 'voucher'>('bank_transfer');
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -91,6 +111,85 @@ export const PaymentMethodsPanel: React.FC<PaymentMethodsPanelProps> = ({
       />
 
       <div className="space-y-5">
+        <div className="rounded-control bg-surface-muted p-3 space-y-2 text-xs">
+          <dl className="space-y-1">
+            <div className="flex justify-between gap-3">
+              <dt className="text-ink-muted">{breakdown.hasCustomPrice ? 'سعرك الخاص للدورة' : 'سعر الدورة'}</dt>
+              <dd className="font-semibold text-ink tabular-nums inline-flex items-baseline gap-2">
+                {breakdown.hasCustomPrice && breakdown.planAmount !== breakdown.listAmount && (
+                  <s className="text-ink-muted font-normal">
+                    <bdi>{fmt(breakdown.planAmount)}</bdi>
+                  </s>
+                )}
+                <span>
+                  <bdi>{fmt(breakdown.listAmount)}</bdi> {currency}
+                </span>
+              </dd>
+            </div>
+            {breakdown.setupFeeAmount > 0 && (
+              <div className="flex justify-between gap-3">
+                <dt className="text-ink-muted">رسوم الإعداد (مرة واحدة)</dt>
+                <dd className="font-semibold text-ink tabular-nums">
+                  {fmt(breakdown.setupFeeAmount)} {currency}
+                </dd>
+              </div>
+            )}
+            {breakdown.discountAmount > 0 && (
+              <div className="flex justify-between gap-3 text-success-ink">
+                <dt>خصم ({appliedDiscountCode})</dt>
+                <dd className="font-semibold tabular-nums">
+                  − {fmt(breakdown.discountAmount)} {currency}
+                </dd>
+              </div>
+            )}
+            <div className="flex justify-between gap-3 border-t border-border-subtle pt-1 text-sm">
+              <dt className="font-bold text-ink">المطلوب</dt>
+              <dd className="font-bold text-brand-ink tabular-nums">
+                {fmt(breakdown.total)} {currency}
+              </dd>
+            </div>
+          </dl>
+          <form
+            className="flex flex-wrap items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (codeText.trim()) onApplyDiscount(codeText.trim());
+            }}
+          >
+            <BadgePercent className="w-4 h-4 text-ink-muted" aria-hidden="true" />
+            {appliedDiscountCode ? (
+              <>
+                <span className="text-ink">
+                  كود الخصم: <bdi dir="ltr" className="font-semibold">{appliedDiscountCode}</bdi>
+                </span>
+                <Button type="button" size="sm" variant="ghost" onClick={onClearDiscount}>
+                  إزالة
+                </Button>
+              </>
+            ) : (
+              <>
+                <Input
+                  aria-label="كود الخصم"
+                  placeholder="كود خصم (اختياري)"
+                  dir="ltr"
+                  className="max-w-48 h-9"
+                  value={codeText}
+                  onChange={(e) => setCodeText(e.target.value.toUpperCase())}
+                  maxLength={32}
+                />
+                <Button type="submit" size="sm" variant="secondary" loading={discountBusy} disabled={!codeText.trim()}>
+                  تطبيق
+                </Button>
+              </>
+            )}
+            {discountError && (
+              <span role="alert" className="text-danger-ink w-full">
+                {discountError}
+              </span>
+            )}
+          </form>
+        </div>
+
         {feedback && (
           <div
             role={feedback.type === 'error' ? 'alert' : 'status'}
@@ -112,6 +211,7 @@ export const PaymentMethodsPanel: React.FC<PaymentMethodsPanelProps> = ({
             selectedPlanCode={selectedPlanCode}
             billingCycle={billingCycle}
             expectedAmount={expectedAmount}
+            discountCode={appliedDiscountCode}
             currency={currency}
             bankAccounts={bankAccounts}
             onSuccess={handleSuccess}

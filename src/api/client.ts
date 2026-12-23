@@ -9,6 +9,7 @@
  */
 
 import type { User, AuditLogEntry, AttachmentItem, WorkOrder, HRSyncStats } from '../types';
+import type { NavPreferences } from '../config/navPreferences';
 import {
   extractApiErrorInfo,
   formatNetworkError,
@@ -147,7 +148,8 @@ async function safeFetch<T>(url: string, options?: RequestInit, retryCount = 0):
         const { message: errorMsg, code: errorCode } = extractApiErrorInfo(response.status, text);
         const isExpectedFeatureOrAgent =
           (response.status === 501 && errorCode === 'AGENT_REQUIRED') ||
-          (response.status === 403 && errorCode === 'FEATURE_NOT_IN_PLAN');
+          (response.status === 403 && errorCode === 'FEATURE_NOT_IN_PLAN') ||
+          (isGet && response.status === 403 && errorCode === 'PERMISSION_DENIED');
         if (!isExpectedFeatureOrAgent) {
           console.error(`[API] HTTP ${response.status} on ${url}:`, errorMsg);
         }
@@ -207,6 +209,19 @@ export async function getAuthMe(): Promise<
     return { success: true, data: { user, tenantSlug: resolvedSlug } };
   }
   return { success: false, error: res.error || 'جلسة غير صالحة' };
+}
+
+/** خيارات القائمة الجانبية الخاصة بالمستخدم الحالي (التبويبات التي أخفاها) */
+export async function getNavPreferences(): Promise<ApiResult<NavPreferences>> {
+  return safeFetch<NavPreferences>(`${API_BASE_URL}/api/auth/me/nav-preferences`);
+}
+
+export async function saveNavPreferences(prefs: NavPreferences): Promise<ApiResult<NavPreferences>> {
+  return safeFetch<NavPreferences>(`${API_BASE_URL}/api/auth/me/nav-preferences`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(prefs),
+  });
 }
 
 /** تسجيل الدخول واستلام رمز JWT */

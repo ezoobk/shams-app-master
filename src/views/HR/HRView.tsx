@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useHR } from '../../context/HRContext';
 import { useNavigation } from '../../context/NavigationContext';
+import { useSubscription } from '../../context/SubscriptionContext';
 import { SubTabNav } from '../../components/ui/SubTabNav';
 import { PageContainer } from '../../components/ui/PageContainer';
 import { Badge } from '../../components/ui/Badge';
@@ -19,11 +20,15 @@ import { PayrollView } from './PayrollView';
 import { MonthlyReportView } from './MonthlyReportView';
 import { ZKSettingsView } from './ZKSettingsView';
 
+/** HR tabs that belong to payroll; hidden when the company has attendance only. */
+const PAYROLL_TABS = new Set(['overtime', 'transactions', 'payroll']);
+
 interface HRViewProps {
   refreshKey?: number;
 }
 
 export const HRView: React.FC<HRViewProps> = ({ refreshKey }) => {
+  const { hasFeature, isLoading: subLoading } = useSubscription();
   const {
     employees,
     shifts,
@@ -99,7 +104,9 @@ export const HRView: React.FC<HRViewProps> = ({ refreshKey }) => {
     void executeSync(true);
   }, [refreshKey]);
 
-  const tabs = [
+  // Attendance alone (without full HR) keeps the people, shifts, punches and attendance cards.
+  const payrollAllowed = subLoading || hasFeature('hr');
+  const allTabs = [
     { id: 'attendance', label: 'سجل الحضور اليومي', icon: Clock, count: attendanceLogs.length > 0 ? undefined : 0 },
     { id: 'overtime', label: 'معالجة العمل الإضافي', icon: TrendingUp },
     { id: 'employees', label: 'دليل الموظفين', icon: Users, count: employees.length },
@@ -109,6 +116,7 @@ export const HRView: React.FC<HRViewProps> = ({ refreshKey }) => {
     { id: 'reports', label: 'التقارير وبطاقة الحضور', icon: Calendar },
     { id: 'zk_settings', label: 'إعدادات البصمة', icon: Settings },
   ];
+  const tabs = payrollAllowed ? allTabs : allTabs.filter((tab) => !PAYROLL_TABS.has(tab.id));
 
   return (
     <PageContainer>
@@ -186,11 +194,11 @@ export const HRView: React.FC<HRViewProps> = ({ refreshKey }) => {
 
       {/* Tab Contents */}
       {activeTab === 'attendance' && <AttendanceView />}
-      {activeTab === 'overtime' && <OvertimeView />}
+      {activeTab === 'overtime' && payrollAllowed && <OvertimeView />}
       {activeTab === 'employees' && <EmployeesView />}
       {activeTab === 'shifts' && <ShiftsView />}
-      {activeTab === 'transactions' && <TransactionsView />}
-      {activeTab === 'payroll' && <PayrollView />}
+      {activeTab === 'transactions' && payrollAllowed && <TransactionsView />}
+      {activeTab === 'payroll' && payrollAllowed && <PayrollView />}
       {activeTab === 'reports' && <MonthlyReportView />}
       {activeTab === 'zk_settings' && <ZKSettingsView />}
     </div>

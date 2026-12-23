@@ -14,7 +14,6 @@ import { EstimatesTable } from './components/EstimatesTable';
 import { useEstimatesView } from './hooks/useEstimatesView';
 import { useProductFields } from '../../hooks/useProductFields';
 import { getPrimaryFieldLabel } from '../../config/industryProfiles';
-import { NO_TEMPLATE_FILTER } from './utils/estimatesViewHelpers';
 
 interface EstimatesViewProps {
   setViewState: (state: string, targetTab?: string) => void;
@@ -41,7 +40,6 @@ export const EstimatesView = ({
   const hasActiveFilters = Boolean(
     vm.searchTerm ||
       vm.filterCategory ||
-      vm.filterTemplate ||
       vm.filterDesc ||
       vm.filterLength ||
       vm.filterWidth ||
@@ -162,25 +160,6 @@ export const EstimatesView = ({
           vm.filterCategory
         )}
 
-        {(vm.workTemplates.length > 0 || vm.filterTemplate) &&
-          quickFilter(
-            'القالب',
-            <select
-              className={`w-32 ${quickInputClass}`}
-              value={vm.filterTemplate}
-              onChange={(e) => vm.setFilterTemplate(e.target.value)}
-            >
-              <option value="">الكل</option>
-              <option value={NO_TEMPLATE_FILTER}>بدون قالب</option>
-              {vm.workTemplates.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>,
-            vm.filterTemplate
-          )}
-
         {quickFilter(
           'المنتج',
           <>
@@ -241,6 +220,7 @@ export const EstimatesView = ({
           onAddToCart={vm.addToCart}
           onPrint={(est) => vm.setPrintData({ type: 'ESTIMATE', data: est })}
           onEdit={(est) => void vm.handleEditEstimate(est)}
+          onCopy={canCreate ? vm.handleCopyEstimate : undefined}
           onDelete={(est) => void vm.handleDeleteEstimate(est)}
           onOpenAttachments={(est) => void vm.handleOpenAttachments(est)}
           onEditDenied={() => vm.toast.error('ليس لديك صلاحية للتعديل')}
@@ -257,6 +237,7 @@ export const EstimatesView = ({
           onAddToCart={vm.addToCart}
           onPrint={(est) => vm.setPrintData({ type: 'ESTIMATE', data: est })}
           onEdit={(est) => void vm.handleEditEstimate(est)}
+          onCopy={canCreate ? vm.handleCopyEstimate : undefined}
           onDelete={(est) => void vm.handleDeleteEstimate(est)}
           onOpenAttachments={(est) => void vm.handleOpenAttachments(est)}
           onEditDenied={() => vm.toast.error('ليس لديك صلاحية للتعديل')}

@@ -181,7 +181,7 @@ export const SuperAdminDashboardView: React.FC = () => {
       {subTab === 'vouchers' && (
         <VouchersManagerTab
           vouchers={vouchers}
-          plans={plans}
+          plans={plans.filter((p) => p.isActive)}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
           onRefresh={refreshAll}

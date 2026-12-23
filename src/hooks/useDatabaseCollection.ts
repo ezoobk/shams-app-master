@@ -161,7 +161,7 @@ export function useDatabaseCollection<T extends { id?: string | number }>(
           isInitialized.current = true;
         } else if (mounted) {
           const isPlanGatedOrForbidden =
-            res.status === 403 && (res.code === 'FEATURE_NOT_IN_PLAN' || tableName === 'users');
+            res.status === 403 && (res.code === 'FEATURE_NOT_IN_PLAN' || res.code === 'PERMISSION_DENIED' || tableName === 'users');
           if (isPlanGatedOrForbidden) {
             setData(initialValueRef.current);
             dataRef.current = initialValueRef.current;

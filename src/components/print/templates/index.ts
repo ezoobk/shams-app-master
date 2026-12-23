@@ -12,3 +12,4 @@ export * from './HRSettlementPrintTemplate';
 export * from './HROvertimePrintTemplate';
 export * from './StatementPrintTemplate';
 export * from './PaymentVoucherPrintTemplate';
+export * from './OpenWorkOrderPrintTemplate';

@@ -17,6 +17,17 @@ export function withTenantTxRoute(handler: FlexibleRouteHandler): [RequestHandle
 }
 
 /**
+ * For a signed-in user's own row in `users`: RLS refuses writes to a `super_admin` row without the platform
+ * context. The handler must pin every query to `req.user.id` and their tenant.
+ */
+export function withOwnAccountTxRoute(handler: FlexibleRouteHandler): [RequestHandler, RequestHandler] {
+  const normalized: TenantRouteHandler = async (req, res) => {
+    await handler(req, res);
+  };
+  return [platformContextMiddleware, withTenantTransaction(normalized)];
+}
+
+/**
  * Guards route strictly for `super_admin` (`403 SUPER_ADMIN_REQUIRED` for everyone else) and binds
  * RLS transaction context (`app.is_super_admin = 'true'`) without disabling FORCE ROW LEVEL SECURITY.
  */

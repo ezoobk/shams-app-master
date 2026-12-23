@@ -1,3 +1,4 @@
+import { assertTenantFeatureInTx } from '../middleware/quotaGuard';
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { hasPagePermission } from '../middleware/pagePermission';
@@ -65,6 +66,10 @@ export function createPublicProfileRouter(): Router {
       if (!parsed.success) {
         res.status(400).json({ success: false, code: 'INVALID_PUBLIC_PROFILE', error: parsed.error.issues[0]?.message || 'بيانات الملف العام غير صالحة.' });
         return;
+      }
+      if (parsed.data.isListed) {
+        // Listing is a plan module; the profile itself can still be saved unlisted.
+        await assertTenantFeatureInTx(req, 'showcase');
       }
       res.json({ success: true, data: await saveOwnPublicProfileInTx(tenantId, parsed.data) });
     })

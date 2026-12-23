@@ -155,7 +155,7 @@ export function useCostCalculatorPricing({
     setProfitPercentage(e.target.value);
   };
 
-  /** Profit % set from outside the footer (a work template's usual margin). */
+  /** Profit % set from outside the footer (e.g. copied from a previous estimate). */
   const setProfitPercentageValue = (value: number | string) => {
     pricingDriverRef.current = 'profitPercentage';
     setProfitPercentage(value);

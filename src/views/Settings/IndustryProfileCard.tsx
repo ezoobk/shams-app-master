@@ -28,7 +28,7 @@ export interface IndustryProfileCardProps {
  */
 export const IndustryProfileCard: React.FC<IndustryProfileCardProps> = ({ canManage }) => {
   const { appSettings, setAppSettings } = useSettings();
-  const { estimateCategories, setEstimateCategories, workTemplates, setWorkTemplates } = useEstimates();
+  const { estimateCategories, setEstimateCategories } = useEstimates();
   const { masterMaterials, setMasterMaterials, worksOf, setWorksOf, masterItems, setMasterItems } = useMaterials();
   const toast = useToast();
   const confirm = useConfirm();
@@ -80,26 +80,24 @@ export const IndustryProfileCard: React.FC<IndustryProfileCardProps> = ({ canMan
   const loadStarterData = async () => {
     const ok = await confirm({
       title: 'تحميل البيانات الأولية',
-      message: `ستتم إضافة التصنيفات والمواد ومراحل العمل وقوالب الأعمال المقترحة لنشاط "${profile.labelAr}". لن يتم حذف أو تعديل أي بيانات موجودة.`,
+      message: `ستتم إضافة التصنيفات والمواد ومراحل العمل وبنودها المقترحة لنشاط "${profile.labelAr}". لن يتم حذف أو تعديل أي بيانات موجودة.`,
       confirmText: 'تحميل',
     });
     if (!ok) return;
     setIsLoadingStarter(true);
     try {
-      // Merged together so the starter templates point at the tenant's own sections, items and materials.
+      // Merged together so starter items land under the tenant's own sections.
       const merged = mergeStarterCatalog(
-        { estimateCategories, masterMaterials, worksOf, masterItems, workTemplates },
+        { estimateCategories, masterMaterials, worksOf, masterItems },
         profile.starter,
       );
       // Context setters persist through the collection diff/upsert pipeline (they return promises at runtime).
-      // Library rows first: a template must not reach the server before the sections it points at.
       await Promise.all([
         setEstimateCategories(merged.estimateCategories),
         setMasterMaterials(merged.masterMaterials),
         setWorksOf(merged.worksOf),
         setMasterItems(merged.masterItems),
       ]);
-      await setWorkTemplates(merged.workTemplates);
       toast.success('تم تحميل البيانات الأولية للنشاط بنجاح.');
     } catch {
       toast.error('تعذر حفظ بعض البيانات الأولية. يرجى المحاولة مرة أخرى.');

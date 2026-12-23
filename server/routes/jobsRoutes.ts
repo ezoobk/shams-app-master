@@ -2,6 +2,8 @@ import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { isValidUuid, txQuery } from '../db/tenantContext';
 import { assertTenantFeatureInTx } from '../middleware/quotaGuard';
+import { hasPagePermission } from '../middleware/pagePermission';
+import { PermissionDeniedError } from '../middleware/tablePermission';
 import { withTenantTxRoute } from '../middleware/routeHelpers';
 import { buildJobEnqueueRateLimiter } from '../middleware/security';
 import {
@@ -44,6 +46,15 @@ async function attachPresignedDownload(
   };
 }
 
+/** Same rule as the export panel: `reports.export`, and `view_financials` for the money and payroll summaries. */
+function mayExport(req: Request, category: string): boolean {
+  if (!hasPagePermission(req.user, 'reports', 'export')) return false;
+  const isDocumentList = category === 'sales_invoices' || category === 'purchase_invoices';
+  return isDocumentList || hasPagePermission(req.user, 'reports', 'view_financials');
+}
+
+const jobCategory = (row: BackgroundJobDbRow): string => String(mapBackgroundJobRow(row).params.category ?? '');
+
 export function createJobsRouter(): Router {
   const router = Router();
   const enqueueLimiter = buildJobEnqueueRateLimiter();
@@ -83,6 +94,7 @@ export function createJobsRouter(): Router {
         return;
       }
 
+      if (!mayExport(req, category)) throw new PermissionDeniedError();
       if (category === 'hr_payroll_monthly') {
         await assertTenantFeatureInTx(req, 'hr');
       }
@@ -160,7 +172,7 @@ export function createJobsRouter(): Router {
       );
 
       const mapped = await Promise.all(
-        listRes.rows.map((row) => attachPresignedDownload(tenantId, mapBackgroundJobRow(row)))
+        listRes.rows.filter((row) => mayExport(req, jobCategory(row))).map((row) => attachPresignedDownload(tenantId, mapBackgroundJobRow(row)))
       );
 
       res.json({
@@ -200,7 +212,7 @@ export function createJobsRouter(): Router {
         [rawId, tenantId]
       );
 
-      if (jobRes.rows.length === 0) {
+      if (jobRes.rows.length === 0 || !mayExport(req, jobCategory(jobRes.rows[0]))) {
         res.status(404).json({
           success: false,
           code: 'JOB_NOT_FOUND',

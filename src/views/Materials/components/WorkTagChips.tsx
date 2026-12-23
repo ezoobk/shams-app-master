@@ -15,7 +15,7 @@ export const WorkTagChips: React.FC<WorkTagChipsProps> = ({ worksOf, selectedIds
   <div className={`flex flex-col gap-2 ${className}`}>
     <span className="text-sm font-bold text-ink">{label}</span>
     {worksOf.length === 0 ? (
-      <span className="text-sm text-ink-muted">لا توجد أقسام أعمال بعد. أضفها من تبويب «أنواع الأعمال والبنود الرئيسية».</span>
+      <span className="text-sm text-ink-muted">لا توجد أقسام أعمال بعد. أضفها من «التقديرات ← أقسام الأعمال والبنود».</span>
     ) : (
       <div className="flex flex-wrap gap-2">
         {worksOf.map((w) => {

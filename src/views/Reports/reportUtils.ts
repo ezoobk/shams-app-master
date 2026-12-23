@@ -5,7 +5,6 @@ import type {
   HRPayrollRecord,
   Invoice,
   PurchaseInvoice,
-  WorkOrder,
   WorkOrderItem,
   WorkOrderSectionStatus,
 } from '../../types';
@@ -240,62 +239,3 @@ export const exportMultiSheetExcel = (fileNamePrefix: string, sheets: ExcelSheet
   const stamp = toISODate(new Date());
   XLSX.writeFile(wb, `${fileNamePrefix}_${stamp}.xlsx`);
 };
-
-/** Production report template filter value for items built without a work template. */
-export const NO_TEMPLATE_REPORT_FILTER = '__none__';
-
-/**
- * Keeps only the work order items of one work template ('' keeps all, NO_TEMPLATE_REPORT_FILTER keeps
- * items without one); work orders left with no item are dropped.
- */
-export function filterWorkOrdersByTemplate(workOrders: ReadonlyArray<WorkOrder>, templateFilter: string): WorkOrder[] {
-  if (!templateFilter) return [...workOrders];
-  const matches = (item: WorkOrderItem) =>
-    templateFilter === NO_TEMPLATE_REPORT_FILTER ? !item.templateId : item.templateId === templateFilter;
-  return workOrders
-    .map((wo) => ({ ...wo, items: (wo.items || []).filter(matches) }))
-    .filter((wo) => wo.items.length > 0);
-}
-
-export interface TemplateLeadTime {
-  id: string;
-  name: string;
-  readyCount: number;
-  inProgressCount: number;
-  /** Average days from work order to ready, over ready items with a known lead time. */
-  avgDays: number | null;
-}
-
-/** Per work template, how many items were made in the period and how long a ready one took on average. */
-export function leadTimeByTemplate(
-  workOrders: ReadonlyArray<WorkOrder>,
-  templates: ReadonlyArray<{ id: string; name: string }>,
-  startDate: string,
-  endDate: string
-): TemplateLeadTime[] {
-  const rows = new Map<string, TemplateLeadTime & { sum: number; timed: number }>();
-  workOrders.forEach((wo) => {
-    if (!wo || !isWithinDateRange(wo.date, startDate, endDate)) return;
-    (wo.items || []).forEach((item) => {
-      const id = item.templateId ? String(item.templateId) : NO_TEMPLATE_REPORT_FILTER;
-      const name =
-        id === NO_TEMPLATE_REPORT_FILTER ? 'بدون قالب' : (templates.find((t) => t.id === id)?.name ?? 'قالب محذوف');
-      const row = rows.get(id) ?? { id, name, readyCount: 0, inProgressCount: 0, avgDays: null, sum: 0, timed: 0 };
-      const ready = (item.mfgStatus || (item.status === 'جاهز' ? 'جاهز' : 'قيد التصنيع')) === 'جاهز';
-      if (ready) {
-        row.readyCount += 1;
-        const days = getItemLeadTimeDays(wo.date, item);
-        if (days !== null) {
-          row.sum += days;
-          row.timed += 1;
-        }
-      } else {
-        row.inProgressCount += 1;
-      }
-      rows.set(id, row);
-    });
-  });
-  return [...rows.values()]
-    .map(({ sum, timed, ...row }) => ({ ...row, avgDays: timed > 0 ? sum / timed : null }))
-    .sort((a, b) => (b.avgDays ?? -1) - (a.avgDays ?? -1));
-}

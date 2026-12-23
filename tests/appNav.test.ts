@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { AR_TRANSLATIONS } from '../src/i18n/ar';
 import type { TranslationKey } from '../src/i18n/i18nTypes';
+import { normalizeNavPreferences } from '../src/config/navPreferences';
 import {
+  arrangeNavGroups,
   buildCommandItems,
   buildNavGroups,
   filterCommandItems,
@@ -41,6 +43,18 @@ describe('App navigation (sidebar + search)', () => {
     expect(commands.some((c) => c.key === 'hr-attendance')).toBe(false);
   });
 
+  it('the sections library sits under estimates and needs its own permission', () => {
+    const can = only('estimates');
+    const commands = buildCommandItems(buildNavGroups(t, can, 'user'), t, can);
+    expect(commands.some((c) => c.id === 'estimates')).toBe(true);
+    expect(commands.some((c) => c.key === 'estimates-sections')).toBe(false);
+    const withLibrary = only('estimates', 'worksOf');
+    const full = buildCommandItems(buildNavGroups(t, withLibrary, 'user'), t, withLibrary);
+    expect(full.find((c) => c.key === 'estimates-sections')?.params).toEqual({ estimatesSubTab: 'sections' });
+    // Someone allowed only the library still gets the estimates page.
+    expect(buildNavGroups(t, only('worksOf'), 'user').flatMap((g) => g.items.map((i) => i.id))).toContain('estimates');
+  });
+
   it('matching ignores hamza, taa marbuta and diacritics', () => {
     expect(normalizeSearchText('  الإعدادات  العامة ')).toBe('الاعدادات العامه');
     const commands = buildCommandItems(buildNavGroups(t, allowAll, 'admin'), t);
@@ -55,5 +69,50 @@ describe('App navigation (sidebar + search)', () => {
     expect(roleLabelKey('super_admin')).toBe('role.superAdmin');
     expect(roleLabelKey('admin')).toBe('role.admin');
     expect(roleLabelKey(undefined)).toBe('role.user');
+  });
+});
+
+describe('Sidebar arrangement (plan locks + user choices)', () => {
+  const groups = buildNavGroups(t, allowAll, 'admin');
+  const ids = (gs: { items: { id: string }[] }[]) => gs.flatMap((g) => g.items.map((i) => i.id));
+  const lockHr = (id: string) => (id === 'hr' || id === 'reports' ? 'hr' : null);
+
+  it('moves plan-locked pages to the admin\'s locked list only', () => {
+    const admin = arrangeNavGroups(groups, lockHr, [], true);
+    expect(admin.locked.map((i) => i.id)).toEqual(['hr', 'reports']);
+    expect(ids(admin.visible)).not.toContain('hr');
+    expect(ids(admin.available)).not.toContain('reports');
+  });
+
+  it('shows plan-locked pages to nobody else', () => {
+    const user = arrangeNavGroups(buildNavGroups(t, allowAll, 'user'), lockHr, [], false);
+    expect(user.locked).toEqual([]);
+    expect(ids(user.visible)).not.toContain('hr');
+  });
+
+  it('hides chosen pages from the menu but keeps them searchable', () => {
+    const arranged = arrangeNavGroups(groups, () => null, ['payments', 'dashboard'], true);
+    expect(ids(arranged.visible)).not.toContain('payments');
+    expect(ids(arranged.visible)).toContain('dashboard');
+    expect(ids(arranged.available)).toContain('payments');
+    expect(buildCommandItems(arranged.available, t).some((c) => c.id === 'payments')).toBe(true);
+  });
+
+  it('drops a group whose pages are all hidden', () => {
+    const arranged = arrangeNavGroups(groups, () => null, ['customers', 'payments'], true);
+    expect(arranged.visible.some((g) => g.id === 'accounts')).toBe(false);
+  });
+});
+
+describe('normalizeNavPreferences', () => {
+  it('keeps valid unique tab ids and never hides the dashboard', () => {
+    expect(normalizeNavPreferences({ hidden: ['hr', 'hr', 'dashboard', 'bad id', 5, 'reports'] })).toEqual({
+      hidden: ['hr', 'reports'],
+    });
+  });
+
+  it('falls back to nothing hidden for unknown shapes', () => {
+    expect(normalizeNavPreferences(null)).toEqual({ hidden: [] });
+    expect(normalizeNavPreferences({ hidden: 'hr' })).toEqual({ hidden: [] });
   });
 });

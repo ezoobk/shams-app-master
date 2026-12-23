@@ -233,8 +233,10 @@ describe('NavigationContext pure helpers & history transitions', () => {
       params: { estimatesSubTab: 'categories' },
     });
     expect(normalizeNavigationTarget('worksOf')).toEqual({
-      tab: 'materials',
-      params: { materialsSubTab: 'worksOf' },
+      tab: 'estimates',
+      params: { estimatesSubTab: 'sections' },
     });
+    // The work templates page was removed; old links open the estimates page.
+    expect(normalizeNavigationTarget('workTemplates')).toEqual({ tab: 'estimates', params: {} });
   });
 });

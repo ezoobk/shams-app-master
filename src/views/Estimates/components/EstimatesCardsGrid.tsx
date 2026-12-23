@@ -1,5 +1,5 @@
 import React from 'react';
-import { Edit, Paperclip, Printer, ShoppingCart, Trash2 } from 'lucide-react';
+import { Copy, Edit, Paperclip, Printer, ShoppingCart, Trash2 } from 'lucide-react';
 import type { Estimate, EstimateCategory } from '../../../types';
 import { formatCurrency, parseDateSafely } from '../../../utils/formatters';
 import { getEstimateDate } from '../utils/estimatesViewHelpers';
@@ -16,6 +16,8 @@ interface EstimatesCardsGridProps {
   onAddToCart: (est: Estimate) => void;
   onPrint: (est: Estimate) => void;
   onEdit: (est: Estimate) => void;
+  /** Shown when the user may create estimates: a new estimate copied from this one. */
+  onCopy?: (est: Estimate) => void;
   onDelete: (est: Estimate) => void;
   onOpenAttachments: (est: Estimate) => void;
   onEditDenied: () => void;
@@ -31,6 +33,7 @@ export const EstimatesCardsGrid: React.FC<EstimatesCardsGridProps> = ({
   onAddToCart,
   onPrint,
   onEdit,
+  onCopy,
   onDelete,
   onOpenAttachments,
   onEditDenied,
@@ -64,7 +67,7 @@ export const EstimatesCardsGrid: React.FC<EstimatesCardsGridProps> = ({
         >
           <div>
             <div className="flex flex-wrap justify-between items-start gap-2 mb-3">
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 grow basis-40">
                 <h3 className="font-bold text-base text-ink break-words">{est.desc}</h3>
                 <div className="text-xs text-ink-muted mt-1 flex items-center gap-1.5 flex-wrap tabular-nums">
                   <span>
@@ -78,6 +81,7 @@ export const EstimatesCardsGrid: React.FC<EstimatesCardsGridProps> = ({
               <div className="flex flex-wrap gap-0.5 shrink-0" onDoubleClick={(e) => e.stopPropagation()}>
                 {canPrint && <IconButton icon={Printer} label="طباعة وعرض سريع" size="sm" onClick={stop(() => onPrint(est))} />}
                 {canEdit && <IconButton icon={Edit} label="تعديل" size="sm" onClick={() => onEdit(est)} />}
+                {onCopy && <IconButton icon={Copy} label="نسخ إلى تقدير جديد" size="sm" onClick={stop(() => onCopy(est))} />}
                 {canDelete && (
                   <IconButton
                     icon={Trash2}

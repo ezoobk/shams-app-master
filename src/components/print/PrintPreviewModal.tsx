@@ -18,6 +18,8 @@ import {
   HRSettlementPrintTemplate,
   HROvertimePrintTemplate,
   StatementPrintTemplate,
+  OpenWorkOrderPrintTemplate,
+  type OpenWorkOrderPrintData,
   PaymentVoucherPrintTemplate,
   type StatementPrintData,
   type PaymentVoucherPrintData,
@@ -179,6 +181,8 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
     availablePages.push({ id: 'party-statement', title: 'كشف حساب' });
   } else if (printData.type === 'PAYMENT_VOUCHER') {
     availablePages.push({ id: 'payment-voucher', title: 'سند قبض / صرف' });
+  } else if (printData.type === 'OPEN_WORK_ORDER') {
+    availablePages.push({ id: 'open-work-order', title: 'أمر عمل' });
   }
 
   const printContainerStyle: React.CSSProperties & { '--print-zoom': number } = {
@@ -317,6 +321,13 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
               excludedPages={excludedPages}
               currentUser={currentUser}
               includeStampAndSignature={includeStampAndSignature}
+            />
+          )}
+          {printData.type === 'OPEN_WORK_ORDER' && (
+            <OpenWorkOrderPrintTemplate
+              data={printData.data as OpenWorkOrderPrintData}
+              appSettings={appSettings}
+              excludedPages={excludedPages}
             />
           )}
           {printData.type === 'STATEMENT' && (

@@ -124,9 +124,9 @@ export const ShippingOrderPrintTemplate: React.FC<ShippingOrderPrintTemplateProp
             <h3 className="font-bold text-slate-500 mb-2 border-b pb-1">بيانات السائق / الناقل</h3>
             <div className="space-y-1">
               <div>الاسم: <span className="font-bold text-slate-800">{data.driver?.name}</span></div>
-              {data.driver?.license && <div>الرخصة: <span className="font-bold text-slate-800">{data.driver?.license}</span></div>}
-              {data.driver?.truckNumber && <div>المركبة: <span className="font-bold font-mono">{data.driver?.truckNumber}</span></div>}
-              {data.driver?.trailerNumber && <div>المقطورة: <span className="font-bold font-mono">{data.driver?.trailerNumber}</span></div>}
+              {data.driver?.license && <div>الرخصة: <span className="font-bold text-slate-800" dir="ltr">{data.driver?.license}</span></div>}
+              {data.driver?.truckNumber && <div>المركبة: <span className="font-bold font-mono" dir="ltr">{data.driver?.truckNumber}</span></div>}
+              {data.driver?.trailerNumber && <div>المقطورة: <span className="font-bold font-mono" dir="ltr">{data.driver?.trailerNumber}</span></div>}
             </div>
           </div>
         </div>
@@ -209,9 +209,9 @@ export const ShippingOrderPrintTemplate: React.FC<ShippingOrderPrintTemplateProp
             <h3 className="font-bold text-slate-500 mb-2 border-b pb-1">بيانات السائق / الناقل</h3>
             <div className="space-y-1">
               <div>الاسم: <span className="font-bold text-slate-800">{data.driver?.name}</span></div>
-              {data.driver?.license && <div>الرخصة: <span className="font-bold text-slate-800">{data.driver?.license}</span></div>}
-              {data.driver?.truckNumber && <div>المركبة: <span className="font-bold font-mono">{data.driver?.truckNumber}</span></div>}
-              {data.driver?.trailerNumber && <div>المقطورة: <span className="font-bold font-mono">{data.driver?.trailerNumber}</span></div>}
+              {data.driver?.license && <div>الرخصة: <span className="font-bold text-slate-800" dir="ltr">{data.driver?.license}</span></div>}
+              {data.driver?.truckNumber && <div>المركبة: <span className="font-bold font-mono" dir="ltr">{data.driver?.truckNumber}</span></div>}
+              {data.driver?.trailerNumber && <div>المقطورة: <span className="font-bold font-mono" dir="ltr">{data.driver?.trailerNumber}</span></div>}
             </div>
           </div>
         </div>

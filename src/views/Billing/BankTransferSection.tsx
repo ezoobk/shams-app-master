@@ -16,6 +16,8 @@ interface BankTransferSectionProps {
   selectedPlanCode: string;
   billingCycle: BillingCycle;
   expectedAmount: number;
+  /** Applied discount code, sent with the receipt so the server records the same price. */
+  discountCode?: string | null;
   currency: string;
   bankAccounts: BankAccountInfo[];
   onSuccess: (message: string) => Promise<void>;
@@ -26,6 +28,7 @@ export const BankTransferSection: React.FC<BankTransferSectionProps> = ({
   selectedPlanCode,
   billingCycle,
   expectedAmount,
+  discountCode,
   currency,
   bankAccounts,
   onSuccess,
@@ -104,6 +107,7 @@ export const BankTransferSection: React.FC<BankTransferSectionProps> = ({
         amount: numericAmount,
         receiptStorageKey: uploadRes.data.storageKey,
         notes: notes.trim() || undefined,
+        discountCode: discountCode || undefined,
       });
       if (!submitRes.success) {
         onError(submitRes.error || 'تعذر تسجيل إشعار الدفع.');

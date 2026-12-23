@@ -23,6 +23,7 @@ import { usePrint } from "../../../context/PrintContext";
 import { useSettings } from "../../../context/SettingsContext";
 import { useToast } from "../../../context/ToastContext";
 import { useWorkOrders } from "../../../context/WorkOrdersContext";
+import { notifyPaymentTablesChanged } from "../../../api/paymentsApi";
 import { useDatabaseCollection } from "../../../hooks/useDatabaseCollection";
 import type { Invoice } from "../../../types";
 import {
@@ -73,7 +74,7 @@ const round3 = (n: number) => Math.round(n * 1000) / 1000;
 export function usePosSale() {
   const { currentUser, hasPermission } = useAuth();
   const { masterMaterials } = useMaterials();
-  const { invoices, setInvoices } = useInvoices();
+  const { invoices } = useInvoices();
   const { workOrders } = useWorkOrders();
   const { customers } = useCustomers();
   const { setPrintData } = usePrint();
@@ -424,10 +425,8 @@ export function usePosSale() {
       ...res.data.invoice,
       source: res.data.invoice.source ?? "pos",
     } as Invoice;
-    setInvoices((prev) => [
-      invoice,
-      ...prev.filter((i) => i.id !== invoice.id),
-    ]);
+    // The server saved the invoice; reload it instead of writing it again (a cashier may not write invoices).
+    notifyPaymentTablesChanged("customer");
     if (!res.data.duplicate) {
       void logActivity({
         actionType: "create",

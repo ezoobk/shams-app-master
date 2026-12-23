@@ -16,6 +16,7 @@ import { Package, Plus, List, Grid, ChevronDown, ChevronsDownUp, ChevronsUpDown,
 import type { Invoice, MasterMaterial } from '../../types';
 import { MaterialsCardsGrid } from './components/MaterialsCardsGrid';
 import { MaterialsTable, type MaterialSortKey } from './components/MaterialsTable';
+import { useSubscription } from '../../context/SubscriptionContext';
 import { CompositeMaterialModal } from './components/CompositeMaterialModal';
 import { PriceTiersModal } from './components/PriceTiersModal';
 import { UnitSelect } from '../../components/ui/UnitSelect';
@@ -30,6 +31,7 @@ interface MaterialsViewProps {
 export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsViewProps) => {
     const { masterMaterials, setMasterMaterials, worksOf } = useMaterials();
     const { hasPermission } = useAuth();
+    const { hasFeature, isLoading: subLoading } = useSubscription();
     const toast = useToast();
     const confirm = useConfirm();
   const [viewMode, setViewMode] = useResponsiveViewMode('materials_viewMode', 'table');
@@ -258,6 +260,7 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
       { id: 'uncategorized', name: 'مواد غير مصنفة', materials: sortedAndFilteredMaterials.filter(m => !m.worksOfIds || m.worksOfIds.length === 0) }
     ].filter(cat => cat.materials.length > 0);
     const canCreateMaterial = hasPermission('materials', 'create');
+    const compositeInPlan = subLoading || hasFeature('composite_materials');
     const canCreateInvoice = hasPermission('invoices', 'create');
     const allExpanded = categoriesToRender.length > 0 && categoriesToRender.every((c) => expandedSections.includes(c.id));
 
@@ -289,7 +292,7 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
                   </button>
                 ))}
               </div>
-              {canCreateMaterial && (
+              {canCreateMaterial && compositeInPlan && (
                 <Button variant="secondary" icon={Layers} onClick={() => setCompositeTarget(null)} title="مادة تتكون من عدة مواد، ويُحسب سعرها تلقائياً">
                   مادة مركبة جديدة
                 </Button>

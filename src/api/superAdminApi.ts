@@ -26,6 +26,9 @@ export interface AdminTenantSummary {
   featureOverrides: { add: FeatureKey[]; remove: FeatureKey[] };
   /** Effective entitlements (plan + overrides). */
   features: string[];
+  customPrices?: Partial<Record<BillingCycle, number>>;
+  customPriceNote?: string;
+  setupFeePaid?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -163,7 +166,7 @@ export function updateAdminTenantStatus(
 
 export function updateAdminTenantPlan(
   tenantId: string,
-  payload: { planCode: 'starter' | 'pro' | 'enterprise'; billingCycle: BillingCycle; durationDays?: number | null; reason?: string }
+  payload: { planCode: string; billingCycle: BillingCycle; durationDays?: number | null; reason?: string }
 ) {
   return adminRequest<AdminTenantSummary>(`/api/admin/tenants/${encodeURIComponent(tenantId)}/plan`, 'POST', payload);
 }
@@ -192,7 +195,7 @@ export function fetchAdminVouchers(limit = 100) {
 }
 
 export function generateAdminVouchers(payload: {
-  planCode: 'starter' | 'pro' | 'enterprise';
+  planCode: string;
   billingCycle: BillingCycle;
   durationDays?: number;
   count: number;
@@ -206,16 +209,86 @@ export interface AdminPlanView extends PlanCatalogItem {
   usage: PlanUsage;
 }
 
-export interface AdminPlanUpdate extends PlanLimits {
+export interface AdminPlanBody extends PlanLimits {
   nameAr: string;
   nameEn: string;
   priceMonthly: number;
   priceQuarterly: number;
   priceSemiannual: number;
   priceYearly: number;
+  descriptionAr: string;
+  badgeAr: string;
+  isPublic: boolean;
+  billingCycles: BillingCycle[];
+  setupFee: number;
+  setupFeeWaivedCycles: BillingCycle[];
+  sortOrder: number;
+  reason?: string;
+}
+
+export interface AdminPlanUpdate extends AdminPlanBody {
   /** Version the editor was opened on; the server refuses the save when the plan changed since. */
   updatedAt: string;
-  reason?: string;
+  /** Modules taken out of the plan stay for its current subscribers as a per-company addition. */
+  keepFeaturesForSubscribers: boolean;
+  /** Current subscribers keep today's price of each changed cycle as their own price. */
+  keepPricesForSubscribers: boolean;
+}
+
+export interface AdminPlanCreate extends AdminPlanBody {
+  code: string;
+}
+
+export function createAdminPlan(payload: AdminPlanCreate) {
+  return adminRequest<AdminPlanView>('/api/admin/plans', 'POST', payload);
+}
+
+export function setAdminPlanArchived(code: string, archived: boolean, reason?: string) {
+  return adminRequest<AdminPlanView>(`/api/admin/plans/${encodeURIComponent(code)}/archive`, 'POST', { archived, reason });
+}
+
+export interface TenantPricingView {
+  tenantId: string;
+  planCode: string;
+  customPrices: Partial<Record<BillingCycle, number>>;
+  customPriceNote: string;
+  setupFeePaid: boolean;
+}
+
+export function setAdminTenantPricing(
+  tenantId: string,
+  payload: { customPrices: Partial<Record<BillingCycle, number>>; note: string; setupFeePaid?: boolean }
+) {
+  return adminRequest<TenantPricingView>(`/api/admin/tenants/${encodeURIComponent(tenantId)}/pricing`, 'POST', payload);
+}
+
+export interface DiscountCodeView {
+  id: string;
+  code: string;
+  description: string;
+  kind: 'percent' | 'fixed';
+  value: number;
+  planCodes: string[];
+  billingCycles: BillingCycle[];
+  maxUses: number | null;
+  usedCount: number;
+  expiresAt: string | null;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export type DiscountCodeInput = Omit<DiscountCodeView, 'id' | 'usedCount' | 'createdAt'>;
+
+export function fetchDiscountCodes() {
+  return adminRequest<DiscountCodeView[]>('/api/admin/discount-codes');
+}
+
+export function saveDiscountCode(input: DiscountCodeInput, id?: string) {
+  return adminRequest<DiscountCodeView>(
+    id ? `/api/admin/discount-codes/${encodeURIComponent(id)}` : '/api/admin/discount-codes',
+    'POST',
+    input
+  );
 }
 
 export function fetchAdminPlans() {

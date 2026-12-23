@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { bulkUpsert } from '../../../api/client';
+import type { CollectionSetter } from '../../../hooks/useDatabaseCollection';
 import { logAudit } from '../../../context/AuditLogContext';
 import { useToast } from '../../../context/ToastContext';
 import { formatShippingOrderId } from '../services/shippingOrderService';
@@ -7,7 +7,7 @@ import type { Customer, ShippingOrder, NewShippingCustomerForm } from '../types'
 
 export interface UseShippingCustomerSelectProps {
   customers: Customer[];
-  setCustomers: React.Dispatch<React.SetStateAction<Customer[]>>;
+  setCustomers: CollectionSetter<Customer>;
   editingShippingOrder: ShippingOrder | null;
   setEditingShippingOrder: React.Dispatch<React.SetStateAction<ShippingOrder | null>>;
 }
@@ -93,8 +93,8 @@ export function useShippingCustomerSelect({
       notes: '',
     };
 
-    setCustomers((prev) => [newCust, ...(prev || [])]);
-    await bulkUpsert('customers', [newCust]);
+    const saved = await setCustomers((prev) => [newCust, ...(prev || [])]);
+    if (!saved.success) return;
 
     handleSelectShippingCustomer(newCust.name);
 
@@ -126,8 +126,8 @@ export function useShippingCustomerSelect({
       notes: newShippingCustomerForm.notes.trim(),
     };
 
-    setCustomers((prev) => [newCust, ...(prev || [])]);
-    await bulkUpsert('customers', [newCust]);
+    const saved = await setCustomers((prev) => [newCust, ...(prev || [])]);
+    if (!saved.success) return;
 
     handleSelectShippingCustomer(newCust.name);
     setNewShippingCustomerModalOpen(false);

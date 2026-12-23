@@ -64,7 +64,6 @@ export type TranslationKey =
   | 'search.drivers'
   | 'search.attendance'
   | 'search.estimateCategories'
-  | 'search.workTemplates'
   | 'search.worksOf'
   | 'role.superAdmin'
   | 'role.admin'

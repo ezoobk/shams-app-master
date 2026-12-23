@@ -30,9 +30,9 @@ describe('public purchase requests helpers', () => {
     expect(resolveStandalonePage({ search: '?page=requests', hash: '' })).toEqual({ kind: 'requests' });
   });
 
-  it('has its own permission, shown on the users page, inside the purchases module', () => {
+  it('has its own permission and its own plan module', () => {
     expect(PAGE_PERMISSIONS.publicRequests.actions).toEqual(['view', 'create', 'edit', 'delete']);
     expect(permissionSections().some((s) => s.id === 'operations' && s.pages.includes('publicRequests'))).toBe(true);
-    expect(resolveViewFeature('publicRequests')).toBe('purchases');
+    expect(resolveViewFeature('publicRequests')).toBe('public_requests');
   });
 });

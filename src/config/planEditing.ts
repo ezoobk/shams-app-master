@@ -1,8 +1,14 @@
 /** Rules of the super admin plan editor, shared by the API server and the web client. */
-import { FEATURE_LABELS_AR, isFeatureKey, SELLABLE_FEATURES, type FeatureKey } from './featureMap';
+import { FEATURE_LABELS_AR, isFeatureKey, MARKETING_ONLY_FEATURES, SELLABLE_FEATURES, type FeatureKey } from './featureMap';
+
+/** Plan codes: short, lowercase, fixed once created (receipts, vouchers and subscriptions refer to them). */
+export const PLAN_CODE_PATTERN = /^[a-z][a-z0-9_-]{1,31}$/;
+
+/** Discount codes are typed by customers: uppercase letters, digits, - or _. */
+export const DISCOUNT_CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]{2,31}$/;
 
 /** Modules the editor can switch on or off; everything else in a plan's list is left untouched. */
-export const EDITABLE_PLAN_FEATURES: FeatureKey[] = [...SELLABLE_FEATURES, 'priority_support'];
+export const EDITABLE_PLAN_FEATURES: FeatureKey[] = [...SELLABLE_FEATURES, ...MARKETING_ONLY_FEATURES];
 
 export interface PlanLimits {
   maxUsers: number | null;
@@ -28,9 +34,9 @@ export function mergePlanFeatures(current: readonly string[], selected: readonly
   return [...kept, ...EDITABLE_PLAN_FEATURES.filter((f) => selected.includes(f))];
 }
 
-/** Fingerprint devices are managed from the HR screens, so they are useless without that module. */
+/** Fingerprint devices feed attendance, so they are useless without attendance or full HR. */
 export const isDeviceModuleOrphaned = (features: readonly string[]): boolean =>
-  features.includes('zkteco') && !features.includes('hr');
+  features.includes('zkteco') && !features.includes('hr') && !features.includes('attendance');
 
 /** What current subscribers would notice, in Arabic; empty when the change only adds or nobody is subscribed. */
 export function planChangeWarnings(before: PlanLimits, after: PlanLimits, usage: PlanUsage): string[] {

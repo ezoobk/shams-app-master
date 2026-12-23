@@ -1,0 +1,163 @@
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import type { AddressInfo } from 'node:net';
+import { templatePermissions } from '../src/config/userRoleTemplates';
+import { createServerApp } from './app';
+import { loadLocalEnvIfPresent } from './db/migrate';
+import { closePool, createPool } from './db/pool';
+import { signAuthToken } from './middleware/auth';
+import { closeSseHub } from './routes/eventsRoutes';
+
+/**
+ * Live verification that page permissions hold on direct requests, not only in the menu: a sales user
+ * cannot touch suppliers, purchases, HR, settings or the backup export, and still finishes their own work.
+ */
+export async function verifyPagePermissions(): Promise<void> {
+  loadLocalEnvIfPresent(process.cwd());
+  const migrationUrl = process.env.MIGRATION_DATABASE_URL?.trim();
+  assert.ok(migrationUrl, 'MIGRATION_DATABASE_URL must be configured');
+  const ownerPool = createPool(migrationUrl);
+  const run = crypto.randomUUID().slice(0, 8);
+  let tenantId = '';
+  const problems: string[] = [];
+  const check = (ok: boolean, label: string): void => {
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}`);
+    if (!ok) problems.push(label);
+  };
+
+  const app = createServerApp({ serveStatic: false });
+  const server = await new Promise<ReturnType<typeof app.listen>>((r) => {
+    const s = app.listen(0, '127.0.0.1', () => r(s));
+  });
+
+  try {
+    const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const call = async (token: string, path: string, body?: unknown) => {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch(`${baseUrl}/api${path}`, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      return { status: res.status, body: (await res.json().catch(() => ({}))) as Record<string, unknown> };
+    };
+
+    const reg = await call('', '/auth/register', {
+      companyName: 'شركة الصلاحيات',
+      companyNameEn: `PermCo ${run}`,
+      adminDisplayName: 'المدير',
+      adminUsername: `perm_${run}`,
+      adminPassword: 'PermissionsPass#2026',
+    });
+    assert.equal(reg.status, 201, JSON.stringify(reg.body));
+    const data = reg.body.data as { token: string; tenant: { id: string } };
+    const admin = data.token;
+    tenantId = data.tenant.id;
+    // Every module on, so a refusal below comes from the page permission and not from the plan.
+    await ownerPool.query("UPDATE public.subscriptions SET plan_code = 'enterprise' WHERE tenant_id = $1", [tenantId]);
+    await ownerPool.query("UPDATE public.tenants SET plan = 'enterprise' WHERE id = $1", [tenantId]);
+
+    const addUser = async (id: string, permissions: Record<string, string[]>) => {
+      await ownerPool.query(
+        `INSERT INTO public.users (tenant_id, id, username, display_name, password_hash, role, permissions, data, is_active, is_owner)
+         VALUES ($1, $2, $3, $2, 'x', 'user', $4::jsonb, '{}'::jsonb, TRUE, FALSE)`,
+        [tenantId, id, `${id}_${run}`, JSON.stringify(permissions)]
+      );
+      return signAuthToken({ id, username: `${id}_${run}`, displayName: id, role: 'user', tenantId, permissions });
+    };
+    const sales = await addUser('sales', templatePermissions('sales'));
+    const cashier = await addUser('cashier', templatePermissions('cashier'));
+    const buyer = await addUser('buyer', { purchases: ['view', 'create'] });
+
+    const upsert = (token: string, table: string, ...rows: unknown[]) => call(token, `/collection/${table}/upsert`, rows);
+    const remove = (token: string, table: string, ...ids: string[]) => call(token, `/collection/${table}/delete`, { ids });
+    const read = async (token: string, table: string) => (await call(token, `/collection/${table}`)).status;
+    const denied = (r: { status: number; body: Record<string, unknown> }) => r.status === 403 && r.body.code === 'PERMISSION_DENIED';
+
+    assert.equal((await upsert(admin, 'suppliers', { id: 'S1', name: 'مورد' })).status, 200);
+    assert.equal((await upsert(admin, 'customers', { id: 'C1', name: 'عميل' })).status, 200);
+    assert.equal((await upsert(admin, 'work_orders', { id: 'WO1', date: '2026-01-05', items: [{ serialNumber: 'SN1', desc: 'منتج', status: 'جاهز' }] })).status, 200);
+
+    // 1. The case found in testing: suppliers are hidden from sales
+    check(denied(await upsert(sales, 'suppliers', { id: 'S2', name: 'مورد جديد' })), 'sales cannot add a supplier');
+    check(denied(await upsert(sales, 'suppliers', { id: 'S1', name: 'اسم آخر' })), 'sales cannot rename a supplier');
+    check(denied(await remove(sales, 'suppliers', 'S1')), 'sales cannot delete a supplier');
+    const left = await ownerPool.query('SELECT name FROM public.suppliers WHERE tenant_id = $1', [tenantId]);
+    check(left.rowCount === 1 && left.rows[0].name === 'مورد', 'the supplier is untouched');
+
+    // 2. Other closed pages
+    for (const table of ['hr_employees', 'hr_payroll_records', 'audit_logs', 'users']) {
+      check((await read(sales, table)) === 403, `sales cannot read ${table}`);
+    }
+    for (const [table, row] of [
+      ['purchase_invoices', { id: 'P1', date: '2026-01-05' }],
+      ['hr_employees', { id: 'E1', name: 'موظف' }],
+      ['master_items', { id: 'I1', name: 'بند' }],
+      ['pos_layouts', { id: 'L1', name: 'لوحة' }],
+    ] as const) {
+      const expected = table === 'master_items' ? 200 : 403;
+      check((await upsert(sales, table, row)).status === expected, `sales writing ${table} answers ${expected}`);
+    }
+    check(denied(await remove(sales, 'customers', 'C1')), 'sales cannot delete a customer');
+    check(denied(await remove(sales, 'work_orders', 'WO1')), 'sales cannot delete a work order');
+    check(denied(await call(sales, '/store/shams_hr_settings')), 'sales cannot read HR settings');
+    check(denied(await call(sales, '/backups/export')), 'sales cannot export the company data');
+    check(denied(await call(sales, '/payroll/calculate-period', { yearMonth: '2026-01' })), 'sales cannot compute payroll');
+    check(denied(await call(sales, '/attendance/analyze-day', { date: '2026-01-05' })), 'sales cannot read attendance');
+    check(denied(await call(sales, '/jobs/reports', { category: 'hr_payroll_monthly' })), 'sales cannot export payroll');
+
+    // 3. Company settings: a printing user changes the page scale and nothing else
+    assert.equal((await call(admin, '/store/shams_appSettings', { companyNameAr: 'الاسم', printScale: 90 })).status, 200);
+    check((await call(sales, '/store/shams_appSettings', { companyNameAr: 'اسم آخر', printScale: 80 })).status === 200, 'sales saves the print scale');
+    const settings = (await call(admin, '/store/shams_appSettings')).body.data as { companyNameAr: string; printScale: number };
+    check(settings.companyNameAr === 'الاسم' && settings.printScale === 80, 'the company name stays as it was');
+
+    // 4. Their own work still goes through
+    check((await upsert(sales, 'estimates', { id: 'EST1', desc: 'تقدير', materials: [] })).status === 200, 'sales saves an estimate');
+    check((await upsert(sales, 'customers', { id: 'C2', name: 'عميل جديد' })).status === 200, 'sales adds a customer');
+    check((await upsert(sales, 'invoices', { id: 'INV1', date: '2026-01-05', customerId: 'C1', customerName: 'عميل', type: 'نهائية', items: [{ desc: 'منتج', serialNumber: 'SN1' }], total: 10, netTotal: 10 })).status === 200, 'sales issues an invoice');
+    check((await upsert(sales, 'work_orders', { id: 'WO1', date: '2026-01-05', items: [{ serialNumber: 'SN1', desc: 'منتج', status: 'مباع' }] })).status === 200, 'the sold product is marked on its work order');
+    check(denied(await upsert(sales, 'work_orders', { id: 'WO2', date: '2026-01-05', items: [] })), 'sales cannot create a work order');
+    for (const table of ['customers', 'estimates', 'invoices', 'work_orders', 'master_materials', 'works_of']) {
+      check((await read(sales, table)) === 200, `sales reads ${table}`);
+    }
+
+    // 5. The log is written by everyone and rewritten by nobody
+    const entry = (title: string) => ({ id: 'A1', timestamp: '2026-01-05T10:00:00.000Z', userId: 'sales', actionType: 'create', entityType: 'x', title });
+    check((await upsert(sales, 'audit_logs', entry('الأصل'))).status === 200, 'sales adds a log entry');
+    await upsert(sales, 'audit_logs', entry('معدّل'), { ...entry('ثانٍ'), id: 'A2' });
+    const logs = await ownerPool.query<{ id: string; title: string }>("SELECT id, data->>'title' AS title FROM public.audit_logs WHERE tenant_id = $1 AND id IN ($2, $3) ORDER BY id", [tenantId, 'A1', 'A2']);
+    check(logs.rows.length === 2 && logs.rows[0].title === 'الأصل', 'an entry already written stays as it was');
+
+    // 6. Other roles
+    check((await upsert(buyer, 'suppliers', { id: 'S3', name: 'مورد من المشتريات' })).status === 200, 'purchasing adds a supplier from a purchase');
+    check(denied(await remove(buyer, 'suppliers', 'S3')), 'purchasing cannot delete a supplier');
+    check(denied(await upsert(cashier, 'invoices', { id: 'INV9', date: '2026-01-05', type: 'نهائية', items: [] })), 'a cashier cannot write an invoice directly');
+    check((await read(cashier, 'pos_layouts')) === 200, 'a cashier reads the quick sale layouts');
+
+    // 7. A change of permissions counts at once, with the same session
+    await ownerPool.query("UPDATE public.users SET permissions = permissions || '{\"suppliers\":[\"view\",\"create\"]}'::jsonb WHERE tenant_id = $1 AND id = 'sales'", [tenantId]);
+    check((await upsert(sales, 'suppliers', { id: 'S4', name: 'بعد المنح' })).status === 200, 'a page opened by the manager works without signing in again');
+    await ownerPool.query("UPDATE public.users SET permissions = '{}'::jsonb WHERE tenant_id = $1 AND id = 'sales'", [tenantId]);
+    check((await read(sales, 'customers')) === 403, 'a page closed by the manager closes at once');
+
+    assert.deepEqual(problems, [], 'page permissions');
+    console.log('[Page Permissions Verify] PASSED');
+  } finally {
+    closeSseHub();
+    await new Promise<void>((r) => server.close(() => r()));
+    if (tenantId) await ownerPool.query('DELETE FROM public.tenants WHERE id = $1', [tenantId]);
+    await ownerPool.end();
+    await closePool();
+  }
+}
+
+export async function verifyPagePermissionsCLI(): Promise<void> {
+  try {
+    await verifyPagePermissions();
+  } catch (err) {
+    console.error('[Page Permissions Verify] FAILED:', err);
+    process.exitCode = 1;
+  }
+}

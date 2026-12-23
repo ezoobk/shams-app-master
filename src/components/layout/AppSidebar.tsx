@@ -1,15 +1,20 @@
-import React from 'react';
-import { LogOut, X, Lock, Globe } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { LogOut, X, Lock, Globe, ChevronDown, SlidersHorizontal } from 'lucide-react';
 import { LANGUAGE_SWITCHER_ENABLED, useI18n } from '../../context/I18nContext';
 import { useSettings } from '../../context/SettingsContext';
 import { useAuth } from '../../context/AuthContext';
+import { useSubscription } from '../../context/SubscriptionContext';
+import { useToast } from '../../context/ToastContext';
 import { resolveHeaderBrandName } from '../../context/authSessionHelpers';
-import { featureLockedMessageAr } from '../../config/featureMap';
 import { PLATFORM_NAME_AR } from '../../config/platformBrand';
 import { TenantBrandBadge } from '../ui/TenantBrandBadge';
 import { IconButton } from '../ui/Button';
 import type { useAppNav } from './useAppNav';
-import { roleLabelKey } from './navItems';
+import { roleLabelKey, type LockedNavItem } from './navItems';
+import { CustomizeMenuDialog, UpgradeDialog } from './NavDialogs';
+
+const NAV_BUTTON =
+  'relative w-full h-10 flex items-center gap-3 px-3 rounded-control text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-primary';
 
 export interface AppSidebarProps {
   isSidebarOpen: boolean;
@@ -38,6 +43,24 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
     companyNameAr: appSettings?.companyNameAr,
     fallbackTitle: t('app.title'),
   });
+
+  const { subscription } = useSubscription();
+  const toast = useToast();
+  const [lockedOpen, setLockedOpen] = useState(false);
+  const [upgradeItem, setUpgradeItem] = useState<LockedNavItem | null>(null);
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+  const lockedListRef = useRef<HTMLDivElement>(null);
+
+  // The group sits at the end of a long menu: bring the opened list into view.
+  useEffect(() => {
+    if (lockedOpen) lockedListRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [lockedOpen]);
+
+  const saveHidden = async (hidden: string[]) => {
+    setCustomizeOpen(false);
+    const saved = await nav.saveHidden({ hidden });
+    if (!saved) toast.warning('حُفظ التخصيص على هذا الجهاز فقط، وتعذّر حفظه في حسابك. حاول مرة أخرى لاحقاً.');
+  };
 
   const sidePositionClass = `start-0 ${
     isSidebarOpen ? 'translate-x-0' : isRtl ? 'translate-x-full' : '-translate-x-full'
@@ -80,7 +103,6 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
               )}
               {group.items.map((item) => {
                 const isActive = nav.activeTab === item.id;
-                const lockedFeature = nav.lockedFeatureFor(item.id);
                 const badgeCount = getNewCount(item.id);
                 const Icon = item.icon;
                 return (
@@ -88,47 +110,85 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                     key={item.id}
                     type="button"
                     aria-current={isActive ? 'page' : undefined}
-                    title={lockedFeature ? featureLockedMessageAr(lockedFeature) : undefined}
                     onClick={() => {
                       if (nav.openTab(item.id)) setIsSidebarOpen(false);
                     }}
-                    className={`relative w-full h-10 flex items-center gap-3 px-3 rounded-control text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-primary ${
-                      lockedFeature
-                        ? 'text-ink-muted hover:bg-surface-muted cursor-not-allowed'
-                        : isActive
-                          ? 'bg-brand-soft text-brand-ink font-semibold'
-                          : 'text-ink hover:bg-surface-muted'
+                    className={`${NAV_BUTTON} ${
+                      isActive ? 'bg-brand-soft text-brand-ink font-semibold' : 'text-ink hover:bg-surface-muted'
                     }`}
                   >
                     {isActive && (
                       <span className="absolute start-0 top-2 bottom-2 w-1 rounded-full bg-brand-primary" aria-hidden="true" />
                     )}
                     <Icon
-                      className={`w-[18px] h-[18px] shrink-0 ${isActive && !lockedFeature ? 'text-brand-primary' : 'text-ink-muted'}`}
+                      className={`w-[18px] h-[18px] shrink-0 ${isActive ? 'text-brand-primary' : 'text-ink-muted'}`}
                       aria-hidden="true"
                     />
                     <span className="flex-1 text-start truncate">{item.label}</span>
-                    {lockedFeature ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft text-warning-ink px-2 py-0.5 text-[10px] font-bold">
-                        <Lock className="w-2.5 h-2.5" aria-hidden="true" />
-                        مقفلة
+                    {badgeCount > 0 && (
+                      <span className="min-w-5 h-5 px-1.5 rounded-full bg-brand-primary text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                        {badgeCount}
                       </span>
-                    ) : (
-                      badgeCount > 0 && (
-                        <span className="min-w-5 h-5 px-1.5 rounded-full bg-brand-primary text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
-                          {badgeCount}
-                        </span>
-                      )
                     )}
                   </button>
                 );
               })}
             </div>
           ))}
+
+          {nav.locked.length > 0 && (
+            <div className="space-y-0.5 pt-3 border-t border-border-subtle">
+              <button
+                type="button"
+                aria-expanded={lockedOpen}
+                aria-controls="sidebar-locked-pages"
+                onClick={() => setLockedOpen((open) => !open)}
+                className={`${NAV_BUTTON} h-9 text-xs font-semibold text-ink-muted hover:bg-surface-muted`}
+              >
+                <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="flex-1 text-start">متاح في باقات أعلى</span>
+                <span className="tabular-nums">{nav.locked.length}</span>
+                <ChevronDown
+                  className={`w-4 h-4 shrink-0 transition-transform ${lockedOpen ? 'rotate-180' : ''}`}
+                  aria-hidden="true"
+                />
+              </button>
+              {lockedOpen && (
+                <div id="sidebar-locked-pages" ref={lockedListRef} className="space-y-0.5">
+                  {nav.locked.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-haspopup="dialog"
+                        onClick={() => setUpgradeItem(item)}
+                        className={`${NAV_BUTTON} text-ink-muted hover:bg-surface-muted`}
+                      >
+                        <Icon className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+                        <span className="flex-1 text-start truncate">{item.label}</span>
+                        <Lock className="w-3.5 h-3.5 shrink-0 text-warning-ink" aria-label="غير مشمول في الباقة" />
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </nav>
 
         {/* Signed-in user */}
         <div className="px-3 py-3 border-t border-border-subtle shrink-0 space-y-2">
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => setCustomizeOpen(true)}
+            className={`${NAV_BUTTON} h-9 text-xs font-semibold text-ink-muted hover:bg-surface-muted`}
+          >
+            <SlidersHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="flex-1 text-start">تخصيص القائمة</span>
+            {nav.hidden.length > 0 && <span className="tabular-nums">{nav.hidden.length} مخفي</span>}
+          </button>
           {LANGUAGE_SWITCHER_ENABLED && (
             <button
               type="button"
@@ -155,6 +215,23 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
           </div>
         </div>
       </aside>
+
+      <UpgradeDialog
+        item={upgradeItem}
+        planNameAr={subscription?.planNameAr}
+        onClose={() => setUpgradeItem(null)}
+        onRequestUpgrade={() => {
+          setUpgradeItem(null);
+          if (nav.openTab('billing')) setIsSidebarOpen(false);
+        }}
+      />
+      <CustomizeMenuDialog
+        isOpen={customizeOpen}
+        groups={nav.available}
+        hidden={nav.hidden}
+        onClose={() => setCustomizeOpen(false)}
+        onSave={(hidden) => void saveHidden(hidden)}
+      />
     </>
   );
 };

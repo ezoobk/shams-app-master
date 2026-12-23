@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowUpCircle, Ban, Blocks, Building2, Cpu, PlayCircle, Users } from 'lucide-react';
+import { ArrowUpCircle, Ban, BadgePercent, Blocks, Building2, Cpu, PlayCircle, Users } from 'lucide-react';
 import type { AdminTenantSummary } from '../../../api/superAdminApi';
 import { isPlatformTenant, TENANT_STATUS_BADGE } from '../constants';
 import { Badge } from '../../../components/ui/Badge';
@@ -12,6 +12,7 @@ interface TenantsCardsGridProps {
   busyId: string | null;
   onOpenPlanModal: (tenant: AdminTenantSummary) => void;
   onOpenFeaturesModal: (tenant: AdminTenantSummary) => void;
+  onOpenPricingModal: (tenant: AdminTenantSummary) => void;
   onActivate: (tenant: AdminTenantSummary) => void;
   onOpenFreezeModal: (tenant: AdminTenantSummary) => void;
 }
@@ -37,6 +38,7 @@ export const TenantActionButtons: React.FC<
   busyId,
   onOpenPlanModal,
   onOpenFeaturesModal,
+  onOpenPricingModal,
   onActivate,
   onOpenFreezeModal,
   className = '',
@@ -50,6 +52,16 @@ export const TenantActionButtons: React.FC<
       </Button>
       <Button size="sm" variant="secondary" icon={Blocks} disabled={busy} onClick={() => onOpenFeaturesModal(t)}>
         الوحدات
+      </Button>
+      <Button
+        size="sm"
+        variant={t.customPrices && Object.keys(t.customPrices).length > 0 ? 'soft' : 'secondary'}
+        icon={BadgePercent}
+        disabled={busy}
+        title="سعر خاص لهذه الشركة"
+        onClick={() => onOpenPricingModal(t)}
+      >
+        السعر
       </Button>
       {t.status === 'suspended' || t.status === 'cancelled' ? (
         <Button size="sm" variant="soft" icon={PlayCircle} disabled={busy} onClick={() => onActivate(t)}>

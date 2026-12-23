@@ -31,7 +31,7 @@ export function useReportsData() {
   const { invoices, deletedInvoices } = useInvoices();
   const { purchaseInvoices } = usePurchases();
   const { workOrders } = useWorkOrders();
-  const { estimates, estimateCategories, workTemplates } = useEstimates();
+  const { estimates, estimateCategories } = useEstimates();
   const { worksOf } = useMaterials();
   const { shippingOrders } = useShippingOrders();
   const { drivers } = useDrivers();
@@ -264,7 +264,6 @@ export function useReportsData() {
     workOrders,
     estimates,
     estimateCategories,
-    workTemplates,
     worksOf,
     shippingOrders,
     drivers,

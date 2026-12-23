@@ -4,8 +4,9 @@ import { getPool } from '../db/pool';
 import { getById, getStoreObject } from '../db/repos/collectionRepo';
 import { isValidUuid, runInTenantTransaction, txQuery } from '../db/tenantContext';
 import { signAuthToken, signChallengeToken } from '../middleware/auth';
-import { withTenantTxRoute, wrapAsyncHandler } from '../middleware/routeHelpers';
+import { withOwnAccountTxRoute, withTenantTxRoute, wrapAsyncHandler } from '../middleware/routeHelpers';
 import { PLATFORM_NAME_AR } from '../../src/config/platformBrand';
+import { normalizeNavPreferences } from '../../src/config/navPreferences';
 
 const ALLOWED_TENANT_STATUSES = new Set(['active', 'trial']);
 
@@ -290,6 +291,40 @@ export function createAuthRouter(): Router {
         data: { user: safeUser, tenantSlug, tenant: tenantInfo },
         user: safeUser,
       });
+    })
+  );
+
+  router.get(
+    '/auth/me/nav-preferences',
+    ...withOwnAccountTxRoute(async (req: Request, res: Response) => {
+      if (!req.user) {
+        res.status(401).json({ success: false, error: 'غير مسجل الدخول' });
+        return;
+      }
+      const result = await txQuery<{ nav_preferences: unknown }>(
+        `SELECT nav_preferences FROM public.users
+         WHERE id = $1 AND tenant_id IS NOT DISTINCT FROM $2
+         LIMIT 1`,
+        [req.user.id, req.user.tenantId ?? null]
+      );
+      res.json({ success: true, data: normalizeNavPreferences(result.rows[0]?.nav_preferences) });
+    })
+  );
+
+  router.put(
+    '/auth/me/nav-preferences',
+    ...withOwnAccountTxRoute(async (req: Request, res: Response) => {
+      if (!req.user) {
+        res.status(401).json({ success: false, error: 'غير مسجل الدخول' });
+        return;
+      }
+      const prefs = normalizeNavPreferences(req.body);
+      await txQuery(
+        `UPDATE public.users SET nav_preferences = $3::jsonb
+         WHERE id = $1 AND tenant_id IS NOT DISTINCT FROM $2`,
+        [req.user.id, req.user.tenantId ?? null, JSON.stringify(prefs)]
+      );
+      res.json({ success: true, data: prefs });
     })
   );
 

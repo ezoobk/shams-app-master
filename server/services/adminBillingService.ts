@@ -29,7 +29,7 @@ export async function adminListReceiptsInTx(statusFilter?: string): Promise<Paym
   const res = await txQuery<ReceiptDbRow>(
     `SELECT r.id, r.tenant_id, t.slug AS tenant_slug, t.name AS tenant_name,
             r.plan_code, r.billing_cycle, r.payment_method, r.bank_name,
-            r.bank_reference, r.amount, r.currency, r.receipt_storage_key, r.status,
+            r.bank_reference, r.amount, r.list_amount, r.setup_fee_amount, r.discount_amount, r.discount_code_id, r.currency, r.receipt_storage_key, r.status,
             r.reviewed_by, r.reviewed_at, r.rejection_reason, r.period_days,
             r.subscription_invoice_id, r.notes, r.created_at
      FROM public.payment_receipts r
@@ -58,7 +58,7 @@ export async function adminApproveReceiptInTx(
 
   const lockedReceiptRes = await txQuery<ReceiptDbRow>(
     `SELECT id, tenant_id, plan_code, billing_cycle, payment_method, bank_name,
-            bank_reference, amount, currency, receipt_storage_key, status,
+            bank_reference, amount, list_amount, setup_fee_amount, discount_amount, discount_code_id, currency, receipt_storage_key, status,
             reviewed_by, reviewed_at, rejection_reason, period_days, notes, created_at
      FROM public.payment_receipts
      WHERE id = $1
@@ -88,7 +88,7 @@ export async function adminApproveReceiptInTx(
   const planRes = await txQuery<PlanBillingRow>(
     `SELECT code, name_ar, max_users, currency, price_monthly, price_quarterly, price_semiannual, price_yearly
      FROM public.plans
-     WHERE code = $1 AND is_active = TRUE
+     WHERE code = $1
      LIMIT 1`,
     [receipt.plan_code]
   );
@@ -139,9 +139,9 @@ export async function adminApproveReceiptInTx(
   await txQuery(
     `INSERT INTO public.subscriptions (
        tenant_id, plan_code, status, billing_cycle, trial_ends_at,
-       current_period_start, current_period_end, auto_renew, updated_at
+       current_period_start, current_period_end, auto_renew, updated_at, setup_fee_paid_at
      )
-     VALUES ($1, $2, 'active', $3, $4, NOW(), $5, FALSE, NOW())
+     VALUES ($1, $2, 'active', $3, $4, NOW(), $5, FALSE, NOW(), NOW())
      ON CONFLICT (tenant_id) DO UPDATE SET
        plan_code = EXCLUDED.plan_code,
        status = 'active',
@@ -152,9 +152,23 @@ export async function adminApproveReceiptInTx(
          ELSE NOW()
        END,
        current_period_end = EXCLUDED.current_period_end,
+       -- A company price was agreed for one plan; it does not follow the company to another plan.
+       custom_prices = CASE WHEN public.subscriptions.plan_code = EXCLUDED.plan_code
+                            THEN public.subscriptions.custom_prices ELSE '{}'::jsonb END,
+       custom_price_note = CASE WHEN public.subscriptions.plan_code = EXCLUDED.plan_code
+                                THEN public.subscriptions.custom_price_note ELSE '' END,
+       -- The first approved payment settles the setup fee (paid, or waived by the cycle).
+       setup_fee_paid_at = COALESCE(public.subscriptions.setup_fee_paid_at, NOW()),
        updated_at = NOW()`,
     [receipt.tenant_id, plan.code, receipt.billing_cycle, toIsoOrNull(currentSub?.trial_ends_at), newPeriodEnd]
   );
+
+  if (receipt.discount_code_id) {
+    await txQuery(
+      'UPDATE public.discount_codes SET used_count = used_count + 1, updated_at = NOW() WHERE id = $1',
+      [receipt.discount_code_id]
+    );
+  }
 
   await txQuery(
     `UPDATE public.tenants
@@ -175,7 +189,7 @@ export async function adminApproveReceiptInTx(
          updated_at = NOW()
      WHERE id = $1
      RETURNING id, tenant_id, plan_code, billing_cycle, payment_method, bank_name,
-               bank_reference, amount, currency, receipt_storage_key, status,
+               bank_reference, amount, list_amount, setup_fee_amount, discount_amount, discount_code_id, currency, receipt_storage_key, status,
                reviewed_by, reviewed_at, rejection_reason, period_days,
                subscription_invoice_id, notes, created_at`,
     [receipt.id, reviewerUsername]
@@ -232,7 +246,7 @@ export async function adminRejectReceiptInTx(
          updated_at = NOW()
      WHERE id = $1
      RETURNING id, tenant_id, plan_code, billing_cycle, payment_method, bank_name,
-               bank_reference, amount, currency, receipt_storage_key, status,
+               bank_reference, amount, list_amount, setup_fee_amount, discount_amount, discount_code_id, currency, receipt_storage_key, status,
                reviewed_by, reviewed_at, rejection_reason, period_days, notes, created_at`,
     [receiptId, reviewerUsername, cleanReason]
   );
