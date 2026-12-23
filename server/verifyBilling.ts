@@ -41,7 +41,7 @@ export async function verifyBilling(): Promise<void> {
       (e: { code?: string }) => e.code === '42501'
     );
 
-    // 1. Register Tenant A (Pro trial), add regular staff user, expire trial -> 402
+    // 1. Register Tenant A (free trial), add regular staff user, expire trial -> 402
     const regARes = await httpJson(baseUrl, '/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({

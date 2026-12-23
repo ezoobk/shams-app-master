@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { createServerApp } from './app';
 import { loadLocalEnvIfPresent } from './db/migrate';
+import { FEATURE_KEYS } from '../src/config/featureMap';
 import { closePool, createPool } from './db/pool';
 import { closeSseHub } from './routes/eventsRoutes';
 
@@ -66,7 +67,7 @@ export async function verifyQuotas(): Promise<void> {
       (err: { code?: string }) => err.code === '42501'
     );
 
-    // 2. Public plans catalog + register a trial tenant (Pro trial, `is_owner = TRUE`, `max_users = 10`)
+    // 2. Public plans catalog + register a trial tenant (all-features trial, `is_owner = TRUE`, no seat limit)
     const plansRes = await httpJson(baseUrl, '/api/plans');
     assert.equal(plansRes.status, 200);
     const planCodes = (plansRes.body.data as Array<{ code: string }>).map((p) => p.code);
@@ -111,14 +112,14 @@ export async function verifyQuotas(): Promise<void> {
       features: string[];
       isReadOnly: boolean;
     };
-    assert.equal(subStatus.planCode, 'pro', 'the free trial runs on Pro');
-    for (const key of ['estimates', 'hr', 'shipping', 'zkteco']) {
+    assert.equal(subStatus.planCode, 'enterprise', 'the free trial runs on the plan with every module');
+    for (const key of FEATURE_KEYS) {
       assert.ok(subStatus.features.includes(key), `${key} must be open during the trial`);
     }
     assert.equal(subStatus.status, 'trial');
-    assert.equal(subStatus.maxUsers, 10);
+    assert.equal(subStatus.maxUsers, null);
     assert.equal(subStatus.activeUsersCount, 1);
-    assert.equal(subStatus.remainingSeats, 9);
+    assert.equal(subStatus.remainingSeats, null);
     assert.equal(subStatus.isReadOnly, false);
 
     // The rest of the suite checks Starter limits and the starter -> pro upgrade.

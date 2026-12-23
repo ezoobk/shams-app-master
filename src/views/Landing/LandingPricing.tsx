@@ -54,7 +54,7 @@ export function LandingPricing({ onStart }: { onStart: () => void }) {
         <div className="text-center max-w-2xl mx-auto mb-8">
           <h2 className="text-2xl sm:text-3xl font-bold text-ink">باقات تناسب حجم عملك</h2>
           <p className="mt-3 text-ink-muted">
-            {trialPlanName ? `جرّب «${trialPlanName}» 14 يوماً مجاناً` : 'جرّب المنصة 14 يوماً مجاناً'}، ثم اختر الباقة ومدة الاشتراك. كلما طالت المدة زاد التوفير.
+            {trialPlanName ? `جرّب «${trialPlanName}» بكل المزايا شهرين مجاناً` : 'جرّب المنصة بكل المزايا شهرين مجاناً'}، ثم اختر الباقة ومدة الاشتراك. كلما طالت المدة زاد التوفير.
           </p>
         </div>
 

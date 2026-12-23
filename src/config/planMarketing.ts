@@ -9,8 +9,8 @@ export interface MarketedPlan {
   maxDevices: number | null;
 }
 
-/** Plan that new companies try for free; set by the registration function in the database (migration 026). */
-export const TRIAL_PLAN_CODE = 'pro';
+/** Plan that new companies try for free; set by the registration function in the database (migration 043). */
+export const TRIAL_PLAN_CODE = 'enterprise';
 
 /** Included in every plan, so listing them says nothing about the difference between plans. */
 const ALWAYS_INCLUDED = new Set(['core', 'customers', 'suppliers']);

@@ -38,7 +38,7 @@ async function httpJson(
 
 /**
  * Live verification suite for T2B.1 & T2B.1B:
- * - Reserved slug guard, duplicate slug 409, 14-day trial, storage dehydration
+ * - Reserved slug guard, duplicate slug 409, two-month trial, storage dehydration
  * - Global case-insensitive username uniqueness (409 within same tenant & across tenants)
  * - Auto-slug `{base}-{YYMMDD}-{HHMM}-{01|02}` in Africa/Tripoli + Arabic fallback `org`
  * - Password-only login (`username` + `password` without `tenantSlug`) + RLS isolation
@@ -130,12 +130,12 @@ export async function verifyOnboarding(): Promise<void> {
     };
     assert.equal(regData.user.role, 'admin');
     assert.equal(regData.tenant.status, 'trial');
-    assert.equal(regData.tenant.plan, 'pro');
-    assert.equal(regData.tenant.maxUsers, 10);
+    assert.equal(regData.tenant.plan, 'enterprise');
+    assert.equal(regData.tenant.maxUsers, 1000);
     createdTenantIds.push(regData.tenant.id);
 
     const diffDays = (new Date(regData.tenant.trialEndsAt).getTime() - Date.now()) / (24 * 60 * 60 * 1000);
-    assert.ok(diffDays > 13 && diffDays <= 14.2);
+    assert.ok(diffDays > 58 && diffDays <= 62.2);
 
     // Reject duplicate slug (409) & global CI duplicate username across two companies (409)
     const dupSlugRes = await httpJson(baseUrl1, '/api/auth/register', {
@@ -302,7 +302,7 @@ export async function verifyOnboarding(): Promise<void> {
       );
     }
 
-    console.log('[Onboarding Verify] PASSED: global CI username 409, auto-slug 01/02 & org fallback, username-only login, 14-day trial, and strict RLS isolation verified.');
+    console.log('[Onboarding Verify] PASSED: global CI username 409, auto-slug 01/02 & org fallback, username-only login, two-month trial, and strict RLS isolation verified.');
   } finally {
     closeSseHub();
     await new Promise<void>((r) => server1.close(() => r()));
