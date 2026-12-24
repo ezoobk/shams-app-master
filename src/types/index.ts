@@ -518,6 +518,8 @@ export interface HRSyncStats {
   usersCount?: number;
   path?: string;
   connectionMode?: 'direct' | 'file' | string;
+  /** Website only: the company's agent checked in within the last minutes. */
+  agentConnected?: boolean;
   ip?: string;
   serialNumber?: string;
   lastError?: string;

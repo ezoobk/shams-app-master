@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useHR } from '../../context/HRContext';
+import { useAuth } from '../../context/AuthContext';
 import { useNavigation } from '../../context/NavigationContext';
+import { useDirectZkSync } from '../../hooks/useDirectZkSync';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { SubTabNav } from '../../components/ui/SubTabNav';
 import { PageContainer } from '../../components/ui/PageContainer';
@@ -8,7 +10,7 @@ import { Badge } from '../../components/ui/Badge';
 import { Button, IconButton } from '../../components/ui/Button';
 import {
   Clock, Users, Calendar, DollarSign, FileText, Settings, ArrowRightLeft, TrendingUp,
-  RefreshCw, CheckCircle2, AlertCircle, X, ShieldCheck
+  RefreshCw, CheckCircle2, AlertCircle, X, ShieldCheck, SlidersHorizontal
 } from 'lucide-react';
 
 import { AttendanceView } from './AttendanceView';
@@ -18,6 +20,7 @@ import { ShiftsView } from './ShiftsView';
 import { TransactionsView } from './TransactionsView';
 import { PayrollView } from './PayrollView';
 import { MonthlyReportView } from './MonthlyReportView';
+import { HRRulesView } from './HRRulesView';
 import { ZKSettingsView } from './ZKSettingsView';
 
 /** HR tabs that belong to payroll; hidden when the company has attendance only. */
@@ -39,8 +42,10 @@ export const HRView: React.FC<HRViewProps> = ({ refreshKey }) => {
   } = useHR();
 
   const { navParams, updateNavParams } = useNavigation();
-  const activeTab = navParams.hrTab ?? 'attendance';
   const setActiveTab = (tab: string) => updateNavParams({ hrTab: tab });
+  const directZkSync = useDirectZkSync();
+  const { currentUser } = useAuth();
+  const isAdmin = currentUser?.role === 'admin' || currentUser?.role === 'super_admin';
   const [showStatusBanner, setShowStatusBanner] = useState(true);
   const [autoSyncState, setAutoSyncState] = useState<{
     status: 'idle' | 'syncing' | 'success' | 'error';
@@ -99,10 +104,10 @@ export const HRView: React.FC<HRViewProps> = ({ refreshKey }) => {
     }
   };
 
-  // سحب البصمات آلياً عند دخول قسم الموارد البشرية (يتوقف بصمت في وضع الخادم المستقل عند غياب الوكيل)
+  // Desktop app only: pull on entering HR. On the website the agent sends the punches by itself.
   useEffect(() => {
-    void executeSync(true);
-  }, [refreshKey]);
+    if (directZkSync) void executeSync(true);
+  }, [refreshKey, directZkSync]);
 
   // Attendance alone (without full HR) keeps the people, shifts, punches and attendance cards.
   const payrollAllowed = subLoading || hasFeature('hr');
@@ -114,9 +119,12 @@ export const HRView: React.FC<HRViewProps> = ({ refreshKey }) => {
     { id: 'transactions', label: 'السلفيات والخصومات', icon: DollarSign },
     { id: 'payroll', label: 'مسير الرواتب الشهري', icon: FileText, count: payrollRecords.length },
     { id: 'reports', label: 'التقارير وبطاقة الحضور', icon: Calendar },
-    { id: 'zk_settings', label: 'إعدادات البصمة', icon: Settings },
+    { id: 'hr_rules', label: 'قواعد الدوام والإضافي', icon: SlidersHorizontal },
+    // Linking fingerprint devices is for the company admin only; the server refuses anyone else.
+    ...(isAdmin ? [{ id: 'zk_settings', label: 'إعدادات البصمة', icon: Settings }] : []),
   ];
   const tabs = payrollAllowed ? allTabs : allTabs.filter((tab) => !PAYROLL_TABS.has(tab.id));
+  const activeTab = tabs.some((tab) => tab.id === navParams.hrTab) ? (navParams.hrTab ?? 'attendance') : 'attendance';
 
   return (
     <PageContainer>
@@ -161,7 +169,7 @@ export const HRView: React.FC<HRViewProps> = ({ refreshKey }) => {
           </div>
 
           <div className="flex shrink-0 items-center gap-2 self-end sm:self-auto">
-            {autoSyncState.status === 'error' && (
+            {autoSyncState.status === 'error' && isAdmin && (
               <Button variant="secondary" size="sm" icon={Settings} onClick={() => setActiveTab('zk_settings')}>
                 إعدادات البصمة
               </Button>
@@ -189,7 +197,7 @@ export const HRView: React.FC<HRViewProps> = ({ refreshKey }) => {
         activeTab={activeTab}
         onChange={id => setActiveTab(id)}
         title="قسم الموارد البشرية"
-        description="إدارة الحضور والانصراف، جداول العمل، السلفيات، ومسير الرواتب المرتبط بجهاز ZKTeco"
+        description="إدارة الحضور والانصراف، جداول العمل، السلفيات، ومسير الرواتب"
       />
 
       {/* Tab Contents */}
@@ -200,6 +208,7 @@ export const HRView: React.FC<HRViewProps> = ({ refreshKey }) => {
       {activeTab === 'transactions' && payrollAllowed && <TransactionsView />}
       {activeTab === 'payroll' && payrollAllowed && <PayrollView />}
       {activeTab === 'reports' && <MonthlyReportView />}
+      {activeTab === 'hr_rules' && <HRRulesView />}
       {activeTab === 'zk_settings' && <ZKSettingsView />}
     </div>
     </PageContainer>

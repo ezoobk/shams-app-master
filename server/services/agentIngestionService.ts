@@ -34,51 +34,55 @@ function formatLibyaDate(date: Date): string {
   return LIBYA_DATE_FMT.format(date).slice(0, 10);
 }
 
+/** The agent's minute-by-minute check-in. The PC's name and networks are shown to the company admin. */
 export async function recordAgentHeartbeatInTx(input: {
   deviceId: string;
-  deviceIp?: string;
-  serialNumber?: string;
+  hostName?: string;
+  networks?: string[];
+  agentVersion?: string;
   metadata?: Record<string, unknown>;
 }): Promise<{ deviceId: string; name: string; lastHeartbeatAt: string }> {
   if (!isValidUuid(input.deviceId)) {
-    throw new AgentDeviceError(401, 'AGENT_DEVICE_REQUIRED', 'هوية جهاز البصمة مفقودة أو غير صالحة.');
+    throw new AgentDeviceError(401, 'AGENT_DEVICE_REQUIRED', 'هوية وسيط البصمة مفقودة أو غير صالحة.');
   }
 
   const res = await txQuery<{ id: string; name: string; last_heartbeat_at: string | Date }>(
     `UPDATE public.agent_devices
      SET last_heartbeat_at = NOW(),
-         device_ip = COALESCE(NULLIF($2, ''), device_ip),
-         serial_number = COALESCE(NULLIF($3, ''), serial_number),
-         metadata = CASE WHEN $4::jsonb IS NOT NULL THEN $4::jsonb ELSE metadata END,
+         name = COALESCE(NULLIF($2, ''), name),
+         host_name = COALESCE(NULLIF($2, ''), host_name),
+         networks = COALESCE($3::jsonb, networks),
+         agent_version = COALESCE(NULLIF($4, ''), agent_version),
+         metadata = COALESCE($5::jsonb, metadata),
          updated_at = NOW()
      WHERE id = $1 AND status = 'active'
      RETURNING id, name, last_heartbeat_at`,
     [
       input.deviceId,
-      input.deviceIp?.trim() || '',
-      input.serialNumber?.trim() || '',
+      input.hostName?.trim() || '',
+      input.networks ? JSON.stringify(input.networks) : null,
+      input.agentVersion?.trim() || '',
       input.metadata ? JSON.stringify(input.metadata) : null,
     ]
   );
 
   const row = res.rows[0];
   if (!row) {
-    throw new AgentDeviceError(401, 'AGENT_DEVICE_REVOKED', 'تم إلغاء صلاحية هذا الوكيل أو غير موجود.');
+    throw new AgentDeviceError(401, 'AGENT_DEVICE_REVOKED', 'تم إيقاف هذا الوسيط أو ربط وسيط آخر بدلاً منه.');
   }
 
   return {
     deviceId: row.id,
     name: row.name,
     lastHeartbeatAt:
-      row.last_heartbeat_at instanceof Date
-        ? row.last_heartbeat_at.toISOString()
-        : String(row.last_heartbeat_at),
+      row.last_heartbeat_at instanceof Date ? row.last_heartbeat_at.toISOString() : String(row.last_heartbeat_at),
   };
 }
 
 /**
- * Ingests biometric attendance punches idempotently using PostgreSQL `uq_hr_attendance_agent_dedup`
- * (`ON CONFLICT DO NOTHING`) while normalizing `log_date` & `check_time` for `analyze-day` compatibility.
+ * Saves punches read from fingerprint devices, each one once. A punch is the same punch when the employee
+ * number and the second match, whichever way the saved one arrived: read by this agent, by an agent linked
+ * before it, or imported from the old desktop program. Punches typed by hand are never matched.
  */
 export async function ingestAgentAttendanceBatchInTx(input: {
   tenantId: string;
@@ -101,60 +105,55 @@ export async function ingestAgentAttendanceBatchInTx(input: {
     throw new AgentDeviceError(401, 'AGENT_DEVICE_REVOKED', 'جهاز البصمة غير نشط أو غير مسجل لهذه الشركة.');
   }
 
-  let insertedCount = 0;
-  for (const rec of input.records) {
-    const cleanUserId = rec.deviceUserId.trim();
-    const cleanBadge = (rec.badgeNumber ?? rec.deviceUserId).trim();
-    const normalizedIso = cleanTimestamptzInput(rec.checkTime);
-    if (!normalizedIso) {
-      throw new AgentDeviceError(400, 'INVALID_PUNCH_TIMESTAMP', `طابع وقت غير صالح في البصمة: ${rec.checkTime}`);
-    }
-    const parsedDate = new Date(normalizedIso);
+  const punches = input.records.map((rec) => {
+    const parsedDate = new Date(cleanTimestamptzInput(rec.checkTime) ?? Number.NaN);
     if (Number.isNaN(parsedDate.getTime())) {
       throw new AgentDeviceError(400, 'INVALID_PUNCH_TIMESTAMP', `طابع وقت غير صالح في البصمة: ${rec.checkTime}`);
     }
+    const userId = rec.deviceUserId.trim();
+    const checkTime = parsedDate.toISOString();
+    const source = rec.source?.trim() || 'zkteco';
+    return {
+      id: `ag_${crypto.createHash('sha256').update(`${device.id}|${userId}|${checkTime}`).digest('hex').slice(0, 24)}`,
+      user_id: userId,
+      badge: (rec.badgeNumber ?? rec.deviceUserId).trim() || userId,
+      log_date: formatLibyaDate(parsedDate),
+      check_time: checkTime,
+      check_type: rec.checkType?.trim() || 'I',
+      verify_code: rec.verifyCode?.trim() || null,
+      sn: rec.sn?.trim() || device.serial_number || null,
+      source: source === 'manual' ? 'zkteco' : source,
+      notes: rec.notes?.trim() || null,
+    };
+  });
 
-    const canonicalIso = parsedDate.toISOString();
-    const logDate = formatLibyaDate(parsedDate);
-    const deterministicId = `ag_${crypto
-      .createHash('sha256')
-      .update(`${device.id}|${cleanUserId}|${canonicalIso}`)
-      .digest('hex')
-      .slice(0, 24)}`;
-
-    const checkType = rec.checkType?.trim() || 'I';
-    const verifyCode = rec.verifyCode?.trim() || null;
-    const sn = rec.sn?.trim() || device.serial_number || null;
-    const rawSource = rec.source?.trim() || 'zkteco';
-    const safeSource = rawSource === 'manual' ? 'zkteco' : rawSource;
-
-    const ins = await txQuery<{ id: string }>(
-      `INSERT INTO public.hr_attendance_logs (
-         tenant_id, id, user_id, badge_number, log_date, check_time,
-         check_type, verify_code, sn, source, notes, device_id
-       )
-       VALUES ($1, $2, $3, $4, $5::date, $6::timestamptz, $7, $8, $9, $10, $11, $12)
-       ON CONFLICT (tenant_id, device_id, user_id, check_time) WHERE device_id IS NOT NULL DO NOTHING
-       RETURNING id`,
-      [
-        input.tenantId,
-        deterministicId,
-        cleanUserId,
-        cleanBadge,
-        logDate,
-        canonicalIso,
-        checkType,
-        verifyCode,
-        sn,
-        safeSource,
-        rec.notes?.trim() || null,
-        device.id,
-      ]
-    );
-    if ((ins.rowCount ?? 0) > 0) {
-      insertedCount += 1;
-    }
-  }
+  // One batch at a time per company, so two batches cannot both find the same punch missing.
+  await txQuery("SELECT pg_advisory_xact_lock(hashtextextended('attendance-ingest:' || $1::text, 0))", [input.tenantId]);
+  const inserted = await txQuery(
+    `INSERT INTO public.hr_attendance_logs (
+       tenant_id, id, user_id, badge_number, log_date, check_time,
+       check_type, verify_code, sn, source, notes, device_id
+     )
+     SELECT DISTINCT ON (p.badge, p.check_time)
+            $1::uuid, p.id, p.user_id, p.badge, p.log_date, p.check_time,
+            p.check_type, p.verify_code, p.sn, p.source, p.notes, $2::uuid
+     FROM jsonb_to_recordset($3::jsonb) AS p(
+       id text, user_id text, badge text, log_date date, check_time timestamptz,
+       check_type text, verify_code text, sn text, source text, notes text
+     )
+     WHERE NOT EXISTS (
+       SELECT 1 FROM public.hr_attendance_logs l
+       WHERE l.tenant_id = $1::uuid
+         AND l.log_date BETWEEN p.log_date - 1 AND p.log_date + 1
+         AND l.check_time = p.check_time
+         AND COALESCE(NULLIF(l.badge_number, ''), l.user_id) = p.badge
+         AND l.source IS DISTINCT FROM 'manual'
+     )
+     ORDER BY p.badge, p.check_time
+     ON CONFLICT DO NOTHING`,
+    [input.tenantId, device.id, JSON.stringify(punches)]
+  );
+  const insertedCount = inserted.rowCount ?? 0;
 
   const nowIso = new Date().toISOString();
   await txQuery(
@@ -174,7 +173,7 @@ export async function ingestAgentAttendanceBatchInTx(input: {
       lastSyncAt: nowIso,
       insertedLogsCount: insertedCount,
       connectionMode: 'cloud_agent',
-      serialNumber: device.serial_number || prevStats.serialNumber || null,
+      serialNumber: punches[0].sn || prevStats.serialNumber || null,
       lastError: undefined,
     });
     await setStoreObject('zk_last_sync', nowIso);

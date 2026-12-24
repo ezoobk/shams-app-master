@@ -21,7 +21,7 @@ export async function assertDeviceQuotaInTx(tenantId: string): Promise<void> {
   const sub = await fetchTenantSubscriptionStatusInTx(tenantId);
   if (!sub || sub.maxDevices === null) return;
   const res = await txQuery<{ cnt: number }>(
-    "SELECT COUNT(*)::int AS cnt FROM public.agent_devices WHERE tenant_id = $1 AND status = 'active'",
+    'SELECT COUNT(*)::int AS cnt FROM public.fingerprint_devices WHERE tenant_id = $1',
     [tenantId]
   );
   const active = res.rows[0]?.cnt ?? 0;
@@ -29,7 +29,7 @@ export async function assertDeviceQuotaInTx(tenantId: string): Promise<void> {
     throw new QuotaGuardError(
       403,
       'DEVICE_LIMIT_REACHED',
-      `وصلت إلى الحد الأقصى لأجهزة البصمة في باقتك (${sub.maxDevices}). ألغِ جهازاً غير مستخدم أو قم بترقية الباقة.`
+      `وصلت إلى الحد الأقصى لأجهزة البصمة في باقتك (${sub.maxDevices}). احذف جهازاً غير مستخدم أو قم بترقية الباقة.`
     );
   }
 }

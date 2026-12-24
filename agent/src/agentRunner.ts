@@ -1,19 +1,25 @@
 import { maskAgentApiKey, type AgentConfig } from './config.js';
-import { CloudUploader, type AgentLogger, type FlushQueueSummary } from './cloudUploader.js';
+import {
+  CloudUploader,
+  type AgentLogger,
+  type CheckInResult,
+  type DeviceReport,
+  type FlushQueueSummary,
+  type RemoteDevice,
+} from './cloudUploader.js';
 import type { OfflineAttendanceBuffer } from './offlineBuffer.js';
-import type { ZkAttendanceSource } from './zkTcpClient.js';
+import { ZkError } from './zkProtocol.js';
+import type { ZkAttendanceSource, ZkTarget } from './zkTcpClient.js';
 
-export interface SyncCycleReport {
+export interface PullReport {
   fetchedCount: number;
   enqueuedNew: number;
-  zkError: string | null;
   flush: FlushQueueSummary;
-  prunedOldSynced: number;
 }
 
 /**
- * Serialized local agent runner guaranteeing zero concurrent TCP port-4370 sessions,
- * independent 5-minute cloud heartbeats, crash-safe SQLite buffering, and clean shutdown.
+ * Checks in with the site every minute, takes the device list and commands from the answer, and reads the
+ * devices one at a time. The device list is kept in memory only: it carries the devices' passwords.
  */
 export class AgentRunner {
   private readonly config: AgentConfig;
@@ -22,12 +28,16 @@ export class AgentRunner {
   private readonly uploader: CloudUploader;
   private readonly logger: AgentLogger;
 
+  private devices: RemoteDevice[] = [];
+  /** Latest unsent result of each device; a command's answer is never replaced by a later routine read. */
+  private readonly reports = new Map<string, DeviceReport>();
+  private readonly doneCommands = new Set<string>();
+  /** Devices already read with their current settings; a new or edited one is read at once. */
+  private readonly seen = new Set<string>();
+  private lastPullAt = 0;
   private running = false;
-  private syncInFlight: Promise<SyncCycleReport> | null = null;
-  private heartbeatInFlight: Promise<void> | null = null;
-  private syncTimer: ReturnType<typeof setTimeout> | null = null;
-  private heartbeatTimer: ReturnType<typeof setTimeout> | null = null;
-  private lastKnownSerial: string | null = null;
+  private cycle: Promise<void> | null = null;
+  private timer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(opts: {
     config: AgentConfig;
@@ -42,111 +52,163 @@ export class AgentRunner {
     this.uploader = new CloudUploader(this.config, this.buffer, this.logger);
   }
 
-  /**
-   * Executes one serialized pull-buffer-flush-prune cycle (never overlaps TCP sessions).
-   */
-  async runSyncCycle(): Promise<SyncCycleReport> {
-    if (this.syncInFlight) {
-      return this.syncInFlight;
-    }
-
-    const work = (async (): Promise<SyncCycleReport> => {
-      let fetchedCount = 0;
-      let enqueuedNew = 0;
-      let zkError: string | null = null;
-
-      try {
-        const res = await this.zkSource.fetchAttendanceLogs(
-          this.config.zkDeviceIp,
-          this.config.zkDevicePort,
-          this.config.zkTimeoutMs
-        );
-        fetchedCount = res.logs.length;
-        this.lastKnownSerial = res.serialNumber || this.lastKnownSerial;
-        const deviceKey = res.serialNumber || this.config.zkDeviceIp;
-        const enq = this.buffer.enqueuePunches(deviceKey, res.logs);
-        enqueuedNew = enq.inserted;
-      } catch (err: unknown) {
-        zkError = err instanceof Error ? err.message : String(err);
-        this.logger.warn(
-          `[Agent ZKTeco] Pull warning (${this.config.zkDeviceIp}:${this.config.zkDevicePort}): ${zkError}`
-        );
-      }
-
-      const flush = await this.uploader.flushPendingQueue();
-      const prunedOldSynced = this.buffer.pruneSyncedOlderThan(this.config.retentionDays);
-
-      return { fetchedCount, enqueuedNew, zkError, flush, prunedOldSynced };
-    })();
-
-    this.syncInFlight = work;
-    try {
-      return await work;
-    } finally {
-      this.syncInFlight = null;
-    }
+  private target(device: RemoteDevice): ZkTarget {
+    return { ip: device.ip, port: device.port, commKey: device.commKey, timeoutMs: this.config.zkTimeoutMs };
   }
 
-  /**
-   * Independent heartbeat loop unaffected by slow/hung local ZKTeco TCP pulls.
-   */
-  async runHeartbeatCycle(): Promise<{ ok: boolean; status?: number; error?: string }> {
-    if (this.heartbeatInFlight) {
-      await this.heartbeatInFlight;
-      return { ok: true };
-    }
-    let result: { ok: boolean; status?: number; error?: string } = { ok: false };
-    const work = (async () => {
-      result = await this.uploader.sendHeartbeat({
-        serialNumber: this.lastKnownSerial,
-        zkDeviceIp: this.config.zkDeviceIp,
+  private static settingsKey(d: RemoteDevice): string {
+    return `${d.id}|${d.ip}|${d.port}|${d.commKey}`;
+  }
+
+  private report(device: RemoteDevice, report: Omit<DeviceReport, 'id'>): void {
+    const previous = this.reports.get(device.id);
+    this.reports.set(device.id, {
+      id: device.id,
+      ...report,
+      ...(previous?.commandId && !report.commandId
+        ? { commandId: previous.commandId, message: previous.message ?? previous.error, ok: previous.ok }
+        : {}),
+    });
+  }
+
+  private failed(device: RemoteDevice, err: unknown, commandId: string | null): void {
+    const message = err instanceof Error ? err.message : String(err);
+    this.logger.warn(`[Agent ZKTeco] ${device.name} (${device.ip}:${device.port}): ${message}`);
+    this.report(device, {
+      ok: false,
+      errorCode: err instanceof ZkError ? err.code : 'UNKNOWN',
+      error: message.slice(0, 300),
+      commandId,
+    });
+  }
+
+  private async pull(device: RemoteDevice, commandId: string | null): Promise<{ fetched: number; added: number }> {
+    this.seen.add(AgentRunner.settingsKey(device));
+    try {
+      const res = await this.zkSource.fetchAttendanceLogs(this.target(device));
+      const added = this.buffer.enqueuePunches(res.serialNumber || device.ip, res.logs).inserted;
+      const lastPunchAt = res.logs.reduce<string | null>(
+        (last, log) => (last === null || log.checkTime > last ? log.checkTime : last),
+        null
+      );
+      this.report(device, {
+        ok: true,
+        serialNumber: res.serialNumber,
+        model: res.model,
+        logCount: res.logCount,
+        lastPunchAt,
+        commandId,
+        message: commandId ? `تمت القراءة: ${added} بصمة جديدة من ${res.logs.length} في الجهاز.` : null,
       });
-    })();
-    this.heartbeatInFlight = work;
-    try {
-      await work;
-      return result;
-    } finally {
-      this.heartbeatInFlight = null;
+      return { fetched: res.logs.length, added };
+    } catch (err) {
+      this.failed(device, err, commandId);
+      return { fetched: 0, added: 0 };
     }
   }
 
-  private scheduleNextSync(): void {
-    if (!this.running) return;
-    this.syncTimer = setTimeout(() => {
-      void this.runSyncCycle().finally(() => this.scheduleNextSync());
-    }, this.config.pollIntervalMs);
+  private async test(device: RemoteDevice, commandId: string): Promise<void> {
+    try {
+      const info = await this.zkSource.probe(this.target(device));
+      this.report(device, {
+        ok: true,
+        ...info,
+        commandId,
+        message: `الاتصال ناجح: ${info.model || 'جهاز ZKTeco'}، وفيه ${info.logCount} بصمة.`,
+      });
+    } catch (err) {
+      this.failed(device, err, commandId);
+    }
   }
 
-  private scheduleNextHeartbeat(): void {
-    if (!this.running) return;
-    this.heartbeatTimer = setTimeout(() => {
-      void this.runHeartbeatCycle().finally(() => this.scheduleNextHeartbeat());
-    }, this.config.heartbeatIntervalMs);
+  /** Reads every device and sends what is new. */
+  async pullAll(): Promise<PullReport> {
+    this.lastPullAt = Date.now();
+    let fetchedCount = 0;
+    let enqueuedNew = 0;
+    for (const device of this.devices) {
+      const res = await this.pull(device, null);
+      fetchedCount += res.fetched;
+      enqueuedNew += res.added;
+    }
+    const flush = await this.uploader.flushPendingQueue();
+    this.buffer.pruneSyncedOlderThan(this.config.retentionDays);
+    return { fetchedCount, enqueuedNew, flush };
+  }
+
+  async checkIn(): Promise<CheckInResult> {
+    const sent = [...this.reports.values()];
+    const res = await this.uploader.checkIn(sent);
+    if (res.ok) {
+      this.devices = res.devices;
+      for (const report of sent) if (this.reports.get(report.id) === report) this.reports.delete(report.id);
+    } else if (res.status === 401 || res.status === 403) {
+      // Stopped from the site, or replaced by another agent: stop reading the devices too.
+      this.devices = [];
+      this.reports.clear();
+    }
+    return res;
+  }
+
+  private async runCommands(): Promise<boolean> {
+    let ran = false;
+    let pulled = false;
+    for (const device of this.devices) {
+      const command = device.command;
+      if (!command || this.doneCommands.has(command.id)) continue;
+      this.doneCommands.add(command.id);
+      ran = true;
+      if (command.kind === 'test') await this.test(device, command.id);
+      else {
+        await this.pull(device, command.id);
+        pulled = true;
+      }
+    }
+    if (pulled) await this.uploader.flushPendingQueue();
+    return ran;
+  }
+
+  /** One full round: check in, run what was asked, read the devices when it is time, answer. */
+  async runCycle(): Promise<void> {
+    this.cycle ??= (async () => {
+      const first = await this.checkIn();
+      if (await this.runCommands()) await this.checkIn();
+      const due = Date.now() - this.lastPullAt >= this.config.pollIntervalMs;
+      if (this.devices.some((d) => due || !this.seen.has(AgentRunner.settingsKey(d)))) {
+        await this.pullAll();
+        await this.checkIn();
+      } else if (first.ok) {
+        // Punches kept from an earlier outage go out as soon as the site answers again.
+        await this.uploader.flushPendingQueue();
+      }
+    })().finally(() => {
+      this.cycle = null;
+    });
+    return this.cycle;
+  }
+
+  private loop(): void {
+    void this.runCycle()
+      .catch((err: unknown) => this.logger.error(`[Duha Agent] ${err instanceof Error ? err.message : String(err)}`))
+      .finally(() => {
+        if (this.running) this.timer = setTimeout(() => this.loop(), this.config.checkInIntervalMs);
+      });
   }
 
   start(): void {
     if (this.running) return;
     this.running = true;
     this.logger.info(
-      `[Shams Agent] Started (cloud=${this.config.cloudApiUrl}, key=${maskAgentApiKey(this.config.agentApiKey)}, zk=${this.config.zkDeviceIp}:${this.config.zkDevicePort})`
+      `[Duha Agent] Started (site=${this.config.cloudApiUrl}, key=${maskAgentApiKey(this.config.agentApiKey)})`
     );
-    void this.runHeartbeatCycle().finally(() => this.scheduleNextHeartbeat());
-    void this.runSyncCycle().finally(() => this.scheduleNextSync());
+    this.loop();
   }
 
   async stop(): Promise<void> {
     this.running = false;
-    if (this.syncTimer) {
-      clearTimeout(this.syncTimer);
-      this.syncTimer = null;
-    }
-    if (this.heartbeatTimer) {
-      clearTimeout(this.heartbeatTimer);
-      this.heartbeatTimer = null;
-    }
-    await Promise.allSettled([this.syncInFlight, this.heartbeatInFlight].filter(Boolean));
+    if (this.timer) clearTimeout(this.timer);
+    await this.cycle?.catch(() => undefined);
     this.buffer.close();
-    this.logger.info('[Shams Agent] Stopped gracefully.');
+    this.logger.info('[Duha Agent] Stopped.');
   }
 }

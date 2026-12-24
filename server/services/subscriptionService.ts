@@ -137,7 +137,7 @@ export interface TenantResourceUsage {
 export async function fetchTenantResourceUsageInTx(tenantId: string): Promise<TenantResourceUsage> {
   const res = await txQuery<{ devices: number; employees: number; bytes: string | null; files: number | null }>(
     `SELECT
-       (SELECT COUNT(*)::int FROM public.agent_devices d WHERE d.tenant_id = $1 AND d.status = 'active') AS devices,
+       (SELECT COUNT(*)::int FROM public.fingerprint_devices d WHERE d.tenant_id = $1) AS devices,
        (SELECT COUNT(*)::int FROM public.hr_employees e WHERE e.tenant_id = $1 AND e.is_active = TRUE) AS employees,
        (SELECT u.bytes_used::text FROM public.tenant_storage_usage u WHERE u.tenant_id = $1) AS bytes,
        (SELECT u.files_count FROM public.tenant_storage_usage u WHERE u.tenant_id = $1) AS files`,

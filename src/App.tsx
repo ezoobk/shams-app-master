@@ -12,6 +12,7 @@ import { AppTopbar } from './components/layout/AppTopbar';
 import { CommandPalette } from './components/layout/CommandPalette';
 import { useAppNav } from './components/layout/useAppNav';
 import { AppRouter } from './components/layout/AppRouter';
+import { PunchAlertBanner } from './components/layout/PunchAlertBanner';
 import { TrialStatusBanner } from './components/layout/TrialStatusBanner';
 import { PrintPreviewModal } from './components/print';
 import { useRealtimeSync } from './hooks/useRealtimeSync';
@@ -141,6 +142,7 @@ export default function App() {
             onOpenSettings={() => handleSetActiveTab('settings')}
             onOpenBilling={currentUser.role === 'admin' ? () => handleSetActiveTab('billing') : undefined}
           />
+          <PunchAlertBanner onOpenSettings={() => nav.openTab('hr', { hrTab: 'zk_settings' })} />
           <AppRouter
             isPermitted={isPermitted}
             hasPermission={hasPermission}

@@ -27,7 +27,7 @@ const TONE_CLASSES: Record<BannerTone, { box: string; icon: string }> = {
 };
 
 /** Shared frame for the subscription notices: tone stripe, icon, text and actions. */
-const BannerShell: React.FC<{
+export const BannerShell: React.FC<{
   tone: BannerTone;
   icon: LucideIcon;
   title: React.ReactNode;
@@ -53,7 +53,7 @@ const BannerShell: React.FC<{
   </div>
 );
 
-const DismissButton: React.FC<{ onClick: () => void }> = ({ onClick }) => (
+export const DismissButton: React.FC<{ onClick: () => void }> = ({ onClick }) => (
   <IconButton
     icon={X}
     label="إخفاء التنبيه مؤقتاً"

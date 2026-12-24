@@ -72,7 +72,7 @@ export async function listAdminPlansInTx(): Promise<AdminPlanView[]> {
          SELECT (SELECT COUNT(*) FROM public.users x
                  WHERE x.tenant_id = t.id AND x.is_active = TRUE AND x.role <> 'super_admin') AS users,
                 (SELECT COUNT(*) FROM public.hr_employees e WHERE e.tenant_id = t.id AND e.is_active = TRUE) AS employees,
-                (SELECT COUNT(*) FROM public.agent_devices d WHERE d.tenant_id = t.id AND d.status = 'active') AS devices,
+                (SELECT COUNT(*) FROM public.fingerprint_devices d WHERE d.tenant_id = t.id) AS devices,
                 (SELECT s.bytes_used FROM public.tenant_storage_usage s WHERE s.tenant_id = t.id) AS bytes
          FROM public.tenants t
          LEFT JOIN public.subscriptions sub ON sub.tenant_id = t.id

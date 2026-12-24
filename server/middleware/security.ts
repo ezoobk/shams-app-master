@@ -214,6 +214,22 @@ export function buildAgentRateLimiter() {
   });
 }
 
+/** Pairing codes are short, so guesses are limited (10 tries per 15 minutes per IP by default). */
+export function buildAgentPairingRateLimiter() {
+  const parsedMax = Number.parseInt(process.env.AGENT_PAIRING_RATE_LIMIT_MAX || '10', 10);
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: Number.isFinite(parsedMax) && parsedMax > 0 ? parsedMax : 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      success: false,
+      code: 'AGENT_PAIRING_RATE_LIMITED',
+      error: 'محاولات ربط كثيرة. انتظر ربع ساعة ثم حاول برمز جديد.',
+    },
+  });
+}
+
 export function buildJobEnqueueRateLimiter() {
   const parsedMax = Number.parseInt(process.env.JOB_ENQUEUE_RATE_LIMIT_MAX || '20', 10);
   return rateLimit({

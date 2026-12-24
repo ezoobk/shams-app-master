@@ -156,7 +156,12 @@ export const HRProvider: React.FC<{ children: React.ReactNode }> = ({ children }
             if (res.data.directSyncSupported === false) {
               agentModeUnsupportedRef.current = true;
             }
-            setSyncStats(res.data.stats || { lastSyncAt: res.data.lastSync });
+            // On the website the only truth is when the agent last sent punches, not an old desktop sync.
+            setSyncStats(
+              res.data.directSyncSupported === false
+                ? { lastSyncAt: res.data.lastSync, connectionMode: 'agent', agentConnected: Boolean(res.data.connectedAgentsCount) }
+                : res.data.stats || { lastSyncAt: res.data.lastSync }
+            );
           }
         })
         .catch(() => undefined);
@@ -227,7 +232,7 @@ export const HRProvider: React.FC<{ children: React.ReactNode }> = ({ children }
           usersCount: res.totalUsers || res.activeUsersCount,
           path: hrSettings.zktecoDbPath,
           connectionMode: res.connectionMode || mode,
-          ip: hrSettings.zkDeviceIp || '192.168.16.200',
+          ip: hrSettings.zkDeviceIp,
           serialNumber: res.device?.serialNumber,
           lastError: undefined,
         });

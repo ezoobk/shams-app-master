@@ -1,8 +1,14 @@
 import crypto from 'node:crypto';
 import { getPool } from '../db/pool';
-import { isValidUuid, txQuery } from '../db/tenantContext';
+import { txQuery } from '../db/tenantContext';
 
-const HEARTBEAT_ONLINE_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+/** The agent checks in every minute; a few missed check-ins are normal on a weak line. */
+const HEARTBEAT_ONLINE_WINDOW_MS = 5 * 60 * 1000;
+
+export const PAIRING_CODE_TTL_MINUTES = 15;
+// No 0/O, 1/I/L: the code is read from one screen and typed on another.
+const PAIRING_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const PAIRING_CODE_LENGTH = 8;
 const DEV_FALLBACK_AGENT_PEPPER = 'shams-dev-agent-key-pepper-change-in-production-2026';
 let warnedFallbackAgentPepper = false;
 
@@ -32,6 +38,10 @@ export interface AgentDeviceView {
   name: string;
   serialNumber: string | null;
   deviceIp: string | null;
+  /** The PC the agent runs on, and the local networks it is connected to. */
+  hostName: string | null;
+  networks: string[];
+  agentVersion: string | null;
   apiKeyPrefix: string;
   status: 'active' | 'revoked';
   isConnected: boolean;
@@ -55,6 +65,9 @@ interface AgentDeviceDbRow {
   name: string;
   serial_number: string | null;
   device_ip: string | null;
+  host_name: string | null;
+  networks: unknown;
+  agent_version: string | null;
   api_key_prefix: string;
   status: string;
   last_heartbeat_at: string | Date | null;
@@ -67,7 +80,7 @@ interface AgentDeviceDbRow {
 
 // Explicitly exclude `api_key_hash` from every SELECT / RETURNING projection
 const SAFE_AGENT_DEVICE_COLUMNS = `
-  id, tenant_id, name, serial_number, device_ip, api_key_prefix, status,
+  id, tenant_id, name, serial_number, device_ip, host_name, networks, agent_version, api_key_prefix, status,
   last_heartbeat_at, last_sync_at, last_sync_count, created_by, created_at, updated_at
 `;
 
@@ -122,6 +135,9 @@ function hydrateAgentDeviceRow(row: AgentDeviceDbRow): AgentDeviceView {
     name: row.name,
     serialNumber: row.serial_number,
     deviceIp: row.device_ip,
+    hostName: row.host_name,
+    networks: Array.isArray(row.networks) ? row.networks.filter((n): n is string => typeof n === 'string') : [],
+    agentVersion: row.agent_version,
     apiKeyPrefix: row.api_key_prefix,
     status,
     isConnected: isHeartbeatRecent(lastHeartbeatAt, status),
@@ -164,108 +180,87 @@ export async function lookupActiveAgentDeviceByKey(
   };
 }
 
-export async function listAgentDevicesInTx(): Promise<AgentDeviceView[]> {
+/** The company's linked agent, or null when none is linked (or it was stopped). */
+export async function getActiveAgentInTx(): Promise<AgentDeviceView | null> {
   const res = await txQuery<AgentDeviceDbRow>(
-    `SELECT ${SAFE_AGENT_DEVICE_COLUMNS}
-     FROM public.agent_devices
-     ORDER BY created_at DESC`
+    `SELECT ${SAFE_AGENT_DEVICE_COLUMNS} FROM public.agent_devices WHERE status = 'active' LIMIT 1`
   );
-  return res.rows.map(hydrateAgentDeviceRow);
+  return res.rows[0] ? hydrateAgentDeviceRow(res.rows[0]) : null;
 }
 
-export async function createAgentDeviceInTx(input: {
+function normalizePairingCode(raw: string): string {
+  return raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+/** A new one-time code for the agent's setup page; it replaces any code still open. Only its hash is kept. */
+export async function createPairingCodeInTx(
+  tenantId: string,
+  createdBy: string
+): Promise<{ code: string; expiresAt: string }> {
+  let code = '';
+  for (let i = 0; i < PAIRING_CODE_LENGTH; i += 1) code += PAIRING_ALPHABET[crypto.randomInt(PAIRING_ALPHABET.length)];
+  const res = await txQuery<{ expires_at: string | Date }>(
+    `INSERT INTO public.agent_pairing_codes (tenant_id, code_hash, expires_at, created_by)
+     VALUES ($1, $2, NOW() + make_interval(mins => $3), $4)
+     ON CONFLICT (tenant_id) DO UPDATE
+       SET code_hash = EXCLUDED.code_hash, expires_at = EXCLUDED.expires_at,
+           created_by = EXCLUDED.created_by, created_at = NOW()
+     RETURNING expires_at`,
+    [tenantId, hashAgentApiKey(code), PAIRING_CODE_TTL_MINUTES, createdBy]
+  );
+  return {
+    code: `${code.slice(0, 4)}-${code.slice(4)}`,
+    expiresAt: toIsoOrNull(res.rows[0].expires_at) ?? '',
+  };
+}
+
+export interface ClaimedAgent {
+  agentId: string;
   tenantId: string;
-  name: string;
-  serialNumber?: string;
-  deviceIp?: string;
-  createdBy: string;
-}): Promise<{ device: AgentDeviceView; apiKey: string }> {
-  const { rawKey, prefix, hash } = generateRawAgentKey();
-  const inserted = await txQuery<AgentDeviceDbRow>(
-    `INSERT INTO public.agent_devices (
-       tenant_id, name, serial_number, device_ip, api_key_hash, api_key_prefix, status, created_by
-     )
-     VALUES ($1, $2, $3, $4, $5, $6, 'active', $7)
-     RETURNING ${SAFE_AGENT_DEVICE_COLUMNS}`,
-    [
-      input.tenantId,
-      input.name.trim(),
-      input.serialNumber?.trim() || null,
-      input.deviceIp?.trim() || null,
-      hash,
-      prefix,
-      input.createdBy,
-    ]
-  );
-  return {
-    device: hydrateAgentDeviceRow(inserted.rows[0]),
-    apiKey: rawKey,
-  };
+  tenantName: string;
+  apiKey: string;
 }
 
-export async function rotateAgentDeviceKeyInTx(
-  deviceId: string
-): Promise<{ device: AgentDeviceView; apiKey: string }> {
-  if (!isValidUuid(deviceId)) {
-    throw new AgentDeviceError(400, 'INVALID_DEVICE_ID', 'معرّف جهاز البصمة غير صالح.');
-  }
+/** Exchanges a pairing code for the agent's key. The company's previous agent stops at the same moment. */
+export async function claimPairingCode(input: {
+  code: string;
+  hostName: string;
+  networks: string[];
+  agentVersion: string;
+}): Promise<ClaimedAgent> {
+  const code = normalizePairingCode(input.code);
   const { rawKey, prefix, hash } = generateRawAgentKey();
-  const updated = await txQuery<AgentDeviceDbRow>(
-    `UPDATE public.agent_devices
-     SET api_key_hash = $2,
-         api_key_prefix = $3,
-         status = 'active',
-         updated_at = NOW()
-     WHERE id = $1
-     RETURNING ${SAFE_AGENT_DEVICE_COLUMNS}`,
-    [deviceId, hash, prefix]
-  );
-  const row = updated.rows[0];
+  const res =
+    code.length === PAIRING_CODE_LENGTH
+      ? await getPool().query<{ agent_id: string; tenant_id: string; tenant_name: string }>(
+          'SELECT * FROM public.public_claim_agent_pairing_code($1, $2, $3, $4, $5::jsonb, $6)',
+          [hashAgentApiKey(code), hash, prefix, input.hostName, JSON.stringify(input.networks), input.agentVersion]
+        )
+      : null;
+  const row = res?.rows[0];
   if (!row) {
-    throw new AgentDeviceError(404, 'AGENT_DEVICE_NOT_FOUND', 'تعذر العثور على جهاز البصمة المطلوب.');
+    throw new AgentDeviceError(
+      400,
+      'PAIRING_CODE_INVALID',
+      'رمز الربط غير صحيح أو انتهت صلاحيته. أنشئ رمزاً جديداً من إعدادات البصمة.'
+    );
   }
-  return {
-    device: hydrateAgentDeviceRow(row),
-    apiKey: rawKey,
-  };
+  return { agentId: row.agent_id, tenantId: row.tenant_id, tenantName: row.tenant_name, apiKey: rawKey };
 }
 
-export async function deleteOrRevokeAgentDeviceInTx(
-  deviceId: string,
-  mode: 'delete' | 'revoke' = 'delete'
-): Promise<{ mode: 'delete' | 'revoke'; device?: AgentDeviceView }> {
-  if (!isValidUuid(deviceId)) {
-    throw new AgentDeviceError(400, 'INVALID_DEVICE_ID', 'معرّف جهاز البصمة غير صالح.');
-  }
-
-  if (mode === 'revoke') {
-    const res = await txQuery<AgentDeviceDbRow>(
-      `UPDATE public.agent_devices
-       SET status = 'revoked', updated_at = NOW()
-       WHERE id = $1
-       RETURNING ${SAFE_AGENT_DEVICE_COLUMNS}`,
-      [deviceId]
-    );
-    const row = res.rows[0];
-    if (!row) {
-      throw new AgentDeviceError(404, 'AGENT_DEVICE_NOT_FOUND', 'تعذر العثور على جهاز البصمة المطلوب.');
-    }
-    return { mode: 'revoke', device: hydrateAgentDeviceRow(row) };
-  }
-
-  const deleted = await txQuery<{ id: string }>(
-    'DELETE FROM public.agent_devices WHERE id = $1 RETURNING id',
-    [deviceId]
+/** Ends the agent's access. Punches already received stay. */
+export async function stopActiveAgentInTx(): Promise<void> {
+  const res = await txQuery(
+    "UPDATE public.agent_devices SET status = 'revoked', updated_at = NOW() WHERE status = 'active'"
   );
-  if (deleted.rowCount === 0) {
-    throw new AgentDeviceError(404, 'AGENT_DEVICE_NOT_FOUND', 'تعذر العثور على جهاز البصمة المطلوب.');
+  if ((res.rowCount ?? 0) === 0) {
+    throw new AgentDeviceError(404, 'AGENT_NOT_LINKED', 'لا يوجد وسيط مربوط بهذه الشركة.');
   }
-  return { mode: 'delete' };
 }
 
 export async function getTenantAgentStatsSummaryInTx(): Promise<AgentStatsSummary> {
   const res = await txQuery<{ status: string; last_heartbeat_at: string | Date | null }>(
-    'SELECT status, last_heartbeat_at FROM public.agent_devices'
+    "SELECT status, last_heartbeat_at FROM public.agent_devices WHERE status = 'active'"
   );
   let connectedAgentsCount = 0;
   let latestMs = 0;

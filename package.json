@@ -63,6 +63,7 @@
     "billing:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyBilling.ts').verifyBillingCLI())\"",
     "invoices-sub:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifySubscriptionInvoices.ts').verifySubscriptionInvoicesCLI())\"",
     "agent:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./server/verifyAgentIngestion.ts').verifyAgentIngestionCLI())\"",
+    "agent:package": "node scripts/build-agent.mjs",
     "agent:typecheck": "tsc -p agent/tsconfig.json --noEmit",
     "agent-local:verify": "node -e \"import('jiti').then(({createJiti})=>createJiti(process.cwd())('./agent/src/verifyAgentE2E.ts').verifyAgentE2ECLI())\"",
     "seed:scenarios": "node scripts/seed-scenarios/index.mjs",

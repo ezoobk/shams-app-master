@@ -44,6 +44,8 @@ const EXPECTED_RLS_TABLES = [
   'hr_settlements',
   'hr_overtime_records',
   'agent_devices',
+  'fingerprint_devices',
+  'agent_pairing_codes',
   'super_admin_audit_logs',
   'background_jobs',
   'notification_settings',

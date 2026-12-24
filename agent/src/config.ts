@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {
   SAFE_PRINTER_NAME_REGEX,
@@ -6,14 +7,50 @@ import {
   type PrintBridgeTransportMode,
 } from './printBridge.js';
 
+export const AGENT_VERSION = '2.0.0';
+
+/** Written by the setup page once the site accepts the pairing code. */
+export interface LinkFile {
+  cloudApiUrl: string;
+  apiKey: string;
+  agentId: string;
+  tenantId: string;
+  tenantName: string;
+}
+
+export function defaultDataDir(): string {
+  if (process.env.DUHA_AGENT_DATA?.trim()) return path.resolve(process.env.DUHA_AGENT_DATA.trim());
+  return path.join(process.env.ProgramData || 'C:\\ProgramData', 'DuhaAgent');
+}
+
+export const linkFilePath = (dataDir: string): string => path.join(dataDir, 'agent.json');
+
+export function readLinkFile(dataDir: string): LinkFile | null {
+  try {
+    const link = JSON.parse(fs.readFileSync(linkFilePath(dataDir), 'utf8')) as LinkFile;
+    return link.cloudApiUrl && link.apiKey && link.tenantId ? link : null;
+  } catch {
+    return null;
+  }
+}
+
+/** This PC's local network addresses («192.168.1.20/24»), shown to the admin beside the device's address. */
+export function localNetworks(): string[] {
+  return Object.values(os.networkInterfaces())
+    .flatMap((list) => list ?? [])
+    .filter((n) => n.family === 'IPv4' && !n.internal && n.cidr && !n.address.startsWith('169.254.'))
+    .map((n) => n.cidr as string)
+    .slice(0, 20);
+}
+
 export interface AgentConfig {
   cloudApiUrl: string;
   agentApiKey: string;
-  zkDeviceIp: string;
-  zkDevicePort: number;
   zkTimeoutMs: number;
+  /** How often the site is asked for settings and commands. */
+  checkInIntervalMs: number;
+  /** How often punches are read from the devices. */
   pollIntervalMs: number;
-  heartbeatIntervalMs: number;
   httpTimeoutMs: number;
   bufferDbPath: string;
   retentionDays: number;
@@ -113,20 +150,19 @@ export function loadAgentConfig(overrides: Partial<AgentConfig> = {}): AgentConf
     .trim()
     .replace(/\/+$/, '');
   const agentApiKey = (overrides.agentApiKey ?? process.env.AGENT_API_KEY ?? '').trim();
-  const zkDeviceIp = (overrides.zkDeviceIp ?? process.env.ZK_DEVICE_IP ?? '192.168.16.200').trim();
-  const zkDevicePort = overrides.zkDevicePort ?? parsePositiveInt(process.env.ZK_DEVICE_PORT, 4370, 1);
   const zkTimeoutMs = overrides.zkTimeoutMs ?? parsePositiveInt(process.env.ZK_TIMEOUT_MS, 8000, 500);
   const pollIntervalMs =
-    overrides.pollIntervalMs ?? parsePositiveInt(process.env.POLL_INTERVAL_MS, 60_000, 1000);
-  const heartbeatIntervalMs =
-    overrides.heartbeatIntervalMs ?? parsePositiveInt(process.env.HEARTBEAT_INTERVAL_MS, 300_000, 5000);
+    overrides.pollIntervalMs ?? parsePositiveInt(process.env.POLL_INTERVAL_MS, 5 * 60_000, 1000);
+  const checkInIntervalMs =
+    overrides.checkInIntervalMs ?? parsePositiveInt(process.env.CHECK_IN_INTERVAL_MS, 60_000, 1000);
   const httpTimeoutMs =
     overrides.httpTimeoutMs ?? parsePositiveInt(process.env.HTTP_TIMEOUT_MS, 15_000, 1000);
   const bufferDbPath = path.resolve(
     overrides.bufferDbPath ?? process.env.BUFFER_DB_PATH ?? './data/agent-buffer.sqlite'
   );
+  // The device keeps its own log and it is read whole: a row forgotten here would be sent again.
   const retentionDays =
-    overrides.retentionDays ?? parsePositiveInt(process.env.RETENTION_DAYS, 30, 1);
+    overrides.retentionDays ?? parsePositiveInt(process.env.RETENTION_DAYS, 1095, 1);
 
   if (!cloudApiUrl) {
     throw new Error('[AgentConfig] CLOUD_API_URL مطلوب.');
@@ -138,11 +174,9 @@ export function loadAgentConfig(overrides: Partial<AgentConfig> = {}): AgentConf
   return {
     cloudApiUrl,
     agentApiKey,
-    zkDeviceIp,
-    zkDevicePort,
     zkTimeoutMs,
     pollIntervalMs,
-    heartbeatIntervalMs,
+    checkInIntervalMs,
     httpTimeoutMs,
     bufferDbPath,
     retentionDays,

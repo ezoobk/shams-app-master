@@ -380,10 +380,10 @@ export async function verifyQuotas(): Promise<void> {
 
     // Phase 3b: fingerprint devices quota (pro = 3 active devices)
     for (let i = 1; i <= 3; i += 1) {
-      const created = await httpJson(baseUrl, '/api/zkteco/agents', { method: 'POST', body: JSON.stringify({ name: `جهاز ${i}` }) }, token);
+      const created = await httpJson(baseUrl, '/api/zkteco/devices', { method: 'POST', body: JSON.stringify({ name: `جهاز ${i}`, ip: `192.168.1.${i}` }) }, token);
       assert.equal(created.status, 201, `device ${i} must be created`);
     }
-    const fourthDevice = await httpJson(baseUrl, '/api/zkteco/agents', { method: 'POST', body: JSON.stringify({ name: 'جهاز 4' }) }, token);
+    const fourthDevice = await httpJson(baseUrl, '/api/zkteco/devices', { method: 'POST', body: JSON.stringify({ name: 'جهاز 4', ip: '192.168.1.4' }) }, token);
     assert.equal(fourthDevice.status, 403);
     assert.equal(fourthDevice.body.code, 'DEVICE_LIMIT_REACHED');
 

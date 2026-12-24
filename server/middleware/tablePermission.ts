@@ -18,7 +18,7 @@ type RequestUser = NonNullable<Request['user']>;
  * The signed-in user with the permissions saved now, so a page a manager opens or closes counts at once
  * instead of at the next sign-in. Users without a row in this company keep what their token says.
  */
-async function currentUserInTx(req: Request): Promise<RequestUser | null> {
+export async function currentUserInTx(req: Request): Promise<RequestUser | null> {
   const user = req.user;
   const tenantId = req.tenantContext?.tenantId ?? user?.tenantId;
   if (!user || !tenantId || user.role === 'super_admin') return user ?? null;
