@@ -8,7 +8,13 @@ import type {
   MasterMaterial,
 } from '../../../../types';
 import type { PendingPriceUpdateState, PriceChangeEntry } from '../types';
-import { findMasterMaterialMatch } from '../utils/costCalculatorMath';
+import {
+  findMasterMaterialMatch,
+  pricingRequest,
+  savedPriceBasis,
+  shownPercentage,
+  type PricingBasis,
+} from '../utils/costCalculatorMath';
 import { isCompositeKind } from '../../../../config/compositeMaterials';
 
 export interface UseCostCalculatorPricingParams {
@@ -34,6 +40,15 @@ export function useCostCalculatorPricing({
   setPriceModal,
   calculatorDraftRef,
 }: UseCostCalculatorPricingParams) {
+  // An opened estimate keeps its saved price until the user changes the percentage, the price or the costs.
+  const [initialBasis] = useState<PricingBasis>(() => {
+    if (initialDraft && isSameEstimate) {
+      return initialDraft.pricingBasis ?? { driver: 'profitPercentage', exactPercentage: null };
+    }
+    return savedPriceBasis(materials, editingEstimate?.sellPrice);
+  });
+  const pricingBasisRef = useRef<PricingBasis>(initialBasis);
+
   const [sellPrice, setSellPrice] = useState<number | string>(() => {
     if (initialDraft && isSameEstimate) return initialDraft.sellPrice;
     if (editingEstimate && editingEstimate.sellPrice !== undefined) return editingEstimate.sellPrice;
@@ -42,6 +57,9 @@ export function useCostCalculatorPricing({
 
   const [profitPercentage, setProfitPercentage] = useState<number | string>(() => {
     if (initialDraft && isSameEstimate) return initialDraft.profitPercentage;
+    if (editingEstimate && initialBasis.exactPercentage !== null) {
+      return shownPercentage(editingEstimate.profitPercentage, initialBasis.exactPercentage);
+    }
     if (editingEstimate && editingEstimate.profitPercentage !== undefined) {
       return editingEstimate.profitPercentage;
     }
@@ -56,12 +74,6 @@ export function useCostCalculatorPricing({
   );
   const [isCalculatingEstimate, setIsCalculatingEstimate] = useState<boolean>(false);
   const [pendingPriceUpdate, setPendingPriceUpdate] = useState<PendingPriceUpdateState | null>(null);
-
-  const pricingDriverRef = useRef<'profitPercentage' | 'sellPrice'>(
-    editingEstimate && editingEstimate.profitPercentage === undefined && editingEstimate.sellPrice
-      ? 'sellPrice'
-      : 'profitPercentage'
-  );
 
   const hasCheckedInitialPricesRef = useRef(false);
 
@@ -106,13 +118,11 @@ export function useCostCalculatorPricing({
         worksOf: mat.worksOf,
       }));
 
-      const driver = pricingDriverRef.current;
-      const payload =
-        driver === 'sellPrice' && sellPrice !== ''
-          ? { materials: mappedMats, sellPrice: Number(sellPrice) || 0 }
-          : profitPercentage !== ''
-            ? { materials: mappedMats, profitPercentage: Number(profitPercentage) || 0 }
-            : { materials: mappedMats };
+      const { driver } = pricingBasisRef.current;
+      const payload = {
+        materials: mappedMats,
+        ...pricingRequest(pricingBasisRef.current, sellPrice, profitPercentage),
+      };
 
       apiCalculateEstimatePricing(payload, controller.signal)
         .then((res) => {
@@ -122,7 +132,7 @@ export function useCostCalculatorPricing({
             if (driver === 'profitPercentage') {
               if (
                 (res.data.totalCost > 0 || sellPrice !== '') &&
-                (Math.abs((Number(sellPrice) || 0) - res.data.sellPrice) > 0.005 || sellPrice === '')
+                (Math.abs((Number(sellPrice) || 0) - res.data.sellPrice) > 0.0005 || sellPrice === '')
               ) {
                 setSellPrice(String(res.data.sellPrice));
               }
@@ -151,18 +161,18 @@ export function useCostCalculatorPricing({
   }, [materials, profitPercentage, sellPrice]);
 
   const handlePercentageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    pricingDriverRef.current = 'profitPercentage';
+    pricingBasisRef.current = { driver: 'profitPercentage', exactPercentage: null };
     setProfitPercentage(e.target.value);
   };
 
   /** Profit % set from outside the footer (e.g. copied from a previous estimate). */
-  const setProfitPercentageValue = (value: number | string) => {
-    pricingDriverRef.current = 'profitPercentage';
+  const setProfitPercentageValue = (value: number | string, exactPercentage: number | null = null) => {
+    pricingBasisRef.current = { driver: 'profitPercentage', exactPercentage };
     setProfitPercentage(value);
   };
 
   const handleSellPriceChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    pricingDriverRef.current = 'sellPrice';
+    pricingBasisRef.current = { driver: 'sellPrice', exactPercentage: null };
     setSellPrice(e.target.value);
   };
 
@@ -241,7 +251,7 @@ export function useCostCalculatorPricing({
     isCalculatingEstimate,
     pendingPriceUpdate,
     setPendingPriceUpdate,
-    pricingDriverRef,
+    pricingBasisRef,
     handlePercentageChange,
     setProfitPercentageValue,
     handleSellPriceChange,

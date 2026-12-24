@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { FileCheck2, FileText, Percent, Trash2, Calculator } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatters';
+import { invoiceItemQty } from '../../utils/invoiceItemQty';
 import type { ResponsiveViewMode } from '../../hooks/useResponsiveViewMode';
 import { KpiCard, HorizontalBarList, DonutBreakdownChart, EmptyReportState } from './ReportCharts';
 import { getSafeAmount, isWithinDateRange } from './reportUtils';
@@ -83,7 +84,7 @@ export const SalesCustomersTab: React.FC<SalesCustomersTabProps> = ({
 
       if (Array.isArray(inv.items)) {
         inv.items.forEach((item) => {
-          const lineAmt = Number(item.sellPrice || 0) * Number(item.requestedQty || 1);
+          const lineAmt = Number(item.sellPrice || 0) * invoiceItemQty(item);
           if (item.isMaterial) materialRev += lineAmt;
           else if (item.isCustom) customRev += lineAmt;
           else productRev += lineAmt;
