@@ -6,10 +6,14 @@ import {
   computeEstimatePricingLocal,
   computeMaterialsTotalCost,
   computeSectionSubtotal,
+  pricingRequest,
+  savedPriceBasis,
+  shownPercentage,
   didSectionMaterialsChange,
   findMasterMaterialMatch,
   hasDuplicateEstimateSpecs,
 } from '../src/views/Estimates/CostCalculator/utils/costCalculatorMath';
+import { calculateEstimatePricing } from '../server/services/estimateService';
 import type { Estimate, EstimateMaterial, MasterMaterial, WorksOf } from '../src/types';
 
 function makeMat(overrides: Partial<EstimateMaterial> = {}): EstimateMaterial {
@@ -26,6 +30,47 @@ function makeMat(overrides: Partial<EstimateMaterial> = {}): EstimateMaterial {
     ...overrides,
   };
 }
+
+describe('a saved price survives opening and saving', () => {
+  const cost = (price: number) => [makeMat({ qty: 1, price })];
+  const resave = (materials: EstimateMaterial[], sellPrice: number, stored: number) => {
+    const basis = savedPriceBasis(materials, sellPrice);
+    return calculateEstimatePricing({
+      materials: materials.map((m) => ({ qty: Number(m.qty), price: Number(m.price) })),
+      ...pricingRequest(basis, sellPrice, stored),
+    }).sellPrice;
+  };
+
+  it('keeps 1,030.000 on a cost of 704 (it became 1,030.001)', () => {
+    expect(calculateEstimatePricing({ materials: [{ qty: 1, price: 704 }], profitPercentage: 46.307 }).sellPrice).toBe(1030.001);
+    expect(resave(cost(704), 1030, 46.307)).toBe(1030);
+  });
+
+  it('keeps every price, large, below cost or with dirhams', () => {
+    for (let i = 1; i < 5000; i += 1) {
+      const c = ((i * 7919) % 9_000_000) / 1000 + 0.5;
+      const p = ((i * 104729) % 90_000_000) / 1000 + 0.001;
+      const stored = Math.round(((p - c) / c) * 1e5) / 1e3;
+      expect(resave(cost(c), Math.round(p * 1000) / 1000, stored)).toBe(Math.round(p * 1000) / 1000);
+    }
+  });
+
+  it('keeps a price saved without costed materials', () => {
+    expect(resave([], 850, 0)).toBe(850);
+  });
+
+  it('follows changed costs, and shows the stored percentage unless it belongs to another price', () => {
+    const basis = savedPriceBasis(cost(100), 150);
+    expect(calculateEstimatePricing({ materials: [{ qty: 1, price: 200 }], ...pricingRequest(basis, 150, 50) }).sellPrice).toBe(300);
+    expect(shownPercentage(46.307, 46.30681)).toBe(46.307);
+    expect(shownPercentage(10, 50)).toBe(50);
+  });
+
+  it('a percentage or price the user types decides from then on', () => {
+    expect(pricingRequest({ driver: 'profitPercentage', exactPercentage: null }, 1030, '20')).toEqual({ profitPercentage: 20 });
+    expect(pricingRequest({ driver: 'sellPrice', exactPercentage: null }, '900', 20)).toEqual({ sellPrice: 900 });
+  });
+});
 
 describe('CostCalculator pure pricing math & helpers', () => {
   it('computes line totals, section subtotals, and LYD 3-decimal totals accurately', () => {

@@ -100,7 +100,7 @@ export const markupLineLabel = (percent: number): string => `نسبة المقا
 
 /**
  * Lines as the customer sees them. Both forms add up to exactly `due`: in the inclusive form each line
- * carries the percentage, and rounding is settled on the largest line so no fils are lost.
+ * carries the percentage, and rounding is settled on one line so no fils are lost.
  */
 export function customerFacingLines(
   lines: ReadonlyArray<OpenOrderLine>,
@@ -130,20 +130,25 @@ export function customerFacingLines(
 
   const factor = 1 + totals.markupPercent / 100;
   const out: CustomerFacingLine[] = priced.map((l) => {
-    const total = round3(lineCost(l) * factor);
-    return { date: l.date, kind: l.kind, desc: l.desc, qty: l.qty, unitPrice: l.qty ? round3(total / l.qty) : total, total, isMarkup: false };
+    // The total is quantity × the rounded price, as the invoice works it out again whenever it is saved.
+    const unitPrice = round3(l.unitCost * factor);
+    return { date: l.date, kind: l.kind, desc: l.desc, qty: l.qty, unitPrice, total: round3(unitPrice * l.qty), isMarkup: false };
   });
   const diff = round3(totals.due - out.reduce((s, l) => round3(s + l.total), 0));
   if (diff !== 0 && out.length > 0) {
-    let big = 0;
-    for (let i = 1; i < out.length; i += 1) if (Math.abs(out[i].total) > Math.abs(out[big].total)) big = i;
-    const line = out[big];
-    line.total = round3(line.total + diff);
-    // A quantity that no longer divides the corrected total is shown as one lot.
-    if (line.qty && round3(line.unitPrice * line.qty) !== line.total) {
-      line.unitPrice = line.total;
-      line.qty = 1;
-    }
+    // Prefer a line whose quantity still divides its corrected total, so every quantity stays as entered.
+    const corrected = (l: CustomerFacingLine) => {
+      const total = round3(l.total + diff);
+      const unitPrice = round3(total / l.qty);
+      return { total, unitPrice, divides: round3(unitPrice * l.qty) === total };
+    };
+    const bySize = [...out].sort((a, b) => Math.abs(b.total) - Math.abs(a.total));
+    const line = bySize.find((l) => corrected(l).divides) ?? bySize[0];
+    const { total, unitPrice, divides } = corrected(line);
+    line.total = total;
+    // Otherwise the largest line is shown as one lot.
+    line.unitPrice = divides ? unitPrice : total;
+    if (!divides) line.qty = 1;
   }
   return out;
 }

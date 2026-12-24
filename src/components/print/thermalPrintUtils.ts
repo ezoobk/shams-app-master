@@ -198,6 +198,7 @@ export function buildThermalReceiptHtml(receipt: ThermalReceiptPayload): string 
   }
   .meta-row { font-size: 11px; margin-bottom: 2px; }
   .item { padding: 4px 0; border-bottom: 1px dotted #000; }
+  .item-title, .notes, .sub { white-space: pre-line; }
   .item-title { font-weight: 700; font-size: 12px; word-break: break-word; margin-bottom: 2px; }
   .item-row { font-size: 11px; }
   .num { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: embed; white-space: nowrap; }

@@ -145,7 +145,7 @@ export const ShippingOrderPrintTemplate: React.FC<ShippingOrderPrintTemplateProp
               <tr key={idx} className="border-b border-slate-400">
                 <td className="p-2 border-l border-slate-400 text-center font-bold">{idx + 1}</td>
                 <td className="p-2 border-l border-slate-400">
-                  <div className="font-bold mb-1">{item.desc || item.name}</div>
+                  <div className="font-bold mb-1 whitespace-pre-line">{item.desc || item.name}</div>
                   <PrintProductSpecs item={item} appSettings={appSettings} variant="inline" className="text-xs font-semibold text-slate-700" />
                 </td>
                 <td className="p-2 border-l border-slate-400 font-semibold whitespace-pre-wrap leading-relaxed">{item.contents || '-'}</td>
@@ -230,7 +230,7 @@ export const ShippingOrderPrintTemplate: React.FC<ShippingOrderPrintTemplateProp
               <tr key={idx} className="border-b border-slate-400">
                 <td className="p-2 border-l border-slate-400 text-center font-bold">{idx + 1}</td>
                 <td className="p-2 border-l border-slate-400">
-                  <div className="font-bold mb-1">{item.desc || item.name}</div>
+                  <div className="font-bold mb-1 whitespace-pre-line">{item.desc || item.name}</div>
                   <PrintProductSpecs item={item} appSettings={appSettings} variant="inline" className="text-xs font-semibold text-slate-700" />
                 </td>
                 <td className="p-2 border-l border-slate-400 font-semibold whitespace-pre-wrap leading-relaxed">{item.contents || '-'}</td>

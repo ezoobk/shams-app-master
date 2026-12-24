@@ -36,7 +36,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader } from '../../components/ui/Card';
-import { Field, Input, Select, Textarea } from '../../components/ui/Field';
+import { Field, Input, MultilineInput, Select, Textarea } from '../../components/ui/Field';
 import { buttonClasses } from '../../components/ui/uiClasses';
 import { SettingBlock, ToggleBlock } from './SettingsParts';
 
@@ -164,10 +164,9 @@ export const SettingsView = () => {
               </Field>
               <Field label="العنوان">
                 {({ id }) => (
-                  <Input
+                  <MultilineInput
                     id={id}
                     disabled={!canManage}
-                    type="text"
                     value={appSettings.address}
                     onChange={(e) => setAppSettings({ ...appSettings, address: e.target.value })}
                     placeholder="مثال: الزاوية - ليبيا"

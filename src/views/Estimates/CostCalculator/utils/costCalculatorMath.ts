@@ -65,6 +65,51 @@ export function computeMaterialsTotalCost(
   return roundCurrency3(sum);
 }
 
+/** What decides the price: the profit percentage, or a price the user fixed. */
+export type PricingDriver = 'profitPercentage' | 'sellPrice';
+
+export interface PricingBasis {
+  driver: PricingDriver;
+  /**
+   * The unrounded percentage behind a saved price. The stored percentage has 2-3 decimals, so a price
+   * worked out from it again drifts (1,030.000 became 1,030.001); this one gives back the same price.
+   */
+  exactPercentage: number | null;
+}
+
+/** The basis that reproduces `sellPrice` exactly for these materials. */
+export function savedPriceBasis(
+  materials: ReadonlyArray<{ qty?: number | string; price?: number | string }> | null | undefined,
+  sellPrice: number | string | null | undefined
+): PricingBasis {
+  const price = safeFiniteNumber(sellPrice);
+  if (price <= 0) return { driver: 'profitPercentage', exactPercentage: null };
+  // Rounded once on the sum, as the server does.
+  const cost = roundCurrency3(
+    (materials || []).reduce((sum, m) => sum + safeFiniteNumber(m?.qty) * safeFiniteNumber(m?.price), 0)
+  );
+  // Without costed materials no percentage can lead back to the price, so the price itself decides.
+  if (cost <= 0) return { driver: 'sellPrice', exactPercentage: null };
+  return { driver: 'profitPercentage', exactPercentage: ((price - cost) / cost) * 100 };
+}
+
+/** The percentage to show for a saved price: the stored one, unless it does not belong to that price. */
+export function shownPercentage(stored: number | string | null | undefined, exact: number): number | string {
+  const isStored = stored !== undefined && stored !== null && stored !== '';
+  return isStored && Math.abs(Number(stored) - exact) <= 0.01 ? stored : roundPercent2(exact);
+}
+
+/** The price or percentage to send to the server's calculation. */
+export function pricingRequest(
+  basis: PricingBasis,
+  sellPrice: number | string,
+  profitPercentage: number | string
+): { sellPrice?: number; profitPercentage?: number } {
+  if (basis.driver === 'sellPrice' && sellPrice !== '') return { sellPrice: Number(sellPrice) || 0 };
+  if (basis.exactPercentage !== null) return { profitPercentage: basis.exactPercentage };
+  return profitPercentage !== '' ? { profitPercentage: Number(profitPercentage) || 0 } : {};
+}
+
 export function computeEstimatePricingLocal({
   materials,
   profitPercentage,

@@ -6,7 +6,7 @@ import type { SectionViewItem } from '../types';
 import { computeSectionSubtotal, normalizeCalculatorText } from '../utils/costCalculatorMath';
 import { Badge } from '../../../../components/ui/Badge';
 import { Button, IconButton } from '../../../../components/ui/Button';
-import { Input } from '../../../../components/ui/Field';
+import { AutoGrowTextarea, Input } from '../../../../components/ui/Field';
 
 export interface CalculatorSectionsListProps {
   sections: SectionViewItem[];
@@ -149,25 +149,20 @@ export const CalculatorSectionsList: React.FC<CalculatorSectionsListProps> = ({
                             />
                           </td>
                           <td className="p-1.5">
-                            <textarea
+                            <AutoGrowTextarea
                               ref={(el) => {
                                 inputRefs.current[mat.id] = el;
                               }}
                               aria-label={`وصف العمل للسطر ${n}`}
                               placeholder="اكتب وصف المادة..."
-                              className={`w-full min-h-10 px-2.5 py-2 rounded-control outline-none resize-none overflow-hidden leading-snug text-sm font-medium text-ink ${
+                              className={`w-full min-h-10 px-2.5 py-2 rounded-control outline-none leading-snug text-sm font-medium text-ink ${
                                 isLockedMasterItem
                                   ? 'bg-transparent cursor-default'
                                   : 'bg-surface-card border border-border-strong focus:ring-2 focus:ring-brand-soft-strong focus:border-brand-primary'
                               }`}
-                              rows={1}
                               value={mat.itemName || ''}
                               readOnly={isLockedMasterItem}
-                              onChange={(e) => {
-                                e.target.style.height = 'auto';
-                                e.target.style.height = `${e.target.scrollHeight}px`;
-                                onUpdateMaterial(mat.id, 'itemName', e.target.value);
-                              }}
+                              onChange={(e) => onUpdateMaterial(mat.id, 'itemName', e.target.value)}
                             />
                           </td>
                           <td className="p-1.5">

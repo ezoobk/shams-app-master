@@ -17,6 +17,7 @@ import type {
 } from '../../../types/index';
 import { PrintProductSpecs } from '../PrintProductSpecs';
 import { itemSections } from '../../../utils/itemSections';
+import { invoiceItemQty } from '../../../utils/invoiceItemQty';
 
 interface GroupedInvoiceItem extends InvoiceItem {
   requestedQty: number;
@@ -51,7 +52,7 @@ export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
       ? `tech_${item.serialNumber || ''}_${item.desc}_${item.specialty || ''}_${item.sellPrice}`
       : `${item.desc}_${item.notes || ''}_${item.chassis}_${item.length}_${item.width}_${item.height}_${item.sellPrice}_${item.priceTier || ''}_${JSON.stringify(item.dimensions ?? [])}`;
     if (!acc[key]) { acc[key] = { ...item, requestedQty: 0, serialNumbers: [] }; }
-    acc[key].requestedQty += Number(item.requestedQty || 1);
+    acc[key].requestedQty += invoiceItemQty(item);
     if (item.serialNumber) acc[key].serialNumbers.push(item.serialNumber);
     return acc;
   }, {})) : [];
@@ -75,7 +76,7 @@ export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
               <tr key={i} className="border-b border-slate-300">
                 <td className="p-3 border-l border-slate-300 text-center">{i + 1}</td>
                 <td className="p-3 border-l border-slate-300">
-                  <div className="font-bold text-lg">{item.desc}</div>
+                  <div className="font-bold text-lg whitespace-pre-line">{item.desc}</div>
                   {!item.isCustom && !item.isMaterial && (
                     <>
                       <PrintProductSpecs item={item} appSettings={appSettings} variant="inline" className="text-sm text-slate-700 mt-1 font-semibold" />
@@ -102,7 +103,7 @@ export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
                     ) : null;
                   })()}
                   {item.notes && (
-                    <div className="text-xs text-slate-600 mt-1 font-medium bg-slate-50 border border-slate-200/80 p-1.5 rounded">
+                    <div className="text-xs text-slate-600 mt-1 font-medium bg-slate-50 border border-slate-200/80 p-1.5 rounded whitespace-pre-line">
                       <span className="font-bold text-slate-700">ملاحظة:</span> {item.notes}
                     </div>
                   )}
@@ -243,7 +244,7 @@ export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
             <h2 className="text-2xl font-bold mb-6 text-center bg-slate-800 text-white py-2 rounded">مواصفات وتفاصيل البند</h2>
             <div className="bg-slate-50 p-4 border border-slate-300 rounded mb-6 text-lg">
               <div className="grid grid-cols-2 gap-4">
-                <div>المنتج / الوصف: <span className="font-bold">{item.desc}</span></div>
+                <div>المنتج / الوصف: <span className="font-bold whitespace-pre-line">{item.desc}</span></div>
                 <PrintProductSpecs item={item} appSettings={appSettings} />
                 {data.type === 'مبدئية' && <div>الكمية: <span className="font-bold">{item.requestedQty}</span></div>}
                 {data.type === 'نهائية' && <div>الرقم التسلسلي: <span className="font-bold font-mono">{item.serialNumber}</span></div>}
@@ -267,7 +268,7 @@ export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
                       {sectionMats.map((mat, i) => (
                         <tr key={i} className="border-b border-slate-300">
                           <td className="p-2 border-l border-slate-300 text-center">{i + 1}</td>
-                          <td className="p-2 border-l border-slate-300 font-semibold">{mat.itemName} {(mat.itemName && (mat.fullName || mat.name)) ? '-' : ''} {mat.fullName || mat.name}</td>
+                          <td className="p-2 border-l border-slate-300 font-semibold whitespace-pre-line">{mat.itemName} {(mat.itemName && (mat.fullName || mat.name)) ? '-' : ''} {mat.fullName || mat.name}</td>
                           <td className="p-2 text-center font-bold text-lg">{mat.qty}</td>
                         </tr>
                       ))}
@@ -291,7 +292,7 @@ export const InvoicePrintTemplate: React.FC<InvoicePrintTemplateProps> = ({
                     {visibleMaterials.filter((m) => !m.worksOf && Number(m.qty) > 0 && m.name && m.name.trim() !== '').map((mat, i) => (
                       <tr key={i} className="border-b border-slate-300">
                         <td className="p-2 border-l border-slate-300 text-center">{i + 1}</td>
-                        <td className="p-2 border-l border-slate-300 font-semibold">{mat.itemName} {(mat.itemName && (mat.fullName || mat.name)) ? '-' : ''} {mat.fullName || mat.name}</td>
+                        <td className="p-2 border-l border-slate-300 font-semibold whitespace-pre-line">{mat.itemName} {(mat.itemName && (mat.fullName || mat.name)) ? '-' : ''} {mat.fullName || mat.name}</td>
                         <td className="p-2 text-center font-bold text-lg">{mat.qty}</td>
                       </tr>
                     ))}

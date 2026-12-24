@@ -43,7 +43,7 @@ export const AdminAuditLogCardsGrid: React.FC<AdminAuditLogCardsGridProps> = ({ 
               </div>
 
               <div className="text-xs space-y-1">
-                <p className="font-bold text-ink break-words">{log.reason || '—'}</p>
+                <p className="font-bold text-ink break-words whitespace-pre-line">{log.reason || '—'}</p>
                 {Object.keys(log.details || {}).length > 0 && (
                   <p
                     className="font-mono text-xs text-ink-muted bg-surface-muted p-2 rounded-control break-all"

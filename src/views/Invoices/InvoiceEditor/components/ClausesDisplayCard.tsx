@@ -3,7 +3,7 @@ import { Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { Badge } from '../../../../components/ui/Badge';
 import { Button, IconButton } from '../../../../components/ui/Button';
 import { Card } from '../../../../components/ui/Card';
-import { Textarea } from '../../../../components/ui/Field';
+import { MultilineInput } from '../../../../components/ui/Field';
 
 export interface ClausesDisplayCardProps {
   label: string;
@@ -20,7 +20,7 @@ export const ClausesDisplayCard: React.FC<ClausesDisplayCardProps> = ({
   onOpenModal,
   placeholder,
 }) => {
-  const [isRaw, setIsRaw] = useState(false);
+  const [isRaw, setIsRaw] = useState(true);
   const lines = (value || '')
     .split('\n')
     .map((l) => l.trim())
@@ -42,8 +42,8 @@ export const ClausesDisplayCard: React.FC<ClausesDisplayCardProps> = ({
           </Badge>
         </div>
         <div className="flex items-center gap-1.5">
-          <Button variant="ghost" size="sm" onClick={() => setIsRaw(!isRaw)} aria-pressed={isRaw}>
-            {isRaw ? 'عرض القائمة' : 'نص حر'}
+          <Button variant="ghost" size="sm" onClick={() => setIsRaw(!isRaw)}>
+            {isRaw ? 'عرض كقائمة' : 'مربع النص'}
           </Button>
           <Button variant="soft" size="sm" icon={SlidersHorizontal} onClick={onOpenModal}>
             نقل وتخصيص السطور
@@ -52,9 +52,9 @@ export const ClausesDisplayCard: React.FC<ClausesDisplayCardProps> = ({
       </div>
 
       {isRaw ? (
-        <Textarea
+        <MultilineInput
           aria-label={label}
-          className="h-28 resize-none text-sm"
+          className="min-h-28 text-sm"
           value={value || ''}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}

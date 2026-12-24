@@ -1,6 +1,6 @@
 import React from 'react';
 import { Package, Truck, X, Plus, Search, AlertCircle, Trash2, Factory } from 'lucide-react';
-import { Input } from '../../../components/ui/Field';
+import { Input, MultilineInput } from '../../../components/ui/Field';
 import { Button, IconButton } from '../../../components/ui/Button';
 import { Badge } from '../../../components/ui/Badge';
 import { EmptyState } from '../../../components/ui/EmptyState';
@@ -234,8 +234,7 @@ export const ShippingOrderItemsTable: React.FC<ShippingOrderItemsTableProps> = (
                       <td className="p-2 pt-4 text-center font-mono text-ink-muted">{idx + 1}</td>
                       <td className="p-1.5">
                         <div className="space-y-1">
-                          <Input
-                            type="text"
+                          <MultilineInput
                             aria-label={`وصف البند ${idx + 1}`}
                             value={item.desc || item.name || ''}
                             onChange={(e) => handleItemChange(idx, 'desc', e.target.value)}
@@ -283,8 +282,7 @@ export const ShippingOrderItemsTable: React.FC<ShippingOrderItemsTableProps> = (
                         </div>
                       </td>
                       <td className="p-1.5">
-                        <Input
-                          type="text"
+                        <MultilineInput
                           aria-label={`المحتويات والملاحظات للبند ${idx + 1}`}
                           value={item.contents || ''}
                           onChange={(e) => handleItemChange(idx, 'contents', e.target.value)}

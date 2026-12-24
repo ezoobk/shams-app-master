@@ -89,7 +89,7 @@ export const OpenWorkOrderPrintTemplate: React.FC<OpenWorkOrderPrintTemplateProp
             <tr key={i} className={`border-b border-slate-300 ${line.isMarkup ? 'bg-slate-50 font-bold' : ''}`}>
               <td className="p-2 border-l border-slate-300 text-center">{line.isMarkup ? '' : i + 1}</td>
               <td className="p-2 border-l border-slate-300 text-center">{line.isMarkup ? '' : fmtDate(line.date)}</td>
-              <td className="p-2 border-l border-slate-300">{line.desc}</td>
+              <td className="p-2 border-l border-slate-300 whitespace-pre-line">{line.desc}</td>
               <td className="p-2 border-l border-slate-300 text-center">{line.kind ? OPEN_ORDER_LINE_KIND_LABELS[line.kind] : ''}</td>
               <td className="p-2 border-l border-slate-300 text-center font-mono">{line.isMarkup ? '' : line.qty}</td>
               <td className="p-2 border-l border-slate-300 text-center font-mono dir-ltr">{line.isMarkup ? '' : formatCurrency(line.unitPrice)}</td>

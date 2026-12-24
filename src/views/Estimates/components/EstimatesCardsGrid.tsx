@@ -68,7 +68,7 @@ export const EstimatesCardsGrid: React.FC<EstimatesCardsGridProps> = ({
           <div>
             <div className="flex flex-wrap justify-between items-start gap-2 mb-3">
               <div className="min-w-0 grow basis-40">
-                <h3 className="font-bold text-base text-ink break-words">{est.desc}</h3>
+                <h3 className="font-bold text-base text-ink break-words whitespace-pre-line">{est.desc}</h3>
                 <div className="text-xs text-ink-muted mt-1 flex items-center gap-1.5 flex-wrap tabular-nums">
                   <span>
                     {getEstimateDate(est).toLocaleDateString('ar-LY', { year: 'numeric', month: 'numeric', day: 'numeric' })}
@@ -113,7 +113,7 @@ export const EstimatesCardsGrid: React.FC<EstimatesCardsGridProps> = ({
               <ProductSpecsInline item={est} />
             </div>
             {est.notes && (
-              <div className="bg-warning-soft text-warning-ink p-2 rounded-control text-xs mb-4 break-words">ملاحظات: {est.notes}</div>
+              <div className="bg-warning-soft text-warning-ink p-2 rounded-control text-xs mb-4 break-words whitespace-pre-line">ملاحظات: {est.notes}</div>
             )}
           </div>
 

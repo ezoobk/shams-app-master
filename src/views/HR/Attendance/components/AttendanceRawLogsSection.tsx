@@ -3,7 +3,7 @@ import { Fingerprint, Plus, Trash2 } from 'lucide-react';
 import type { HRAttendanceLog } from '../../../../types';
 import { Badge } from '../../../../components/ui/Badge';
 import { Button, IconButton } from '../../../../components/ui/Button';
-import { Field, Input, Select } from '../../../../components/ui/Field';
+import { Field, Input, MultilineInput, Select } from '../../../../components/ui/Field';
 
 interface AttendanceRawLogsSectionProps {
   logs: HRAttendanceLog[];
@@ -73,9 +73,8 @@ export const AttendanceRawLogsSection: React.FC<AttendanceRawLogsSectionProps> =
         </Field>
         <Field label="ملاحظات">
           {({ id }) => (
-            <Input
+            <MultilineInput
               id={id}
-              type="text"
               placeholder="مثال: إذن خروج ميداني..."
               value={inlineAddNotes}
               onChange={e => onInlineNotesChange(e.target.value)}
@@ -105,7 +104,7 @@ export const AttendanceRawLogsSection: React.FC<AttendanceRawLogsSectionProps> =
                   {l.checkTime.slice(11, 19) || l.checkTime.slice(11, 16)}
                 </span>
                 <span className="font-bold text-ink">{l.checkType === 'O' ? 'خروج (انصراف)' : 'دخول (حضور)'}</span>
-                {l.notes && <span className="break-words text-[11px] text-ink-muted">({l.notes})</span>}
+                {l.notes && <span className="break-words whitespace-pre-line text-[11px] text-ink-muted">({l.notes})</span>}
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
                 {isMan ? <Badge tone="warning">يدوي</Badge> : <Badge tone="info">جهاز ZK</Badge>}

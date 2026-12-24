@@ -7,7 +7,7 @@ import {
   type BillingCycle,
 } from '../../api/subscriptionApi';
 import { Button } from '../../components/ui/Button';
-import { Field, Input, Select } from '../../components/ui/Field';
+import { Field, Input, MultilineInput, Select } from '../../components/ui/Field';
 import { SupportContact } from '../../components/ui/SupportContact';
 import { useToast } from '../../context/ToastContext';
 import { processAttachmentFile, validateAttachmentFile } from '../../utils/imageCompression';
@@ -277,9 +277,8 @@ export const BankTransferSection: React.FC<BankTransferSectionProps> = ({
 
         <Field label="ملاحظات إضافية (اختياري)">
           {({ id }) => (
-            <Input
+            <MultilineInput
               id={id}
-              type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="اسم المحوّل أو أي تفاصيل إضافية..."

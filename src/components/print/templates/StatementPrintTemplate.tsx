@@ -71,7 +71,7 @@ export const StatementPrintTemplate: React.FC<StatementPrintTemplateProps> = ({ 
             <tr key={`${line.ref}-${i}`} className="border-b border-slate-300">
               <td className="p-2 border-l border-slate-300 text-center">{fmtDate(line.date)}</td>
               <td className="p-2 border-l border-slate-300 font-mono text-xs break-all">{line.ref}</td>
-              <td className="p-2 border-l border-slate-300">{line.description}</td>
+              <td className="p-2 border-l border-slate-300 whitespace-pre-line">{line.description}</td>
               <td className="p-2 border-l border-slate-300 text-center font-mono dir-ltr">{line.debit ? formatCurrency(line.debit) : ''}</td>
               <td className="p-2 border-l border-slate-300 text-center font-mono dir-ltr">{line.credit ? formatCurrency(line.credit) : ''}</td>
               <td className="p-2 text-center font-mono font-bold dir-ltr">{formatCurrency(line.balance)}</td>

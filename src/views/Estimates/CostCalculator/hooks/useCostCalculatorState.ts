@@ -100,7 +100,7 @@ export function useCostCalculatorState() {
     calculatorDraftRef,
   });
 
-  const { sellPrice, profitPercentage, setProfitPercentageValue } = pricing;
+  const { sellPrice, profitPercentage, setProfitPercentageValue, pricingBasisRef } = pricing;
 
   /** Starts a blank estimate with the ticked sections (all ticked = every company section, as before). */
   const startBlank = (selectedIds: string[]) => {
@@ -117,7 +117,7 @@ export function useCostCalculatorState() {
     setSpecs(copy.specs);
     setMaterials(copy.materials);
     setSectionIds(copy.sectionIds);
-    setProfitPercentageValue(copy.profitPercentage);
+    setProfitPercentageValue(copy.profitPercentage, copy.exactPercentage);
     if (copy.sectionIds) {
       setExpandedSections((prev) => ({ ...prev, ...Object.fromEntries(copy.sectionIds!.map((id) => [id, true])) }));
     }
@@ -158,6 +158,7 @@ export function useCostCalculatorState() {
       initialStateStr,
       sectionIds,
       startPicked,
+      pricingBasis: pricingBasisRef.current,
     };
   }, [
     specs,
@@ -170,6 +171,7 @@ export function useCostCalculatorState() {
     calculatorDraftRef,
     sectionIds,
     startPicked,
+    pricingBasisRef,
   ]);
 
   const addMaterial = (worksOfId?: string) => {

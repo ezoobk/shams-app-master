@@ -12,7 +12,13 @@ import { formatProductSpecs } from '../../../../config/industryProfiles';
 import type { AttachmentItem, Estimate, EstimateMaterial, EstimateSpecsDraft, WorkOrderItem, WorksOf } from '../../../../types';
 import { formatCurrency } from '../../../../utils/formatters';
 import type { PendingSaveState, PendingStructureState, PriceChangeEntry } from '../types';
-import { areCalculatorSpecsValid, hasDuplicateEstimateSpecs, normalizeCalculatorText } from '../utils/costCalculatorMath';
+import {
+  areCalculatorSpecsValid,
+  hasDuplicateEstimateSpecs,
+  normalizeCalculatorText,
+  pricingRequest,
+  type PricingBasis,
+} from '../utils/costCalculatorMath';
 import {
   analyzeMissingStructure,
   applyWorkOrderQualityGuard,
@@ -31,7 +37,7 @@ export interface UseCostCalculatorSaveParams {
   isSavingEstimate: boolean;
   isUploadingAttachments?: boolean;
   setIsSavingEstimate: React.Dispatch<React.SetStateAction<boolean>>;
-  pricingDriverRef: React.MutableRefObject<'profitPercentage' | 'sellPrice'>;
+  pricingBasisRef: React.MutableRefObject<PricingBasis>;
   pendingStructureData: PendingStructureState | null;
   setPendingStructureData: React.Dispatch<React.SetStateAction<PendingStructureState | null>>;
   setPendingSaveData: React.Dispatch<React.SetStateAction<PendingSaveState | null>>;
@@ -51,7 +57,7 @@ export function useCostCalculatorSave({
   isSavingEstimate,
   isUploadingAttachments = false,
   setIsSavingEstimate,
-  pricingDriverRef,
+  pricingBasisRef,
   pendingStructureData,
   setPendingStructureData,
   setPendingSaveData,
@@ -127,11 +133,12 @@ export function useCostCalculatorSave({
         unit: mat.unit,
         worksOf: mat.worksOf,
       }));
-      const serverCalcRes = await apiCalculateEstimatePricing(
-        pricingDriverRef.current === 'sellPrice' && sellPrice !== ''
-          ? { materials: mappedMatsForServer, sellPrice: Number(sellPrice) || 0 }
-          : { materials: mappedMatsForServer, profitPercentage: Number(profitPercentage) || 0 }
-      );
+      const pricing = pricingRequest(pricingBasisRef.current, sellPrice, profitPercentage);
+      const serverCalcRes = await apiCalculateEstimatePricing({
+        materials: mappedMatsForServer,
+        ...(pricing.sellPrice === undefined ? { profitPercentage: 0 } : {}),
+        ...pricing,
+      });
       if (!serverCalcRes.success || !serverCalcRes.data) {
         toast.error(serverCalcRes.error || 'تعذر التحقق من حساب التقدير عبر الخادم قبل الحفظ.');
         return;
@@ -147,7 +154,9 @@ export function useCostCalculatorSave({
         totalCost: serverCalcRes.data.totalCost,
         sellPrice: serverCalcRes.data.sellPrice,
         profit: serverCalcRes.data.profit,
-        profitPercentage: serverCalcRes.data.profitPercentage,
+        // The percentage as shown; the exact one behind a saved price is only used to work out the price.
+        profitPercentage:
+          pricing.sellPrice === undefined ? Number(profitPercentage) || 0 : serverCalcRes.data.profitPercentage,
         attachments: [...attachments],
         // Work templates were removed: an estimate saved in place keeps its old link as history, a new one has none.
         templateId: asNew || !editingEstimate ? null : (editingEstimate.templateId ?? null),

@@ -1,4 +1,5 @@
 import type { Estimate, EstimateMaterial, EstimateSpecsDraft, MasterItem, MasterMaterial, WorksOf } from '../../../../types';
+import { savedPriceBasis, shownPercentage } from './costCalculatorMath';
 
 /**
  * How a new estimate starts (this replaced work templates): blank with the sections the user ticks, or a
@@ -50,6 +51,8 @@ export interface CopiedEstimate {
   materials: EstimateMaterial[];
   sectionIds: string[] | null;
   profitPercentage: number | string;
+  /** The unrounded percentage behind the source's price, so an unchanged copy costs the same. */
+  exactPercentage: number | null;
   /** Rows whose material price changed since the source estimate. */
   repricedCount: number;
 }
@@ -70,6 +73,10 @@ export function copyEstimateForNew(source: Estimate, masterMaterials: ReadonlyAr
     if (master && current !== (Number(m.price) || 0)) repricedCount += 1;
     return { ...m, id: newRowId(), price: current, isVisible: m.isVisible !== false };
   });
+  const profitPercentage = source.profitPercentage ?? 30;
+  const saved = savedPriceBasis(source.materials, source.sellPrice).exactPercentage;
+  // A stored percentage that does not belong to the stored price is copied as it is.
+  const exactPercentage = saved !== null && shownPercentage(profitPercentage, saved) === profitPercentage ? saved : null;
   return {
     specs: {
       desc: source.desc || '',
@@ -82,7 +89,8 @@ export function copyEstimateForNew(source: Estimate, masterMaterials: ReadonlyAr
     },
     materials,
     sectionIds: Array.isArray(source.sectionIds) ? source.sectionIds.map(String) : null,
-    profitPercentage: source.profitPercentage ?? 30,
+    profitPercentage,
+    exactPercentage,
     repricedCount,
   };
 }

@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { Invoice } from '../src/types';
+import { invoiceItemQty } from '../src/utils/invoiceItemQty';
+import { buildInitialInvoiceDraft } from '../src/views/Invoices/InvoiceEditor/utils/invoiceEditorMath';
 import {
   computeOpenOrderTotals,
   customerFacingLines,
@@ -53,7 +56,35 @@ describe('customer-facing lines', () => {
     for (const l of out) expect(Math.round(l.qty * l.unitPrice * 1000) / 1000).toBe(l.total);
   });
 
+  it('both forms: the invoice adds up to the amount due when it works the lines out again', () => {
+    for (let i = 0; i < 3000; i += 1) {
+      const many = Array.from({ length: 1 + (i % 4) }, (_, k) => ({
+        id: String(k), date: '', kind: 'materials' as const, desc: 'x',
+        qty: 1 + ((i * 7 + k * 3) % 12), unitCost: (100 + ((i * 131 + k * 977) % 90000)) / 100,
+      }));
+      const pct = ((i * 37) % 4000) / 100;
+      const { due } = computeOpenOrderTotals(many, pct);
+      for (const form of ['inclusive', 'cost_plus_markup'] as const) {
+        const again = customerFacingLines(many, pct, form).reduce((s, l) => s + Math.round(l.unitPrice * l.qty * 1000) / 1000, 0);
+        expect(Math.round(again * 1000) / 1000).toBe(due);
+      }
+    }
+  });
+
   it('no percentage line when the percentage is zero', () => {
     expect(customerFacingLines(lines, 0, 'cost_plus_markup').some((l) => l.isMarkup)).toBe(false);
+  });
+});
+
+describe('invoices closed from an open order before the quantity fix', () => {
+  it('the invoice screen reads the quantity from the old field', () => {
+    const saved = {
+      id: 'X', type: 'نهائية', date: '2026-12-24', customerName: 'ع', total: 300, netTotal: 300,
+      items: [{ desc: 'أ', qty: 25, sellPrice: 10, total: 250 }, { desc: 'ب', qty: 1, sellPrice: 50, total: 50 }],
+    } as unknown as Invoice;
+    const draft = buildInitialInvoiceDraft(saved, null, []);
+    expect(draft.items.map((i) => i.requestedQty)).toEqual([25, 1]);
+    expect(invoiceItemQty({ requestedQty: 3, qty: 9 })).toBe(3);
+    expect(invoiceItemQty({})).toBe(1);
   });
 });

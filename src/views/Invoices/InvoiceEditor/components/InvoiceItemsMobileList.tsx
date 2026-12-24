@@ -7,7 +7,7 @@ import { InvoiceLinePricingControls } from './InvoiceLinePricingControls';
 import { Badge } from '../../../../components/ui/Badge';
 import { IconButton } from '../../../../components/ui/Button';
 import { Card } from '../../../../components/ui/Card';
-import { Field, Input } from '../../../../components/ui/Field';
+import { Field, Input, MultilineInput } from '../../../../components/ui/Field';
 
 export interface InvoiceItemsMobileListProps {
   items: InvoiceItem[];
@@ -82,9 +82,8 @@ export const InvoiceItemsMobileList: React.FC<InvoiceItemsMobileListProps> = ({
                 <Field label="البيان والمواصفات">
                   {({ id }) => (
                     <>
-                      <Input
+                      <MultilineInput
                         id={id}
-                        type="text"
                         className="font-medium"
                         placeholder="اسم المادة أو البيان..."
                         value={item.desc}
@@ -106,7 +105,7 @@ export const InvoiceItemsMobileList: React.FC<InvoiceItemsMobileListProps> = ({
                 <div>
                   <div className="text-sm font-medium text-ink-muted mb-1">البيان والمواصفات</div>
                   <div className="bg-surface-muted p-2.5 rounded-control">
-                    <div className="font-semibold text-ink text-sm">{item.desc}</div>
+                    <div className="font-semibold text-ink text-sm whitespace-pre-line">{item.desc}</div>
                     <div className="text-xs text-ink-muted mt-1 flex flex-wrap items-center gap-1.5">
                       <ProductSpecsInline item={item} className="tabular-nums" valueClassName="" />
                       {item.mfgStatus && <Badge tone="success">الحالة: {item.mfgStatus}</Badge>}
@@ -118,9 +117,8 @@ export const InvoiceItemsMobileList: React.FC<InvoiceItemsMobileListProps> = ({
 
               <Field label="ملاحظات البند (اختياري)">
                 {({ id }) => (
-                  <Input
+                  <MultilineInput
                     id={id}
-                    type="text"
                     className="text-sm"
                     placeholder="ملاحظات البند (اختياري)..."
                     value={item.notes || ''}

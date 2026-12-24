@@ -157,6 +157,8 @@ export interface EstimateCalculatorDraft {
   sectionIds?: string[] | null;
   /** The "how do you start?" question (blank or copy) was answered for this draft. */
   startPicked?: boolean;
+  /** What decides the price, kept so that leaving the page and coming back does not change it. */
+  pricingBasis?: { driver: 'profitPercentage' | 'sellPrice'; exactPercentage: number | null };
 }
 
 export interface WorkOrderSectionStatus {

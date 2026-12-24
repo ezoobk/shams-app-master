@@ -87,7 +87,7 @@ export const LetterPrintTemplate: React.FC<LetterPrintTemplateProps> = ({
           data.blocks.map(block => {
             if (block.type === 'header') return <h3 key={block.id} className="text-2xl font-black text-slate-900 border-b-2 border-slate-200 pb-2 mb-2">{typeof block.content === 'string' ? block.content : ''}</h3>;
             if (block.type === 'text') return <div key={block.id} className="text-lg leading-loose text-slate-800 whitespace-pre-wrap font-medium">{typeof block.content === 'string' ? block.content : ''}</div>;
-            if (block.type === 'list') return <ul key={block.id} className="list-disc list-inside space-y-2 text-lg text-slate-800 font-medium">{(Array.isArray(block.content) ? block.content : []).map((li, i) => <li key={i}>{li}</li>)}</ul>;
+            if (block.type === 'list') return <ul key={block.id} className="list-disc list-inside space-y-2 text-lg text-slate-800 font-medium">{(Array.isArray(block.content) ? block.content : []).map((li, i) => <li key={i} className="whitespace-pre-line">{li}</li>)}</ul>;
             if (block.type === 'table' && typeof block.content === 'object' && block.content !== null && !Array.isArray(block.content)) return (
               <div key={block.id} className="w-full">
                 <table className="w-full text-right border-collapse border border-slate-800">

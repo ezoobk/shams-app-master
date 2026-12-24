@@ -3,7 +3,7 @@ import { LogIn, LogOut, Save } from 'lucide-react';
 import type { HREmployee } from '../../../../types';
 import { Modal } from '../../../../components/ui/Modal';
 import { Button } from '../../../../components/ui/Button';
-import { Field, Input, Select } from '../../../../components/ui/Field';
+import { Field, Input, MultilineInput, Select } from '../../../../components/ui/Field';
 
 interface ManualPunchModalProps {
   isOpen: boolean;
@@ -135,9 +135,8 @@ export const ManualPunchModal: React.FC<ManualPunchModalProps> = ({
 
       <Field label="سبب التعديل / ملاحظات">
         {({ id }) => (
-          <Input
+          <MultilineInput
             id={id}
-            type="text"
             placeholder="مثال: نسيان بصمة، إذن عمل ميداني..."
             value={manualNotes}
             onChange={e => onNotesChange(e.target.value)}

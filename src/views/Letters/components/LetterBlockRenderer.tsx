@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, Plus, Trash2, X } from 'lucide-react';
 import type { LetterBlock, LetterBlockContent, LetterTableContent } from '../../../types';
 import { getLetterBlockLabel } from '../utils/lettersHelpers';
 import { Button, IconButton } from '../../../components/ui/Button';
+import { AutoGrowTextarea } from '../../../components/ui/Field';
 
 interface LetterBlockRendererProps {
   blocks: LetterBlock[];
@@ -97,9 +98,8 @@ export const LetterBlockRenderer: React.FC<LetterBlockRendererProps> = ({
                           <span className="mt-2 text-brand-ink font-bold" aria-hidden="true">
                             •
                           </span>
-                          <input
+                          <AutoGrowTextarea
                             id={i === 0 ? `block-${block.id}` : undefined}
-                            type="text"
                             aria-label={`البند ${i + 1}`}
                             className={`${lineInput} flex-1`}
                             value={item}
@@ -202,10 +202,9 @@ export const LetterBlockRenderer: React.FC<LetterBlockRendererProps> = ({
                             <tr key={rIdx}>
                               {row.map((cell, cIdx) => (
                                 <td key={cIdx} className="p-0 border border-border-subtle">
-                                  <input
-                                    type="text"
+                                  <AutoGrowTextarea
                                     aria-label={`${tableContent.headers[cIdx] || `العمود ${cIdx + 1}`}، الصف ${rIdx + 1}`}
-                                    className="w-full min-w-[6rem] p-2 bg-transparent text-ink outline-none focus:bg-brand-soft text-start"
+                                    className="block w-full min-w-[6rem] p-2 bg-transparent text-ink outline-none focus:bg-brand-soft text-start"
                                     value={cell}
                                     onChange={(e) => {
                                       const newRows = tableContent.rows.map((r, rowI) =>

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Save } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
-import { Field, Input, Select } from '../../components/ui/Field';
+import { Field, Input, MultilineInput, Select } from '../../components/ui/Field';
 import { useToast } from '../../context/ToastContext';
 import { findDuplicateParty } from '../../config/partyNames';
 import { GENERAL_ACCOUNT_KIND_LABELS_AR, type GeneralAccountKind } from '../../config/payments';
@@ -119,7 +119,7 @@ export const GeneralAccountFormModal: React.FC<GeneralAccountFormModalProps> = (
           </Field>
         </div>
         <Field label="ملاحظات">
-          {({ id }) => <Input id={id} type="text" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} />}
+          {({ id }) => <MultilineInput id={id} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} />}
         </Field>
         <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
       </form>

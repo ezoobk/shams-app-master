@@ -11,7 +11,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { Button, IconButton } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { Card } from '../../components/ui/Card';
-import { Field, Input, Select } from '../../components/ui/Field';
+import { Field, Input, MultilineInput, Select } from '../../components/ui/Field';
 import { SupplierCardsGrid } from './components/SupplierCardsGrid';
 import { EditSupplierModal } from './components/EditSupplierModal';
 import type { Supplier } from '../../types';
@@ -225,7 +225,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
                 {({ id }) => <Input id={id} type="text" placeholder="مثال: طرابلس - السواني" value={sAddress} onChange={(e) => setSAddress(e.target.value)} />}
               </Field>
               <Field label="ملاحظات إضافية">
-                {({ id }) => <Input id={id} type="text" placeholder="نشاط المورد أو أي تفاصيل" value={sNotes} onChange={(e) => setSNotes(e.target.value)} />}
+                {({ id }) => <MultilineInput id={id} placeholder="نشاط المورد أو أي تفاصيل" value={sNotes} onChange={(e) => setSNotes(e.target.value)} />}
               </Field>
             </div>
             <div className="flex justify-end mt-3">

@@ -4,7 +4,7 @@ import type { HREmployee, HRTransaction, HRTransactionType } from '../../../../t
 import { formatMonthArabic } from '../utils/transactionsHelpers';
 import { Modal } from '../../../../components/ui/Modal';
 import { Button } from '../../../../components/ui/Button';
-import { Field, Input, Select } from '../../../../components/ui/Field';
+import { Field, Input, MultilineInput, Select } from '../../../../components/ui/Field';
 
 interface TransactionFormModalProps {
   editingTrans: HRTransaction | null;
@@ -182,9 +182,8 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
 
         <Field label="السبب / الملاحظات">
           {({ id }) => (
-            <Input
+            <MultilineInput
               id={id}
-              type="text"
               placeholder="مثال: سلفة نقدية على الحساب، مكافأة إنجاز مشروع..."
               value={editingTrans.reason || ''}
               onChange={e => onChange({ ...editingTrans, reason: e.target.value })}

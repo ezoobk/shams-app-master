@@ -354,6 +354,8 @@ export async function closeOpenWorkOrderInTx(input: {
     isCustom: true,
     unit: 'بند',
     qty: l.qty,
+    // The invoice screen and its print read the quantity from here.
+    requestedQty: l.qty,
     unitPrice: l.unitPrice,
     sellPrice: l.unitPrice,
     total: l.total,

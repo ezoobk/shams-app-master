@@ -60,7 +60,7 @@ export const TransactionsTable: React.FC<TransactionsTableProps> = ({
                 </td>
                 <td className="p-3 text-center font-mono text-xs tabular-nums text-ink-muted">{t.date}</td>
                 <td className="p-3 text-center font-mono text-xs font-bold tabular-nums text-ink">{tMonth || '-'}</td>
-                <td className="p-3 text-xs text-ink">{t.reason || '-'}</td>
+                <td className="p-3 text-xs text-ink whitespace-pre-line">{t.reason || '-'}</td>
                 <td className="p-3 text-center">
                   <TransactionLockBadge locked={isLocked} />
                 </td>

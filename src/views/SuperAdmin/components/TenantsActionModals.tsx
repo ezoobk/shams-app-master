@@ -2,7 +2,7 @@ import React from 'react';
 import { Ban, Save } from 'lucide-react';
 import { Modal } from '../../../components/ui/Modal';
 import { Button } from '../../../components/ui/Button';
-import { Field, Input, Select, Textarea } from '../../../components/ui/Field';
+import { Field, Input, MultilineInput, Select, Textarea } from '../../../components/ui/Field';
 import type { AdminPlanView, AdminTenantSummary } from '../../../api/superAdminApi';
 import type { BillingCycle } from '../../../api/subscriptionApi';
 
@@ -172,9 +172,8 @@ export const TenantsActionModals: React.FC<TenantsActionModalsProps> = ({
           )}
           <Field label="ملاحظة إدارية (اختياري)">
             {({ id }) => (
-              <Input
+              <MultilineInput
                 id={id}
-                type="text"
                 value={planReason}
                 onChange={(e) => onPlanReasonChange(e.target.value)}
                 placeholder="ملاحظة إدارية لتعديل الباقة"

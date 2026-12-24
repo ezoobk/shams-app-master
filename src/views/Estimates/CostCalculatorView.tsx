@@ -35,7 +35,7 @@ export const CostCalculatorView: React.FC<CostCalculatorViewProps> = ({ setViewS
     isSavingEstimate: state.isSavingEstimate,
     isUploadingAttachments: state.isUploadingAttachments,
     setIsSavingEstimate: state.setIsSavingEstimate,
-    pricingDriverRef: state.pricingDriverRef,
+    pricingBasisRef: state.pricingBasisRef,
     pendingStructureData: state.pendingStructureData,
     setPendingStructureData: state.setPendingStructureData,
     setPendingSaveData: state.setPendingSaveData,

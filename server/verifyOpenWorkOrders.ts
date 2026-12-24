@@ -150,13 +150,16 @@ export async function verifyOpenWorkOrders(): Promise<void> {
     const c3 = await api(`/${o3.id}/close`, send('POST', { presentation: 'inclusive' }));
     assert.equal(c3.status, 200, JSON.stringify(c3.body));
     const inv3 = ((await httpJson(baseUrl, '/api/collection/invoices', {}, token)).body.data as Array<{
-      id: string; netTotal: number; items: Array<{ desc: string; total: number }>;
+      id: string; netTotal: number; items: Array<{ desc: string; total: number; requestedQty: number; sellPrice: number }>;
     }>).find((i) => i.id === (c3.body.data as { invoiceId: string }).invoiceId);
     assert.ok(inv3);
     assert.equal(inv3.netTotal, 472.765);
     assert.equal(inv3.items.length, 2);
     assert.equal(Math.round(inv3.items.reduce((s, i) => s + i.total, 0) * 1000) / 1000, 472.765);
     assert.ok(!inv3.items.some((i) => i.desc.includes('نسبة المقاول')));
+    // What the invoice screen works out from its own fields must give the same total.
+    assert.equal(Math.round(inv3.items.reduce((t, i) => t + i.requestedQty * i.sellPrice, 0) * 1000) / 1000, 472.765);
+    assert.equal(inv3.items[0].requestedQty, 3);
 
     // 9. Another company sees nothing
     assert.equal(((await api('', {}, other.token)).body.data as unknown[]).length, 0);

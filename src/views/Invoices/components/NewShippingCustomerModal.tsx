@@ -3,7 +3,7 @@ import { Phone, UserPlus, Save } from 'lucide-react';
 import type { NewShippingCustomerForm } from '../types';
 import { Modal } from '../../../components/ui/Modal';
 import { Button } from '../../../components/ui/Button';
-import { Field, Input } from '../../../components/ui/Field';
+import { Field, Input, MultilineInput } from '../../../components/ui/Field';
 
 export interface NewShippingCustomerModalProps {
   isOpen: boolean;
@@ -82,9 +82,8 @@ export const NewShippingCustomerModal: React.FC<NewShippingCustomerModalProps> =
         </Field>
         <Field label="ملاحظات أو العنوان (اختياري)">
           {({ id }) => (
-            <Input
+            <MultilineInput
               id={id}
-              type="text"
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
               placeholder="مثال: طرابلس - السراج"

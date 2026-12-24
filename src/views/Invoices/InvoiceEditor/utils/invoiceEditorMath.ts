@@ -7,6 +7,7 @@ import type {
   ShippingOrder,
   WorkOrder,
 } from '../../../../types';
+import { invoiceItemQty } from '../../../../utils/invoiceItemQty';
 import type { InvoiceTotalsResult } from '../types';
 
 export function safeFiniteInvoiceNumber(value: unknown, fallback = 0): number {
@@ -63,6 +64,12 @@ export function buildInitialInvoiceDraft(
 ): Invoice {
   const initial = JSON.parse(JSON.stringify(editingInvoice)) as Invoice;
   const isNewInvoice = Boolean(initial.isDraft || !initial.id);
+
+  if (Array.isArray(initial.items)) {
+    initial.items = initial.items.map((item: InvoiceItem) =>
+      item.requestedQty == null && item.qty != null ? { ...item, requestedQty: invoiceItemQty(item) } : item
+    );
+  }
 
   if (isNewInvoice && Array.isArray(initial.items)) {
     initial.items = initial.items.map((item: InvoiceItem) => ({

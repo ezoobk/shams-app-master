@@ -3,7 +3,7 @@ import type { EstimateCategory, EstimateSpecsDraft } from '../../../../types';
 import { useProductFields } from '../../../../hooks/useProductFields';
 import { ClipboardList } from 'lucide-react';
 import { Card, CardHeader } from '../../../../components/ui/Card';
-import { Field, Input, Select } from '../../../../components/ui/Field';
+import { Field, Input, MultilineInput, Select } from '../../../../components/ui/Field';
 
 export interface CalculatorSpecsCardProps {
   specs: EstimateSpecsDraft;
@@ -24,9 +24,8 @@ export const CalculatorSpecsCard: React.FC<CalculatorSpecsCardProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-4">
         <Field label="وصف المنتج" required className="sm:col-span-2">
           {({ id }) => (
-            <Input
+            <MultilineInput
               id={id}
-              type="text"
               value={specs.desc}
               onChange={(e) => onChangeSpecs({ ...specs, desc: e.target.value })}
               placeholder={profile.productExample}
@@ -66,9 +65,8 @@ export const CalculatorSpecsCard: React.FC<CalculatorSpecsCardProps> = ({
         </Field>
         <Field label="ملاحظات (اختياري)" className="sm:col-span-2 md:col-span-3">
           {({ id }) => (
-            <Input
+            <MultilineInput
               id={id}
-              type="text"
               value={specs.notes}
               onChange={(e) => onChangeSpecs({ ...specs, notes: e.target.value })}
               placeholder="هذه الملاحظة تظهر في أوامر التصنيع ولن تظهر في الفواتير..."

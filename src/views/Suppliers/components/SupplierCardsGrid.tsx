@@ -86,7 +86,7 @@ export const SupplierCardsGrid: React.FC<SupplierCardsGridProps> = ({
                       <span className="truncate">{s.address}</span>
                     </div>
                   )}
-                  {s.notes && <p className="bg-surface-muted px-3 py-2 rounded-control text-xs line-clamp-2">{s.notes}</p>}
+                  {s.notes && <p className="bg-surface-muted px-3 py-2 rounded-control text-xs line-clamp-3 whitespace-pre-line">{s.notes}</p>}
                 </div>
               )}
 

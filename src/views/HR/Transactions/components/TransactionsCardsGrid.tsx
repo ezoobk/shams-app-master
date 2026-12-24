@@ -74,7 +74,7 @@ export const TransactionsCardsGrid: React.FC<TransactionsCardsGridProps> = ({
                 </div>
                 <div className="col-span-2 border-t border-border-subtle pt-2">
                   <dt className="text-[10px] text-ink-muted">السبب / البيان</dt>
-                  <dd className="mt-0.5 break-words text-ink">{t.reason || '-'}</dd>
+                  <dd className="mt-0.5 break-words text-ink whitespace-pre-line">{t.reason || '-'}</dd>
                 </div>
               </dl>
             </div>

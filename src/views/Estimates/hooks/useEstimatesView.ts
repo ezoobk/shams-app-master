@@ -158,6 +158,7 @@ export function useEstimatesView({
         initialStateStr: '',
         sectionIds: copy.sectionIds,
         startPicked: true,
+        pricingBasis: { driver: 'profitPercentage', exactPercentage: copy.exactPercentage },
       };
       setEditingEstimate(null);
       setViewState('calculator');
