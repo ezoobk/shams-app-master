@@ -7,7 +7,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { IconButton } from "../../../components/ui/Button";
-import { Input, Select } from "../../../components/ui/Field";
+import { Input, MultilineInput, Select } from "../../../components/ui/Field";
 import { measureModeForUnit } from "../../../config/linePricing";
 import { formatCurrency } from "../../../utils/formatters";
 import { InvoiceLinePricingControls } from "../../Invoices/InvoiceEditor/components/InvoiceLinePricingControls";
@@ -57,7 +57,7 @@ export const PosCart: React.FC<{ pos: PosSaleState }> = ({ pos }) => {
                 <div className="flex items-start gap-2">
                   <div className="flex-1 min-w-0">
                     {line.kind === "custom" ? (
-                      <Input
+                      <MultilineInput
                         aria-label="اسم البند"
                         placeholder="اسم البند"
                         className="text-sm font-semibold"
@@ -153,7 +153,7 @@ export const PosCart: React.FC<{ pos: PosSaleState }> = ({ pos }) => {
                   )}
                 </div>
                 {(line.notes || noteKeys.includes(line.key)) && (
-                  <Input
+                  <MultilineInput
                     aria-label="ملاحظة البند"
                     placeholder="ملاحظة تظهر في الفاتورة"
                     className="mt-1.5 text-sm"

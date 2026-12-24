@@ -6,7 +6,7 @@ import { ProductSpecsInline } from '../../../../components/ui/ProductSpecsInline
 import { InvoiceLinePricingControls } from './InvoiceLinePricingControls';
 import { Badge } from '../../../../components/ui/Badge';
 import { IconButton } from '../../../../components/ui/Button';
-import { Input } from '../../../../components/ui/Field';
+import { Input, MultilineInput } from '../../../../components/ui/Field';
 
 export interface InvoiceItemsDesktopTableProps {
   items: InvoiceItem[];
@@ -95,8 +95,7 @@ export const InvoiceItemsDesktopTable: React.FC<InvoiceItemsDesktopTableProps> =
               <td className="p-2.5">
                 {item.isCustom || item.isMaterial ? (
                   <>
-                    <Input
-                      type="text"
+                    <MultilineInput
                       aria-label={`بيان البند ${idx + 1}`}
                       className="font-medium"
                       placeholder="اسم المادة أو البيان..."
@@ -115,7 +114,7 @@ export const InvoiceItemsDesktopTable: React.FC<InvoiceItemsDesktopTableProps> =
                   </>
                 ) : (
                   <>
-                    <div className="font-semibold text-ink pt-2">{item.desc}</div>
+                    <div className="font-semibold text-ink pt-2 whitespace-pre-line">{item.desc}</div>
                     <div className="text-xs text-ink-muted mt-1 flex flex-wrap items-center gap-1.5">
                       <ProductSpecsInline item={item} className="tabular-nums" valueClassName="" />
                       {item.mfgStatus && <Badge tone="success">الحالة: {item.mfgStatus}</Badge>}
@@ -125,8 +124,7 @@ export const InvoiceItemsDesktopTable: React.FC<InvoiceItemsDesktopTableProps> =
                 )}
               </td>
               <td className="p-2.5">
-                <Input
-                  type="text"
+                <MultilineInput
                   aria-label={`ملاحظات البند ${idx + 1}`}
                   className="text-xs"
                   placeholder="ملاحظات البند (اختياري)..."

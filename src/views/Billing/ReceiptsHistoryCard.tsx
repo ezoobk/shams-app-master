@@ -84,7 +84,7 @@ export const ReceiptsHistoryCard: React.FC<ReceiptsHistoryCardProps> = ({
                         </span>
                       </div>
                     )}
-                    {item.notes && <div className="text-[11px] text-ink-muted mt-0.5">{item.notes}</div>}
+                    {item.notes && <div className="text-[11px] text-ink-muted mt-0.5 whitespace-pre-line">{item.notes}</div>}
                   </td>
                   <td className="py-3 px-3 font-semibold font-mono tabular-nums text-ink whitespace-nowrap">
                     {item.amount.toFixed(0)} {item.currency}

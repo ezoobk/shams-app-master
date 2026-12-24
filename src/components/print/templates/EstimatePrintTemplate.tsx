@@ -60,9 +60,9 @@ export const EstimatePrintTemplate: React.FC<EstimatePrintTemplateProps> = ({
 
         <div className="bg-slate-100 p-4 border border-slate-300 rounded mb-6 text-lg">
           <div className="grid grid-cols-2 gap-4">
-            <div>المنتج / الوصف: <span className="font-bold">{data.desc}</span></div>
+            <div>المنتج / الوصف: <span className="font-bold whitespace-pre-line">{data.desc}</span></div>
             <PrintProductSpecs item={data} appSettings={appSettings} />
-            {data.notes && <div className="col-span-2 bg-yellow-100 p-2 rounded text-yellow-900">ملاحظات: <span className="font-bold">{data.notes}</span></div>}
+            {data.notes && <div className="col-span-2 bg-yellow-100 p-2 rounded text-yellow-900">ملاحظات: <span className="font-bold whitespace-pre-line">{data.notes}</span></div>}
           </div>
         </div>
 
@@ -88,7 +88,7 @@ export const EstimatePrintTemplate: React.FC<EstimatePrintTemplateProps> = ({
                   {sectionMats.map((mat, i) => (
                     <tr key={i} className="border-b border-slate-300">
                       <td className="p-2 border-l border-slate-300 text-center">{i + 1}</td>
-                      <td className="p-2 border-l border-slate-300 font-bold">{mat.itemName || '-'}</td>
+                      <td className="p-2 border-l border-slate-300 font-bold whitespace-pre-line">{mat.itemName || '-'}</td>
                       <td className="p-2 border-l border-slate-300">{mat.fullName || mat.name || '--- لم يحدد ---'}</td>
                       <td className="p-2 border-l border-slate-300 text-center font-bold">{mat.qty}</td>
                       <td className="p-2 border-l border-slate-300 text-center font-bold dir-ltr">{formatCurrency(mat.price)}</td>
@@ -125,7 +125,7 @@ export const EstimatePrintTemplate: React.FC<EstimatePrintTemplateProps> = ({
                 {(data.materials || []).filter(m => !m.worksOf && (Number(m.price) > 0 || Number(m.qty) > 0)).map((mat, i) => (
                   <tr key={i} className="border-b border-slate-300">
                     <td className="p-2 border-l border-slate-300 text-center">{i + 1}</td>
-                    <td className="p-2 border-l border-slate-300 font-bold">{mat.itemName || '-'}</td>
+                    <td className="p-2 border-l border-slate-300 font-bold whitespace-pre-line">{mat.itemName || '-'}</td>
                     <td className="p-2 border-l border-slate-300">{mat.fullName || mat.name || '--- لم يحدد ---'}</td>
                     <td className="p-2 border-l border-slate-300 text-center font-bold">{mat.qty}</td>
                     <td className="p-2 border-l border-slate-300 text-center font-bold dir-ltr">{formatCurrency(mat.price)}</td>

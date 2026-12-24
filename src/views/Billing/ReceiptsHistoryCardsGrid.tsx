@@ -57,7 +57,7 @@ export const ReceiptsHistoryCardsGrid: React.FC<ReceiptsHistoryCardsGridProps> =
                     </span>
                   </div>
                 )}
-                {item.notes && <div className="text-[11px] font-normal text-ink-muted break-words">{item.notes}</div>}
+                {item.notes && <div className="text-[11px] font-normal text-ink-muted break-words whitespace-pre-line">{item.notes}</div>}
               </BillingFact>
             </div>
           </div>

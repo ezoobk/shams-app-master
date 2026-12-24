@@ -81,7 +81,7 @@ export const SettlementsHistoryModal: React.FC<SettlementsHistoryModalProps> = (
                   {s.approvedBy && <span>بواسطة: {s.approvedBy}</span>}
                 </div>
                 {s.notes && (
-                  <div className="break-words rounded-control bg-surface-card px-2 py-1.5 text-[11px] italic text-ink">
+                  <div className="break-words rounded-control bg-surface-card px-2 py-1.5 text-[11px] italic text-ink whitespace-pre-line">
                     &quot;{s.notes}&quot;
                   </div>
                 )}

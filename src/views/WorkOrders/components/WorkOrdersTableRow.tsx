@@ -98,11 +98,11 @@ export const WorkOrdersTableRow: React.FC<WorkOrdersTableRowProps> = ({
       <td className="px-4 py-3">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <div className="font-semibold text-ink">{item.desc}</div>
+            <div className="font-semibold text-ink whitespace-pre-line">{item.desc}</div>
             <div className="text-xs text-ink-muted mt-1">
               <ProductSpecsInline item={item} valueClassName="" />
             </div>
-            {item.notes && <div className="text-xs text-ink-muted mt-1">ملاحظة: {item.notes}</div>}
+            {item.notes && <div className="text-xs text-ink-muted mt-1 whitespace-pre-line">ملاحظة: {item.notes}</div>}
             {item._techInvoices && item._techInvoices.length > 0 && (
               <div className="flex flex-wrap gap-1 mt-1.5">
                 {item._techInvoices.map((ti, i) => (

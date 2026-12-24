@@ -75,7 +75,7 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
             {shift.missingPunchPenaltyHours} ساعات تأخير
           </Row>
         )}
-        {shift.notes && <p className="border-t border-border-subtle pt-1.5 text-ink-muted">{shift.notes}</p>}
+        {shift.notes && <p className="border-t border-border-subtle pt-1.5 text-ink-muted whitespace-pre-line">{shift.notes}</p>}
       </dl>
 
       <div className="flex items-center justify-between text-xs">

@@ -6,7 +6,7 @@ import type { SettlementPreviewData } from '../types';
 import { SettlementFinancialBreakdown } from './SettlementFinancialBreakdown';
 import { Modal } from '../../../../components/ui/Modal';
 import { Button } from '../../../../components/ui/Button';
-import { Field, Input, Select } from '../../../../components/ui/Field';
+import { Field, Input, MultilineInput, Select } from '../../../../components/ui/Field';
 import { localDateISO } from '../../../../utils/localDate';
 
 type SettlementReason = 'resignation' | 'termination' | 'contract_end' | 'mutual_agreement' | 'other';
@@ -213,7 +213,7 @@ export const SettlementCreateModal: React.FC<SettlementCreateModalProps> = ({
         </Field>
         <Field label="تفاصيل أو بيان سبب إنهاء العمل (اختياري)" className="sm:col-span-2 lg:col-span-4">
           {({ id }) => (
-            <Input
+            <MultilineInput
               id={id}
               placeholder="مثال: بناء على طلب الموظف لظروف خاصة / انتهاء المشروع المكلف به..."
               value={settlementReasonDetails}
@@ -250,7 +250,7 @@ export const SettlementCreateModal: React.FC<SettlementCreateModalProps> = ({
         </Field>
         <Field label="ملاحظات المخالصة">
           {({ id }) => (
-            <Input
+            <MultilineInput
               id={id}
               placeholder="ملاحظات إضافية على المخالصة..."
               value={settlementNotes}

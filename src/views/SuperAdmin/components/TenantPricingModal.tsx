@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { AlertCircle, Save } from 'lucide-react';
 import { setAdminTenantPricing, type AdminPlanView, type AdminTenantSummary } from '../../../api/superAdminApi';
 import { Button } from '../../../components/ui/Button';
-import { Field, Input } from '../../../components/ui/Field';
+import { Field, Input, MultilineInput } from '../../../components/ui/Field';
 import { Modal } from '../../../components/ui/Modal';
 import { BILLING_CYCLE_LABELS_AR, BILLING_CYCLES, priceForCycle, type BillingCycle } from '../../../config/billingCycles';
 import { planBillingCycles } from '../../../config/planPricing';
@@ -111,7 +111,7 @@ export const TenantPricingModal: React.FC<TenantPricingModalProps> = ({ tenant, 
         </div>
         <Field label="السبب" hint="مثل: عميل مؤسس، عرض خاص. يظهر في سجل التدقيق.">
           {({ id, describedBy }) => (
-            <Input id={id} aria-describedby={describedBy} value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} />
+            <MultilineInput id={id} aria-describedby={describedBy} value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} />
           )}
         </Field>
         {plan && plan.setupFee > 0 && (

@@ -107,7 +107,7 @@ export const EstimatesTable: React.FC<EstimatesTableProps> = ({
                 className="hover:bg-surface-muted/60 transition-colors cursor-pointer"
               >
                 <td className="px-4 py-3">
-                  <div className="font-semibold text-ink">{est.desc}</div>
+                  <div className="font-semibold text-ink whitespace-pre-line">{est.desc}</div>
                   {est.notes && (
                     <div className="text-xs text-ink-muted mt-1 max-w-[200px] truncate" title={est.notes}>
                       {est.notes}

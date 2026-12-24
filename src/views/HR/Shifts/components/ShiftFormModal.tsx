@@ -3,7 +3,7 @@ import { Save } from 'lucide-react';
 import type { HRShift } from '../../../../types';
 import { Modal } from '../../../../components/ui/Modal';
 import { Button } from '../../../../components/ui/Button';
-import { Field, Input } from '../../../../components/ui/Field';
+import { Field, Input, MultilineInput } from '../../../../components/ui/Field';
 
 interface ShiftFormModalProps {
   shift: HRShift | null;
@@ -229,9 +229,8 @@ export const ShiftFormModal: React.FC<ShiftFormModalProps> = ({ shift, isNew, on
 
         <Field label="ملاحظات إضافية">
           {({ id }) => (
-            <Input
+            <MultilineInput
               id={id}
-              type="text"
               placeholder="ملاحظات حول طبيعة الوردية..."
               value={shift.notes || ''}
               onChange={e => set({ notes: e.target.value })}

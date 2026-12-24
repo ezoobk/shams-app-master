@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React, { useId, useLayoutEffect, useRef } from 'react';
 import { controlClasses } from './uiClasses';
 
 export interface FieldProps {
@@ -70,6 +70,45 @@ export const Textarea: React.FC<TextareaProps> = ({ invalid = false, className =
     rows={rows}
     aria-invalid={invalid || undefined}
     className={controlClasses({ invalid, className: `py-2 leading-relaxed ${className}` })}
+    {...rest}
+  />
+);
+
+/** Browsers that size a textarea to its text in CSS need no measuring. */
+const SIZES_ITSELF = typeof CSS !== 'undefined' && CSS.supports('field-sizing', 'content');
+
+/** A bare textarea that starts at one line and grows with its text, whether typed or loaded. */
+export const AutoGrowTextarea: React.FC<Omit<TextareaProps, 'invalid'>> = ({ ref, className = '', rows = 1, ...rest }) => {
+  const own = useRef<HTMLTextAreaElement | null>(null);
+  useLayoutEffect(() => {
+    const el = own.current;
+    if (SIZES_ITSELF || !el) return;
+    el.style.height = 'auto';
+    // scrollHeight leaves the borders out; without them the last line would be cut.
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+  }, [rest.value]);
+  return (
+    <textarea
+      ref={(el) => {
+        own.current = el;
+        if (typeof ref === 'function') ref(el);
+        else if (ref) ref.current = el;
+      }}
+      rows={rows}
+      className={`field-sizing-content resize-none ${className}`}
+      {...rest}
+    />
+  );
+};
+
+/**
+ * Text entry for descriptions and notes: looks like an Input while the text is short, and Enter starts
+ * a new line. Keep Input for names, codes, phone numbers and search.
+ */
+export const MultilineInput: React.FC<TextareaProps> = ({ invalid = false, className = '', ...rest }) => (
+  <AutoGrowTextarea
+    aria-invalid={invalid || undefined}
+    className={controlClasses({ invalid, className: `block max-h-60 overflow-y-auto py-2 leading-normal ${className}` })}
     {...rest}
   />
 );

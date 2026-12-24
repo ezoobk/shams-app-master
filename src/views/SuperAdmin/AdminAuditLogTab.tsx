@@ -97,7 +97,7 @@ export const AdminAuditLogTab: React.FC<AdminAuditLogTabProps> = ({
                         {log.targetTenantName || log.targetTenantSlug || 'المنصة العامة'}
                       </td>
                       <td className="py-3 px-4 text-xs text-ink-muted">
-                        <p className="font-bold text-ink">{log.reason || '—'}</p>
+                        <p className="font-bold text-ink whitespace-pre-line">{log.reason || '—'}</p>
                         {Object.keys(log.details || {}).length > 0 && (
                           <p className="font-mono text-xs text-ink-muted mt-1 break-all" dir="ltr">
                             {JSON.stringify(log.details)}

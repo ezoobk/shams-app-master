@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { CheckCircle2, Plus, Printer, Save, Trash2, Wallet } from 'lucide-react';
 import { Modal } from '../../../components/ui/Modal';
 import { Button, IconButton } from '../../../components/ui/Button';
-import { Field, Input, Select, Textarea } from '../../../components/ui/Field';
+import { Field, Input, MultilineInput, Select, Textarea } from '../../../components/ui/Field';
 import { Badge } from '../../../components/ui/Badge';
 import { CustomerSelect } from '../../../components/ui/CustomerSelect';
 import { useAuth } from '../../../context/AuthContext';
@@ -376,12 +376,12 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
               )}
             </div>
             <div className="overflow-x-auto rounded-card border border-border-subtle">
-              <table className="w-full text-sm min-w-[760px]">
+              <table className="w-full text-sm min-w-[920px]">
                 <thead className="bg-surface-muted text-ink-muted">
                   <tr>
                     <th className="p-2 text-right font-medium w-36">التاريخ</th>
                     <th className="p-2 text-right font-medium w-28">النوع</th>
-                    <th className="p-2 text-right font-medium">البيان</th>
+                    <th className="p-2 text-right font-medium min-w-56">البيان</th>
                     <th className="p-2 text-right font-medium w-24">الكمية</th>
                     <th className="p-2 text-right font-medium w-32">تكلفة الوحدة</th>
                     <th className="p-2 text-right font-medium w-32">الإجمالي</th>
@@ -397,7 +397,7 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
                     </tr>
                   )}
                   {form.lines.map((line, i) => (
-                    <tr key={line.id} className="border-t border-border-subtle">
+                    <tr key={line.id} className="border-t border-border-subtle align-top">
                       <td className="p-1.5">
                         <Input
                           type="date"
@@ -422,7 +422,7 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
                         </Select>
                       </td>
                       <td className="p-1.5">
-                        <Input
+                        <MultilineInput
                           aria-label={`بيان البند ${i + 1}`}
                           value={line.desc}
                           maxLength={300}
@@ -453,7 +453,7 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
                           onChange={(e) => patchLine(line.id, { unitCost: e.target.value === '' ? 0 : Number(e.target.value) })}
                         />
                       </td>
-                      <td className="p-1.5 font-mono dir-ltr text-right">{formatCurrency(lineCost(line))}</td>
+                      <td className="p-1.5 pt-4 font-mono dir-ltr text-right">{formatCurrency(lineCost(line))}</td>
                       {canEdit && (
                         <td className="p-1.5">
                           <IconButton

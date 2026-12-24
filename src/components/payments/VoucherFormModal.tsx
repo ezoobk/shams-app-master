@@ -3,7 +3,7 @@ import { Save, ArrowDownCircle, ArrowUpCircle } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
-import { Field, Input, Select } from '../ui/Field';
+import { Field, Input, MultilineInput, Select } from '../ui/Field';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { usePrint } from '../../context/PrintContext';
@@ -472,7 +472,7 @@ export const VoucherFormModal: React.FC<VoucherFormModalProps> = ({
           </Field>
           <Field label="ملاحظات">
             {({ id }) => (
-              <Input id={id} type="text" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
+              <MultilineInput id={id} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
             )}
           </Field>
         </div>

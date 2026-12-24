@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Save, Trash2, Printer, Wallet } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Button, IconButton } from '../ui/Button';
-import { Field, Input, Select } from '../ui/Field';
+import { Field, Input, MultilineInput, Select } from '../ui/Field';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
@@ -240,7 +240,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({ partyTyp
               </Field>
               <Field label="ملاحظات">
                 {({ id }) => (
-                  <Input id={id} type="text" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
+                  <MultilineInput id={id} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
                 )}
               </Field>
             </div>

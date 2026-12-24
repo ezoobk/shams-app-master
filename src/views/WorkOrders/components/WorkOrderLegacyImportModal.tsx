@@ -2,7 +2,7 @@ import React from 'react';
 import { Database, Trash2, Plus, Save } from 'lucide-react';
 import { Modal } from '../../../components/ui/Modal';
 import { Button, IconButton } from '../../../components/ui/Button';
-import { Input, Select } from '../../../components/ui/Field';
+import { Input, MultilineInput, Select } from '../../../components/ui/Field';
 import type { LegacyWorkOrderRow } from '../types';
 import { useProductFields } from '../../../hooks/useProductFields';
 import { getPrimaryFieldLabel } from '../../../config/industryProfiles';
@@ -94,8 +94,7 @@ export const WorkOrderLegacyImportModal: React.FC<WorkOrderLegacyImportModalProp
                     />
                   </td>
                   <td className="p-1.5">
-                    <Input
-                      type="text"
+                    <MultilineInput
                       aria-label={`وصف المنتج للصف ${idx + 1}`}
                       placeholder="وصف المنتج..."
                       value={item.desc}

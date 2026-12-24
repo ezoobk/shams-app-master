@@ -111,7 +111,7 @@ export const WorkOrdersGrid: React.FC<WorkOrdersGridProps> = ({
                   />
                 </div>
               </div>
-              <h3 className="font-bold text-base text-ink leading-tight">{item.desc}</h3>
+              <h3 className="font-bold text-base text-ink leading-tight whitespace-pre-line">{item.desc}</h3>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5 mb-4">
@@ -160,7 +160,7 @@ export const WorkOrdersGrid: React.FC<WorkOrdersGridProps> = ({
               {item.notes && (
                 <div className="col-span-2">
                   <span className={label}>ملاحظات</span>
-                  <span className="text-ink text-sm">{item.notes}</span>
+                  <span className="text-ink text-sm whitespace-pre-line">{item.notes}</span>
                 </div>
               )}
 

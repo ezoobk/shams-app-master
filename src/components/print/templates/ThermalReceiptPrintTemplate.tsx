@@ -32,7 +32,7 @@ export const ThermalReceiptPrintTemplate: React.FC<ThermalReceiptPrintTemplatePr
             {receipt.companyNameAr}
           </div>
           {receipt.companySubtitle && (
-            <div className="text-[11px] text-[#000] mt-0.5">{receipt.companySubtitle}</div>
+            <div className="text-[11px] text-[#000] mt-0.5 whitespace-pre-line">{receipt.companySubtitle}</div>
           )}
           {receipt.companyPhones && (
             <div className="text-[11px] text-[#000] mt-0.5 tabular-nums" dir="ltr">
@@ -66,7 +66,7 @@ export const ThermalReceiptPrintTemplate: React.FC<ThermalReceiptPrintTemplatePr
         <div className="divide-y divide-dotted divide-black border-b border-dashed border-black py-1">
           {receipt.items.map((item, idx) => (
             <div key={`${item.desc}-${idx}`} className="py-1.5">
-              <div className="text-[12px] font-bold text-[#000] break-words">
+              <div className="text-[12px] font-bold text-[#000] break-words whitespace-pre-line">
                 {idx + 1}. {item.desc}
               </div>
               <div className="flex justify-between items-baseline gap-2 text-[11px] mt-0.5 text-[#000]">
@@ -106,7 +106,7 @@ export const ThermalReceiptPrintTemplate: React.FC<ThermalReceiptPrintTemplatePr
             {receipt.tafqeet}
           </div>
           {receipt.notes && (
-            <div className="text-[10px] border-t border-dashed border-black pt-1.5 mt-1.5 break-words">
+            <div className="text-[10px] border-t border-dashed border-black pt-1.5 mt-1.5 break-words whitespace-pre-line">
               ملاحظة: {receipt.notes}
             </div>
           )}

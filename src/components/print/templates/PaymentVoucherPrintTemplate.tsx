@@ -89,7 +89,7 @@ export const PaymentVoucherPrintTemplate: React.FC<PaymentVoucherPrintTemplatePr
         {rows.map((row) => (
           <div key={row.label} className="flex gap-4 p-3 text-base">
             <div className="w-48 shrink-0 font-bold text-slate-600">{row.label}</div>
-            <div className="flex-1 text-slate-900">{row.value}</div>
+            <div className="flex-1 text-slate-900 whitespace-pre-line">{row.value}</div>
           </div>
         ))}
       </div>

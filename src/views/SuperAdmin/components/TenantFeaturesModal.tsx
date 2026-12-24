@@ -3,7 +3,7 @@ import { Save } from 'lucide-react';
 import type { AdminTenantSummary } from '../../../api/superAdminApi';
 import { Modal } from '../../../components/ui/Modal';
 import { Button } from '../../../components/ui/Button';
-import { Field, Input, Select } from '../../../components/ui/Field';
+import { Field, MultilineInput, Select } from '../../../components/ui/Field';
 import {
   applyFeatureOverrides,
   FEATURE_LABELS_AR,
@@ -108,10 +108,9 @@ export const TenantFeaturesModal: React.FC<TenantFeaturesModalProps> = ({ tenant
         </ul>
         <Field label="سبب التعديل (اختياري)" hint="يُسجّل في سجل التدقيق.">
           {({ id, describedBy }) => (
-            <Input
+            <MultilineInput
               id={id}
               aria-describedby={describedBy}
-              type="text"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />

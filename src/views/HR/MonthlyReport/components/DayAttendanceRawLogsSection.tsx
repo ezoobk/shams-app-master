@@ -3,7 +3,7 @@ import { Check, Fingerprint, Pencil, Plus, Trash2, X } from 'lucide-react';
 import type { HRAttendanceLog } from '../../../../types';
 import { Badge } from '../../../../components/ui/Badge';
 import { Button, IconButton } from '../../../../components/ui/Button';
-import { Field, Input, Select } from '../../../../components/ui/Field';
+import { Field, Input, MultilineInput, Select } from '../../../../components/ui/Field';
 import { controlClasses } from '../../../../components/ui/uiClasses';
 
 export interface DayAttendanceRawLogsSectionProps {
@@ -92,7 +92,7 @@ export const DayAttendanceRawLogsSection: React.FC<DayAttendanceRawLogsSectionPr
           </Field>
           <Field label="ملاحظات / سبب التعديل">
             {({ id }) => (
-              <Input
+              <MultilineInput
                 id={id}
                 value={inlineAddNotes}
                 onChange={e => setInlineAddNotes(e.target.value)}
