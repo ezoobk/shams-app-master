@@ -1,7 +1,13 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { Search, ChevronDown, Plus } from 'lucide-react';
 import { useCustomers } from '../../context/CustomersContext';
 
+const MENU_GAP = 4;
+/** Height of the search box above the list. */
+const SEARCH_BOX_HEIGHT = 58;
+const LIST_MAX_HEIGHT = 192;
+
+/** `direction="up"` is for bars fixed to the bottom of the screen; its menu is not clipped by a scrolling bar. */
 export const CustomerSelect = ({
   value,
   onChange,
@@ -15,6 +21,32 @@ export const CustomerSelect = ({
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const [upMenu, setUpMenu] = useState<{ style: CSSProperties; listHeight: number } | null>(null);
+
+  // Fixed to the viewport instead of the wrapper, which a bar with its own scrolling would cut off.
+  useLayoutEffect(() => {
+    if (!isOpen || direction !== 'up') return;
+    const place = () => {
+      const rect = wrapperRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      setUpMenu({
+        style: {
+          position: 'fixed',
+          left: rect.left,
+          width: rect.width,
+          bottom: document.documentElement.clientHeight - rect.top + MENU_GAP,
+        },
+        listHeight: Math.max(96, Math.min(LIST_MAX_HEIGHT, rect.top - SEARCH_BOX_HEIGHT - 2 * MENU_GAP)),
+      });
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [isOpen, direction]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -68,7 +100,8 @@ export const CustomerSelect = ({
 
       {isOpen && (
         <div
-          className={`absolute z-50 left-0 right-0 bg-surface-card border border-border-subtle rounded-control shadow-overlay overflow-hidden ${direction === 'up' ? 'bottom-full mb-1' : 'top-full mt-1'}`}
+          className={`z-50 bg-surface-card border border-border-subtle rounded-control shadow-overlay overflow-hidden ${direction === 'up' ? 'fixed' : 'absolute left-0 right-0 top-full mt-1'}`}
+          style={direction === 'up' ? upMenu?.style : undefined}
         >
           <div className="p-2 border-b border-border-subtle bg-surface-muted">
             <div className="relative">
@@ -84,7 +117,11 @@ export const CustomerSelect = ({
               />
             </div>
           </div>
-          <div className="max-h-48 overflow-y-auto" role="listbox">
+          <div
+            className="max-h-48 overflow-y-auto"
+            style={direction === 'up' && upMenu ? { maxHeight: upMenu.listHeight } : undefined}
+            role="listbox"
+          >
             {filteredCustomers.length > 0 ? (
               filteredCustomers.map((c) => (
                 <button
