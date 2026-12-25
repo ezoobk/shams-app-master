@@ -10,6 +10,7 @@
 
 import type { User, AuditLogEntry, AttachmentItem, WorkOrder, HRSyncStats } from '../types';
 import type { NavPreferences } from '../config/navPreferences';
+import type { GuideState } from '../config/guideState';
 import {
   extractApiErrorInfo,
   formatNetworkError,
@@ -221,6 +222,19 @@ export async function saveNavPreferences(prefs: NavPreferences): Promise<ApiResu
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(prefs),
+  });
+}
+
+/** ما شاهده المستخدم الحالي من دليل الاستخدام */
+export async function getGuideState(): Promise<ApiResult<GuideState>> {
+  return safeFetch<GuideState>(`${API_BASE_URL}/api/auth/me/guide-state`);
+}
+
+export async function saveGuideState(state: GuideState): Promise<ApiResult<GuideState>> {
+  return safeFetch<GuideState>(`${API_BASE_URL}/api/auth/me/guide-state`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(state),
   });
 }
 

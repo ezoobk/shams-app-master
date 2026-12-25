@@ -310,7 +310,7 @@ export const AccountsOverview: React.FC<AccountsOverviewProps> = ({ canSeeCustom
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+      <div data-guide="acc-stats" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
         {kpis
           .filter((k) => k.show)
           .map((k) => {
@@ -368,7 +368,7 @@ export const AccountsOverview: React.FC<AccountsOverviewProps> = ({ canSeeCustom
         </Card>
       )}
 
-      <Card className="space-y-3">
+      <Card data-guide="acc-list" className="space-y-3">
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="تصفية سريعة">
           {chips
             .filter((c) => c.show)

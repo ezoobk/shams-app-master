@@ -1,5 +1,5 @@
 import React from 'react';
-import { Database, RefreshCw, X, List, Globe, Search } from 'lucide-react';
+import { CircleHelp, Database, RefreshCw, X, List, Globe, Search } from 'lucide-react';
 import { API_BASE_URL } from '../../api/client';
 import { LANGUAGE_SWITCHER_ENABLED, useI18n } from '../../context/I18nContext';
 import { useSettings } from '../../context/SettingsContext';
@@ -17,6 +17,7 @@ export interface AppHeaderProps {
   onRetryConnection: () => void;
   onOpenSidebar: () => void;
   onOpenSearch: () => void;
+  onOpenHelp: () => void;
 }
 
 export const AppHeader: React.FC<AppHeaderProps> = ({
@@ -28,6 +29,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   onRetryConnection,
   onOpenSidebar,
   onOpenSearch,
+  onOpenHelp,
 }) => {
   const { language, toggleLanguage, t } = useI18n();
   const { appSettings } = useSettings();
@@ -103,7 +105,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
       {/* Mobile Top Bar */}
       <div className="md:hidden fixed top-0 left-0 right-0 h-16 bg-surface-card/95 backdrop-blur border-b border-border-subtle text-ink z-30 flex items-center justify-between gap-2 px-3">
         <div className="flex-1 min-w-0 flex items-center gap-2">
-          <IconButton icon={List} label={t('header.openMenu')} variant="secondary" onClick={onOpenSidebar} />
+          <IconButton icon={List} label={t('header.openMenu')} variant="secondary" data-guide="menu-button" onClick={onOpenSidebar} />
           <TenantBrandBadge logoPath={brandLogo} companyName={brandName} size="sm" />
           <span className="truncate text-sm font-bold">{brandName}</span>
         </div>
@@ -119,7 +121,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               <span>{language === 'ar' ? 'EN' : 'AR'}</span>
             </button>
           )}
-          <IconButton icon={Search} label={t('search.open')} variant="secondary" onClick={onOpenSearch} />
+          <IconButton icon={Search} label={t('search.open')} variant="secondary" data-guide="search" onClick={onOpenSearch} />
+          <IconButton icon={CircleHelp} label="المساعدة" variant="secondary" aria-haspopup="dialog" data-guide="help" onClick={onOpenHelp} />
         </div>
       </div>
     </>

@@ -293,7 +293,7 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
                 ))}
               </div>
               {canCreateMaterial && compositeInPlan && (
-                <Button variant="secondary" icon={Layers} onClick={() => setCompositeTarget(null)} title="مادة تتكون من عدة مواد، ويُحسب سعرها تلقائياً">
+                <Button variant="secondary" icon={Layers} data-guide="mat-composite" onClick={() => setCompositeTarget(null)} title="مادة تتكون من عدة مواد، ويُحسب سعرها تلقائياً">
                   مادة مركبة جديدة
                 </Button>
               )}
@@ -312,7 +312,7 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
         />
 
         {canCreateMaterial && (
-          <Card>
+          <Card data-guide="mat-new">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -372,7 +372,7 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
           </div>
         )}
 
-        <div className="space-y-3">
+        <div data-guide="mat-list" className="space-y-3">
           {categoriesToRender.map((category) => {
             const open = expandedSections.includes(category.id);
             const panelId = `materials-section-${category.id}`;

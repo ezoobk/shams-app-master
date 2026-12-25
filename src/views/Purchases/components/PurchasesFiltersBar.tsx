@@ -134,7 +134,7 @@ export const PurchasesFiltersBar: React.FC<PurchasesFiltersBarProps> = ({
               تصدير Excel
             </Button>
             {hasCreatePermission && (
-              <Button icon={Plus} onClick={onOpenNewInvoice}>
+              <Button icon={Plus} data-guide="pur-new" onClick={onOpenNewInvoice}>
                 فاتورة مشتريات جديدة
               </Button>
             )}
@@ -142,7 +142,7 @@ export const PurchasesFiltersBar: React.FC<PurchasesFiltersBarProps> = ({
         }
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-5">
+      <div data-guide="pur-stats" className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-5">
         <StatCard label="إجمالي المشتريات" value={<span dir="ltr">{formatCurrency(totalPurchasesSum)}</span>} icon={Wallet} />
         <StatCard label="عدد الفواتير" value={totalInvoicesCount} icon={FileText} />
         <StatCard
@@ -156,7 +156,7 @@ export const PurchasesFiltersBar: React.FC<PurchasesFiltersBarProps> = ({
         <StatCard label="عدد الموردين" value={suppliers.length} icon={Building2} />
       </div>
 
-      <Card className="mb-5 !p-3 space-y-3">
+      <Card data-guide="pur-filters" className="mb-5 !p-3 space-y-3">
         <div className="flex flex-col gap-3">
           <div className="relative flex-1 min-w-0">
             <Search className="absolute start-3 top-1/2 -translate-y-1/2 text-ink-muted w-4 h-4 pointer-events-none" aria-hidden="true" />

@@ -26,7 +26,7 @@ export const DashboardStatsCards: React.FC<DashboardStatsCardsProps> = ({
   onGoToCustomers,
 }) => {
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+    <div data-guide="dash-stats" className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
       <StatCard
         label="قيد التصنيع"
         icon={Factory}

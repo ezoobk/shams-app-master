@@ -54,6 +54,7 @@ export const CalculatorSectionsList: React.FC<CalculatorSectionsListProps> = ({
             key={w.id}
             id={`section-${w.id}`}
             aria-label={w.name}
+            data-guide="calc-section"
             className="bg-surface-card border border-border-subtle rounded-card shadow-card overflow-hidden scroll-m-20"
           >
             <div className="flex flex-wrap justify-between items-center gap-2 bg-surface-muted px-3 py-2.5 border-b border-border-subtle">

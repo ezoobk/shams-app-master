@@ -19,6 +19,13 @@ import { useRealtimeSync } from './hooks/useRealtimeSync';
 import { usePrintManager } from './hooks/usePrintManager';
 import { useBadgeCounters } from './hooks/useBadgeCounters';
 import { useUIPreferences } from './hooks/useUIPreferences';
+import { GuideHost } from './components/guide/GuideHost';
+import { useGuideState } from './components/guide/useGuideState';
+import { useNoSections } from './components/guide/useNoSections';
+import { resolveGuideKey } from './config/pageGuides';
+import { resolveViewFeature } from './config/featureMap';
+import { resolveEstimatesSubTab } from './context/navigationHelpers';
+import { useSubscription } from './context/SubscriptionContext';
 
 export default function App() {
   const { currentUser, logout, hasPermission, users, tenantProfile } = useAuth();
@@ -27,7 +34,8 @@ export default function App() {
   const { worksOf } = useMaterials();
   const { logs } = useAuditLog();
 
-  const { activeTab, navigate } = useNavigation();
+  const { activeTab, navParams, navigate } = useNavigation();
+  const { hasFeature, isLoading: subLoading } = useSubscription();
   const [hrRefreshKey, setHrRefreshKey] = useState(0);
   const [tabStates, setTabStates] = useState<Record<string, string>>({});
   const viewState = tabStates[activeTab] || 'list';
@@ -36,9 +44,12 @@ export default function App() {
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
   const refreshHr = useCallback(() => setHrRefreshKey((prev) => prev + 1), []);
   const navUserKey = currentUser ? `${currentUser.tenantId ?? 'platform'}:${currentUser.id}` : null;
   const nav = useAppNav({ hasPermission, role: currentUser?.role, userKey: navUserKey, onRefreshHr: refreshHr });
+  const guide = useGuideState(navUserKey);
+  const sections = useNoSections(navUserKey, worksOf.length, hasPermission('estimates', 'create'));
   const [selectedWorkId, setSelectedWorkId] = useState<string | null>(null);
   const [editingInvoice, setEditingInvoice] = useState<import('./types').Invoice | null>(null);
 
@@ -72,6 +83,11 @@ export default function App() {
   }, [currentUser]);
 
   const isPermitted = isTabPermittedForNavigation(activeTab, hasPermission, true);
+  const pageFeature = resolveViewFeature(activeTab);
+  const isPageOpen = isPermitted && !subLoading && (!pageFeature || hasFeature(pageFeature));
+  const guideKey = isPageOpen
+    ? resolveGuideKey(activeTab, viewState, resolveEstimatesSubTab(navParams.estimatesSubTab, hasPermission))
+    : null;
 
   if (printMgr.printData) {
     return (
@@ -112,6 +128,7 @@ export default function App() {
         onRetryConnection={realtime.retryConnection}
         onOpenSidebar={() => setIsSidebarOpen(true)}
         onOpenSearch={() => setIsSearchOpen(true)}
+        onOpenHelp={() => setIsHelpOpen(true)}
       />
 
       <AppSidebar
@@ -130,11 +147,23 @@ export default function App() {
         onSelect={(item) => nav.openTab(item.id, item.params)}
       />
 
+      <GuideHost
+        guide={guide}
+        pageKey={guideKey}
+        context={{ can: hasPermission, noSections: sections.noSections }}
+        contextReady={sections.checked}
+        displayName={currentUser.displayName}
+        helpOpen={isHelpOpen}
+        onCloseHelp={() => setIsHelpOpen(false)}
+        onOpenTab={handleSetActiveTab}
+      />
+
       <main data-app-main className="flex-1 min-w-0 md:ms-64 min-h-screen pt-16 md:pt-0">
         <AppTopbar
           currentUser={currentUser}
           serverOnline={realtime.serverOnline}
           onOpenSearch={() => setIsSearchOpen(true)}
+          onOpenHelp={() => setIsHelpOpen(true)}
         />
         <div className="w-full xl:max-w-[1400px] 2xl:max-w-[1800px] mx-auto p-4 md:p-8">
           <TrialStatusBanner

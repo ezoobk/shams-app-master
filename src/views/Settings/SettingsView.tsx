@@ -132,7 +132,7 @@ export const SettingsView = () => {
         <>
           <PageHeader title={t('settings.generalHeading')} icon={Settings} />
 
-          <Card>
+          <Card data-guide="set-company">
             <CardHeader title="بيانات الشركة" description="تظهر في ترويسة المطبوعات والفواتير." icon={Building2} />
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Field label="اسم الشركة (عربي)">
@@ -349,6 +349,7 @@ export const SettingsView = () => {
           <Card>
             <CardHeader title="إعدادات النظام" icon={SlidersHorizontal} />
             <div className="space-y-4">
+              <div data-guide="set-counters">
               <SettingBlock
                 title="العدادات والأرقام التسلسلية"
                 description="يمكنك تعديل نقطة البداية للأرقام التسلسلية (الرقم المدخل سيكون هو الرقم القادم)."
@@ -371,6 +372,7 @@ export const SettingsView = () => {
                   ))}
                 </div>
               </SettingBlock>
+              </div>
 
               <ToggleBlock
                 disabled={!canManage}

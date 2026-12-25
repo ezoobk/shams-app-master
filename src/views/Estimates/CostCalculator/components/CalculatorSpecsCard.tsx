@@ -19,7 +19,7 @@ export const CalculatorSpecsCard: React.FC<CalculatorSpecsCardProps> = ({
   const { fields, profile } = useProductFields();
   const enabledFields = fields.filter((f) => f.enabled);
   return (
-    <Card>
+    <Card data-guide="calc-specs">
       <CardHeader title="1. المواصفات الفنية الأساسية" description="الحقول المعلّمة بـ * إلزامية" icon={ClipboardList} />
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-4">
         <Field label="وصف المنتج" required className="sm:col-span-2">

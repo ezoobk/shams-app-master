@@ -84,6 +84,7 @@ export const PosView: React.FC = () => {
   const side = (
     <aside
       aria-label="السلة والدفع"
+      data-guide="pos-cart"
       className="bg-surface-card border border-border-subtle rounded-card shadow-card p-4 flex flex-col gap-1 lg:sticky lg:top-4"
     >
       {receipt ? (
@@ -128,6 +129,7 @@ export const PosView: React.FC = () => {
               <Button
                 variant="secondary"
                 icon={BarChart3}
+                data-guide="pos-summary"
                 onClick={() => setPanel("summary")}
               >
                 ملخص اليوم

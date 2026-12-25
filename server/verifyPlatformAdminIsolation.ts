@@ -158,6 +158,14 @@ export async function verifyPlatformAdminIsolation(): Promise<void> {
     const me = await httpJson(baseUrl, '/api/auth/me', admin);
     check(me.status === 200 && (me.body.user as { id?: string })?.id === adminId, 'admin reads the own profile');
     check((await httpJson(baseUrl, '/api/auth/me/nav-preferences', admin, send('PUT', {}))).status === 200, 'admin saves the own menu preferences');
+    // First-use guide: each account keeps its own, and an older device cannot make it repeat
+    const guidePut = async (token: string, body: unknown) => (await httpJson(baseUrl, '/api/auth/me/guide-state', token, send('PUT', body))).body.data;
+    const guideGet = async (token: string) => (await httpJson(baseUrl, '/api/auth/me/guide-state', token)).body.data;
+    await guidePut(admin, { seen: ['welcome'], auto: true });
+    assert.deepEqual(await guidePut(admin, { seen: ['pos', 'bad key'], auto: false }), { seen: ['welcome', 'pos'], auto: false });
+    assert.deepEqual(await guideGet(admin), { seen: ['welcome', 'pos'], auto: false });
+    assert.deepEqual(await guideGet(other.token), { seen: [], auto: true }, 'guide state stays with its own account');
+    check((await httpJson(baseUrl, '/api/auth/me/guide-state', '')).status === 401, 'guide state needs a signed-in user');
     const signature = await httpJson(baseUrl, '/api/tenant/onboarding', admin, send('PUT', { signature: null, markCompleted: false }));
     check(signature.status === 200, `admin saves the own signature (${signature.status} ${String(signature.body.error ?? '')})`);
     check((await httpJson(baseUrl, '/api/subscription/status', admin)).status === 200, 'admin reads the own company subscription');

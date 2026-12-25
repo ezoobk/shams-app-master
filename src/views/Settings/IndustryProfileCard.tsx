@@ -141,6 +141,7 @@ export const IndustryProfileCard: React.FC<IndustryProfileCardProps> = ({ canMan
             variant="soft"
             size="sm"
             icon={PackagePlus}
+            data-guide="set-starter"
             loading={isLoadingStarter}
             disabled={!canManage}
             onClick={() => void loadStarterData()}

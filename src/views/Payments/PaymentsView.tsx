@@ -258,20 +258,20 @@ export const PaymentsView: React.FC = () => {
               ))}
             </div>
             {canCreate && (
-              <>
+              <div data-guide="pay-new" className="flex flex-wrap items-center gap-2">
                 <Button variant="secondary" icon={ArrowUpCircle} onClick={() => setFormDirection('out')} className="[&>svg]:text-danger-ink">
                   سند صرف
                 </Button>
                 <Button icon={ArrowDownCircle} onClick={() => setFormDirection('in')}>
                   سند قبض
                 </Button>
-              </>
+              </div>
             )}
           </>
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div data-guide="pay-stats" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <StatCard label="إجمالي المقبوضات" icon={ArrowDownCircle} value={<span dir="ltr" className="text-success-ink">{formatCurrency(totals.inSum)}</span>} />
         <StatCard label="إجمالي المدفوعات" icon={ArrowUpCircle} value={<span dir="ltr" className="text-danger-ink">{formatCurrency(totals.outSum)}</span>} />
         <StatCard
@@ -282,7 +282,7 @@ export const PaymentsView: React.FC = () => {
         />
       </div>
 
-      <Card className="space-y-3">
+      <Card data-guide="pay-filters" className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[220px]">
             <Search className="w-4 h-4 text-ink-muted absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" aria-hidden="true" />

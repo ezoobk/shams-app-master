@@ -84,7 +84,7 @@ export const PosBoard: React.FC<{ pos: PosSaleState; compact: boolean }> = ({
   const tile = tileClass(pos.settings.buttonSize);
 
   return (
-    <div className="flex flex-col gap-3 min-w-0">
+    <div data-guide="pos-board" className="flex flex-col gap-3 min-w-0">
       <div className="relative">
         <Search
           className="w-4 h-4 text-ink-muted absolute top-1/2 -translate-y-1/2 start-3"

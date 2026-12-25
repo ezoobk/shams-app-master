@@ -63,7 +63,7 @@ export const WorkOrdersHeader: React.FC<WorkOrdersHeaderProps> = ({
             </>
           )}
           {onCreate && (
-            <Button icon={Plus} onClick={onCreate}>
+            <Button icon={Plus} data-guide="wo-new" onClick={onCreate}>
               أمر جديد
             </Button>
           )}

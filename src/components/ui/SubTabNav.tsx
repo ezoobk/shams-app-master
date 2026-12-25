@@ -36,6 +36,7 @@ export const SubTabNav: React.FC<SubTabNavProps> = ({
       <div className="w-full md:w-auto overflow-x-auto max-w-full">
         <div
           role="tablist"
+          data-guide="sub-tabs"
           aria-label={ariaLabel ?? title}
           className="inline-flex min-w-max items-center gap-1 p-1 rounded-control bg-surface-muted border border-border-subtle"
         >

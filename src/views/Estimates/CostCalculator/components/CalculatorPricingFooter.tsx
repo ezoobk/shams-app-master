@@ -40,7 +40,7 @@ export const CalculatorPricingFooter: React.FC<CalculatorPricingFooterProps> = (
       ? 'جاري رفع المرفقات...'
       : null;
   return (
-    <div className="bg-surface-muted border border-border-subtle rounded-card p-4 sm:p-5 flex flex-col gap-4">
+    <div data-guide="calc-pricing" className="bg-surface-muted border border-border-subtle rounded-card p-4 sm:p-5 flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
         <dl className="flex flex-wrap gap-x-8 gap-y-3">
           <div>
