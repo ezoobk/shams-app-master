@@ -7,8 +7,15 @@ import {
   customerFacingLines,
   markupLineLabel,
   normalizeMarkupPercent,
+  openOrderPrintContent,
   type OpenOrderLine,
 } from '../src/config/openWorkOrder';
+import {
+  buildProductionInvoice,
+  productionInvoiceProblem,
+  productionInvoicesOf,
+  productionInvoicesTotal,
+} from '../src/config/productionInvoice';
 
 const line = (id: string, kind: OpenOrderLine['kind'], qty: number, unitCost: number, desc = id): OpenOrderLine => ({
   id,
@@ -71,6 +78,29 @@ describe('customer-facing lines', () => {
     }
   });
 
+  it('lines left out of the print leave no trace: total and percentage cover the printed lines only', () => {
+    const three = [...lines, line('c', 'transport', 2, 20)];
+    for (const form of ['inclusive', 'cost_plus_markup'] as const) {
+      const whole = openOrderPrintContent(three, 15, form, new Set(['deleted']));
+      expect(whole).toMatchObject({ partial: false, total: computeOpenOrderTotals(three, 15).due });
+      const some = openOrderPrintContent(three, 15, form, new Set(['b']));
+      expect(some).toEqual({
+        lines: customerFacingLines([three[0], three[2], three[3]], 15, form),
+        partial: true,
+        total: computeOpenOrderTotals([three[0], three[3]], 15).due,
+      });
+    }
+  });
+
+  it('quantities only: no price anywhere, and lines without a cost yet are listed', () => {
+    const withUnpriced = [...lines, line('later', 'materials', 7, 0)];
+    const out = openOrderPrintContent(withUnpriced, 15, 'quantities', new Set(['empty']));
+    expect(out.lines.map((l) => [l.desc, l.qty, l.unitPrice, l.total, l.isMarkup])).toEqual([
+      ['a', 3, 0, 0, false], ['b', 1, 0, 0, false], ['later', 7, 0, 0, false],
+    ]);
+    expect(out.total).toBe(0);
+  });
+
   it('no percentage line when the percentage is zero', () => {
     expect(customerFacingLines(lines, 0, 'cost_plus_markup').some((l) => l.isMarkup)).toBe(false);
   });
@@ -86,5 +116,38 @@ describe('invoices closed from an open order before the quantity fix', () => {
     expect(draft.items.map((i) => i.requestedQty)).toEqual([25, 1]);
     expect(invoiceItemQty({ requestedQty: 3, qty: 9 })).toBe(3);
     expect(invoiceItemQty({})).toBe(1);
+  });
+});
+
+describe('production invoices of an open order', () => {
+  const rows = [
+    { id: '1', desc: ' تركيب ', qty: 2, price: 150.5 },
+    { id: '2', desc: '', qty: 1, price: '' as const },
+  ];
+  const build = (id: string, orderId: string) =>
+    buildProductionInvoice({
+      id, date: '2026-12-24T10:00:00', order: { id: orderId, title: 'فيلا' }, technicianName: ' أحمد ', specialty: 'أعمال كهرباء', rows, notes: '',
+    });
+
+  it('builds a production invoice linked to the order, without the blank rows', () => {
+    const inv = build('T1', 'OWO-1');
+    expect(inv).toMatchObject({ type: 'إنتاجية', customerName: 'أحمد', openWorkOrderId: 'OWO-1', total: 301, netTotal: 301 });
+    expect(inv.items).toHaveLength(1);
+    expect(inv.items[0]).toMatchObject({ desc: 'تركيب', requestedQty: 2, sellPrice: 150.5, technicianName: 'أحمد' });
+  });
+
+  it('lists only the order\'s own production invoices', () => {
+    const list = [build('T1', 'OWO-1'), build('T2', 'OWO-2'), { ...build('T3', 'OWO-1'), type: 'نهائية' }];
+    const own = productionInvoicesOf('OWO-1', list);
+    expect(own.map((i) => i.id)).toEqual(['T1']);
+    expect(productionInvoicesTotal(own)).toBe(301);
+  });
+
+  it('asks for the technician, a description, a quantity and a price', () => {
+    expect(productionInvoiceProblem('', rows)).toContain('الفني');
+    expect(productionInvoiceProblem('أحمد', [rows[1]])).toContain('بنداً');
+    expect(productionInvoiceProblem('أحمد', [{ ...rows[0], price: '' }])).toContain('سعر');
+    expect(productionInvoiceProblem('أحمد', [{ ...rows[0], qty: 0 }])).toContain('كمية');
+    expect(productionInvoiceProblem('أحمد', rows)).toBeNull();
   });
 });

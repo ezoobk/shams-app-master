@@ -339,6 +339,36 @@ export async function verifyPayments(): Promise<void> {
     assert.equal(staffCreate.status, 403);
     assert.equal(staffCreate.body.code, 'PERMISSION_DENIED');
 
+    // 8b. Movements of one day appear as they were entered, not by kind or number; saving again keeps the place
+    const day = '2026-04-01';
+    assert.equal((await httpJson(baseUrl, '/api/collection/customers/upsert', post([{ id: 'C9', name: 'عميل الترتيب' }]), token)).status, 200);
+    assert.equal((await httpJson(baseUrl, '/api/collection/suppliers/upsert', post([{ id: 'S9', name: 'مورد الترتيب' }]), token)).status, 200);
+    const sale = async (id: string, netTotal: number, date = day) =>
+      assert.equal((await httpJson(baseUrl, '/api/collection/invoices/upsert', post([
+        { id, type: 'نهائية', date, customerId: 'C9', customerName: 'عميل الترتيب', items: [], total: netTotal, discount: 0, netTotal },
+      ]), token)).status, 200);
+    const purchaseOf = async (id: string, netTotal: number) =>
+      assert.equal((await httpJson(baseUrl, '/api/collection/purchase_invoices/upsert', post([
+        { id, date: day, supplierId: 'S9', supplierName: 'مورد الترتيب', items: [], total: netTotal, discount: 0, netTotal, status: 'completed' },
+      ]), token)).status, 200);
+    const voucher = async (body: Record<string, unknown>) => {
+      const res = await httpJson(baseUrl, '/api/payments', post({ date: day, ...body }), token);
+      assert.equal(res.status, 201, JSON.stringify(res.body));
+      return (res.body.data as { id: string }).id;
+    };
+    const orderOf = async (party: string) =>
+      ((await httpJson(baseUrl, `/api/statements/${party}`, {}, token)).body.data as StatementBody).lines.map((l) => [l.ref, l.balance]);
+    await sale('INV-Z', 1000);
+    const rcv = await voucher({ partyType: 'customer', invoiceId: 'INV-Z', amount: 400 });
+    await sale('INV-A', 200);
+    await sale('INV-EARLIER', 50, '2026-03-31');
+    await sale('INV-Z', 1000);
+    assert.deepEqual(await orderOf('customer/C9'), [['INV-EARLIER', 50], ['INV-Z', 1050], [rcv, 650], ['INV-A', 850]]);
+    await purchaseOf('PI-Z', 300);
+    const paidOut = await voucher({ partyType: 'supplier', purchaseInvoiceId: 'PI-Z', amount: 100 });
+    await purchaseOf('PI-A', 70);
+    assert.deepEqual(await orderOf('supplier/S9'), [['PI-Z', 300], [paidOut, 200], ['PI-A', 270]]);
+
     // 9. Tenant isolation: another tenant sees nothing and cannot pay on tenant A's invoice
     const other = await register('b');
     const otherList = (await httpJson(baseUrl, '/api/payments', {}, other.token)).body.data as unknown[];
@@ -349,7 +379,7 @@ export async function verifyPayments(): Promise<void> {
     // 10. Pure aging maths: negative opening balance is a credit
     assert.deepEqual(computeAging(-100, [{ date: '2026-03-01', amount: 300 }], 0, '2026-03-10'), { current: 200, days31to60: 0, days61to90: 0, over90: 0 });
 
-    console.log('[Payments Verify] PASSED: trigger-maintained paid amounts (read-only to clients), overpayment/proforma guards, on-account & supplier payments, statements with brought-forward, FIFO aging, receipt balances, general expense/income vouchers, duplicate party names 409, name-only invoice receipts on statements, general accounts (balances, statements, unique names, delete guard), oldest-first spread receipts with stored credit applied to later invoices (released on invoice edit/delete), delete re-opens invoice, payments permissions and tenant isolation verified.');
+    console.log('[Payments Verify] PASSED: trigger-maintained paid amounts (read-only to clients), overpayment/proforma guards, on-account & supplier payments, statements with brought-forward and one-day movements in order of entry, FIFO aging, receipt balances, general expense/income vouchers, duplicate party names 409, name-only invoice receipts on statements, general accounts (balances, statements, unique names, delete guard), oldest-first spread receipts with stored credit applied to later invoices (released on invoice edit/delete), delete re-opens invoice, payments permissions and tenant isolation verified.');
   } finally {
     closeSseHub();
     await new Promise<void>((r) => server.close(() => r()));

@@ -15,11 +15,11 @@ import { localDateISO } from '../../../utils/localDate';
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS_AR, type PaymentMethod } from '../../../config/payments';
 import {
   computeOpenOrderTotals,
-  customerFacingLines,
   DEFAULT_MARKUP_PERCENT,
   OPEN_ORDER_LINE_KINDS,
   OPEN_ORDER_LINE_KIND_LABELS,
   lineCost,
+  openOrderPrintContent,
   type OpenOrderLine,
   type OpenOrderPresentation,
 } from '../../../config/openWorkOrder';
@@ -32,7 +32,10 @@ import {
   type OpenWorkOrder,
   type OpenWorkOrderInput,
 } from '../../../api/openWorkOrdersApi';
-import { PresentationChoiceModal } from './PresentationChoiceModal';
+import { productionInvoicesOf } from '../../../config/productionInvoice';
+import { useInvoices } from '../../../context/InvoicesContext';
+import { PrintOptionsModal } from './PrintOptionsModal';
+import { ProductionInvoicesSection } from './ProductionInvoicesSection';
 import type { OpenWorkOrderPrintData } from '../../../components/print/templates/OpenWorkOrderPrintTemplate';
 
 export interface OpenWorkOrderEditorProps {
@@ -60,6 +63,9 @@ function toInput(order: OpenWorkOrder | null): OpenWorkOrderInput {
   };
 }
 
+/** Lines left out of each order's last print: the preview replaces the page, and coming back keeps the choice. */
+const lastExcluded = new Map<string, ReadonlySet<string>>();
+
 /** Drops empty rows (no description and no cost) before saving. */
 const meaningfulLines = (lines: OpenOrderLine[]) => lines.filter((l) => l.desc.trim() || lineCost(l) !== 0);
 
@@ -82,13 +88,14 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
   const confirm = useConfirm();
   const { setPrintData } = usePrint();
   const { customers } = useCustomers();
+  const { invoices } = useInvoices();
 
   const [order, setOrder] = useState<OpenWorkOrder | null>(initial);
   const [form, setForm] = useState<OpenWorkOrderInput>(() => toInput(initial));
   const [dirty, setDirty] = useState(initial === null);
   const [busy, setBusy] = useState<'save' | 'pay' | 'close' | 'delete' | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [presentationFor, setPresentationFor] = useState<'print' | 'close' | null>(null);
+  const [printing, setPrinting] = useState(false);
   const [pay, setPay] = useState<{ amount: string; method: PaymentMethod; date: string; reference: string }>({
     amount: '',
     method: 'cash',
@@ -97,10 +104,11 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
   });
 
   const closed = order?.status === 'closed';
+  const productionInvoices = useMemo(() => (order ? productionInvoicesOf(order.id, invoices) : []), [order, invoices]);
   const canEdit = !closed && (order ? hasPermission('workOrders', 'edit') : hasPermission('workOrders', 'create'));
   const canPay = !closed && !!order && hasPermission('workOrders', 'edit') && hasPermission('payments', 'create');
   const canClose = !closed && !!order && hasPermission('workOrders', 'edit') && hasPermission('invoices', 'create');
-  const canDelete = !closed && !!order && hasPermission('workOrders', 'delete') && order.payments.length === 0;
+  const canDelete = !closed && !!order && hasPermission('workOrders', 'delete') && order.payments.length === 0 && productionInvoices.length === 0;
   const canPrint = hasPermission('workOrders', 'print');
 
   const paid = order?.totals.paid ?? 0;
@@ -180,10 +188,12 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
   };
 
   /** Saves first (the preview replaces the page), then prints what is stored. */
-  const printWith = async (presentation: OpenOrderPresentation) => {
-    setPresentationFor(null);
+  const printWith = async (presentation: OpenOrderPresentation, excluded: ReadonlySet<string>) => {
+    setPrinting(false);
     const base = canEdit ? await save() : order;
     if (!base) return;
+    lastExcluded.set(base.id, excluded);
+    const content = openOrderPrintContent(base.lines, base.markupPercent, presentation, excluded);
     const data: OpenWorkOrderPrintData = {
       id: base.id,
       title: base.title,
@@ -195,27 +205,28 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
       status: base.status,
       invoiceId: base.invoiceId,
       presentation,
-      lines: customerFacingLines(base.lines, base.markupPercent, presentation),
+      lines: content.lines,
+      partial: content.partial,
+      printedTotal: content.total,
       totals: base.totals,
       payments: base.payments,
     };
     setPrintData({ type: 'OPEN_WORK_ORDER', data });
   };
 
-  const handleClose = async (presentation: OpenOrderPresentation) => {
-    setPresentationFor(null);
+  const handleClose = async () => {
     const saved = await save();
     if (!saved) return;
     const ok = await confirm({
       title: 'إغلاق أمر العمل',
-      message: `ستصدر فاتورة نهائية بمبلغ ${formatCurrency(saved.totals.due)} للعميل ${saved.customerName}، وتنتقل إليها الدفعات المسجلة (${formatCurrency(saved.totals.paid)}). لا يمكن تعديل الأمر بعد الإغلاق.`,
+      message: `ستصدر فاتورة نهائية بمبلغ ${formatCurrency(saved.totals.due)} للعميل ${saved.customerName}، في سطر واحد باسم «${saved.title}»، وتنتقل إليها الدفعات المسجلة (${formatCurrency(saved.totals.paid)}). لا يمكن تعديل الأمر بعد الإغلاق.`,
       confirmLabel: 'إغلاق وإصدار الفاتورة',
       variant: 'primary',
     });
     if (!ok) return;
     setBusy('close');
     setError(null);
-    const res = await closeOpenWorkOrder(saved.id, presentation);
+    const res = await closeOpenWorkOrder(saved.id);
     setBusy(null);
     if (!res.success || !res.data) {
       setError(res.error || 'تعذر إغلاق الأمر.');
@@ -278,12 +289,12 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
             )}
             <span className="flex-1" />
             {canPrint && (
-              <Button variant="secondary" icon={Printer} onClick={() => setPresentationFor('print')}>
+              <Button variant="secondary" icon={Printer} onClick={() => setPrinting(true)}>
                 طباعة / PDF
               </Button>
             )}
             {canClose && (
-              <Button variant="secondary" icon={CheckCircle2} onClick={() => setPresentationFor('close')} disabled={busy !== null}>
+              <Button variant="secondary" icon={CheckCircle2} onClick={() => void handleClose()} loading={busy === 'close'} disabled={busy !== null}>
                 إغلاق وإصدار فاتورة نهائية
               </Button>
             )}
@@ -487,6 +498,16 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
             <SummaryTile label="المتبقي" value={totals.remaining} tone={totals.remaining < 0 ? 'danger' : undefined} />
           </section>
 
+          {order && hasPermission('invoices', 'view') && (
+            <ProductionInvoicesSection
+              order={order}
+              lines={form.lines}
+              labour={totals.byKind.labour}
+              invoices={productionInvoices}
+              beforePrint={async () => !canEdit || (await save()) !== null}
+            />
+          )}
+
           {order && (
             <section aria-labelledby="owo-pay-title" className="space-y-3">
               <h3 id="owo-pay-title" className="font-bold text-ink">
@@ -559,19 +580,15 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
         </div>
       </Modal>
 
-      <PresentationChoiceModal
-        isOpen={presentationFor !== null}
-        title={presentationFor === 'close' ? 'إغلاق الأمر وإصدار الفاتورة' : 'طباعة أو تصدير أمر العمل'}
-        description={
-          presentationFor === 'close'
-            ? 'اختر كيف تظهر البنود في الفاتورة النهائية.'
-            : 'اختر كيف تظهر البنود في الطباعة وملف PDF.'
-        }
-        confirmLabel={presentationFor === 'close' ? 'متابعة' : 'معاينة الطباعة'}
-        busy={busy === 'close' || busy === 'save'}
-        onClose={() => setPresentationFor(null)}
-        onConfirm={(p) => (presentationFor === 'close' ? handleClose(p) : printWith(p))}
-      />
+      {printing && (
+        <PrintOptionsModal
+          lines={form.lines}
+          markupPercent={form.markupPercent}
+          initialExcluded={(order && lastExcluded.get(order.id)) ?? new Set()}
+          onClose={() => setPrinting(false)}
+          onConfirm={(presentation, excluded) => void printWith(presentation, excluded)}
+        />
+      )}
     </>
   );
 };

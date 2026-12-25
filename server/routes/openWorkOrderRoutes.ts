@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
-import { MAX_OPEN_ORDER_LINES, OPEN_ORDER_LINE_KINDS, OPEN_ORDER_PRESENTATIONS } from '../../src/config/openWorkOrder';
+import { MAX_OPEN_ORDER_LINES, OPEN_ORDER_LINE_KINDS } from '../../src/config/openWorkOrder';
 import { withTenantTxRoute } from '../middleware/routeHelpers';
 import { requirePagePermission } from '../middleware/pagePermission';
 import { assertTenantFeatureInTx } from '../middleware/quotaGuard';
@@ -45,8 +45,6 @@ const paymentSchema = z.object({
   date: dateSchema.optional().nullable(),
   notes: z.string().trim().max(300).optional().nullable(),
 });
-
-const closeSchema = z.object({ presentation: z.enum(OPEN_ORDER_PRESENTATIONS) });
 
 function badRequest(res: Response, code: string, issues: z.core.$ZodIssue[]): void {
   res.status(400).json({ success: false, code, error: issues[0]?.message || 'البيانات غير صالحة.' });
@@ -135,14 +133,11 @@ export function createOpenWorkOrderRouter(): Router {
     requirePagePermission('workOrders', 'edit'),
     requirePagePermission('invoices', 'create'),
     ...withTenantTxRoute(async (req: Request, res: Response) => {
-      const parsed = closeSchema.safeParse(req.body ?? {});
-      if (!parsed.success) return badRequest(res, 'INVALID_CLOSE_INPUT', parsed.error.issues);
       await assertTenantFeatureInTx(req, 'invoices');
       const tenantId = req.tenantContext?.tenantId ?? '';
       const result = await closeOpenWorkOrderInTx({
         tenantId,
         orderId: String(req.params.id),
-        presentation: parsed.data.presentation,
         closedBy: { id: String(req.user?.id ?? ''), name: userName(req) },
       });
       scheduleTenantChangeBroadcast(res, tenantId, 'invoices');

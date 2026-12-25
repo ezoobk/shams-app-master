@@ -33,7 +33,7 @@ const send = (method: string, body: unknown): RequestInit => ({ method, body: JS
 
 /**
  * Live verification of open work orders (migration 041): totals with the contractor's percentage, deposits
- * kept on the order (not spread over older invoices), closing into a final invoice in both presentations,
+ * kept on the order (not spread over older invoices), closing into a one-line final invoice,
  * the lock after closing, the overpaid guard, the customer statement and tenant isolation.
  */
 export async function verifyOpenWorkOrders(): Promise<void> {
@@ -107,22 +107,24 @@ export async function verifyOpenWorkOrders(): Promise<void> {
     assert.equal(order(edited).totals.due, 1920);
     assert.equal((await api(`/${o1.id}`, send('PUT', { title: 'x', customerId: 'C2', lines }))).body.code, 'CUSTOMER_LOCKED');
 
-    // 4. Close (cost + contractor line): final invoice carries the deposit
-    const closed = await api(`/${o1.id}/close`, send('POST', { presentation: 'cost_plus_markup' }));
+    // 4. Close into a final invoice: one line with the job's name and final value; it carries the deposit
+    const closed = await api(`/${o1.id}/close`, { method: 'POST' });
     assert.equal(closed.status, 200, JSON.stringify(closed.body));
     const { invoiceId } = closed.body.data as { invoiceId: string };
     const inv = ((await httpJson(baseUrl, '/api/collection/invoices', {}, token)).body.data as Array<{
-      id: string; netTotal: number; paidAmount: number; type: string; source: string; items: Array<{ desc: string; total: number }>;
+      id: string; netTotal: number; paidAmount: number; type: string; source: string; items: Array<{ desc: string; total: number; requestedQty: number; sellPrice: number }>;
     }>).find((i) => i.id === invoiceId);
     assert.ok(inv, 'final invoice exists');
     assert.deepEqual([inv.type, inv.source, inv.netTotal, inv.paidAmount], ['نهائية', 'open_work_order', 1920, 600]);
-    assert.equal(inv.items.length, 4);
-    assert.deepEqual([inv.items[3].desc, inv.items[3].total], ['نسبة المقاول (20%)', 320]);
+    assert.deepEqual(
+      inv.items.map((i) => [i.desc, i.requestedQty, i.sellPrice, i.total]),
+      [['ترميم فيلا', 1, 1920, 1920]]
+    );
 
     // 5. Locked after closing
     assert.equal((await api(`/${o1.id}`, send('PUT', { title: 'x', customerId: 'C1', lines }))).body.code, 'OPEN_ORDER_CLOSED');
     assert.equal((await api(`/${o1.id}/payments`, send('POST', { amount: 1 }))).body.code, 'OPEN_ORDER_CLOSED');
-    assert.equal((await api(`/${o1.id}/close`, send('POST', { presentation: 'inclusive' }))).body.code, 'OPEN_ORDER_CLOSED');
+    assert.equal((await api(`/${o1.id}/close`, { method: 'POST' })).body.code, 'OPEN_ORDER_CLOSED');
 
     // 6. Statement: 100 (old) + 1920 − 600
     const st = (await httpJson(baseUrl, '/api/statements/customer/C1', {}, token)).body.data as { closingBalance: number };
@@ -132,13 +134,13 @@ export async function verifyOpenWorkOrders(): Promise<void> {
     const o2 = order(await api('', send('POST', { title: 'صيانة', customerId: 'C2', lines: [{ id: 'a', kind: 'other', qty: 1, unitCost: 100 }] })));
     const over = await api(`/${o2.id}/payments`, send('POST', { amount: 200 }));
     assert.equal(over.status, 201);
-    assert.equal((await api(`/${o2.id}/close`, send('POST', { presentation: 'inclusive' }))).body.code, 'OPEN_ORDER_OVERPAID');
+    assert.equal((await api(`/${o2.id}/close`, { method: 'POST' })).body.code, 'OPEN_ORDER_OVERPAID');
     assert.equal((await api(`/${o2.id}`, { method: 'DELETE' })).body.code, 'OPEN_ORDER_HAS_PAYMENTS');
     const payId = (over.body.data as { payment: { id: string } }).payment.id;
     assert.equal((await httpJson(baseUrl, `/api/payments/${payId}`, { method: 'DELETE' }, token)).status, 200);
     assert.equal((await api(`/${o2.id}`, { method: 'DELETE' })).status, 200);
 
-    // 8. Inclusive presentation: lines carry the percentage and add up to the amount due exactly
+    // 8. Fractions: the one line equals the amount due exactly
     const o3 = order(await api('', send('POST', {
       title: 'ديكور', customerId: 'C2', markupPercent: 15,
       lines: [
@@ -147,25 +149,37 @@ export async function verifyOpenWorkOrders(): Promise<void> {
       ],
     })));
     assert.equal(o3.totals.due, 472.765);
-    const c3 = await api(`/${o3.id}/close`, send('POST', { presentation: 'inclusive' }));
+    const c3 = await api(`/${o3.id}/close`, { method: 'POST' });
     assert.equal(c3.status, 200, JSON.stringify(c3.body));
     const inv3 = ((await httpJson(baseUrl, '/api/collection/invoices', {}, token)).body.data as Array<{
       id: string; netTotal: number; items: Array<{ desc: string; total: number; requestedQty: number; sellPrice: number }>;
     }>).find((i) => i.id === (c3.body.data as { invoiceId: string }).invoiceId);
     assert.ok(inv3);
     assert.equal(inv3.netTotal, 472.765);
-    assert.equal(inv3.items.length, 2);
-    assert.equal(Math.round(inv3.items.reduce((s, i) => s + i.total, 0) * 1000) / 1000, 472.765);
-    assert.ok(!inv3.items.some((i) => i.desc.includes('نسبة المقاول')));
     // What the invoice screen works out from its own fields must give the same total.
-    assert.equal(Math.round(inv3.items.reduce((t, i) => t + i.requestedQty * i.sellPrice, 0) * 1000) / 1000, 472.765);
-    assert.equal(inv3.items[0].requestedQty, 3);
+    assert.deepEqual(inv3.items.map((i) => [i.desc, i.requestedQty * i.sellPrice, i.total]), [['ديكور', 472.765, 472.765]]);
+
+    // 8b. A technician's production invoice: linked to the order, outside its value, statement and customer invoice
+    const o4 = order(await api('', send('POST', { title: 'سباكة', customerId: 'C2', lines: [{ id: 'a', kind: 'labour', desc: 'سباك', qty: 1, unitCost: 100 }] })));
+    const tech = {
+      id: `TECH-${runSuffix}`, type: 'إنتاجية', date: '2026-12-24', customerName: 'فني السباكة', openWorkOrderId: o4.id,
+      items: [{ desc: 'سباك', isCustom: true, requestedQty: 1, sellPrice: 80 }], total: 80, netTotal: 80,
+    };
+    const saveTech = async (row: Record<string, unknown>) =>
+      assert.equal((await httpJson(baseUrl, '/api/collection/invoices/upsert', send('POST', [row]), token)).status, 200);
+    await saveTech(tech);
+    const storedTech = ((await httpJson(baseUrl, '/api/collection/invoices', {}, token)).body.data as Array<{ id: string; openWorkOrderId?: string }>).find((i) => i.id === tech.id);
+    assert.equal(storedTech?.openWorkOrderId, o4.id);
+    assert.equal(order(await api(`/${o4.id}`)).totals.due, o4.totals.due);
+    assert.equal((await api(`/${o4.id}`, { method: 'DELETE' })).body.code, 'OPEN_ORDER_HAS_PRODUCTION_INVOICES');
+    await saveTech({ ...tech, openWorkOrderId: null });
+    assert.equal((await api(`/${o4.id}`, { method: 'DELETE' })).status, 200);
 
     // 9. Another company sees nothing
     assert.equal(((await api('', {}, other.token)).body.data as unknown[]).length, 0);
     assert.equal((await api(`/${o1.id}`, {}, other.token)).status, 404);
 
-    console.log('[Open Work Orders Verify] PASSED: totals with the contractor percentage, deposits kept on the order, customer locked after a receipt, closing into a final invoice (cost + contractor line, inclusive), lock after closing, overpaid guard, delete guard, statement and tenant isolation verified.');
+    console.log('[Open Work Orders Verify] PASSED: totals with the contractor percentage, deposits kept on the order, customer locked after a receipt, closing into a one-line final invoice, lock after closing, overpaid guard, delete guards, production invoices kept outside the order, statement and tenant isolation verified.');
   } finally {
     closeSseHub();
     await new Promise<void>((r) => server.close(() => r()));

@@ -348,6 +348,8 @@ export interface Invoice {
   convertedTo?: string[];
   /** Where it was made: 'pos' for quick sales (docs/design/quick-sale-pos.md); empty for the invoice editor. */
   source?: string | null;
+  /** Production invoice: the open work order it was made for (kept outside the order's lines). */
+  openWorkOrderId?: string | null;
 }
 
 export interface LetterTableContent {

@@ -20,6 +20,8 @@ const INVOICE_COLUMNS: readonly ColumnDef[] = [
   c('converted_to', 'convertedTo', 'json_array', []),
   // 'pos' for quick sales (docs/design/quick-sale-pos.md); NULL for the invoice editor.
   c('source', 'source', 'text', null),
+  // Production invoices made for an open work order (migration 045).
+  c('open_work_order_id', 'openWorkOrderId', 'text', null),
 ];
 
 export const CORE_TABLE_DEFINITIONS: Readonly<Record<string, TableDef>> = {

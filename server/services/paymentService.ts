@@ -838,7 +838,19 @@ interface Movement {
   description: string;
   /** Positive amounts raise what the party owes us (customer) / what we owe them (supplier). */
   amount: number;
-  sortKey: string;
+  /** When it was entered (ms): orders the movements of one day. */
+  enteredAt: number;
+}
+
+/** By date, then time of entry. An invoice and its receipt saved in one step share the time: invoice first. */
+export function compareMovements(
+  a: Pick<Movement, 'date' | 'kind' | 'ref' | 'enteredAt'>,
+  b: Pick<Movement, 'date' | 'kind' | 'ref' | 'enteredAt'>
+): number {
+  if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+  if (a.enteredAt !== b.enteredAt) return a.enteredAt - b.enteredAt;
+  if (a.kind !== b.kind) return a.kind === 'invoice' ? -1 : 1;
+  return a.ref < b.ref ? -1 : a.ref > b.ref ? 1 : 0;
 }
 
 const METHOD_LABELS_AR: Record<string, string> = {
@@ -911,7 +923,7 @@ function buildMovements(
         : r.invoice_number
           ? `فاتورة مشتريات رقم ${r.invoice_number}`
           : 'فاتورة مشتريات';
-    movements.push({ date, kind: 'invoice', ref: r.id, description, amount: Number(r.net_total) || 0, sortKey: `${date}|0|${r.id}` });
+    movements.push({ date, kind: 'invoice', ref: r.id, description, amount: Number(r.net_total) || 0, enteredAt: new Date(r.created_at).getTime() });
   }
   for (const r of payments) {
     const p = mapPayment(r);
@@ -926,7 +938,7 @@ function buildMovements(
         ref: p.id,
         description: `${p.direction === 'in' ? 'سند قبض' : 'سند صرف'} - ${method}${detail ? ` (${detail})` : ''}`,
         amount: p.direction === 'in' ? -p.amount : p.amount,
-        sortKey: `${p.date}|1|${p.createdAt}`,
+        enteredAt: new Date(p.createdAt).getTime(),
       });
       continue;
     }
@@ -938,7 +950,7 @@ function buildMovements(
         ref: p.id,
         description: `سند صرف - ${method} (ردّ قيمة الفاتورة المسترجعة ${p.returnedInvoiceId || ''})`,
         amount: p.amount,
-        sortKey: `${p.date}|1|${p.createdAt}`,
+        enteredAt: new Date(p.createdAt).getTime(),
       });
       continue;
     }
@@ -956,10 +968,10 @@ function buildMovements(
       ref: p.id,
       description: `${base} - ${method}${target}`,
       amount: -p.amount,
-      sortKey: `${p.date}|1|${p.createdAt}`,
+      enteredAt: new Date(p.createdAt).getTime(),
     });
   }
-  movements.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+  movements.sort(compareMovements);
   return movements;
 }
 
