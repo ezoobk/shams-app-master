@@ -88,6 +88,8 @@ export interface PartyStatement {
   totalDebit: number;
   totalCredit: number;
   closingBalance: number;
+  /** The walk-in cash customer: shown one line per day. */
+  isCash?: boolean;
 }
 
 export interface AgingBuckets {
@@ -105,6 +107,8 @@ export interface PartyBalance {
   paid: number;
   balance: number;
   aging: AgingBuckets;
+  /** The walk-in cash customer; its balance should be zero. */
+  isCash?: boolean;
 }
 
 export interface GeneralAccount {

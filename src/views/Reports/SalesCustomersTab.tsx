@@ -7,6 +7,7 @@ import { KpiCard, HorizontalBarList, DonutBreakdownChart, EmptyReportState } fro
 import { getSafeAmount, isWithinDateRange } from './reportUtils';
 import { CustomersPerformanceSection } from './components/CustomersPerformanceSection';
 import { PartyBalancesSection } from './components/PartyBalancesSection';
+import { useOptionalCustomers } from '../../context/CustomersContext';
 import type { Estimate, EstimateCategory, Invoice } from '../../types';
 import { SERIES_COLORS } from './chartPalette';
 
@@ -35,6 +36,8 @@ export const SalesCustomersTab: React.FC<SalesCustomersTabProps> = ({
 }) => {
   const [customerSearch, setCustomerSearch] = useState('');
 
+  const customers = useOptionalCustomers();
+
   const data = useMemo(() => {
     const filteredInv = (invoices || []).filter(inv => inv && isWithinDateRange(inv.date, startDate, endDate));
     const finalInvs = filteredInv.filter(inv => inv.type === 'نهائية');
@@ -57,6 +60,11 @@ export const SalesCustomersTab: React.FC<SalesCustomersTabProps> = ({
       lastDate: string;
     }>();
 
+    // One row per customer, under the name they have now, whatever their invoices were printed with.
+    const nameById = new Map(customers.map(c => [c.id, c.name.trim()]));
+    const customerNameOf = (inv: Invoice) =>
+      (inv.customerId && nameById.get(inv.customerId)) || (inv.customerName || 'عميل غير محدد').trim();
+
     finalInvs.forEach(inv => {
       const net = getSafeAmount(inv, ['netTotal', 'total', 'totalAmount']);
       const gross = getSafeAmount(inv, ['total', 'netTotal']);
@@ -65,7 +73,7 @@ export const SalesCustomersTab: React.FC<SalesCustomersTabProps> = ({
       finalGross += gross;
       totalDiscounts += disc;
 
-      const cName = (inv.customerName || 'عميل غير محدد').trim();
+      const cName = customerNameOf(inv);
       const prev = customerMap.get(cName) || {
         name: cName,
         invoiceCount: 0,
@@ -93,7 +101,7 @@ export const SalesCustomersTab: React.FC<SalesCustomersTabProps> = ({
     });
 
     prelimInvs.forEach(inv => {
-      const cName = (inv.customerName || 'عميل غير محدد').trim();
+      const cName = customerNameOf(inv);
       const prev = customerMap.get(cName) || {
         name: cName,
         invoiceCount: 0,
@@ -151,7 +159,7 @@ export const SalesCustomersTab: React.FC<SalesCustomersTabProps> = ({
       avgEstimateProfit,
       categoryStats
     };
-  }, [invoices, deletedInvoices, estimates, estimateCategories, startDate, endDate]);
+  }, [invoices, deletedInvoices, customers, estimates, estimateCategories, startDate, endDate]);
 
   const filteredCustomers = useMemo(() => {
     const q = customerSearch.trim().toLowerCase();

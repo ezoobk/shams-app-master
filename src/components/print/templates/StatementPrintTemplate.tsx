@@ -53,8 +53,8 @@ export const StatementPrintTemplate: React.FC<StatementPrintTemplateProps> = ({ 
             <th className="p-2 border-l border-slate-400 text-center w-24">التاريخ</th>
             <th className="p-2 border-l border-slate-400 w-40">المرجع</th>
             <th className="p-2 border-l border-slate-400">البيان</th>
-            <th className="p-2 border-l border-slate-400 text-center w-28">مدين</th>
-            <th className="p-2 border-l border-slate-400 text-center w-28">دائن</th>
+            <th className="p-2 border-l border-slate-400 text-center w-28">{st.isCash ? 'مبيعات' : 'مدين'}</th>
+            <th className="p-2 border-l border-slate-400 text-center w-28">{st.isCash ? 'مقبوض' : 'دائن'}</th>
             <th className="p-2 text-center w-28">الرصيد</th>
           </tr>
         </thead>

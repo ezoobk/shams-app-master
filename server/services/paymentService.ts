@@ -355,7 +355,12 @@ interface PartyRow {
   id: string;
   name: string;
   opening_balance: string;
+  /** Customers only: the walk-in cash customer (migration 047). */
+  is_cash?: boolean;
 }
+
+/** `is_cash` exists on customers only. */
+const cashColumn = (partyType: PartyType) => (partyType === 'customer' ? ', is_cash' : '');
 
 const PARTY_TABLES: Record<PartyType, string> = {
   customer: 'customers',
@@ -374,7 +379,7 @@ const isStatementParty = (t: VoucherPartyType): t is PartyType => t !== 'other';
 async function loadParty(partyType: PartyType, partyId: string): Promise<PartyRow> {
   const table = PARTY_TABLES[partyType];
   const res = await txQuery<PartyRow>(
-    `SELECT id, name, opening_balance::text FROM public.${table} WHERE id = $1 LIMIT 1`,
+    `SELECT id, name, opening_balance::text${cashColumn(partyType)} FROM public.${table} WHERE id = $1 LIMIT 1`,
     [partyId]
   );
   const row = res.rows[0];
@@ -392,8 +397,13 @@ async function findPartyIdByName(partyType: PartyType, name: string | null | und
   const trimmed = name?.trim();
   if (!trimmed) return null;
   const table = PARTY_TABLES[partyType];
-  const res = await txQuery<{ id: string }>(`SELECT id FROM public.${table} WHERE btrim(name) = $1 ORDER BY id LIMIT 2`, [trimmed]);
-  return res.rows.length === 1 ? res.rows[0].id : null;
+  // An older customer may share the cash customer's name; walk-in sales always belong to the cash one.
+  const res = await txQuery<{ id: string; is_cash?: boolean }>(
+    `SELECT id${cashColumn(partyType)} FROM public.${table} WHERE btrim(name) = $1
+     ORDER BY ${partyType === 'customer' ? 'is_cash DESC, ' : ''}id LIMIT 2`,
+    [trimmed]
+  );
+  return res.rows.length === 1 || res.rows[0]?.is_cash ? res.rows[0].id : null;
 }
 
 async function nextPaymentId(tenantId: string, direction: PaymentDirection, date: string): Promise<string> {
@@ -549,6 +559,14 @@ export async function createPaymentInTx(input: CreatePaymentInput): Promise<Paym
     !invoiceId &&
     !purchaseInvoiceId &&
     (input.partyType === 'customer' || input.partyType === 'supplier');
+
+  // The cash customer never holds credit: money is taken for a sale, or to settle what its account still shows.
+  if (party?.is_cash && !invoiceId && !openWorkOrderId) {
+    const { closingBalance } = await getPartyStatementInTx({ partyType: 'customer', partyId: party.id });
+    if (amount > closingBalance + 0.0005) {
+      throw new PaymentServiceError(400, 'CASH_CUSTOMER_NO_CREDIT', 'العميل النقدي لا يُحفظ له رصيد دائن. اختر عميلاً مسجلاً.');
+    }
+  }
 
   const id = await nextPaymentId(input.tenantId, direction, date);
   const res = await txQuery<PaymentRow>(
@@ -829,6 +847,8 @@ export interface PartyStatement {
   totalDebit: number;
   totalCredit: number;
   closingBalance: number;
+  /** The walk-in cash customer: shown one line per day. */
+  isCash: boolean;
 }
 
 interface Movement {
@@ -1026,6 +1046,7 @@ export async function getPartyStatementInTx(opts: {
     totalDebit,
     totalCredit,
     closingBalance: running,
+    isCash: Boolean(party.is_cash),
   };
 }
 
@@ -1039,6 +1060,7 @@ export interface PartyBalance {
   paid: number;
   balance: number;
   aging: AgingBuckets;
+  isCash: boolean;
 }
 
 
@@ -1048,7 +1070,11 @@ export { computeAging };
 export async function listPartyBalancesInTx(partyType: PartyType, asOf?: string): Promise<PartyBalance[]> {
   const table = PARTY_TABLES[partyType];
   const today = asOf && /^\d{4}-\d{2}-\d{2}$/.test(asOf) ? asOf : toDateString(new Date());
-  const parties = await txQuery<PartyRow>(`SELECT id, name, opening_balance::text FROM public.${table} ORDER BY name`);
+  // The cash customer comes last, so it owns its name in the map below.
+  const parties = await txQuery<PartyRow>(
+    `SELECT id, name, opening_balance::text${cashColumn(partyType)} FROM public.${table}
+     ORDER BY ${partyType === 'customer' ? 'is_cash, ' : ''}name`
+  );
   // Two queries for all parties instead of two per party.
   const [allDocs, allPayments] = await Promise.all([loadDocuments(partyType), loadPayments(partyType)]);
   const idByName = new Map(parties.rows.map((p) => [p.name.trim(), p.id]));
@@ -1076,7 +1102,7 @@ export async function listPartyBalancesInTx(partyType: PartyType, asOf?: string)
     const invoiced = round3(docs.reduce((s, d) => s + d.amount, 0));
     const paid = round3(movements.filter((m) => m.kind === 'payment').reduce((s, m) => s - m.amount, 0));
     const balance = round3(opening + invoiced - paid);
-    if (opening === 0 && invoiced === 0 && paid === 0) continue;
+    if (!party.is_cash && opening === 0 && invoiced === 0 && paid === 0) continue;
     result.push({
       partyId: party.id,
       partyName: party.name,
@@ -1085,6 +1111,7 @@ export async function listPartyBalancesInTx(partyType: PartyType, asOf?: string)
       paid,
       balance,
       aging: computeAging(opening, docs, paid, today),
+      isCash: Boolean(party.is_cash),
     });
   }
   return result.sort((a, b) => b.balance - a.balance);

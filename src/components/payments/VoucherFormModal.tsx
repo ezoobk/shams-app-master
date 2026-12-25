@@ -108,7 +108,7 @@ export const VoucherFormModal: React.FC<VoucherFormModalProps> = ({
 
   const parties: Array<{ id: string | number; name: string }> =
     partyType === 'customer'
-      ? customers
+      ? customers.filter((c) => !c.isCash || c.id === initialParty?.id)
       : partyType === 'supplier'
         ? suppliers
         : partyType === 'account'

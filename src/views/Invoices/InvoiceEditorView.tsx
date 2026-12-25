@@ -118,7 +118,9 @@ export const InvoiceEditorView: React.FC<InvoiceEditorViewProps> = ({
           dropdownOpen={customerPicker.customerDropdownOpen}
           dropdownRef={customerPicker.customerDropdownRef}
           successMsg={customerPicker.customerSuccessMsg}
-          onChangeName={(name) => editor.setInv({ ...inv, customerName: name })}
+          onChangeName={(name, customer) =>
+            editor.setInv({ ...inv, customerName: name, customerId: customer && !customer.isCash ? customer.id : undefined })
+          }
           onSetDropdownOpen={customerPicker.setCustomerDropdownOpen}
           onOpenNewCustomerModal={customerPicker.openNewCustomerModal}
           onQuickAddCustomer={customerPicker.handleQuickAddCustomer}

@@ -4,8 +4,14 @@ import { MAX_DIMENSION_ROWS } from '../../src/config/linePricing';
 import { POS_PAYMENT_METHODS } from '../../src/config/posSale';
 import { withTenantTxRoute } from '../middleware/routeHelpers';
 import { hasPagePermission, requirePagePermission } from '../middleware/pagePermission';
-import { createPosSaleInTx, getPosDaySummaryInTx } from '../services/posSaleService';
+import { createPosSaleInTx, getPosDaySummaryInTx, localDay } from '../services/posSaleService';
 import { scheduleTenantChangeBroadcast } from './eventsRoutes';
+
+/** Rejects dates like 2026-02-30, which Date would roll over to March. */
+const isCalendarDay = (day: string) => {
+  const parsed = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(day);
+};
 
 const money = z.coerce.number().min(0).max(1_000_000_000);
 
@@ -106,8 +112,14 @@ export function createPosRouter(): Router {
   router.get(
     '/summary',
     requirePagePermission('pos', 'summary'),
-    ...withTenantTxRoute(async (_req: Request, res: Response) => {
-      res.json({ success: true, data: await getPosDaySummaryInTx() });
+    ...withTenantTxRoute(async (req: Request, res: Response) => {
+      const today = localDay();
+      const date = typeof req.query.date === 'string' && req.query.date ? req.query.date : today;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today || !isCalendarDay(date)) {
+        res.status(400).json({ success: false, code: 'INVALID_DATE', error: 'التاريخ غير صحيح.' });
+        return;
+      }
+      res.json({ success: true, data: await getPosDaySummaryInTx(date) });
     })
   );
 

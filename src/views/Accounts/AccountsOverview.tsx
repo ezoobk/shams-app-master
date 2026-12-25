@@ -38,6 +38,8 @@ interface OverviewRow {
   balance: number;
   aging: AgingBuckets | null;
   subLabel: string;
+  /** The walk-in cash customer: always first, and zero unless something needs a look. */
+  isCash?: boolean;
 }
 
 const EPS = 0.0005;
@@ -53,6 +55,7 @@ const TYPE_TAB: Record<PartyType, AccountsSubTab> = {
 function balanceSide(row: OverviewRow): { text: string; tone: string } {
   const b = row.balance;
   if (Math.abs(b) <= EPS) return { text: 'مسدد', tone: 'text-ink-muted' };
+  if (row.isCash) return { text: 'يحتاج مراجعة', tone: 'text-danger-ink' };
   if (row.type === 'customer')
     return b > 0 ? { text: 'مستحق لنا', tone: 'text-danger-ink' } : { text: 'رصيد دائن له', tone: 'text-success-ink' };
   if (row.type === 'supplier')
@@ -104,7 +107,8 @@ export const AccountsOverview: React.FC<AccountsOverviewProps> = ({ canSeeCustom
         name: b.partyName,
         balance: b.balance,
         aging: b.aging,
-        subLabel: '',
+        subLabel: b.isCash ? 'مبيعات نقدية' : '',
+        isCash: b.isCash,
       });
     }
     for (const b of sup?.data ?? []) {
@@ -206,7 +210,7 @@ export const AccountsOverview: React.FC<AccountsOverviewProps> = ({ canSeeCustom
     else if (sortKey === 'overdue') sorted.sort((a, b) => overdueOf(b) - overdueOf(a) || b.balance - a.balance);
     else if (sortKey === 'balance_asc') sorted.sort((a, b) => a.balance - b.balance);
     else sorted.sort((a, b) => b.balance - a.balance);
-    return sorted;
+    return sorted.sort((a, b) => Number(Boolean(b.isCash)) - Number(Boolean(a.isCash)));
   }, [rows, filter, search, sortKey, matchesFilter]);
 
   const chips: Array<{ id: QuickFilter; label: string; count: number; show: boolean }> = [
@@ -446,7 +450,7 @@ export const AccountsOverview: React.FC<AccountsOverviewProps> = ({ canSeeCustom
                       className="min-w-0 flex-1 text-start rounded-control focus-visible:outline-2 focus-visible:outline-brand-primary"
                     >
                       <div className="font-bold text-ink truncate">{r.name}</div>
-                      <Badge tone={TYPE_TONE[r.type]} className="mt-1">
+                      <Badge tone={r.isCash ? 'success' : TYPE_TONE[r.type]} className="mt-1">
                         {TYPE_LABEL[r.type]}
                         {r.subLabel ? ` · ${r.subLabel}` : ''}
                       </Badge>
@@ -497,7 +501,7 @@ export const AccountsOverview: React.FC<AccountsOverviewProps> = ({ canSeeCustom
                       <tr key={r.key} className="hover:bg-surface-muted/60">
                         <td className="px-4 py-3 font-bold text-ink">{r.name}</td>
                         <td className="px-4 py-3">
-                          <Badge tone={TYPE_TONE[r.type]} className="whitespace-nowrap">
+                          <Badge tone={r.isCash ? 'success' : TYPE_TONE[r.type]} className="whitespace-nowrap">
                             {TYPE_LABEL[r.type]}
                             {r.subLabel ? ` · ${r.subLabel}` : ''}
                           </Badge>

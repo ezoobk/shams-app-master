@@ -33,6 +33,8 @@ export const CORE_TABLE_DEFINITIONS: Readonly<Record<string, TableDef>> = {
       c('phone', 'phone', 'text', null),
       c('notes', 'notes', 'text', null),
       c('opening_balance', 'openingBalance', 'numeric', 0),
+      // The walk-in cash customer (migration 047); set by the database only.
+      { ...c('is_cash', 'isCash', 'boolean', false), readOnly: true },
     ],
     defaultOrderBy: 'name ASC, id ASC',
     allowedSortCols: { id: 'id', name: 'name', phone: 'phone' },

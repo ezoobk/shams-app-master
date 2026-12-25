@@ -35,6 +35,8 @@ export interface Customer {
   notes?: string;
   /** Debt carried over from before the system (positive = the customer owes us). */
   openingBalance?: number;
+  /** The company's fixed walk-in cash customer; set by the server. */
+  isCash?: boolean;
 }
 
 export interface Driver {

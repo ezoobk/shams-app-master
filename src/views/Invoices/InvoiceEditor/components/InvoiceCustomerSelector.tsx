@@ -14,7 +14,8 @@ export interface InvoiceCustomerSelectorProps {
   dropdownOpen: boolean;
   dropdownRef: React.RefObject<HTMLDivElement | null>;
   successMsg: string;
-  onChangeName: (name: string) => void;
+  /** `customer` when a registered one was picked; typing a name leaves the choice open. */
+  onChangeName: (name: string, customer?: Customer) => void;
   onSetDropdownOpen: (open: boolean) => void;
   onOpenNewCustomerModal: () => void;
   onQuickAddCustomer: (name: string) => void;
@@ -109,7 +110,7 @@ export const InvoiceCustomerSelector: React.FC<InvoiceCustomerSelectorProps> = (
                   <span className="text-sm text-success-ink min-w-0">
                     <span>إضافة سريعة: </span>
                     <span className="font-bold">"{customerName.trim()}"</span>
-                    <span className="text-[11px] block">حفظ مباشرة في قائمة العملاء وتحديده للفاتورة</span>
+                    <span className="text-[11px] block">{invoiceType === 'نهائية' ? 'أو أكمل الفاتورة، وسيُسجَّل عند حفظها' : 'حفظ مباشرة في قائمة العملاء وتحديده للفاتورة'}</span>
                   </span>
                 </button>
                 <Button
@@ -138,7 +139,7 @@ export const InvoiceCustomerSelector: React.FC<InvoiceCustomerSelectorProps> = (
                           isSelected ? 'bg-brand-soft' : ''
                         }`}
                         onClick={() => {
-                          onChangeName(c.name);
+                          onChangeName(c.name, c);
                           onSetDropdownOpen(false);
                         }}
                       >

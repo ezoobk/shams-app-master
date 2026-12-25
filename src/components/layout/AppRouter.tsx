@@ -114,7 +114,7 @@ export const AppRouter: React.FC<AppRouterProps> = ({
   const accountTabs = [
     ...(hasPermission('payments', 'view') ? [{ id: 'overview', label: 'نظرة عامة', icon: LayoutDashboard }] : []),
     ...(hasPermission('customers', 'view')
-      ? [{ id: 'customers', label: 'العملاء', icon: Users, count: customers?.length }]
+      ? [{ id: 'customers', label: 'العملاء', icon: Users, count: customers?.filter((c) => !c.isCash).length }]
       : []),
     ...(purchasesAllowed && hasPermission('suppliers', 'view')
       ? [{ id: 'suppliers', label: 'الموردون', icon: Building2, count: suppliers?.length }]

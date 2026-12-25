@@ -89,6 +89,9 @@ export const CustomersView = () => {
     [balances]
   );
 
+  /** Cash sales are paid in full, so the cash customer owes nothing unless an invoice was left unpaid. */
+  const needsReview = (c: Customer) => Boolean(c.isCash) && Math.abs(balanceOf(c)) > 0.0005;
+
   const visibleCustomers = useMemo(() => {
     const term = normalizeArabicLetters(search.trim());
     const digits = search.replace(/\D/g, '');
@@ -107,9 +110,13 @@ export const CustomersView = () => {
       if (min !== null && Number.isFinite(min) && b < min) return false;
       return true;
     });
-    if (sortKey === 'name') return list.sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
     const dir = sortKey === 'balance_desc' ? -1 : 1;
-    return list.sort((a, b) => dir * (balanceOf(a) - balanceOf(b)));
+    // The cash customer stays on top in every order.
+    return list.sort(
+      (a, b) =>
+        Number(Boolean(b.isCash)) - Number(Boolean(a.isCash)) ||
+        (sortKey === 'name' ? String(a.name).localeCompare(String(b.name), 'ar') : dir * (balanceOf(a) - balanceOf(b)))
+    );
   }, [customers, search, balanceFilter, minBalance, sortKey, balanceOf, canViewBalances]);
 
   const totalReceivable = useMemo(
@@ -186,7 +193,7 @@ export const CustomersView = () => {
         icon={Users}
         actions={
           <>
-            <Badge tone="brand" className="tabular-nums">إجمالي العملاء: {customers.length}</Badge>
+            <Badge tone="brand" className="tabular-nums">إجمالي العملاء: {customers.filter((c) => !c.isCash).length}</Badge>
             {canViewBalances && (
               <Badge tone="danger" className="tabular-nums">
                 إجمالي المستحق: <span dir="ltr">{formatCurrency(totalReceivable)}</span>
@@ -306,13 +313,17 @@ export const CustomersView = () => {
               <tbody className="divide-y divide-border-subtle">
                 {visibleCustomers.map((c) => (
                   <tr key={c.id} className="hover:bg-surface-muted/60">
-                    <td className="px-4 py-3 font-bold text-ink">{c.name}</td>
+                    <td className="px-4 py-3 font-bold text-ink">
+                      {c.name}
+                      {c.isCash && <Badge tone="success" className="ms-2">مبيعات نقدية</Badge>}
+                    </td>
                     <td className="px-4 py-3 font-mono tabular-nums text-ink-muted">
                       <span dir="ltr">{c.phone || '—'}</span>
                     </td>
                     {canViewBalances && (
                       <td className={`px-4 py-3 text-center font-bold tabular-nums ${balanceClass(balanceOf(c))}`} dir="ltr">
                         {formatCurrency(balanceOf(c))}
+                        {needsReview(c) && <div className="text-xs" dir="rtl">يحتاج مراجعة</div>}
                       </td>
                     )}
                     <td className="px-4 py-3">
@@ -321,8 +332,8 @@ export const CustomersView = () => {
                         {canViewStatement && (
                           <IconButton icon={FileText} size="sm" variant="soft" label={`كشف حساب ${c.name}`} onClick={() => setStatementFor(c)} />
                         )}
-                        {canEdit && <IconButton icon={Edit} size="sm" label={`تعديل ${c.name}`} onClick={() => setEditingCustomer(c)} />}
-                        {canDelete && (
+                        {canEdit && !c.isCash && <IconButton icon={Edit} size="sm" label={`تعديل ${c.name}`} onClick={() => setEditingCustomer(c)} />}
+                        {canDelete && !c.isCash && (
                           <IconButton
                             icon={Trash2}
                             size="sm"
@@ -354,7 +365,10 @@ export const CustomersView = () => {
             <Card as="article" key={c.id} className="flex flex-col justify-between gap-3">
               <div className="min-w-0 space-y-2">
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-bold text-ink text-base break-words min-w-0">{c.name}</h3>
+                  <h3 className="font-bold text-ink text-base break-words min-w-0">
+                    {c.name}
+                    {c.isCash && <Badge tone="success" className="ms-2">مبيعات نقدية</Badge>}
+                  </h3>
                   <span className="text-xs font-mono tabular-nums text-ink-muted shrink-0">#{idx + 1}</span>
                 </div>
                 <div className="flex items-center gap-2 text-sm text-ink-muted bg-surface-muted px-3 py-2 rounded-control">
@@ -363,7 +377,9 @@ export const CustomersView = () => {
                 </div>
                 {canViewBalances && (
                   <div className="flex items-center justify-between text-sm bg-surface-muted px-3 py-2 rounded-control">
-                    <span className="font-bold text-ink-muted">الرصيد الحالي</span>
+                    <span className="font-bold text-ink-muted">
+                      الرصيد الحالي{needsReview(c) && <span className="text-danger-ink"> · يحتاج مراجعة</span>}
+                    </span>
                     <span className={`font-bold tabular-nums ${balanceClass(balanceOf(c))}`} dir="ltr">
                       {formatCurrency(balanceOf(c))}
                     </span>
@@ -378,8 +394,8 @@ export const CustomersView = () => {
                       كشف حساب
                     </Button>
                   )}
-                  {canEdit && <IconButton icon={Edit} size="sm" variant="secondary" label={`تعديل ${c.name}`} onClick={() => setEditingCustomer(c)} />}
-                  {canDelete && (
+                  {canEdit && !c.isCash && <IconButton icon={Edit} size="sm" variant="secondary" label={`تعديل ${c.name}`} onClick={() => setEditingCustomer(c)} />}
+                  {canDelete && !c.isCash && (
                     <IconButton
                       icon={Trash2}
                       size="sm"

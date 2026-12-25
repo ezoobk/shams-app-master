@@ -34,6 +34,8 @@ import { stripUserSecrets } from './authRoutes';
 import { scheduleTenantChangeBroadcast } from './eventsRoutes';
 import { refreshSessionRevocationsAfterResponse } from '../services/sessionRevocation';
 import { countActiveEmployeesInTx, enforceEmployeeQuotaAfterUpsertInTx } from '../services/resourceQuotaService';
+import { assertCashCustomerUnchangedInTx, assertNotDeletingCashCustomerInTx } from '../services/cashCustomer';
+import { linkDocumentsToCustomersInTx, linkInvoiceCustomersInTx, unlinkDeletedCustomersInTx } from '../services/invoiceCustomerLink';
 import { assertUniquePartyNamesInTx } from '../services/partyNameGuard';
 import { applyStoredCreditForDocumentsInTx, releaseDocumentAllocationsInTx } from '../services/paymentService';
 import {
@@ -239,9 +241,12 @@ export function createCollectionRouter(): Router {
         }
       }
 
+      if (table === 'customers') await assertCashCustomerUnchangedInTx(typedItems);
       if (table === 'customers' || table === 'suppliers') {
         await assertUniquePartyNamesInTx(table, typedItems);
       }
+      const documentsLinked = table === 'customers' ? await linkDocumentsToCustomersInTx(typedItems) : 0;
+      const customerLinks = table === 'invoices' ? await linkInvoiceCustomersInTx(typedItems) : [];
 
       const tenantId = req.tenantContext?.tenantId ?? req.user?.tenantId;
       const employeesBefore =
@@ -287,7 +292,9 @@ export function createCollectionRouter(): Router {
         );
       }
       scheduleTenantChangeBroadcast(res, tenantId, table);
-      res.json({ success: true });
+      if (documentsLinked > 0) scheduleTenantChangeBroadcast(res, tenantId, 'invoices');
+      if (customerLinks.some((l) => l.created)) scheduleTenantChangeBroadcast(res, tenantId, 'customers');
+      res.json(customerLinks.length > 0 ? { success: true, data: { customerLinks } } : { success: true });
     })
   );
 
@@ -335,6 +342,11 @@ export function createCollectionRouter(): Router {
 
       if (table === 'master_materials') {
         await assertMaterialsNotUsedByCompositesInTx(ids as Array<string | number>);
+      }
+
+      if (table === 'customers') {
+        await assertNotDeletingCashCustomerInTx(ids as Array<string | number>);
+        await unlinkDeletedCustomersInTx(ids as Array<string | number>);
       }
 
       await deleteFromCollection(table, ids as Array<string | number>);

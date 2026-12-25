@@ -60,7 +60,7 @@ function localTime(d: Date): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-function localDay(d = new Date()): string {
+export function localDay(d = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
@@ -167,7 +167,8 @@ export async function createPosSaleInTx(params: {
   seller: PosSeller;
   input: PosSaleInput;
 }): Promise<PosSaleResult> {
-  const { tenantId, seller, input } = params;
+  const { tenantId, seller } = params;
+  let input = params.input;
 
   // Idempotency: claim the browser's sale id first; a repeat gets the invoice the first attempt made.
   const claim = await txQuery(
@@ -190,12 +191,18 @@ export async function createPosSaleInTx(params: {
   let customerId: string | null = null;
   let customerName = POS_CASH_CUSTOMER_NAME;
   if (input.customer.id) {
-    const res = await txQuery<{ id: string; name: string }>('SELECT id, name FROM public.customers WHERE id = $1', [
-      input.customer.id,
-    ]);
+    const res = await txQuery<{ id: string; name: string; is_cash: boolean }>(
+      'SELECT id, name, is_cash FROM public.customers WHERE id = $1',
+      [input.customer.id]
+    );
     if (!res.rows[0]) throw new PosSaleError(404, 'CUSTOMER_NOT_FOUND', 'لم يتم العثور على العميل.');
-    customerId = res.rows[0].id;
-    customerName = res.rows[0].name;
+    // Picking the cash customer is a cash sale: paid in full, nothing on account.
+    if (res.rows[0].is_cash) {
+      input = { ...input, customer: { ...input.customer, id: null } };
+    } else {
+      customerId = res.rows[0].id;
+      customerName = res.rows[0].name;
+    }
   }
 
   const materialIds = [...new Set(input.lines.filter((l) => l.kind === 'material').map((l) => String(l.materialId ?? '')))];
@@ -355,7 +362,7 @@ export async function createPosSaleInTx(params: {
   return { duplicate: false, invoice: (await loadInvoice(invoiceId)) ?? invoice, payments };
 }
 
-/** Today's quick sales from the invoices themselves and the vouchers made with them; nothing is stored. */
+/** A day's quick sales (today unless given) from the invoices themselves and the vouchers made with them; nothing is stored. */
 export async function getPosDaySummaryInTx(date = localDay()): Promise<PosDaySummary> {
   const params = [POS_INVOICE_SOURCE, date];
   const totals = await txQuery<{ count: number; net: number; on_account: number }>(

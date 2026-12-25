@@ -1,6 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { Search, ChevronDown, Plus } from 'lucide-react';
 import { useCustomers } from '../../context/CustomersContext';
+import { findDuplicateParty } from '../../config/partyNames';
 
 const MENU_GAP = 4;
 /** Height of the search box above the list. */
@@ -71,8 +72,11 @@ export const CustomerSelect = ({
   const selectedCustomer = customers.find(
     (c) => c.id === value || (value && c.name?.trim().toLowerCase() === value.trim().toLowerCase()),
   );
+  // Walk-in sales go through quick sale; everything chosen here is for a named customer.
+  const cashCustomer = customers.find((c) => c.isCash);
+  const namesCash = Boolean(cashCustomer && findDuplicateParty(search, [cashCustomer]));
   const filteredCustomers = customers.filter(
-    (c) => c.name.toLowerCase().includes(search.toLowerCase()) || (c.phone && c.phone.includes(search)),
+    (c) => !c.isCash && (c.name.toLowerCase().includes(search.toLowerCase()) || (c.phone && c.phone.includes(search))),
   );
 
   const handleQuickCreate = () => {
@@ -140,6 +144,8 @@ export const CustomerSelect = ({
                   {c.phone && <bdi className="block text-xs text-ink-muted">{c.phone}</bdi>}
                 </button>
               ))
+            ) : namesCash ? (
+              <p className="p-4 text-center text-sm text-ink-muted">«عميل نقدي» خاص بالبيع السريع. اختر عميلاً باسمه.</p>
             ) : search.trim() !== '' ? (
               <button
                 type="button"

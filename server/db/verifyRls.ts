@@ -163,8 +163,12 @@ export async function verifyRlsIsolation(): Promise<void> {
       const scopedCustomers = await appClient.query<{ tenant_id: string; id: string }>(
         'SELECT tenant_id, id FROM customers'
       );
-      assert.equal(scopedCustomers.rowCount, 1, 'Case (b) must see exactly 1 customer of tenantA');
-      assert.equal(scopedCustomers.rows[0]?.tenant_id, tenantA);
+      // The customer added above and the company's own cash customer (migration 047)
+      assert.deepEqual(
+        scopedCustomers.rows.map((r) => [r.tenant_id, r.id]).sort(),
+        [[tenantA, `C-A-${runSuffix}`], [tenantA, 'CASH-CUSTOMER']].sort(),
+        'Case (b) must see only the customers of tenantA'
+      );
 
       const scopedStore = await appClient.query<{ tenant_id: string; key: string }>(
         'SELECT tenant_id, key FROM store'

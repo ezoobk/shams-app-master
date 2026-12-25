@@ -1,3 +1,4 @@
+import { loadCashCustomerIdInTx } from './cashCustomer';
 import { txQuery } from '../db/tenantContext';
 import { CORE_TABLE_DEFINITIONS } from '../db/repos/coreTableDefinitions';
 import {
@@ -148,7 +149,7 @@ export async function returnInvoiceInTx(input: ReturnInvoiceInput): Promise<Retu
 
   const paid = await paidOnInvoice(inv.id);
   const methods = await paidByMethod(inv.id);
-  const isCash = !inv.customer_id;
+  const isCash = !inv.customer_id || inv.customer_id === (await loadCashCustomerIdInTx());
   const allowed = allowedReturnModes(paid, isCash);
   const mode: ReturnMode | null = allowed.length === 0 ? null : (input.mode ?? null);
   if (allowed.length > 0 && (!mode || !allowed.includes(mode))) {

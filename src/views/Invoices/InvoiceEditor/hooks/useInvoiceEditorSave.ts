@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { apiCalculateInvoice, bulkUpsert } from '../../../../api/client';
+import { customerLinkNotice, lookalikeCustomers, withCustomerLink } from '../../../../config/invoiceCustomer';
 import { logAudit } from '../../../../context/AuditLogContext';
+import { useCustomers } from '../../../../context/CustomersContext';
 import { useInvoices } from '../../../../context/InvoicesContext';
 import { useSettings } from '../../../../context/SettingsContext';
 import { useToast } from '../../../../context/ToastContext';
@@ -20,6 +22,7 @@ export interface UseInvoiceEditorSaveParams {
 
 export function useInvoiceEditorSave({ inv, editingInvoice, closeEditor }: UseInvoiceEditorSaveParams) {
   const { setInvoices } = useInvoices();
+  const { customers } = useCustomers();
   const { workOrders, setWorkOrders } = useWorkOrders();
   const confirm = useConfirm();
   const { generateIdAsync } = useSettings();
@@ -45,6 +48,22 @@ export function useInvoiceEditorSave({ inv, editingInvoice, closeEditor }: UseIn
       toast.warning('يجب تحديد اسم الزبون.');
       return;
     }
+    const savedAs = editingInvoice.isDraft ? '' : (editingInvoice.customerName || '').trim();
+    const lookalikes = savedAs === inv.customerName.trim() ? [] : lookalikeCustomers(inv, customers);
+    if (
+      lookalikes.length > 0 &&
+      !(await confirm({
+        title: 'اسم مشابه لعميل موجود',
+        message: `«${inv.customerName.trim()}» غير مسجّل، ويوجد عملاء بأسماء مشابهة: ${lookalikes
+          .slice(0, 3)
+          .map((c) => `«${c.name}»`)
+          .join('، ')}. هل هذا عميل جديد فعلاً؟`,
+        confirmLabel: 'نعم، سجّله عميلاً جديداً',
+        cancelLabel: 'رجوع للاختيار',
+        variant: 'primary',
+      }))
+    )
+      return;
     if (inv.type === 'نهائية') {
       // Products this save sells for the first time; warn when some are still being made.
       const alreadyHere = new Set(
@@ -87,7 +106,7 @@ export function useInvoiceEditorSave({ inv, editingInvoice, closeEditor }: UseIn
         throw new Error(calcRes.error || 'تعذر التحقق من إجمالي الفاتورة عبر الخادم قبل الحفظ.');
       }
 
-      const finalInvoiceData: Invoice = {
+      let finalInvoiceData: Invoice = {
         ...inv,
         items: copyItems,
         total: calcRes.data.subtotal,
@@ -110,6 +129,8 @@ export function useInvoiceEditorSave({ inv, editingInvoice, closeEditor }: UseIn
       if (!upsertRes.success) {
         throw new Error(upsertRes.error || 'فشل حفظ الفاتورة على الخادم الرئيسي.');
       }
+      const customerNotice = customerLinkNotice(finalInvoiceData, upsertRes);
+      finalInvoiceData = withCustomerLink(finalInvoiceData, upsertRes);
 
       if (asNewBranch || inv.isDraft) {
         logAudit({
@@ -172,6 +193,7 @@ export function useInvoiceEditorSave({ inv, editingInvoice, closeEditor }: UseIn
         }
       }
 
+      if (customerNotice) toast.success(customerNotice);
       if (asNewBranch) {
         toast.success(
           `تم حفظ نسخة جديدة برقم ${finalInvoiceData.id}${

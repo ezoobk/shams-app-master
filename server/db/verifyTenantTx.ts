@@ -241,15 +241,15 @@ export async function verifyTenantTransactions(): Promise<void> {
       async () => (await txQuery<CustomerRow>('SELECT tenant_id, id, name FROM customers')).rows,
       { pool: appPool, context: { tenantId: tenantA, isSuperAdmin: false, userId: 'u-a', role: 'admin' } }
     );
-    assert.equal(committedRows.length, 1);
-    assert.equal(committedRows[0]?.id, `C-IGN-${runSuffix}`);
+    // Every company also has its own cash customer (migration 047).
+    assert.deepEqual(committedRows.map((r) => r.id).sort(), [`C-IGN-${runSuffix}`, 'CASH-CUSTOMER'].sort());
 
     // Verify zero rows in tenantB
     const tenantBRowsBefore = await runInTenantTransaction(
       async () => (await txQuery<CustomerRow>('SELECT tenant_id, id, name FROM customers')).rows,
       { pool: appPool, context: { tenantId: tenantB, isSuperAdmin: false, userId: 'u-b', role: 'admin' } }
     );
-    assert.equal(tenantBRowsBefore.length, 0);
+    assert.deepEqual(tenantBRowsBefore.map((r) => r.id), ['CASH-CUSTOMER']);
 
     // (C) Automatic ROLLBACK on exception: inserted row must NOT exist after 500
     const failResp = await fetch(`${baseUrl}/test/customers?fail=1`, {

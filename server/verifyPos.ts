@@ -303,6 +303,50 @@ export async function verifyPos(): Promise<void> {
     assert.deepEqual([afterReturns.count, afterReturns.netTotal], [6, 433]);
     assert.ok(!afterReturns.sales.some((x) => x.id === sale.invoice.id));
 
+    // 7c. The cash customer: made with the company, fixed, and its account comes back to zero
+    const customersNow = (await list('customers')) as Array<{ id: string; name: string; isCash?: boolean }>;
+    const cashParty = customersNow.filter((c) => c.isCash);
+    assert.deepEqual(cashParty.map((c) => c.name), ['عميل نقدي']);
+    const cashId = cashParty[0].id;
+    const remove = (id: string) => httpJson(baseUrl, '/api/collection/customers/delete', post({ ids: [id] }), token);
+    assert.equal(await upsert('customers', [{ ...cashParty[0], name: 'زبون' }]), 409);
+    assert.equal(await upsert('customers', [{ ...cashParty[0], openingBalance: 50 }]), 409);
+    assert.equal(await upsert('customers', [{ id: 'C-TWIN', name: ' عميل نقدي ' }]), 409);
+    assert.equal(await upsert('customers', [cashParty[0]]), 200, 'an unchanged row in a batch is fine');
+    assert.equal(await upsert('customers', [{ id: 'C2', name: 'عميل آجل', isCash: true }]), 200);
+    assert.equal((await remove(cashId)).status, 409);
+    assert.equal((await remove(`${cashId}.0`)).status, 409);
+    assert.equal((await list('customers')).filter((c) => c.isCash).length, 1, 'clients cannot set the mark');
+    type CashStatement = { isCash: boolean; closingBalance: number; lines: Array<{ ref: string }> };
+    const cashStatement = async () =>
+      (await httpJson(baseUrl, `/api/statements/customer/${cashId}`, {}, token)).body.data as CashStatement;
+    const before = await cashStatement();
+    assert.deepEqual([before.isCash, before.closingBalance], [true, 0]);
+    assert.ok(before.lines.length > 0, 'walk-in sales are on its statement');
+    assert.equal((await sell({ customer: { id: cashId }, lines: [bolt], payments: [] })).body.code, 'CASH_MUST_PAY_IN_FULL');
+    const viaId = await sell({ customer: { id: cashId, name: 'سالم' }, lines: [bolt], payments: cash(20) });
+    assert.equal(viaId.status, 201, JSON.stringify(viaId.body));
+    assert.equal((await giveBack((viaId.body.data as SaleData).invoice.id, 'credit')).body.code, 'CASH_CUSTOMER_REFUND_ONLY');
+    assert.equal((await giveBack((viaId.body.data as SaleData).invoice.id, 'refund')).status, 200);
+    assert.equal((await cashStatement()).closingBalance, 0);
+    const deposit = await httpJson(
+      baseUrl,
+      '/api/payments',
+      post({ partyType: 'customer', partyId: cashId, amount: 10, method: 'cash' }),
+      token
+    );
+    assert.equal(deposit.body.code, 'CASH_CUSTOMER_NO_CREDIT', JSON.stringify(deposit.body));
+    const cashBalance = ((await httpJson(baseUrl, '/api/balances/customer', {}, token)).body.data as Array<{ partyId: string; isCash: boolean; balance: number }>).filter((b) => b.isCash);
+    assert.deepEqual(cashBalance.map((b) => [b.partyId, b.balance]), [[cashId, 0]]);
+
+    // 7d. The summary of an earlier day
+    const dayOf = (date: string) => httpJson(baseUrl, `/api/pos/summary?date=${date}`, {}, token);
+    await ownerPool.query("UPDATE public.invoices SET date = '2026-01-05' WHERE tenant_id = $1 AND id = $2", [tenantId, overData.invoice.id]);
+    const past = (await dayOf('2026-01-05')).body.data as { date: string; count: number; netTotal: number };
+    assert.deepEqual([past.date, past.count, past.netTotal], ['2026-01-05', 1, 20]);
+    assert.equal(((await dayOf('2026-01-04')).body.data as { count: number }).count, 0);
+    for (const bad of ['2099-01-01', '2026-13-40', '2026-02-30', 'x']) assert.equal((await dayOf(bad)).status, 400, bad);
+
     // 8. Another company sees none of it and cannot sell its stock
     assert.equal((await list('pos_layouts', other.token)).length, 0);
     assert.equal(((await httpJson(baseUrl, '/api/pos/summary', {}, other.token)).body.data as { count: number }).count, 0);
@@ -313,7 +357,7 @@ export async function verifyPos(): Promise<void> {
     );
     assert.equal(sameId.status, 201, 'a sale id used by another company must not collide');
 
-    console.log('[POS Verify] PASSED: atomic sale (invoice, split vouchers, sold serial, shared day), repeat-safe sale ids (sequential and concurrent), refused sales leave nothing, on-account sales, cashier limits (price, tier, discount, credit, methods), layouts writable only with pos.configure, assigned layout first, day summary, returns (refund by method, kept credit, unpaid, product sellable again, refund locked, till) and tenant isolation verified.');
+    console.log('[POS Verify] PASSED: atomic sale (invoice, split vouchers, sold serial, shared day), repeat-safe sale ids (sequential and concurrent), refused sales leave nothing, on-account sales, cashier limits (price, tier, discount, credit, methods), layouts writable only with pos.configure, assigned layout first, day summary, returns (refund by method, kept credit, unpaid, product sellable again, refund locked, till), the fixed cash customer, the summary of an earlier day and tenant isolation verified.');
   } finally {
     closeSseHub();
     await new Promise<void>((r) => server.close(() => r()));

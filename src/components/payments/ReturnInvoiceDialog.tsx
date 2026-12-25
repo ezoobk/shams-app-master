@@ -3,6 +3,7 @@ import { Undo2 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { formatCurrency } from '../../utils/formatters';
+import { useCustomers } from '../../context/CustomersContext';
 import { useToast } from '../../context/ToastContext';
 import { logAudit } from '../../context/AuditLogContext';
 import { returnInvoice } from '../../api/salesReturnApi';
@@ -26,8 +27,15 @@ export const ReturnInvoiceDialog: React.FC<{
   invoice: ReturnableInvoice;
   onClose: () => void;
   onReturned?: (result: ReturnResult) => void;
-}> = ({ invoice, onClose, onReturned }) => {
+}> = ({ invoice: given, onClose, onReturned }) => {
   const toast = useToast();
+  const { customers } = useCustomers();
+  const cashId = customers.find((c) => c.isCash)?.id;
+  // An invoice on the cash customer's own record is a walk-in's too: its money is only paid back.
+  const invoice = useMemo(
+    () => (cashId && given.customerId === cashId ? { ...given, customerId: undefined } : given),
+    [given, cashId],
+  );
   const modes = useMemo(() => returnModesFor(invoice), [invoice]);
   const products = useMemo(() => returnedProducts(invoice), [invoice]);
   const [mode, setMode] = useState<ReturnMode | null>(modes[0] ?? null);

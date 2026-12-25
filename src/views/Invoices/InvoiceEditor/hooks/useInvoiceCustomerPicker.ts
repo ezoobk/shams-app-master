@@ -64,14 +64,14 @@ export function useInvoiceCustomerPicker(
     // Same business under another spelling ("شركة السلام" / "السلام") reuses the existing record.
     const existing = findDuplicateParty(trimmed, customers || []);
     if (existing) {
-      setInv((prev) => ({ ...prev, customerName: existing.name }));
+      setInv((prev) => ({ ...prev, customerName: existing.name, customerId: existing.isCash ? undefined : existing.id }));
       setCustomerDropdownOpen(false);
       return;
     }
 
     const newCust = { id: `C${Date.now()}`, name: trimmed, phone: '', notes: '' };
     setCustomers((prev) => [newCust, ...(prev || [])]);
-    setInv((prev) => ({ ...prev, customerName: newCust.name }));
+    setInv((prev) => ({ ...prev, customerName: newCust.name, customerId: newCust.id }));
     setCustomerDropdownOpen(false);
 
     logAudit({
@@ -95,7 +95,7 @@ export function useInvoiceCustomerPicker(
     const duplicate = findDuplicateParty(trimmed, customers || []);
     if (duplicate) {
       toast.error(`يوجد عميل مسجل بنفس الاسم أو اسم مطابق: «${duplicate.name}». تم اختياره بدلاً من إنشاء عميل جديد.`);
-      setInv((prev) => ({ ...prev, customerName: duplicate.name }));
+      setInv((prev) => ({ ...prev, customerName: duplicate.name, customerId: duplicate.isCash ? undefined : duplicate.id }));
       setNewCustomerModalOpen(false);
       setCustomerDropdownOpen(false);
       return;
@@ -108,7 +108,7 @@ export function useInvoiceCustomerPicker(
       notes: newCustomerForm.notes.trim(),
     };
     setCustomers((prev) => [newCust, ...(prev || [])]);
-    setInv((prev) => ({ ...prev, customerName: newCust.name }));
+    setInv((prev) => ({ ...prev, customerName: newCust.name, customerId: newCust.id }));
     setNewCustomerModalOpen(false);
     setCustomerDropdownOpen(false);
     setNewCustomerForm({ name: '', phone: '', notes: '' });
