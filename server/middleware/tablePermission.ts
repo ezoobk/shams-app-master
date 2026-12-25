@@ -1,6 +1,7 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
-import { canUseStoreKey, canUseTable, type TableAction } from '../../src/config/tablePermissions';
+import { canUseStoreKey, canUseTable, readsForQuickSaleOnly, type TableAction } from '../../src/config/tablePermissions';
 import { txQuery } from '../db/tenantContext';
+import { quickSaleRow } from '../services/quickSaleRows';
 
 export class PermissionDeniedError extends Error {
   readonly statusCode = 403;
@@ -36,6 +37,15 @@ export async function hasTablePermissionInTx(req: Request, table: string, action
 
 export async function assertTablePermissionInTx(req: Request, table: string, action: TableAction): Promise<void> {
   if (!(await hasTablePermissionInTx(req, table, action))) throw new PermissionDeniedError();
+}
+
+type Row = Record<string, unknown>;
+
+/** Checks reading a table and returns how each row is sent: whole, or only what quick sale needs. */
+export async function tableRowReaderInTx(req: Request, table: string): Promise<(row: Row) => Row> {
+  const user = await currentUserInTx(req);
+  if (!canUseTable(user, table, 'read')) throw new PermissionDeniedError();
+  return readsForQuickSaleOnly(user, table) ? (row) => quickSaleRow(table, row) : (row) => row;
 }
 
 /**

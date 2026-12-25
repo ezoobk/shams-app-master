@@ -16,6 +16,7 @@ import {
   filterPermittedUpsertInTx,
   hasStorePermissionInTx,
   PermissionDeniedError,
+  tableRowReaderInTx,
 } from '../middleware/tablePermission';
 import { withTenantTxRoute } from '../middleware/routeHelpers';
 import { txQuery } from '../db/tenantContext';
@@ -118,7 +119,7 @@ export function createCollectionRouter(): Router {
         await assertTenantFeatureInTx(req, requiredFeature);
       }
 
-      await assertTablePermissionInTx(req, table, 'read');
+      const readRow = await tableRowReaderInTx(req, table);
 
       const filters = extractFilterOptions(req.query);
       const pageParam = parsePositiveInt(req.query.page);
@@ -135,7 +136,7 @@ export function createCollectionRouter(): Router {
             ? paged.items
                 .filter((item) => item.role !== 'super_admin')
                 .map((item) => stripUserSecrets(item))
-            : paged.items;
+            : paged.items.map(readRow);
         res.json({
           success: true,
           data: safeItems,
@@ -152,7 +153,7 @@ export function createCollectionRouter(): Router {
       const safeRows =
         table === 'users'
           ? rows.filter((row) => row.role !== 'super_admin').map((row) => stripUserSecrets(row))
-          : rows;
+          : rows.map(readRow);
       res.json({ success: true, data: safeRows });
     })
   );
@@ -175,13 +176,13 @@ export function createCollectionRouter(): Router {
     '/work_orders/:id',
     ...withTenantTxRoute(async (req: Request, res: Response) => {
       const woId = typeof req.params.id === 'string' ? req.params.id : '';
-      await assertTablePermissionInTx(req, 'work_orders', 'read');
+      const readRow = await tableRowReaderInTx(req, 'work_orders');
       const order = await getById('work_orders', woId);
       if (!order) {
         res.status(404).json({ success: false, error: 'Work order not found' });
         return;
       }
-      res.json({ success: true, data: order });
+      res.json({ success: true, data: readRow(order) });
     })
   );
 

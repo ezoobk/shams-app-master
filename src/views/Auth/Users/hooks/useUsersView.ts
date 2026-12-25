@@ -75,17 +75,6 @@ export function useUsersView() {
           perms![p] = PAGE_PERMISSIONS[p]?.actions || ['view'];
         });
       }
-      if (perms.dashboard && perms.dashboard.includes('view')) {
-        const hasGranular = perms.dashboard.some(
-          (a) => (a.startsWith('view_') && a !== 'view_financials') || a.startsWith('qa_'),
-        );
-        if (!hasGranular) {
-          perms = {
-            ...perms,
-            dashboard: [...PAGE_PERMISSIONS.dashboard.actions],
-          };
-        }
-      }
       setForm({
         username: u.username,
         displayName: u.displayName,

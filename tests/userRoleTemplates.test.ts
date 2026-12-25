@@ -32,6 +32,7 @@ describe('ready roles', () => {
     expect(perms.pos).toEqual(['view', 'sell', 'summary']);
     expect(perms.payments).toBeUndefined();
     expect(perms.invoices).toBeUndefined();
+    expect(perms.dashboard).toBeUndefined();
   });
 
   it('expand "all" to every action of the page', () => {
