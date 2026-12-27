@@ -185,6 +185,7 @@ export const OpenWorkOrdersPanel: React.FC<OpenWorkOrdersPanelProps> = ({ create
         <OpenWorkOrderEditor
           key={editing === 'new' ? 'new' : editing.id}
           order={editing === 'new' ? null : editing}
+          orders={orders}
           onClose={() => setEditing(null)}
           onChanged={handleChanged}
         />

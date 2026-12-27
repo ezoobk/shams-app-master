@@ -1,3 +1,4 @@
+import { normalizeSearchText } from '../../utils/searchText';
 import {
   LayoutDashboard,
   FileText,
@@ -215,18 +216,6 @@ export function buildCommandItems(groups: NavGroup[], t: Translate, can?: Permis
     return [{ key: s.key, id: s.parent, icon: s.icon, label: t(s.labelKey), params: s.params, parentLabel: parent.label }];
   });
   return [...pages.map((p) => ({ ...p, key: p.id })), ...sections];
-}
-
-/** Folds the Arabic letter variants people type interchangeably, and drops diacritics. */
-export function normalizeSearchText(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[ً-ْـ]/g, '')
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/ة/g, 'ه')
-    .replace(/ى/g, 'ي')
-    .replace(/\s+/g, ' ')
-    .trim();
 }
 
 /** Items whose name (or parent page name) contains every word of the query. */

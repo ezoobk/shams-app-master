@@ -3,7 +3,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { bulkUpsert } from '../../../api/client';
 import { Modal } from '../../../components/ui/Modal';
 import { Button, IconButton } from '../../../components/ui/Button';
-import { Field, Input, MultilineInput, Select, Textarea } from '../../../components/ui/Field';
+import { Field, Input, MultilineInput, NumberInput, Select, Textarea } from '../../../components/ui/Field';
 import type { OpenOrderLine } from '../../../config/openWorkOrder';
 import {
   buildProductionInvoice,
@@ -214,9 +214,7 @@ export const ProductionInvoiceModal: React.FC<ProductionInvoiceModalProps> = ({ 
                 </label>
                 <label className="self-start">
                   <span className="block text-xs text-ink-muted mb-1">الكمية</span>
-                  <Input
-                    type="number"
-                    inputMode="decimal"
+                  <NumberInput
                     min={0}
                     value={r.qty || ''}
                     onChange={(e) => patchRow(r.id, { qty: Number(e.target.value) || 0 })}
@@ -224,9 +222,7 @@ export const ProductionInvoiceModal: React.FC<ProductionInvoiceModalProps> = ({ 
                 </label>
                 <label className="self-start">
                   <span className="block text-xs text-ink-muted mb-1">سعر الفني للوحدة</span>
-                  <Input
-                    type="number"
-                    inputMode="decimal"
+                  <NumberInput
                     min={0}
                     step="0.001"
                     value={r.price}

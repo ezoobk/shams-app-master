@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Plus, Printer, Save, Trash2, Wallet } from 'lucide-react';
+import { CheckCircle2, ClipboardList, Plus, Printer, Save, Trash2, Wallet } from 'lucide-react';
 import { Modal } from '../../../components/ui/Modal';
 import { Button, IconButton } from '../../../components/ui/Button';
-import { Field, Input, MultilineInput, Select, Textarea } from '../../../components/ui/Field';
+import { Field, Input, NumberInput, Select, Textarea } from '../../../components/ui/Field';
 import { Badge } from '../../../components/ui/Badge';
 import { CustomerSelect } from '../../../components/ui/CustomerSelect';
+import { SubTabNav } from '../../../components/ui/SubTabNav';
+import { UnitSelect } from '../../../components/ui/UnitSelect';
 import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import { useConfirm } from '../../../context/ConfirmContext';
@@ -15,11 +17,15 @@ import { localDateISO } from '../../../utils/localDate';
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS_AR, type PaymentMethod } from '../../../config/payments';
 import {
   computeOpenOrderTotals,
+  DEFAULT_LINE_UNIT,
   DEFAULT_MARKUP_PERCENT,
   OPEN_ORDER_LINE_KINDS,
   OPEN_ORDER_LINE_KIND_LABELS,
   lineCost,
+  lineSuggestions,
+  openOrderDatesProblem,
   openOrderPrintContent,
+  round3,
   type OpenOrderLine,
   type OpenOrderPresentation,
 } from '../../../config/openWorkOrder';
@@ -34,6 +40,7 @@ import {
 } from '../../../api/openWorkOrdersApi';
 import { productionInvoicesOf } from '../../../config/productionInvoice';
 import { useInvoices } from '../../../context/InvoicesContext';
+import { LineDescriptionInput } from './LineDescriptionInput';
 import { PrintOptionsModal } from './PrintOptionsModal';
 import { ProductionInvoicesSection } from './ProductionInvoicesSection';
 import type { OpenWorkOrderPrintData } from '../../../components/print/templates/OpenWorkOrderPrintTemplate';
@@ -41,6 +48,8 @@ import type { OpenWorkOrderPrintData } from '../../../components/print/templates
 export interface OpenWorkOrderEditorProps {
   /** Null for a new order. */
   order: OpenWorkOrder | null;
+  /** The company's orders: their line descriptions are suggested while typing. */
+  orders: OpenWorkOrder[];
   onClose: () => void;
   /** Called with the saved order (or null after a delete) so the list refreshes. */
   onChanged: (order: OpenWorkOrder | null) => void;
@@ -48,17 +57,19 @@ export interface OpenWorkOrderEditorProps {
 
 const newLineId = () => `L${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
-const blankLine = (): OpenOrderLine => ({ id: newLineId(), date: localDateISO(), kind: 'materials', desc: '', qty: 1, unitCost: 0 });
+const blankLine = (): OpenOrderLine => ({ id: newLineId(), date: localDateISO(), kind: 'materials', desc: '', qty: 1, unit: DEFAULT_LINE_UNIT, unitCost: 0 });
 
 function toInput(order: OpenWorkOrder | null): OpenWorkOrderInput {
   return {
     title: order?.title ?? '',
     customerId: order?.customerId ?? '',
     site: order?.site ?? '',
-    startDate: order?.startDate ?? localDateISO(),
+    // A saved order without a start date keeps it empty: today's date could fall after its delivery.
+    startDate: order ? (order.startDate ?? '') : localDateISO(),
     deliveryDate: order?.deliveryDate ?? '',
     notes: order?.notes ?? '',
     markupPercent: order?.markupPercent ?? DEFAULT_MARKUP_PERCENT,
+    budget: order?.budget ?? null,
     lines: order?.lines?.length ? order.lines : [blankLine()],
   };
 }
@@ -82,7 +93,7 @@ const SummaryTile: React.FC<{ label: string; value: number; tone?: 'brand' | 'da
   </div>
 );
 
-export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order: initial, onClose, onChanged }) => {
+export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order: initial, orders, onClose, onChanged }) => {
   const { hasPermission } = useAuth();
   const toast = useToast();
   const confirm = useConfirm();
@@ -96,6 +107,7 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
   const [busy, setBusy] = useState<'save' | 'pay' | 'close' | 'delete' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [printing, setPrinting] = useState(false);
+  const [tab, setTab] = useState<'details' | 'payments'>('details');
   const [pay, setPay] = useState<{ amount: string; method: PaymentMethod; date: string; reference: string }>({
     amount: '',
     method: 'cash',
@@ -111,8 +123,15 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
   const canDelete = !closed && !!order && hasPermission('workOrders', 'delete') && order.payments.length === 0 && productionInvoices.length === 0;
   const canPrint = hasPermission('workOrders', 'print');
 
+  const recordPaymentLabel = order?.payments.length ? 'تسجيل دفعة' : 'تسجيل العربون';
+
   const paid = order?.totals.paid ?? 0;
   const totals = useMemo(() => computeOpenOrderTotals(form.lines, form.markupPercent, paid), [form.lines, form.markupPercent, paid]);
+
+  /** Budget against the total spent, before the percentage. */
+  const budgetLeft = form.budget === null ? null : round3(form.budget - totals.spent);
+  const datesProblem = openOrderDatesProblem(form.startDate, form.deliveryDate);
+  const suggestions = useMemo(() => lineSuggestions(orders), [orders]);
 
   const patch = (p: Partial<OpenWorkOrderInput>) => {
     setForm((f) => ({ ...f, ...p }));
@@ -124,8 +143,8 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
   const validate = (): string | null => {
     if (!form.title.trim()) return 'يرجى إدخال وصف العمل.';
     if (!form.customerId) return 'يرجى اختيار العميل.';
-    if (form.deliveryDate && form.startDate && form.deliveryDate < form.startDate) return 'تاريخ التسليم قبل تاريخ البدء.';
-    if (!(form.markupPercent >= 0)) return 'نسبة المقاول لا تكون سالبة.';
+    if (datesProblem) return datesProblem;
+    if (!(form.markupPercent >= 0)) return 'نسبة الزيادة والمكسب لا تكون سالبة.';
     return null;
   };
 
@@ -135,6 +154,7 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
     const problem = validate();
     if (problem) {
       setError(problem);
+      setTab('details');
       return null;
     }
     // A customer picked by name (CustomerSelect may hand back a name) is resolved to its id.
@@ -187,6 +207,20 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
     toast.success('تم تسجيل الدفعة على أمر العمل');
   };
 
+  /** An amount typed on the payments tab but never recorded would be lost. False brings the user back to it. */
+  const leavePendingPayment = async (confirmLabel: string): Promise<boolean> => {
+    if (!canPay || !(Number(pay.amount) > 0)) return true;
+    const ok = await confirm({
+      title: 'دفعة لم تُسجَّل',
+      message: `كتبت دفعة بمبلغ ${formatCurrency(Number(pay.amount))} ولم تضغط «${recordPaymentLabel}». إذا تابعت فلن تُحسب.`,
+      confirmLabel,
+      cancelLabel: 'رجوع إلى الدفعة',
+    });
+    if (ok) setPay((p) => ({ ...p, amount: '' }));
+    else setTab('payments');
+    return ok;
+  };
+
   /** Saves first (the preview replaces the page), then prints what is stored. */
   const printWith = async (presentation: OpenOrderPresentation, excluded: ReadonlySet<string>) => {
     setPrinting(false);
@@ -215,6 +249,7 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
   };
 
   const handleClose = async () => {
+    if (!(await leavePendingPayment('إغلاق الأمر بدونها'))) return;
     const saved = await save();
     if (!saved) return;
     const ok = await confirm({
@@ -255,6 +290,7 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
   };
 
   const requestClose = async () => {
+    if (!(await leavePendingPayment('إغلاق النافذة بدونها'))) return;
     if (dirty && canEdit) {
       const ok = await confirm({ title: 'تغييرات غير محفوظة', message: 'أغلق النافذة بدون حفظ التغييرات؟', confirmLabel: 'إغلاق بدون حفظ' });
       if (!ok) return;
@@ -279,7 +315,7 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
         closeOnBackdrop={false}
         size="full"
         title={title}
-        description="بنود التكلفة تُضاف أثناء العمل، ونسبة المقاول تُحسب على إجمالي المصروف."
+        description="بنود التكلفة تُضاف أثناء العمل، ونسبة الزيادة والمكسب تُحسب على إجمالي المصروف."
         footer={
           <div className="flex flex-wrap items-center gap-2 w-full">
             {canDelete && (
@@ -289,7 +325,9 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
             )}
             <span className="flex-1" />
             {canPrint && (
-              <Button variant="secondary" icon={Printer} onClick={() => setPrinting(true)}>
+              <Button variant="secondary" icon={Printer} onClick={async () => {
+                  if (await leavePendingPayment('الطباعة بدونها')) setPrinting(true);
+                }}>
                 طباعة / PDF
               </Button>
             )}
@@ -313,6 +351,20 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
             </div>
           )}
 
+          {order && (
+            <SubTabNav
+              ariaLabel="أقسام أمر العمل"
+              tabs={[
+                { id: 'details', label: 'تفاصيل الأمر', icon: ClipboardList },
+                { id: 'payments', label: 'العربون والدفعات', icon: Wallet, count: order.payments.length },
+              ]}
+              activeTab={tab}
+              onChange={(id) => setTab(id as typeof tab)}
+            />
+          )}
+
+          {tab === 'details' && (
+            <>
           <fieldset disabled={!canEdit} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <Field label="وصف العمل" required className="md:col-span-2">
               {(ids) => (
@@ -348,18 +400,24 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
                 <Input id={ids.id} type="date" value={form.startDate} onChange={(e) => patch({ startDate: e.target.value })} />
               )}
             </Field>
-            <Field label="تاريخ التسليم">
-              {(ids) => (
-                <Input id={ids.id} type="date" value={form.deliveryDate} onChange={(e) => patch({ deliveryDate: e.target.value })} />
-              )}
-            </Field>
-            <Field label="نسبة المقاول (%)" hint="تُحسب على إجمالي المصروف">
+            <Field label="تاريخ التسليم" error={datesProblem}>
               {(ids) => (
                 <Input
                   id={ids.id}
                   aria-describedby={ids.describedBy}
-                  type="number"
-                  inputMode="decimal"
+                  invalid={ids.invalid}
+                  type="date"
+                  min={form.startDate || undefined}
+                  value={form.deliveryDate}
+                  onChange={(e) => patch({ deliveryDate: e.target.value })}
+                />
+              )}
+            </Field>
+            <Field label="نسبة الزيادة والمكسب (%)" hint="تُحسب على إجمالي المصروف">
+              {(ids) => (
+                <NumberInput
+                  id={ids.id}
+                  aria-describedby={ids.describedBy}
                   min={0}
                   max={1000}
                   step="0.5"
@@ -368,7 +426,20 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
                 />
               )}
             </Field>
-            <Field label="ملاحظات" className="md:col-span-2 lg:col-span-3">
+            <Field label="ميزانية المشروع" hint="للمتابعة الداخلية، لا تظهر في الطباعة">
+              {(ids) => (
+                <NumberInput
+                  id={ids.id}
+                  aria-describedby={ids.describedBy}
+                  min={0}
+                  step="0.001"
+                  placeholder="بلا ميزانية"
+                  value={form.budget ?? ''}
+                  onChange={(e) => patch({ budget: e.target.value === '' ? null : Number(e.target.value) })}
+                />
+              )}
+            </Field>
+            <Field label="ملاحظات" className="md:col-span-2">
               {(ids) => (
                 <Textarea id={ids.id} rows={2} value={form.notes} maxLength={2000} onChange={(e) => patch({ notes: e.target.value })} />
               )}
@@ -387,13 +458,14 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
               )}
             </div>
             <div className="overflow-x-auto rounded-card border border-border-subtle">
-              <table className="w-full text-sm min-w-[920px]">
+              <table className="w-full text-sm min-w-[1060px]">
                 <thead className="bg-surface-muted text-ink-muted">
                   <tr>
                     <th className="p-2 text-right font-medium w-36">التاريخ</th>
                     <th className="p-2 text-right font-medium w-28">النوع</th>
                     <th className="p-2 text-right font-medium min-w-56">البيان</th>
                     <th className="p-2 text-right font-medium w-24">الكمية</th>
+                    <th className="p-2 text-right font-medium w-36">الوحدة</th>
                     <th className="p-2 text-right font-medium w-32">تكلفة الوحدة</th>
                     <th className="p-2 text-right font-medium w-32">الإجمالي</th>
                     {canEdit && <th className="p-2 w-10"><span className="sr-only">حذف</span></th>}
@@ -402,7 +474,7 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
                 <tbody>
                   {form.lines.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="p-4 text-center text-ink-muted">
+                      <td colSpan={8} className="p-4 text-center text-ink-muted">
                         لا توجد بنود بعد.
                       </td>
                     </tr>
@@ -433,19 +505,18 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
                         </Select>
                       </td>
                       <td className="p-1.5">
-                        <MultilineInput
-                          aria-label={`بيان البند ${i + 1}`}
+                        <LineDescriptionInput
+                          label={`بيان البند ${i + 1}`}
                           value={line.desc}
-                          maxLength={300}
                           disabled={!canEdit}
-                          placeholder="مثال: إسمنت 50 كيس"
-                          onChange={(e) => patchLine(line.id, { desc: e.target.value })}
+                          suggestions={suggestions}
+                          onChange={(desc) => patchLine(line.id, { desc })}
+                          // The kind and unit come along; the cost does not, because prices change.
+                          onPick={(s) => patchLine(line.id, s)}
                         />
                       </td>
                       <td className="p-1.5">
-                        <Input
-                          type="number"
-                          inputMode="decimal"
+                        <NumberInput
                           min={0}
                           aria-label={`كمية البند ${i + 1}`}
                           value={line.qty}
@@ -454,9 +525,19 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
                         />
                       </td>
                       <td className="p-1.5">
-                        <Input
-                          type="number"
-                          inputMode="decimal"
+                        {canEdit ? (
+                          <UnitSelect
+                            className="flex-col"
+                            label={`وحدة البند ${i + 1}`}
+                            unit={line.unit}
+                            onChange={({ unit }) => patchLine(line.id, { unit })}
+                          />
+                        ) : (
+                          <div className="h-10 flex items-center px-3 text-ink">{line.unit}</div>
+                        )}
+                      </td>
+                      <td className="p-1.5">
+                        <NumberInput
                           step="0.001"
                           aria-label={`تكلفة وحدة البند ${i + 1}`}
                           value={line.unitCost}
@@ -490,25 +571,35 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
             </div>
           </section>
 
-          <section aria-label="ملخص الأمر" className="grid grid-cols-2 md:grid-cols-5 gap-3">
+            </>
+          )}
+
+          <section aria-label="ملخص الأمر" className={`grid grid-cols-2 gap-3 ${budgetLeft === null ? 'md:grid-cols-5' : 'md:grid-cols-3 lg:grid-cols-6'}`}>
             <SummaryTile label="إجمالي المصروف" value={totals.spent} />
-            <SummaryTile label={`نسبة المقاول (${totals.markupPercent}%)`} value={totals.markup} />
+            <SummaryTile label={`نسبة الزيادة والمكسب (${totals.markupPercent}%)`} value={totals.markup} />
             <SummaryTile label="المستحق" value={totals.due} tone="brand" />
             <SummaryTile label="المدفوع" value={totals.paid} tone="success" />
             <SummaryTile label="المتبقي" value={totals.remaining} tone={totals.remaining < 0 ? 'danger' : undefined} />
+            {budgetLeft !== null && (
+              <SummaryTile
+                label={budgetLeft < 0 ? 'تجاوز الميزانية' : 'المتبقي من الميزانية'}
+                value={Math.abs(budgetLeft)}
+                tone={budgetLeft < 0 ? 'danger' : undefined}
+              />
+            )}
           </section>
 
-          {order && hasPermission('invoices', 'view') && (
+          {tab === 'details' && order && hasPermission('invoices', 'view') && (
             <ProductionInvoicesSection
               order={order}
               lines={form.lines}
               labour={totals.byKind.labour}
               invoices={productionInvoices}
-              beforePrint={async () => !canEdit || (await save()) !== null}
+              beforePrint={async () => (await leavePendingPayment('الطباعة بدونها')) && (!canEdit || (await save()) !== null)}
             />
           )}
 
-          {order && (
+          {tab === 'payments' && order && (
             <section aria-labelledby="owo-pay-title" className="space-y-3">
               <h3 id="owo-pay-title" className="font-bold text-ink">
                 العربون والدفعات
@@ -532,10 +623,8 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end rounded-card bg-surface-muted p-3">
                   <Field label="المبلغ">
                     {(ids) => (
-                      <Input
+                      <NumberInput
                         id={ids.id}
-                        type="number"
-                        inputMode="decimal"
                         min={0}
                         step="0.001"
                         value={pay.amount}
@@ -571,7 +660,7 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
                     )}
                   </Field>
                   <Button icon={Wallet} onClick={handlePay} loading={busy === 'pay'}>
-                    {order.payments.length === 0 ? 'تسجيل العربون' : 'تسجيل دفعة'}
+                    {recordPaymentLabel}
                   </Button>
                 </div>
               )}

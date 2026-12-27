@@ -2,6 +2,7 @@
  * Open work order (أمر عمل مفتوح): cost lines added while the job runs, plus the contractor's percentage on
  * the total spent. Shared by the server (closing into a final invoice) and the client (editor and print).
  */
+import { normalizeSearchText } from '../utils/searchText';
 
 export const OPEN_ORDER_LINE_KINDS = ['materials', 'labour', 'transport', 'other'] as const;
 export type OpenOrderLineKind = (typeof OPEN_ORDER_LINE_KINDS)[number];
@@ -15,6 +16,9 @@ export const OPEN_ORDER_LINE_KIND_LABELS: Record<OpenOrderLineKind, string> = {
 
 export const DEFAULT_MARKUP_PERCENT = 20;
 export const MAX_OPEN_ORDER_LINES = 500;
+/** A line's unit when none was chosen, and for lines saved before units existed. */
+export const DEFAULT_LINE_UNIT = 'بند';
+export const lineUnit = (unit: unknown): string => (typeof unit === 'string' && unit.trim()) || DEFAULT_LINE_UNIT;
 
 /** How the customer sees the lines on print and PDF. */
 export const OPEN_ORDER_PRESENTATIONS = ['cost_plus_markup', 'inclusive', 'quantities'] as const;
@@ -22,7 +26,7 @@ export type OpenOrderPresentation = (typeof OPEN_ORDER_PRESENTATIONS)[number];
 
 export const OPEN_ORDER_PRESENTATION_LABELS: Record<OpenOrderPresentation, { title: string; hint: string }> = {
   cost_plus_markup: {
-    title: 'البنود بسعر التكلفة + سطر «نسبة المقاول»',
+    title: 'البنود بسعر التكلفة + سطر «نسبة الزيادة والمكسب»',
     hint: 'يرى العميل ما صُرف فعلاً، ثم النسبة في سطر مستقل.',
   },
   inclusive: {
@@ -41,6 +45,7 @@ export interface OpenOrderLine {
   kind: OpenOrderLineKind;
   desc: string;
   qty: number;
+  unit: string;
   unitCost: number;
 }
 
@@ -89,6 +94,46 @@ export function computeOpenOrderTotals(
   return { spent, markupPercent: pct, markup, due, paid: paidRounded, remaining: round3(due - paidRounded), byKind };
 }
 
+/** Asked by the editor and by the server. Dates are YYYY-MM-DD, so they compare as text. */
+export function openOrderDatesProblem(startDate?: string | null, deliveryDate?: string | null): string | null {
+  return startDate && deliveryDate && deliveryDate < startDate ? 'تاريخ التسليم لا يكون قبل تاريخ البدء.' : null;
+}
+
+export interface LineSuggestion {
+  desc: string;
+  kind: OpenOrderLineKind;
+  unit: string;
+}
+
+/** Descriptions used in earlier orders, each once with its latest kind and unit. Orders come newest first. */
+export function lineSuggestions(orders: ReadonlyArray<{ createdAt: string; lines: ReadonlyArray<OpenOrderLine> }>): LineSuggestion[] {
+  const seen = new Map<string, LineSuggestion>();
+  for (const order of [...orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
+    for (const line of [...order.lines].reverse()) {
+      const desc = line.desc.trim();
+      const key = normalizeSearchText(desc);
+      if (key && !seen.has(key)) seen.set(key, { desc, kind: line.kind, unit: lineUnit(line.unit) });
+    }
+  }
+  return [...seen.values()];
+}
+
+/** Suggestions holding every typed word; those starting with the typed text come first. */
+export function matchLineSuggestions(all: ReadonlyArray<LineSuggestion>, typed: string, limit = 8): LineSuggestion[] {
+  const query = normalizeSearchText(typed);
+  if (!query) return [];
+  const words = query.split(' ');
+  const starts: LineSuggestion[] = [];
+  const holds: LineSuggestion[] = [];
+  for (const s of all) {
+    if (s.desc === typed.trim()) continue;
+    const text = normalizeSearchText(s.desc);
+    if (text.startsWith(query)) starts.push(s);
+    else if (words.every((w) => text.includes(w))) holds.push(s);
+  }
+  return [...starts, ...holds].slice(0, limit);
+}
+
 export interface CustomerFacingLine {
   /** The order line it came from; a fixed word for the lines added here. */
   id: string;
@@ -96,13 +141,14 @@ export interface CustomerFacingLine {
   kind: OpenOrderLineKind | null;
   desc: string;
   qty: number;
+  unit: string;
   unitPrice: number;
   total: number;
-  /** The «نسبة المقاول» line (cost_plus_markup only). */
+  /** The «نسبة الزيادة والمكسب» line (cost_plus_markup only). */
   isMarkup: boolean;
 }
 
-export const markupLineLabel = (percent: number): string => `نسبة المقاول (${normalizeMarkupPercent(percent)}%)`;
+export const markupLineLabel = (percent: number): string => `نسبة الزيادة والمكسب (${normalizeMarkupPercent(percent)}%)`;
 
 /**
  * Lines as the customer sees them. Both priced forms add up to exactly `due`: in the inclusive form each line
@@ -117,12 +163,12 @@ export function customerFacingLines(
     // A line whose cost is not known yet still counts as work or material on the job.
     return lines
       .filter((l) => l.desc.trim() || lineCost(l) !== 0)
-      .map((l) => ({ id: l.id, date: l.date || null, kind: l.kind, desc: l.desc, qty: Number(l.qty) || 0, unitPrice: 0, total: 0, isMarkup: false }));
+      .map((l) => ({ id: l.id, date: l.date || null, kind: l.kind, desc: l.desc, qty: Number(l.qty) || 0, unit: lineUnit(l.unit), unitPrice: 0, total: 0, isMarkup: false }));
   }
   const totals = computeOpenOrderTotals(lines, markupPercent);
   const priced = lines
     .filter((l) => lineCost(l) !== 0)
-    .map((l) => ({ id: l.id, date: l.date || null, kind: l.kind, desc: l.desc, qty: Number(l.qty) || 0, unitCost: Number(l.unitCost) || 0 }));
+    .map((l) => ({ id: l.id, date: l.date || null, kind: l.kind, desc: l.desc, qty: Number(l.qty) || 0, unit: lineUnit(l.unit), unitCost: Number(l.unitCost) || 0 }));
 
   if (presentation === 'cost_plus_markup') {
     const out: CustomerFacingLine[] = priced.map((l) => ({
@@ -131,12 +177,13 @@ export function customerFacingLines(
       kind: l.kind,
       desc: l.desc,
       qty: l.qty,
+      unit: l.unit,
       unitPrice: round3(l.unitCost),
       total: lineCost(l),
       isMarkup: false,
     }));
     if (totals.markup > 0) {
-      out.push({ id: 'markup', date: null, kind: null, desc: markupLineLabel(totals.markupPercent), qty: 1, unitPrice: totals.markup, total: totals.markup, isMarkup: true });
+      out.push({ id: 'markup', date: null, kind: null, desc: markupLineLabel(totals.markupPercent), qty: 1, unit: '', unitPrice: totals.markup, total: totals.markup, isMarkup: true });
     }
     return out;
   }
@@ -145,7 +192,7 @@ export function customerFacingLines(
   const out: CustomerFacingLine[] = priced.map((l) => {
     // The total is quantity × the rounded price, as the invoice works it out again whenever it is saved.
     const unitPrice = round3(l.unitCost * factor);
-    return { id: l.id, date: l.date, kind: l.kind, desc: l.desc, qty: l.qty, unitPrice, total: round3(unitPrice * l.qty), isMarkup: false };
+    return { id: l.id, date: l.date, kind: l.kind, desc: l.desc, qty: l.qty, unit: l.unit, unitPrice, total: round3(unitPrice * l.qty), isMarkup: false };
   });
   const diff = round3(totals.due - out.reduce((s, l) => round3(s + l.total), 0));
   if (diff !== 0 && out.length > 0) {
@@ -161,7 +208,10 @@ export function customerFacingLines(
     line.total = total;
     // Otherwise the largest line is shown as one lot.
     line.unitPrice = divides ? unitPrice : total;
-    if (!divides) line.qty = 1;
+    if (!divides) {
+      line.qty = 1;
+      line.unit = DEFAULT_LINE_UNIT;
+    }
   }
   return out;
 }

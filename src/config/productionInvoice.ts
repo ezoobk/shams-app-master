@@ -18,6 +18,22 @@ export function productionInvoicesOf(orderId: string, invoices: ReadonlyArray<In
     .sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.id.localeCompare(a.id));
 }
 
+/**
+ * Production invoices that may be linked to an open order, newest first: linked to none, and not made for
+ * manufactured products (those belong to the products' own work orders).
+ */
+export function linkableProductionInvoices(invoices: ReadonlyArray<Invoice>): Invoice[] {
+  return invoices
+    .filter(
+      (i) =>
+        i.type === PRODUCTION_INVOICE_TYPE &&
+        !i.openWorkOrderId &&
+        !i.isDraft &&
+        !i.items.some((it) => it.woId || it.serialNumber || it.sn || it.serialNumbers?.length)
+    )
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.id.localeCompare(a.id));
+}
+
 export const productionInvoicesTotal = (invoices: ReadonlyArray<Invoice>): number =>
   invoices.reduce((s, i) => round3(s + (Number(i.netTotal) || 0)), 0);
 

@@ -16,6 +16,8 @@ interface OrderData {
   status: 'open' | 'closed';
   invoiceId: string | null;
   customerId: string;
+  budget: number | null;
+  lines: Array<{ unit: string }>;
   totals: { spent: number; markup: number; due: number; paid: number; remaining: number };
   payments: Array<{ id: string; amount: number }>;
 }
@@ -82,16 +84,26 @@ export async function verifyOpenWorkOrders(): Promise<void> {
     // 1. Create: customer must exist; totals = spent + 20%
     assert.equal((await api('', send('POST', { title: 'ترميم', customerId: 'NOPE' }))).body.code, 'CUSTOMER_NOT_FOUND');
     const lines = [
-      { id: 'a', date: '2026-12-01', kind: 'materials', desc: 'إسمنت', qty: 10, unitCost: 100 },
+      { id: 'a', date: '2026-12-01', kind: 'materials', desc: 'إسمنت', qty: 10, unit: ' كيس ', unitCost: 100 },
       { id: 'b', date: '2026-12-03', kind: 'labour', desc: 'عمال', qty: 1, unitCost: 500 },
     ];
     const created = await api('', send('POST', {
-      title: 'ترميم فيلا', customerId: 'C1', site: 'طرابلس', startDate: '2026-12-01', deliveryDate: '2027-01-15', lines,
+      title: 'ترميم فيلا', customerId: 'C1', site: 'طرابلس', startDate: '2026-12-01', deliveryDate: '2027-01-15', budget: 5000.5, lines,
     }));
     assert.equal(created.status, 201, JSON.stringify(created.body));
     const o1 = order(created);
     assert.match(o1.id, /^OWO-\d{4}-\d{4}$/);
     assert.deepEqual([o1.totals.spent, o1.totals.markup, o1.totals.due], [1500, 300, 1800]);
+
+    // The unit is kept per line («بند» when none is sent); the budget is kept and does not change the value
+    assert.deepEqual([o1.budget, o1.lines.map((l) => l.unit)], [5000.5, ['كيس', 'بند']]);
+    // Delivery may not come before the start, on a new order or a saved one
+    const badDates = { title: 'x', customerId: 'C1', startDate: '2026-12-10', deliveryDate: '2026-12-09', lines };
+    for (const r of [await api('', send('POST', badDates)), await api(`/${o1.id}`, send('PUT', badDates))]) {
+      assert.equal(r.status, 400);
+      assert.match(String(r.body.error), /تاريخ التسليم/);
+    }
+    assert.equal((await api('', send('POST', { title: 'x', customerId: 'C1', budget: -1 }))).status, 400);
 
     // 2. Deposit: on the order, not on the older invoice
     const dep = await api(`/${o1.id}/payments`, send('POST', { amount: 600, method: 'cash' }));
@@ -105,6 +117,7 @@ export async function verifyOpenWorkOrders(): Promise<void> {
     const edited = await api(`/${o1.id}`, send('PUT', { title: 'ترميم فيلا', customerId: 'C1', markupPercent: 20, lines: [...lines, { id: 'c', date: '2026-12-04', kind: 'transport', desc: 'نقل', qty: 1, unitCost: 100 }] }));
     assert.equal(edited.status, 200, JSON.stringify(edited.body));
     assert.equal(order(edited).totals.due, 1920);
+    assert.equal(order(edited).budget, null);
     assert.equal((await api(`/${o1.id}`, send('PUT', { title: 'x', customerId: 'C2', lines }))).body.code, 'CUSTOMER_LOCKED');
 
     // 4. Close into a final invoice: one line with the job's name and final value; it carries the deposit
@@ -179,7 +192,7 @@ export async function verifyOpenWorkOrders(): Promise<void> {
     assert.equal(((await api('', {}, other.token)).body.data as unknown[]).length, 0);
     assert.equal((await api(`/${o1.id}`, {}, other.token)).status, 404);
 
-    console.log('[Open Work Orders Verify] PASSED: totals with the contractor percentage, deposits kept on the order, customer locked after a receipt, closing into a one-line final invoice, lock after closing, overpaid guard, delete guards, production invoices kept outside the order, statement and tenant isolation verified.');
+    console.log('[Open Work Orders Verify] PASSED: totals with the percentage, line units, budget, delivery not before start, deposits kept on the order, customer locked after a receipt, closing into a one-line final invoice, lock after closing, overpaid guard, delete guards, production invoices kept outside the order, statement and tenant isolation verified.');
   } finally {
     closeSseHub();
     await new Promise<void>((r) => server.close(() => r()));

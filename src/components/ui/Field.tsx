@@ -49,6 +49,22 @@ export const Input: React.FC<InputProps> = ({ invalid = false, className = '', .
   <input aria-invalid={invalid || undefined} className={controlClasses({ invalid, className })} {...rest} />
 );
 
+/**
+ * An amount or quantity. Entering it selects the number, so typing replaces it: typing 3 over a starting 1
+ * must give 3, not 13.
+ */
+export const NumberInput: React.FC<Omit<InputProps, 'type'>> = ({ onFocus, ...rest }) => (
+  <Input
+    type="number"
+    inputMode="decimal"
+    onFocus={(e) => {
+      e.currentTarget.select();
+      onFocus?.(e);
+    }}
+    {...rest}
+  />
+);
+
 export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
   invalid?: boolean;
   ref?: React.Ref<HTMLSelectElement>;

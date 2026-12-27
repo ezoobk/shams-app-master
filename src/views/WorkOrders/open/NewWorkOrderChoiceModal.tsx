@@ -22,7 +22,7 @@ export const NewWorkOrderChoiceModal: React.FC<NewWorkOrderChoiceModalProps> = (
         <span>
           <span className="block font-bold text-ink">أمر عمل مفتوح</span>
           <span className="block text-sm text-ink-muted mt-1">
-            لعميل وموقع، تُضاف إليه بنود التكلفة أثناء العمل (مواد، عمالة، نقل)، مع نسبة المقاول والعربون والدفعات، ثم
+            لعميل وموقع، تُضاف إليه بنود التكلفة أثناء العمل (مواد، عمالة، نقل)، مع نسبة الزيادة والمكسب والعربون والدفعات، ثم
             يُغلق بفاتورة نهائية.
           </span>
         </span>

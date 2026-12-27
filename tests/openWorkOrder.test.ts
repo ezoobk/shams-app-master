@@ -5,13 +5,17 @@ import { buildInitialInvoiceDraft } from '../src/views/Invoices/InvoiceEditor/ut
 import {
   computeOpenOrderTotals,
   customerFacingLines,
+  lineSuggestions,
   markupLineLabel,
+  matchLineSuggestions,
   normalizeMarkupPercent,
+  openOrderDatesProblem,
   openOrderPrintContent,
   type OpenOrderLine,
 } from '../src/config/openWorkOrder';
 import {
   buildProductionInvoice,
+  linkableProductionInvoices,
   productionInvoiceProblem,
   productionInvoicesOf,
   productionInvoicesTotal,
@@ -23,6 +27,7 @@ const line = (id: string, kind: OpenOrderLine['kind'], qty: number, unitCost: nu
   kind,
   desc,
   qty,
+  unit: 'بند',
   unitCost,
 });
 
@@ -66,7 +71,7 @@ describe('customer-facing lines', () => {
   it('both forms: the invoice adds up to the amount due when it works the lines out again', () => {
     for (let i = 0; i < 3000; i += 1) {
       const many = Array.from({ length: 1 + (i % 4) }, (_, k) => ({
-        id: String(k), date: '', kind: 'materials' as const, desc: 'x',
+        id: String(k), date: '', kind: 'materials' as const, desc: 'x', unit: 'م²',
         qty: 1 + ((i * 7 + k * 3) % 12), unitCost: (100 + ((i * 131 + k * 977) % 90000)) / 100,
       }));
       const pct = ((i * 37) % 4000) / 100;
@@ -106,6 +111,49 @@ describe('customer-facing lines', () => {
   });
 });
 
+describe('units, dates and suggestions', () => {
+  it('prints each line with its unit; the percentage line has none, and lines saved before units read as «بند»', () => {
+    const old = { ...line('old', 'materials', 2, 10), unit: undefined } as unknown as OpenOrderLine;
+    const out = customerFacingLines([{ ...line('a', 'materials', 3, 10), unit: 'كيس' }, old], 20, 'cost_plus_markup');
+    expect(out.map((l) => l.unit)).toEqual(['كيس', 'بند', '']);
+    expect(customerFacingLines([old], 20, 'quantities')[0].unit).toBe('بند');
+  });
+
+  it('a line shown as one lot is not «1 كيس»', () => {
+    const out = customerFacingLines([{ ...line('a', 'materials', 7, 11.111), unit: 'كيس' }], 13, 'inclusive');
+    expect(out[0].qty === 1 ? out[0].unit : 'كيس').toBe(out[0].qty === 1 ? 'بند' : 'كيس');
+    const lots = Array.from({ length: 400 }, (_, i) => customerFacingLines([{ ...line('a', 'materials', 7, 1 + i / 1000), unit: 'كيس' }], 13, 'inclusive')[0]);
+    expect(lots.some((l) => l.qty === 1)).toBe(true);
+    for (const l of lots) expect(l.unit).toBe(l.qty === 1 ? 'بند' : 'كيس');
+  });
+
+  it('refuses a delivery before the start, and nothing else', () => {
+    expect(openOrderDatesProblem('2026-12-10', '2026-12-09')).toContain('تاريخ التسليم');
+    for (const [s, d] of [['2026-12-10', '2026-12-10'], ['2026-12-10', '2027-01-01'], ['', '2026-01-01'], ['2026-12-10', ''], [null, null]])
+      expect(openOrderDatesProblem(s, d)).toBeNull();
+  });
+
+  it('suggests each earlier description once, with its latest kind and unit', () => {
+    const all = lineSuggestions([
+      { createdAt: '2026-01-01T00:00:00Z', lines: [{ ...line('1', 'other', 1, 5, 'إسمنت أبيض'), unit: 'قطعة' }, line('2', 'labour', 1, 5, 'أجرة بنّاء')] },
+      { createdAt: '2026-05-01T00:00:00Z', lines: [{ ...line('3', 'materials', 1, 5, 'اسمنت ابيض '), unit: 'كيس' }, line('4', 'other', 1, 5, '  ')] },
+    ]);
+    expect(all).toEqual([
+      { desc: 'اسمنت ابيض', kind: 'materials', unit: 'كيس' },
+      { desc: 'أجرة بنّاء', kind: 'labour', unit: 'بند' },
+    ]);
+  });
+
+  it('matches while typing: starting text first, any letter form, never what is already written', () => {
+    const all = ['رمل وإسمنت', 'إسمنت أسود', 'حديد'].map((desc) => ({ desc, kind: 'materials' as const, unit: 'بند' }));
+    expect(matchLineSuggestions(all, 'اسمنت').map((s) => s.desc)).toEqual(['إسمنت أسود', 'رمل وإسمنت']);
+    expect(matchLineSuggestions(all, 'اسود اسم').map((s) => s.desc)).toEqual(['إسمنت أسود']);
+    expect(matchLineSuggestions(all, 'حديد')).toEqual([]);
+    expect(matchLineSuggestions(all, '  ')).toEqual([]);
+    expect(matchLineSuggestions(all, 'س', 1)).toHaveLength(1);
+  });
+});
+
 describe('invoices closed from an open order before the quantity fix', () => {
   it('the invoice screen reads the quantity from the old field', () => {
     const saved = {
@@ -141,6 +189,14 @@ describe('production invoices of an open order', () => {
     const own = productionInvoicesOf('OWO-1', list);
     expect(own.map((i) => i.id)).toEqual(['T1']);
     expect(productionInvoicesTotal(own)).toBe(301);
+  });
+
+  it('offers for linking only production invoices of no order and no manufactured product', () => {
+    const free = { ...build('T1', 'OWO-1'), openWorkOrderId: null };
+    const newer = { ...build('T4', 'OWO-1'), openWorkOrderId: undefined, date: '2026-12-25T09:00:00' };
+    const ofProduct = { ...free, id: 'T2', items: [{ desc: 'خزان', serialNumber: 'SN-1' }] };
+    const list = [free, ofProduct, build('T3', 'OWO-2'), { ...free, id: 'F1', type: 'نهائية' }, { ...free, id: 'D1', isDraft: true }, newer];
+    expect(linkableProductionInvoices(list).map((i) => i.id)).toEqual(['T4', 'T1']);
   });
 
   it('asks for the technician, a description, a quantity and a price', () => {

@@ -79,15 +79,16 @@ export const OpenWorkOrderPrintTemplate: React.FC<OpenWorkOrderPrintTemplateProp
       <table className="w-full text-right border-collapse mb-5 text-sm">
         <thead>
           <tr className="bg-slate-200 border-y border-slate-800">
-            <th className="p-2 border-l border-slate-400 text-center w-10">#</th>
+            <th className="p-2 border-l border-slate-400 text-center w-8">#</th>
             <th className="p-2 border-l border-slate-400 text-center w-24">التاريخ</th>
             <th className="p-2 border-l border-slate-400">البيان</th>
-            <th className="p-2 border-l border-slate-400 text-center w-20">النوع</th>
-            <th className="p-2 border-l border-slate-400 text-center w-20">الكمية</th>
+            <th className="p-2 border-l border-slate-400 text-center w-16">النوع</th>
+            <th className="p-2 border-l border-slate-400 text-center w-16">الكمية</th>
+            <th className="p-2 border-l border-slate-400 text-center w-16">الوحدة</th>
             {priced && (
               <>
-                <th className="p-2 border-l border-slate-400 text-center w-28">السعر</th>
-                <th className="p-2 text-center w-28">الإجمالي</th>
+                <th className="p-2 border-l border-slate-400 text-center w-24">السعر</th>
+                <th className="p-2 text-center w-24">الإجمالي</th>
               </>
             )}
           </tr>
@@ -100,6 +101,7 @@ export const OpenWorkOrderPrintTemplate: React.FC<OpenWorkOrderPrintTemplateProp
               <td className="p-2 border-l border-slate-300 whitespace-pre-line">{line.desc}</td>
               <td className="p-2 border-l border-slate-300 text-center">{line.kind ? OPEN_ORDER_LINE_KIND_LABELS[line.kind] : ''}</td>
               <td className="p-2 border-l border-slate-300 text-center font-mono">{line.isMarkup ? '' : line.qty}</td>
+              <td className="p-2 border-l border-slate-300 text-center">{line.unit}</td>
               {priced && (
                 <>
                   <td className="p-2 border-l border-slate-300 text-center font-mono dir-ltr">{line.isMarkup ? '' : formatCurrency(line.unitPrice)}</td>
@@ -146,7 +148,7 @@ export const OpenWorkOrderPrintTemplate: React.FC<OpenWorkOrderPrintTemplateProp
                   <span className="font-mono dir-ltr">{formatCurrency(data.totals.spent)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>نسبة المقاول ({data.totals.markupPercent}%)</span>
+                  <span>نسبة الزيادة والمكسب ({data.totals.markupPercent}%)</span>
                   <span className="font-mono dir-ltr">{formatCurrency(data.totals.markup)}</span>
                 </div>
               </>

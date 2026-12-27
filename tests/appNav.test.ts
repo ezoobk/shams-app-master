@@ -7,9 +7,9 @@ import {
   buildCommandItems,
   buildNavGroups,
   filterCommandItems,
-  normalizeSearchText,
   roleLabelKey,
 } from '../src/components/layout/navItems';
+import { normalizeSearchText } from '../src/utils/searchText';
 
 const t = (key: TranslationKey) => AR_TRANSLATIONS[key];
 const allowAll = () => true;

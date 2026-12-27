@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Check, Trash2 } from "lucide-react";
 import { Button } from "../../../components/ui/Button";
 import { Field, Input, Select } from "../../../components/ui/Field";
 import { Modal } from "../../../components/ui/Modal";
-import { normalizeSearchText } from "../../../components/layout/navItems";
+import { normalizeSearchText } from "../../../utils/searchText";
 import { normalizePriceTiers } from "../../../config/linePricing";
 import { POS_BUTTON_COLORS } from "../../../config/posBoards";
 import type { PosButton, PosPage } from "../../../config/posSale";

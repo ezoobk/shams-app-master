@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
-import { Link2Off, Plus, Printer } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Link2, Link2Off, Plus, Printer } from 'lucide-react';
 import { bulkUpsert } from '../../../api/client';
 import { Button, IconButton } from '../../../components/ui/Button';
 import type { OpenOrderLine } from '../../../config/openWorkOrder';
 import { round3 } from '../../../config/openWorkOrder';
-import { productionInvoicesTotal } from '../../../config/productionInvoice';
+import { linkableProductionInvoices, productionInvoicesTotal } from '../../../config/productionInvoice';
 import { useAuth } from '../../../context/AuthContext';
 import { useConfirm } from '../../../context/ConfirmContext';
 import { useInvoices } from '../../../context/InvoicesContext';
@@ -12,6 +12,7 @@ import { usePrint } from '../../../context/PrintContext';
 import { useToast } from '../../../context/ToastContext';
 import type { Invoice } from '../../../types';
 import { formatCurrency } from '../../../utils/formatters';
+import { LinkProductionInvoiceModal } from './LinkProductionInvoiceModal';
 import { ProductionInvoiceModal } from './ProductionInvoiceModal';
 
 export interface ProductionInvoicesSectionProps {
@@ -27,29 +28,44 @@ export interface ProductionInvoicesSectionProps {
 /** Technicians' production invoices made for an open order, outside its lines, percentage and customer invoice. */
 export const ProductionInvoicesSection: React.FC<ProductionInvoicesSectionProps> = ({ order, lines, labour, invoices, beforePrint }) => {
   const { hasPermission } = useAuth();
-  const { setInvoices } = useInvoices();
+  const { invoices: allInvoices, setInvoices } = useInvoices();
   const { setPrintData } = usePrint();
   const confirm = useConfirm();
   const toast = useToast();
   const [adding, setAdding] = useState(false);
+  const [linking, setLinking] = useState(false);
+  const linkable = useMemo(() => linkableProductionInvoices(allInvoices), [allInvoices]);
   const total = productionInvoicesTotal(invoices);
   const difference = round3(labour - total);
+
+  /** Null takes the invoice off the order. Returns the server's reason when it could not be saved. */
+  const setLink = async (invoice: Invoice, openWorkOrderId: string | null): Promise<string | null> => {
+    const next: Invoice = { ...invoice, openWorkOrderId };
+    const res = await bulkUpsert('invoices', [next]);
+    if (!res.success) return res.error || 'تعذر حفظ الفاتورة.';
+    setInvoices((prev) => prev.map((i) => (i.id === next.id ? next : i)));
+    return null;
+  };
 
   const unlink = async (invoice: Invoice) => {
     const ok = await confirm({
       title: 'فك ربط فاتورة الإنتاجية',
-      message: `تبقى الفاتورة ${invoice.id} في سجل الصادر، ولا تُحسب ضمن هذا الأمر.`,
+      message: `تبقى الفاتورة ${invoice.id} في سجل الصادر، ولا تُحسب ضمن هذا الأمر. يمكنك إعادتها من «ربط فاتورة موجودة».`,
       confirmLabel: 'فك الربط',
       variant: 'primary',
     });
     if (!ok) return;
-    const next: Invoice = { ...invoice, openWorkOrderId: null };
-    const res = await bulkUpsert('invoices', [next]);
-    if (!res.success) {
-      toast.error(res.error || 'تعذر فك ربط الفاتورة.');
-      return;
+    const problem = await setLink(invoice, null);
+    if (problem) toast.error(problem);
+  };
+
+  const link = async (invoice: Invoice): Promise<string | null> => {
+    const problem = await setLink(invoice, order.id);
+    if (!problem) {
+      setLinking(false);
+      toast.success(`رُبطت الفاتورة ${invoice.id} بالأمر`);
     }
-    setInvoices((prev) => prev.map((i) => (i.id === next.id ? next : i)));
+    return problem;
   };
 
   return (
@@ -61,11 +77,18 @@ export const ProductionInvoicesSection: React.FC<ProductionInvoicesSectionProps>
           </h3>
           <p className="text-xs text-ink-muted">لا تدخل في بنود الأمر، ولا تظهر في طباعته أو في فاتورة العميل.</p>
         </div>
-        {hasPermission('invoices', 'create') && (
-          <Button size="sm" variant="soft" icon={Plus} onClick={() => setAdding(true)}>
-            فاتورة إنتاجية
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {hasPermission('invoices', 'edit') && linkable.length > 0 && (
+            <Button size="sm" variant="ghost" icon={Link2} onClick={() => setLinking(true)}>
+              ربط فاتورة موجودة
+            </Button>
+          )}
+          {hasPermission('invoices', 'create') && (
+            <Button size="sm" variant="soft" icon={Plus} onClick={() => setAdding(true)}>
+              فاتورة إنتاجية
+            </Button>
+          )}
+        </div>
       </div>
 
       {invoices.length > 0 && (
@@ -124,6 +147,7 @@ export const ProductionInvoicesSection: React.FC<ProductionInvoicesSectionProps>
       )}
 
       {adding && <ProductionInvoiceModal order={order} lines={lines} onClose={() => setAdding(false)} />}
+      {linking && <LinkProductionInvoiceModal invoices={linkable} onLink={link} onClose={() => setLinking(false)} />}
     </section>
   );
 };

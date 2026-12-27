@@ -114,7 +114,7 @@ export const PrintOptionsModal: React.FC<PrintOptionsModalProps> = ({ lines, mar
                         {[l.kind && OPEN_ORDER_LINE_KIND_LABELS[l.kind], l.date].filter(Boolean).join(' · ')}
                       </span>
                     </span>
-                    <bdi className="font-mono text-ink">{priced ? formatCurrency(l.total) : l.qty}</bdi>
+                    <bdi className="font-mono text-ink">{priced ? formatCurrency(l.total) : `${l.qty} ${l.unit}`}</bdi>
                   </label>
                 </li>
               ))}
