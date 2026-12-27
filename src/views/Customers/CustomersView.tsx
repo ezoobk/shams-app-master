@@ -174,8 +174,9 @@ export const CustomersView = () => {
       variant: 'danger',
     });
     if (!ok) return;
-    setCustomers(customers.filter((x) => x.id !== customer.id));
-    toast.success('تم حذف العميل');
+    // The server refuses while the customer has invoices or vouchers; the sync notice then says why.
+    const res = await setCustomers(customers.filter((x) => x.id !== customer.id), { optimistic: false });
+    if (res.success) toast.success('تم حذف العميل');
   };
 
   const canEdit = hasPermission('customers', 'edit');

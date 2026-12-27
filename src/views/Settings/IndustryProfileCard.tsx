@@ -1,11 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { Factory, PackagePlus, RotateCcw } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader } from '../../components/ui/Card';
 import { Field, Input, Select } from '../../components/ui/Field';
 import { useSettings } from '../../context/SettingsContext';
-import { useEstimates } from '../../context/EstimatesContext';
-import { useMaterials } from '../../context/MaterialsContext';
 import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import {
@@ -16,7 +14,7 @@ import {
   resolveProductFields,
   type ProductFieldConfig,
 } from '../../config/industryProfiles';
-import { mergeStarterCatalog } from './industryStarterData';
+import { useStarterCatalog } from './useStarterCatalog';
 
 export interface IndustryProfileCardProps {
   canManage: boolean;
@@ -28,11 +26,9 @@ export interface IndustryProfileCardProps {
  */
 export const IndustryProfileCard: React.FC<IndustryProfileCardProps> = ({ canManage }) => {
   const { appSettings, setAppSettings } = useSettings();
-  const { estimateCategories, setEstimateCategories } = useEstimates();
-  const { masterMaterials, setMasterMaterials, worksOf, setWorksOf, masterItems, setMasterItems } = useMaterials();
   const toast = useToast();
   const confirm = useConfirm();
-  const [isLoadingStarter, setIsLoadingStarter] = useState(false);
+  const starter = useStarterCatalog();
 
   const industry = resolveIndustryKey(appSettings.industry);
   const profile = INDUSTRY_PROFILES[industry];
@@ -83,27 +79,7 @@ export const IndustryProfileCard: React.FC<IndustryProfileCardProps> = ({ canMan
       message: `ستتم إضافة التصنيفات والمواد ومراحل العمل وبنودها المقترحة لنشاط "${profile.labelAr}". لن يتم حذف أو تعديل أي بيانات موجودة.`,
       confirmText: 'تحميل',
     });
-    if (!ok) return;
-    setIsLoadingStarter(true);
-    try {
-      // Merged together so starter items land under the tenant's own sections.
-      const merged = mergeStarterCatalog(
-        { estimateCategories, masterMaterials, worksOf, masterItems },
-        profile.starter,
-      );
-      // Context setters persist through the collection diff/upsert pipeline (they return promises at runtime).
-      await Promise.all([
-        setEstimateCategories(merged.estimateCategories),
-        setMasterMaterials(merged.masterMaterials),
-        setWorksOf(merged.worksOf),
-        setMasterItems(merged.masterItems),
-      ]);
-      toast.success('تم تحميل البيانات الأولية للنشاط بنجاح.');
-    } catch {
-      toast.error('تعذر حفظ بعض البيانات الأولية. يرجى المحاولة مرة أخرى.');
-    } finally {
-      setIsLoadingStarter(false);
-    }
+    if (ok) await starter.load();
   };
 
   const check = (
@@ -142,7 +118,7 @@ export const IndustryProfileCard: React.FC<IndustryProfileCardProps> = ({ canMan
             size="sm"
             icon={PackagePlus}
             data-guide="set-starter"
-            loading={isLoadingStarter}
+            loading={starter.isLoading}
             disabled={!canManage}
             onClick={() => void loadStarterData()}
           >

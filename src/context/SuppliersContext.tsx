@@ -1,10 +1,10 @@
 import React, { createContext, useContext } from 'react';
-import { useDatabaseCollection } from '../hooks/useDatabaseCollection';
+import { useDatabaseCollection, type CollectionSetter } from '../hooks/useDatabaseCollection';
 import type { Supplier } from '../types';
 
 interface SuppliersContextType {
   suppliers: Supplier[];
-  setSuppliers: (suppliers: Supplier[] | ((prev: Supplier[]) => Supplier[])) => void;
+  setSuppliers: CollectionSetter<Supplier>;
 }
 
 const SuppliersContext = createContext<SuppliersContextType | undefined>(undefined);

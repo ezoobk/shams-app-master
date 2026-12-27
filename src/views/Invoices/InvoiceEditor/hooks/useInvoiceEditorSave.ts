@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { apiCalculateInvoice, bulkUpsert } from '../../../../api/client';
-import { customerLinkNotice, lookalikeCustomers, withCustomerLink } from '../../../../config/invoiceCustomer';
+import { lookalikeParties, lookalikeQuestion, partyLinkNotice, withPartyLink } from '../../../../config/partyLinks';
 import { logAudit } from '../../../../context/AuditLogContext';
 import { useCustomers } from '../../../../context/CustomersContext';
 import { useInvoices } from '../../../../context/InvoicesContext';
@@ -49,21 +49,9 @@ export function useInvoiceEditorSave({ inv, editingInvoice, closeEditor }: UseIn
       return;
     }
     const savedAs = editingInvoice.isDraft ? '' : (editingInvoice.customerName || '').trim();
-    const lookalikes = savedAs === inv.customerName.trim() ? [] : lookalikeCustomers(inv, customers);
-    if (
-      lookalikes.length > 0 &&
-      !(await confirm({
-        title: 'اسم مشابه لعميل موجود',
-        message: `«${inv.customerName.trim()}» غير مسجّل، ويوجد عملاء بأسماء مشابهة: ${lookalikes
-          .slice(0, 3)
-          .map((c) => `«${c.name}»`)
-          .join('، ')}. هل هذا عميل جديد فعلاً؟`,
-        confirmLabel: 'نعم، سجّله عميلاً جديداً',
-        cancelLabel: 'رجوع للاختيار',
-        variant: 'primary',
-      }))
-    )
-      return;
+    const registersName = inv.type === 'نهائية' && !inv.customerId && savedAs !== inv.customerName.trim();
+    const lookalikes = registersName ? lookalikeParties(inv.customerName, customers) : [];
+    if (lookalikes.length > 0 && !(await confirm(lookalikeQuestion('customer', inv.customerName, lookalikes)))) return;
     if (inv.type === 'نهائية') {
       // Products this save sells for the first time; warn when some are still being made.
       const alreadyHere = new Set(
@@ -129,8 +117,8 @@ export function useInvoiceEditorSave({ inv, editingInvoice, closeEditor }: UseIn
       if (!upsertRes.success) {
         throw new Error(upsertRes.error || 'فشل حفظ الفاتورة على الخادم الرئيسي.');
       }
-      const customerNotice = customerLinkNotice(finalInvoiceData, upsertRes);
-      finalInvoiceData = withCustomerLink(finalInvoiceData, upsertRes);
+      const customerNotice = partyLinkNotice('customer', finalInvoiceData, upsertRes);
+      finalInvoiceData = withPartyLink('customer', finalInvoiceData, upsertRes);
 
       if (asNewBranch || inv.isDraft) {
         logAudit({

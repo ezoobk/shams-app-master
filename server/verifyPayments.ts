@@ -370,13 +370,13 @@ export async function verifyPayments(): Promise<void> {
     assert.deepEqual(await orderOf('supplier/S9'), [['PI-Z', 300], [paidOut, 200], ['PI-A', 270]]);
 
     // 8b. Invoices belong to a customer, not to the spelling of a name
-    type Link = { invoiceId: string; customerId: string; customerName: string; created: boolean };
+    type Link = { documentId: string; partyId: string; partyName: string; created: boolean };
     const saveInvoice = async (id: string, customerName: string, extra: Record<string, unknown> = {}): Promise<Link | undefined> => {
       const res = await httpJson(baseUrl, '/api/collection/invoices/upsert', post([
         { id, type: 'نهائية', date: '2026-05-01', customerName, items: [], total: 100, discount: 0, netTotal: 100, ...extra },
       ]), token);
       assert.equal(res.status, 200, JSON.stringify(res.body));
-      return (res.body.data as { customerLinks: Link[] } | undefined)?.customerLinks.find((l) => l.invoiceId === id);
+      return (res.body.data as { partyLinks: Link[] } | undefined)?.partyLinks.find((l) => l.documentId === id);
     };
     const saveCustomer = (id: string, name: string) => httpJson(baseUrl, '/api/collection/customers/upsert', post([{ id, name }]), token);
     const closing = async (id: string) =>
@@ -389,14 +389,14 @@ export async function verifyPayments(): Promise<void> {
     // A name nobody registered: a proforma registers no one, a final invoice does, and the next one reuses them
     assert.equal(await saveInvoice('L-P', 'واحة الندى', { type: 'مبدئية' }), undefined);
     const newcomer = await saveInvoice('L-1', ' واحة الندى ');
-    assert.ok(newcomer?.created && newcomer.customerId);
-    const oasis = newcomer.customerId;
+    assert.ok(newcomer?.created && newcomer.partyId);
+    const oasis = newcomer.partyId;
     assert.equal(await closing(oasis), 100, 'a hand-typed customer owes their invoice');
-    assert.deepEqual(await saveInvoice('L-2', 'واحة الندى'), { invoiceId: 'L-2', customerId: oasis, customerName: 'واحة الندى', created: false });
-    assert.equal((await saveInvoice('L-3', 'شركة واحة الندى'))?.customerId, oasis, 'the same business under another spelling');
+    assert.deepEqual(await saveInvoice('L-2', 'واحة الندى'), { documentId: 'L-2', partyId: oasis, partyName: 'واحة الندى', created: false });
+    assert.equal((await saveInvoice('L-3', 'شركة واحة الندى'))?.partyId, oasis, 'the same business under another spelling');
     // Two at once register one customer
     const pair = await Promise.all([saveInvoice('L-R1', 'سباق التسجيل'), saveInvoice('L-R2', 'سباق التسجيل')]);
-    assert.equal(pair[0]?.customerId, pair[1]?.customerId);
+    assert.equal(pair[0]?.partyId, pair[1]?.partyId);
     assert.equal(pair.filter((l) => l?.created).length, 1);
     // Renaming keeps the debt, older documents without an id included
     await ownerPool.query("UPDATE public.invoices SET customer_id = NULL WHERE tenant_id = $1 AND id = 'L-1'", [tenantId]);
@@ -409,14 +409,14 @@ export async function verifyPayments(): Promise<void> {
     assert.deepEqual([await customerIdOf('invoices', 'L-1'), await customerIdOf('payments', oldReceiptId)], [oasis, oasis]);
     assert.deepEqual(await paidOf(['L-1']), { 'L-1': 30 });
     // Saving an old invoice again keeps its customer and the name it was printed with; choosing another moves it
-    assert.equal((await saveInvoice('L-2', 'واحة الندى'))?.customerId, oasis);
-    assert.equal((await saveInvoice('L-2', 'سباق التسجيل', { customerId: oasis }))?.customerId, pair[0]?.customerId);
+    assert.equal((await saveInvoice('L-2', 'واحة الندى'))?.partyId, oasis);
+    assert.equal((await saveInvoice('L-2', 'سباق التسجيل', { customerId: oasis }))?.partyId, pair[0]?.partyId);
     assert.equal(await closing(oasis), 170);
     // Registering a customer collects the invoices already in their name (saved before this rule)
     await saveInvoice('L-4', 'دار الخيال');
     const dreamId = (await customerIdOf('invoices', 'L-4')) as string;
-    assert.equal((await httpJson(baseUrl, '/api/collection/customers/delete', post({ ids: [dreamId] }), token)).status, 200);
-    assert.equal(await customerIdOf('invoices', 'L-4'), null, 'a deleted customer leaves the invoice to be matched by name');
+    await ownerPool.query("UPDATE public.invoices SET customer_id = NULL WHERE tenant_id = $1 AND id = 'L-4'", [tenantId]);
+    await ownerPool.query('DELETE FROM public.customers WHERE tenant_id = $1 AND id = $2', [tenantId, dreamId]);
     assert.equal((await saveCustomer('L-C4', 'دار الخيال')).status, 200);
     assert.equal(await closing('L-C4'), 100);
     // Walk-in sales stay without an id, and a technician is not a customer
@@ -425,6 +425,66 @@ export async function verifyPayments(): Promise<void> {
     assert.deepEqual([await customerIdOf('invoices', 'L-CASH'), await customerIdOf('invoices', 'L-T')], [null, null]);
     const people = (await httpJson(baseUrl, '/api/collection/customers', {}, token)).body.data as Array<{ name: string }>;
     assert.ok(!people.some((c) => c.name === 'فني الدهان'));
+
+    // 8c. The same for suppliers: a hand-typed one is registered with their first finished purchase
+    const savePurchase = async (id: string, supplierName: string, extra: Record<string, unknown> = {}): Promise<Link | undefined> => {
+      const res = await httpJson(baseUrl, '/api/collection/purchase_invoices/upsert', post([
+        { id, date: '2026-05-01', supplierName, status: 'completed', items: [{ id: 'i', itemName: 'خشب', qty: 1, unitPrice: 80, totalPrice: 80 }], total: 80, discount: 0, netTotal: 80, ...extra },
+      ]), token);
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      return (res.body.data as { partyLinks: Link[] } | undefined)?.partyLinks.find((l) => l.documentId === id);
+    };
+    const saveSupplier = (id: string, name: string, extra: Record<string, unknown> = {}) =>
+      httpJson(baseUrl, '/api/collection/suppliers/upsert', post([{ id, name, ...extra }]), token);
+    const owed = async (id: string) =>
+      ((await httpJson(baseUrl, `/api/statements/supplier/${id}`, {}, token)).body.data as StatementBody).closingBalance;
+    const supplierIdOf = async (id: string) =>
+      (await ownerPool.query<{ v: string | null }>('SELECT supplier_id AS v FROM public.purchase_invoices WHERE tenant_id = $1 AND id = $2', [tenantId, id])).rows[0]?.v;
+    assert.equal(await savePurchase('LP-D', 'مخازن الساحل', { status: 'draft' }), undefined, 'a draft registers nobody');
+    const store = await savePurchase('LP-1', 'مخازن الساحل');
+    assert.ok(store?.created);
+    assert.equal(await owed(store.partyId), 80, 'a hand-typed supplier is owed their invoice');
+    assert.equal((await savePurchase('LP-2', 'شركة مخازن الساحل'))?.partyId, store.partyId);
+    const twins = await Promise.all([savePurchase('LP-R1', 'مورد السباق'), savePurchase('LP-R2', 'مورد السباق')]);
+    assert.equal(twins[0]?.partyId, twins[1]?.partyId);
+    assert.equal(twins.filter((l) => l?.created).length, 1);
+    await ownerPool.query("UPDATE public.purchase_invoices SET supplier_id = NULL WHERE tenant_id = $1 AND id = 'LP-1'", [tenantId]);
+    assert.equal((await saveSupplier(store.partyId, 'مخازن الساحل الكبرى')).status, 200);
+    assert.equal(await owed(store.partyId), 160, 'renaming a supplier keeps their account');
+    assert.deepEqual([await supplierIdOf('LP-1'), await supplierIdOf('LP-D')], [store.partyId, store.partyId]);
+
+    // 8d. A customer or supplier with movements cannot be deleted, which would hide their balance
+    const remove = async (table: string, ...ids: string[]) => {
+      const res = await httpJson(baseUrl, `/api/collection/${table}/delete`, post({ ids }), token);
+      return [res.status, (res.body as { code?: string }).code];
+    };
+    const REFUSED = [409, 'PARTY_HAS_MOVEMENTS'];
+    assert.deepEqual(await remove('customers', oasis), REFUSED);
+    assert.deepEqual(await remove('customers', `${oasis}.0`), REFUSED);
+    assert.equal(await closing(oasis), 170);
+    assert.deepEqual(await remove('suppliers', store.partyId), REFUSED);
+    assert.equal(await owed(store.partyId), 160);
+    // An invoice in their name without an id, a voucher, an opening balance and an open work order all count
+    await ownerPool.query("UPDATE public.invoices SET customer_id = NULL WHERE tenant_id = $1 AND id = 'L-4'", [tenantId]);
+    assert.deepEqual(await remove('customers', 'L-C4'), REFUSED);
+    assert.equal((await saveCustomer('L-V', 'صاحب سند')).status, 200);
+    await voucher({ partyType: 'customer', partyId: 'L-V', amount: 5 });
+    assert.deepEqual(await remove('customers', 'L-V'), REFUSED);
+    assert.equal((await saveSupplier('LS-O', 'رصيد قديم', { openingBalance: 40 })).status, 200);
+    assert.deepEqual(await remove('suppliers', 'LS-O'), REFUSED);
+    assert.equal((await saveSupplier('LS-O', 'رصيد قديم', { openingBalance: 0 })).status, 200);
+    assert.deepEqual(await remove('suppliers', 'LS-O'), [200, undefined]);
+    assert.equal((await saveCustomer('L-W', 'صاحب ورشة')).status, 200);
+    await ownerPool.query("INSERT INTO public.open_work_orders (tenant_id, id, customer_id) VALUES ($1, 'L-OWO', 'L-W')", [tenantId]);
+    assert.deepEqual(await remove('customers', 'L-W'), REFUSED);
+    // Nothing is deleted when one of several is refused; one with only a proforma can go
+    assert.equal((await saveCustomer('L-Q', 'صاحب عرض')).status, 200);
+    await saveInvoice('L-QP', 'صاحب عرض', { type: 'مبدئية' });
+    assert.equal(await customerIdOf('invoices', 'L-QP'), 'L-Q');
+    assert.deepEqual(await remove('customers', 'L-Q', oasis), REFUSED);
+    assert.equal(await customerIdOf('invoices', 'L-QP'), 'L-Q');
+    assert.deepEqual(await remove('customers', 'L-Q'), [200, undefined]);
+    assert.equal(await customerIdOf('invoices', 'L-QP'), null, 'their proforma goes back to being matched by name');
 
     // 9. Tenant isolation: another tenant sees nothing and cannot pay on tenant A's invoice
     const other = await register('b');
@@ -436,7 +496,7 @@ export async function verifyPayments(): Promise<void> {
     // 10. Pure aging maths: negative opening balance is a credit
     assert.deepEqual(computeAging(-100, [{ date: '2026-03-01', amount: 300 }], 0, '2026-03-10'), { current: 200, days31to60: 0, days61to90: 0, over90: 0 });
 
-    console.log('[Payments Verify] PASSED: trigger-maintained paid amounts (read-only to clients), overpayment/proforma guards, on-account & supplier payments, statements with brought-forward and one-day movements in order of entry, FIFO aging, receipt balances, general expense/income vouchers, duplicate party names 409, name-only invoice receipts on statements, general accounts (balances, statements, unique names, delete guard), oldest-first spread receipts with stored credit applied to later invoices (released on invoice edit/delete), delete re-opens invoice, invoices tied to their customer (hand-typed names registered once, renames keep the account), payments permissions and tenant isolation verified.');
+    console.log('[Payments Verify] PASSED: trigger-maintained paid amounts (read-only to clients), overpayment/proforma guards, on-account & supplier payments, statements with brought-forward and one-day movements in order of entry, FIFO aging, receipt balances, general expense/income vouchers, duplicate party names 409, name-only invoice receipts on statements, general accounts (balances, statements, unique names, delete guard), oldest-first spread receipts with stored credit applied to later invoices (released on invoice edit/delete), delete re-opens invoice, invoices tied to their customer or supplier (hand-typed names registered once, renames keep the account), parties with movements cannot be deleted, payments permissions and tenant isolation verified.');
   } finally {
     closeSseHub();
     await new Promise<void>((r) => server.close(() => r()));

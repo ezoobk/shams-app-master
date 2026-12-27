@@ -13,7 +13,7 @@ import { useShippingOrders } from '../../../../context/ShippingOrdersContext';
 import { useToast } from '../../../../context/ToastContext';
 import { useWorkOrders } from '../../../../context/WorkOrdersContext';
 import { logAudit } from '../../../../context/AuditLogContext';
-import { customerLinkNotice, withCustomerLink } from '../../../../config/invoiceCustomer';
+import { partyLinkNotice, withPartyLink } from '../../../../config/partyLinks';
 import { formatCurrency } from '../../../../utils/formatters';
 import { filterAvailableEstimatesOrProducts } from '../utils/invoiceEditorMath';
 import {
@@ -225,11 +225,11 @@ export function ConvertToFinalModal({ proforma, onClose, onConverted }: ConvertT
       if (!res.success) throw new Error(res.error || 'فشل حفظ الفاتورة النهائية.');
 
       setInvoices((prev) => [
-        withCustomerLink(finalInvoice, res),
+        withPartyLink('customer', finalInvoice, res),
         ...prev.filter((i) => i.id !== finalId && i.id !== proforma.id),
-        withCustomerLink(updatedProforma, res),
+        withPartyLink('customer', updatedProforma, res),
       ]);
-      const customerNotice = customerLinkNotice(finalInvoice, res);
+      const customerNotice = partyLinkNotice('customer', finalInvoice, res);
       if (customerNotice) toast.success(customerNotice);
       if (plan.linkedSerials.length > 0) {
         const sold = new Set(plan.linkedSerials);

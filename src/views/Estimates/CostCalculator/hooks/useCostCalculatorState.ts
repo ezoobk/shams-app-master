@@ -3,7 +3,7 @@ import { useConfirm } from '../../../../context/ConfirmContext';
 import { useEstimates } from '../../../../context/EstimatesContext';
 import { useMaterials } from '../../../../context/MaterialsContext';
 import { useToast } from '../../../../context/ToastContext';
-import type { Estimate, EstimateMaterial, EstimateSpecsDraft, MasterMaterial } from '../../../../types';
+import type { Estimate, EstimateMaterial, EstimateSpecsDraft, MasterItem, MasterMaterial, WorksOf } from '../../../../types';
 import type {
   MaterialModalState,
   NewMaterialFormState,
@@ -12,13 +12,13 @@ import type {
   PriceModalState,
 } from '../types';
 import { buildInitialCalculatorMaterials, normalizeCalculatorText } from '../utils/costCalculatorMath';
-import { blankEstimateStart, copyEstimateForNew, librarySectionRows } from '../utils/estimateStart';
+import { blankEstimateStart, copyEstimateForNew, librarySectionRows, rowsWithNewSections } from '../utils/estimateStart';
 import { useCostCalculatorAttachments } from './useCostCalculatorAttachments';
 import { useCostCalculatorPricing } from './useCostCalculatorPricing';
 
 export function useCostCalculatorState() {
   const { estimates, estimateCategories, editingEstimate, editingContext, calculatorDraftRef } = useEstimates();
-  const { masterMaterials, setMasterMaterials, worksOf, masterItems } = useMaterials();
+  const { masterMaterials, setMasterMaterials, worksOf, setWorksOf, masterItems } = useMaterials();
   const toast = useToast();
   const confirm = useConfirm();
 
@@ -173,6 +173,21 @@ export function useCostCalculatorState() {
     startPicked,
     pricingBasisRef,
   ]);
+
+  /** Shows sections the company has just got (from the starter data) in the open estimate. */
+  const showNewSections = (sections: WorksOf[], items: MasterItem[]) => {
+    setMaterials((prev) => rowsWithNewSections(prev, sections, items));
+    setExpandedSections((prev) => ({ ...prev, ...Object.fromEntries(sections.map((w) => [w.id, true])) }));
+  };
+
+  /** The company's first section, added from the calculator itself. */
+  const addFirstSection = (name: string) => {
+    const section: WorksOf = { id: `W${Date.now()}`, name, orderIndex: worksOf.length };
+    setStartPicked(true);
+    setWorksOf([...worksOf, section]);
+    showNewSections([section], []);
+    addMaterial(section.id);
+  };
 
   const addMaterial = (worksOfId?: string) => {
     const newId = Date.now();
@@ -384,6 +399,9 @@ export function useCostCalculatorState() {
     startBlank,
     startFromCopy,
     addLibrarySection,
+    showNewSections,
+    skipStartChooser: () => setStartPicked(true),
+    addFirstSection,
     ...attachmentsState,
     ...pricing,
   };

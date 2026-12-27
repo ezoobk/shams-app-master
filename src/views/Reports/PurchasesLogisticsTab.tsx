@@ -6,6 +6,7 @@ import { KpiCard, HorizontalBarList } from './ReportCharts';
 import { getSafeAmount, isWithinDateRange } from './reportUtils';
 import { MaterialPriceVarianceSection } from './components/MaterialPriceVarianceSection';
 import { PartyBalancesSection } from './components/PartyBalancesSection';
+import { useSuppliers } from '../../context/SuppliersContext';
 import type { Driver, PurchaseInvoice, ShippingOrder } from '../../types';
 
 interface PurchasesLogisticsTabProps {
@@ -31,6 +32,8 @@ export const PurchasesLogisticsTab: React.FC<PurchasesLogisticsTabProps> = ({
 }) => {
   const [materialSearch, setMaterialSearch] = useState('');
 
+  const { suppliers } = useSuppliers();
+
   const data = useMemo(() => {
     const filteredPurchases = (purchaseInvoices || []).filter(p => p && isWithinDateRange(p.date, startDate, endDate));
     const completed = filteredPurchases.filter(p => p.status !== 'draft');
@@ -54,13 +57,16 @@ export const PurchasesLogisticsTab: React.FC<PurchasesLogisticsTabProps> = ({
       occurrences: number;
     }>();
 
+    // One row per supplier, under the name they have now.
+    const nameById = new Map(suppliers.map(s => [s.id, s.name.trim()]));
+
     completed.forEach(pinv => {
       const net = getSafeAmount(pinv, ['netTotal', 'total']);
       const disc = Number(pinv.discount || 0);
       totalPurchases += net;
       totalPurchaseDiscounts += disc;
 
-      const sName = (pinv.supplierName || 'مورد غير محدد').trim();
+      const sName = (pinv.supplierId && nameById.get(pinv.supplierId)) || (pinv.supplierName || 'مورد غير محدد').trim();
       const sCur = supplierMap.get(sName) || { name: sName, count: 0, totalNet: 0, discount: 0, lastDate: '' };
       sCur.count += 1;
       sCur.totalNet += net;
@@ -163,7 +169,7 @@ export const PurchasesLogisticsTab: React.FC<PurchasesLogisticsTabProps> = ({
       driversRanking,
       destinationsRanking
     };
-  }, [purchaseInvoices, shippingOrders, drivers, startDate, endDate]);
+  }, [purchaseInvoices, suppliers, shippingOrders, drivers, startDate, endDate]);
 
   const filteredMaterials = useMemo(() => {
     const q = materialSearch.trim().toLowerCase();
