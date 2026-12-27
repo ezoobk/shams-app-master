@@ -140,6 +140,12 @@ export function getEmployeeShift(
   };
 }
 
+const byCheckTime = (a: HRAttendanceLog, b: HRAttendanceLog) => a.checkTime.localeCompare(b.checkTime);
+
+/**
+ * The employee's punches of one day, earliest first. The first is read as arriving and the last as
+ * leaving, and the database returns the newest first, so the order is always set here.
+ */
 export function getDayLogsForEmployee(
   emp: HREmployee,
   dateStr: string,
@@ -154,8 +160,8 @@ export function getDayLogsForEmployee(
     zkLogs = logsIndex.get(zkKey) || [];
   }
 
-  if (manualLogs.length === 0) return zkLogs;
-  if (zkLogs.length === 0) return manualLogs;
+  if (manualLogs.length === 0) return [...zkLogs].sort(byCheckTime);
+  if (zkLogs.length === 0) return [...manualLogs].sort(byCheckTime);
 
   const seen = new Set<string>();
   const combined: HRAttendanceLog[] = [];
@@ -167,8 +173,5 @@ export function getDayLogsForEmployee(
     if (!seen.has(zkLogs[i].id)) combined.push(zkLogs[i]);
   }
 
-  if (combined.length > 1) {
-    combined.sort((a, b) => a.checkTime.localeCompare(b.checkTime));
-  }
-  return combined;
+  return combined.sort(byCheckTime);
 }

@@ -135,6 +135,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               setTenantSlugState(sync.tenantSlug);
               setCurrentUser(res.data.user);
               void syncTenantProfile(res.data.user, res.data.tenantSlug);
+            } else if (res.status === 429) {
+              // Too many requests says nothing about the session: keep it, the next request checks it anyway.
+              void syncTenantProfile(currentUser);
             } else {
               setAuthToken(null);
               clearTenantSlug();
