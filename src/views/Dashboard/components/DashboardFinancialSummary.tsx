@@ -34,7 +34,7 @@ export const DashboardFinancialSummary: React.FC<DashboardFinancialSummaryProps>
   } = metrics;
 
   return (
-    <div className={`grid grid-cols-1 ${canViewInvoicesSummary && canViewPurchasesSummary ? 'lg:grid-cols-2' : ''} gap-4`}>
+    <div data-guide="dash-finance" className={`grid grid-cols-1 ${canViewInvoicesSummary && canViewPurchasesSummary ? 'lg:grid-cols-2' : ''} gap-4`}>
       {canViewInvoicesSummary && (
         <Card as="section" className="flex flex-col">
           <CardHeader

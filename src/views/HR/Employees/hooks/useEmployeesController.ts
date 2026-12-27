@@ -190,11 +190,10 @@ export function useEmployeesController() {
   };
 
   const handleMatchActive = async () => {
-    const ip = hrSettings.zkDeviceIp || '192.168.16.200';
     const ok = await confirm({
       title: 'مطابقة الموظفين مع جهاز البصمة',
       message:
-        `هل تريد مطابقة الموظفين مع جهاز البصمة (${ip})؟\n\n` +
+        `هل تريد مطابقة الموظفين مع جهاز البصمة (${hrSettings.zkDeviceIp || '—'})؟\n\n` +
         'سيتم استيراد واعتماد الموظفين النشطين في الجهاز فقط، وحذف الموظفين القدامى غير المسجلين في الجهاز من المنظومة نهائياً.',
       confirmLabel: 'بدء المطابقة',
       variant: 'danger',

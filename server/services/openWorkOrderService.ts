@@ -1,12 +1,9 @@
 import {
   computeOpenOrderTotals,
-  customerFacingLines,
   normalizeMarkupPercent,
   OPEN_ORDER_LINE_KINDS,
-  OPEN_ORDER_LINE_KIND_LABELS,
   round3,
   type OpenOrderLine,
-  type OpenOrderPresentation,
   type OpenOrderTotals,
 } from '../../src/config/openWorkOrder';
 import { generateNextIdInTx } from '../db/repos/idGeneratorRepo';
@@ -293,6 +290,10 @@ export async function deleteOpenWorkOrderInTx(id: string): Promise<void> {
   if ((taken.get(id) ?? []).length > 0) {
     throw new OpenWorkOrderError(409, 'OPEN_ORDER_HAS_PAYMENTS', 'احذف دفعات الأمر من صفحة الدفعات أولاً، ثم احذف الأمر.');
   }
+  const production = await txQuery('SELECT 1 FROM public.invoices WHERE open_work_order_id = $1 LIMIT 1', [id]);
+  if (production.rows.length > 0) {
+    throw new OpenWorkOrderError(409, 'OPEN_ORDER_HAS_PRODUCTION_INVOICES', 'احذف فواتير الإنتاجية المرتبطة بالأمر أو فك ربطها أولاً.');
+  }
   await txQuery('DELETE FROM public.open_work_orders WHERE id = $1', [id]);
 }
 
@@ -323,19 +324,17 @@ export async function addOpenWorkOrderPaymentInTx(input: {
 }
 
 /**
- * Issues the order's final invoice (lines in the chosen presentation), moves its receipts onto that invoice
+ * Issues the order's final invoice (one line: the job and its final value), moves its receipts onto that invoice
  * and locks the order. Receipts above the amount due are refused: the user deletes or lowers one first.
  */
 export async function closeOpenWorkOrderInTx(input: {
   tenantId: string;
   orderId: string;
-  presentation: OpenOrderPresentation;
   closedBy: { id: string; name: string };
 }): Promise<{ order: OpenWorkOrderView; invoiceId: string }> {
   const row = await loadOpenOrderForChange(input.orderId);
   const current = mapOrder(row, (await loadPayments([row.id])).get(row.id) ?? []);
-  const facing = customerFacingLines(current.lines, current.markupPercent, input.presentation);
-  if (facing.length === 0 || current.totals.due <= 0) {
+  if (current.totals.due <= 0) {
     throw new OpenWorkOrderError(400, 'OPEN_ORDER_EMPTY', 'أضف بنود التكلفة قبل إغلاق الأمر.');
   }
   if (current.totals.paid > current.totals.due + 0.0005) {
@@ -348,24 +347,23 @@ export async function closeOpenWorkOrderInTx(input: {
 
   const invoiceDate = localDay();
   const { id: invoiceId } = await generateNextIdInTx({ type: 'invF', customerName: row.customer_name });
-  const items = facing.map((l, i) => ({
-    id: `${row.id}-${i + 1}`,
-    desc: l.isMarkup || !l.kind ? l.desc : `${l.desc}${l.desc ? ' ' : ''}(${OPEN_ORDER_LINE_KIND_LABELS[l.kind]})`,
-    isCustom: true,
-    unit: 'بند',
-    qty: l.qty,
-    // The invoice screen and its print read the quantity from here.
-    requestedQty: l.qty,
-    unitPrice: l.unitPrice,
-    sellPrice: l.unitPrice,
-    total: l.total,
-    date: l.date ?? undefined,
-  }));
-  const notes = [
-    `أمر عمل مفتوح ${row.id}${row.title ? ` — ${row.title}` : ''}`,
-    row.site ? `الموقع: ${row.site}` : '',
-    row.notes,
-  ].filter(Boolean).join('\n');
+  const due = current.totals.due;
+  // The customer's invoice names the job and its final value; the cost lines stay on the order.
+  const items = [
+    {
+      id: `${row.id}-1`,
+      desc: row.title,
+      isCustom: true,
+      unit: 'بند',
+      qty: 1,
+      // The invoice screen and its print read the quantity from here.
+      requestedQty: 1,
+      unitPrice: due,
+      sellPrice: due,
+      total: due,
+    },
+  ];
+  const notes = [`أمر عمل مفتوح ${row.id}`, row.site ? `الموقع: ${row.site}` : '', row.notes].filter(Boolean).join('\n');
   await upsertCollection('invoices', [
     {
       id: invoiceId,
@@ -374,11 +372,11 @@ export async function closeOpenWorkOrderInTx(input: {
       customerId: row.customer_id,
       type: RECEIVABLE_INVOICE_TYPE,
       items,
-      total: current.totals.due,
+      total: due,
       discount: 0,
       discountType: 'fixed',
       discountValue: 0,
-      netTotal: current.totals.due,
+      netTotal: due,
       notes,
       terms: null,
       createdBy: { id: input.closedBy.id, name: input.closedBy.name, displayName: input.closedBy.name },

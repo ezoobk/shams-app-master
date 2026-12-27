@@ -54,7 +54,7 @@ export const PosCustomerBar: React.FC<{ pos: PosSaleState }> = ({ pos }) => {
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2 bg-surface-card border border-border-subtle rounded-card shadow-card px-3 py-2">
+    <div data-guide="pos-customer" className="flex flex-wrap items-center gap-2 bg-surface-card border border-border-subtle rounded-card shadow-card px-3 py-2">
       <UserRound
         className="w-5 h-5 text-brand-primary shrink-0"
         aria-hidden="true"

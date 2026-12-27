@@ -1,13 +1,12 @@
 {
-  "name": "shams-zk-agent",
-  "version": "1.0.0",
+  "name": "duha-fingerprint-agent",
+  "version": "2.0.0",
   "private": true,
-  "description": "Standalone Windows background local agent syncing ZKTeco biometric devices to the Duha cloud.",
+  "description": "Windows agent that reads a company's ZKTeco fingerprint devices and sends the punches to Duha.",
   "type": "module",
   "main": "dist/index.js",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "start": "node dist/index.js"
+    "typecheck": "tsc -p tsconfig.json --noEmit"
   }
 }

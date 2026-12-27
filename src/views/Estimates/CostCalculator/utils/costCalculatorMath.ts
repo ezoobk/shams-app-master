@@ -298,6 +298,21 @@ export function areCalculatorSpecsValid(
     });
 }
 
+/**
+ * Why an estimate about to be saved would have no price: nothing was added to it ('empty'), or what was
+ * added costs nothing ('zero'). null when it has a price.
+ */
+export function missingEstimatePrice(
+  materials: ReadonlyArray<EstimateMaterial>,
+  sellPrice: number | string,
+  driver: PricingBasis['driver']
+): 'empty' | 'zero' | null {
+  // Worked out here: the price on screen follows a moment after the last edit.
+  const cost = materials.reduce((sum, m) => sum + (Number(m.qty) || 0) * (Number(m.price) || 0), 0);
+  if (driver === 'sellPrice' && sellPrice !== '' ? Number(sellPrice) > 0 : cost > 0) return null;
+  return materials.some((m) => (m.name || '').trim() !== '' && Number(m.qty) > 0) ? 'zero' : 'empty';
+}
+
 export function hasDuplicateEstimateSpecs(
   estimates: ReadonlyArray<Estimate>,
   specs: EstimateSpecsDraft,

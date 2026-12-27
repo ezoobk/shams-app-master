@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { getCollection, bulkUpsert, bulkDelete, isAuthenticated, type ApiResult } from '../api/client';
+import { withPartyLink } from '../config/partyLinks';
 import { useSubscription } from '../context/SubscriptionContext';
 import { resolveTableFeature } from '../config/featureMap';
 
@@ -87,10 +88,12 @@ export async function executeCollectionMutation<T extends { id?: string | number
     }
 
     if (!optimistic) {
-      commitLocalState(nextState);
+      commitLocalState(
+        tableName === 'purchase_invoices' ? nextState.map((item) => withPartyLink('supplier', item, upsertRes)) : nextState
+      );
     }
     onSyncCommitted?.();
-    return { success: true };
+    return upsertRes.data === undefined ? { success: true } : { success: true, data: upsertRes.data };
   } catch (err: unknown) {
     if (optimistic) {
       commitLocalState(currentData);

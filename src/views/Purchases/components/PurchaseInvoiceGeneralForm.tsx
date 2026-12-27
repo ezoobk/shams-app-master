@@ -99,6 +99,9 @@ export const PurchaseInvoiceGeneralForm: React.FC<PurchaseInvoiceGeneralFormProp
               autoFocus
             />
           )}
+          {selectedSupplierId === '__manual__' && !missingSupplier && (
+            <p className="text-xs text-ink-muted">إن لم يكن مسجّلاً فسيُضاف إلى الموردين عند حفظ الفاتورة.</p>
+          )}
           {missingSupplier && (
             <p id="purchase-supplier-msg" className="text-xs text-warning-ink">
               يرجى تحديد المورد الذي تم الشراء منه.

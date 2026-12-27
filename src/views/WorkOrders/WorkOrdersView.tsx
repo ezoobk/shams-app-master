@@ -276,6 +276,7 @@ export const WorkOrdersView: React.FC<WorkOrdersViewProps> = ({
             onClearFilters={filterState.handleClearFilters}
           />
 
+          <div data-guide="wo-list">
           {filterState.viewMode === 'table' ? (
             <WorkOrdersTable
               {...commonViewProps}
@@ -285,6 +286,7 @@ export const WorkOrdersView: React.FC<WorkOrdersViewProps> = ({
           ) : (
             <WorkOrdersGrid {...commonViewProps} />
           )}
+          </div>
 
           <WorkOrdersPagination
             currentPage={filterState.currentPage}

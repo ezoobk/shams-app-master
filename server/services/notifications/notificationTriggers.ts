@@ -82,6 +82,7 @@ async function lookupCustomerPhoneInTx(
      FROM public.customers
      WHERE tenant_id = $1
        AND (($2 <> '' AND id = $2) OR ($3 <> '' AND name = $3))
+     ORDER BY (id = $2) DESC
      LIMIT 1`,
     [tenantId, customerId, customerName]
   );

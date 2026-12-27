@@ -20,7 +20,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   className = '',
 }) => {
   return (
-    <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${className}`}>
+    <div data-guide="page-title" className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${className}`}>
       <div className="min-w-0">
         <h1 className="text-xl sm:text-2xl font-bold text-ink flex items-center gap-2.5 break-words">
           {Icon && <Icon className="w-6 h-6 text-brand-primary shrink-0" aria-hidden="true" />}

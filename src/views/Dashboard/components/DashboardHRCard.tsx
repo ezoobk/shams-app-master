@@ -11,6 +11,7 @@ import {
   Users,
   UserX,
 } from 'lucide-react';
+import { useAuth } from '../../../context/AuthContext';
 import { Card, CardHeader } from '../../../components/ui/Card';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -41,6 +42,8 @@ export const DashboardHRCard: React.FC<DashboardHRCardProps> = ({
   onGoToAttendance,
 }) => {
   const canViewHR = hasPermission('hr', 'view');
+  const { currentUser } = useAuth();
+  const canSetUpFingerprint = currentUser?.role === 'admin' || currentUser?.role === 'super_admin';
   return (
     <Card as="section">
       <CardHeader
@@ -116,7 +119,7 @@ export const DashboardHRCard: React.FC<DashboardHRCardProps> = ({
               التقارير وبطاقة الحضور
             </Button>
           )}
-          {hasPermission('hr', 'sync') && (
+          {canSetUpFingerprint && (
             <Button variant="secondary" size="sm" icon={Settings} onClick={() => onGoToHR('zk_settings')}>
               إعدادات البصمة
             </Button>

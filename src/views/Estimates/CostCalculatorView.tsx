@@ -4,11 +4,15 @@ import { AttachmentsGalleryModal } from '../../components/ui/AttachmentsGalleryM
 import { PageContainer } from '../../components/ui/PageContainer';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Button } from '../../components/ui/Button';
+import { useNoSections } from '../../components/guide/useNoSections';
+import { useAuth } from '../../context/AuthContext';
 import type { AttachmentItem } from '../../types';
+import { useStarterCatalog } from '../Settings/useStarterCatalog';
 import { CalculatorAttachmentsCard } from './CostCalculator/components/CalculatorAttachmentsCard';
 import { CalculatorPricingFooter } from './CostCalculator/components/CalculatorPricingFooter';
 import { CalculatorSectionsList } from './CostCalculator/components/CalculatorSectionsList';
 import { CalculatorSectionsSidebar } from './CostCalculator/components/CalculatorSectionsSidebar';
+import { NoSectionsCard } from './CostCalculator/components/NoSectionsCard';
 import { CalculatorSpecsCard } from './CostCalculator/components/CalculatorSpecsCard';
 import { CloseEstimatePromptModal } from './CostCalculator/components/CloseEstimatePromptModal';
 import { MaterialPickerModal } from './CostCalculator/components/MaterialPickerModal';
@@ -104,6 +108,15 @@ export const CostCalculatorView: React.FC<CostCalculatorViewProps> = ({ setViewS
   ]);
 
   const sectionsToRender = buildSectionsToRender(state.worksOf, state.materials, state.sectionIds);
+  const { currentUser, hasPermission } = useAuth();
+  const { noSections } = useNoSections(currentUser?.id ?? null, state.worksOf.length, true);
+  const starter = useStarterCatalog();
+  const loadStarter = async () => {
+    // The estimate is already open and may hold typed details: no "how to start" question once sections arrive.
+    state.skipStartChooser();
+    const catalog = await starter.load();
+    if (catalog) state.showNewSections(catalog.worksOf, catalog.masterItems);
+  };
   const isWorkOrderContext = state.editingContext?.type === 'workOrder';
   const headerTitle = isWorkOrderContext
     ? 'تعديل مواد أمر التصنيع'
@@ -145,7 +158,18 @@ export const CostCalculatorView: React.FC<CostCalculatorViewProps> = ({ setViewS
 
         <CalculatorSectionsBar sectionIds={state.sectionIds} worksOf={state.worksOf} onAddSection={state.addLibrarySection} />
 
-        <div className="flex flex-col 2xl:flex-row-reverse gap-4 items-start">
+        {noSections && sectionsToRender.length === 0 && (
+          <NoSectionsCard
+            activityLabel={starter.activityLabel}
+            canLoadStarter={hasPermission('settings', 'manage')}
+            canAddSection={hasPermission('worksOf', 'create')}
+            isLoadingStarter={starter.isLoading}
+            onLoadStarter={() => void loadStarter()}
+            onAddSection={state.addFirstSection}
+          />
+        )}
+
+        <div className={sectionsToRender.length === 0 ? 'hidden' : 'flex flex-col 2xl:flex-row-reverse gap-4 items-start'}>
           <CalculatorSectionsSidebar
             sections={sectionsToRender}
             materials={state.materials}

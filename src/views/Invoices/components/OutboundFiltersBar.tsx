@@ -173,7 +173,7 @@ export const OutboundFiltersBar: React.FC<OutboundFiltersBarProps> = ({
       )}
 
       {!showsDrivers && (
-        <Card className="mb-5 flex flex-wrap gap-3 items-center !p-3">
+        <Card data-guide="inv-filters" className="mb-5 flex flex-wrap gap-3 items-center !p-3">
           {activeSubTab !== 'letters' && (
             <div role="group" aria-label="طريقة العرض" className="flex items-center p-0.5 rounded-control bg-surface-muted">
               {(

@@ -16,8 +16,8 @@ export const OPEN_ORDER_LINE_KIND_LABELS: Record<OpenOrderLineKind, string> = {
 export const DEFAULT_MARKUP_PERCENT = 20;
 export const MAX_OPEN_ORDER_LINES = 500;
 
-/** How the customer sees the lines on print, PDF and the final invoice. */
-export const OPEN_ORDER_PRESENTATIONS = ['cost_plus_markup', 'inclusive'] as const;
+/** How the customer sees the lines on print and PDF. */
+export const OPEN_ORDER_PRESENTATIONS = ['cost_plus_markup', 'inclusive', 'quantities'] as const;
 export type OpenOrderPresentation = (typeof OPEN_ORDER_PRESENTATIONS)[number];
 
 export const OPEN_ORDER_PRESENTATION_LABELS: Record<OpenOrderPresentation, { title: string; hint: string }> = {
@@ -28,6 +28,10 @@ export const OPEN_ORDER_PRESENTATION_LABELS: Record<OpenOrderPresentation, { tit
   inclusive: {
     title: 'الأسعار بعد إضافة النسبة',
     hint: 'تُوزّع النسبة على البنود ولا يظهر سطر النسبة.',
+  },
+  quantities: {
+    title: 'كميات فقط بدون أسعار',
+    hint: 'لا يظهر أي سعر أو نسبة أو إجمالي أو دفعة.',
   },
 };
 
@@ -86,6 +90,8 @@ export function computeOpenOrderTotals(
 }
 
 export interface CustomerFacingLine {
+  /** The order line it came from; a fixed word for the lines added here. */
+  id: string;
   date: string | null;
   kind: OpenOrderLineKind | null;
   desc: string;
@@ -99,7 +105,7 @@ export interface CustomerFacingLine {
 export const markupLineLabel = (percent: number): string => `نسبة المقاول (${normalizeMarkupPercent(percent)}%)`;
 
 /**
- * Lines as the customer sees them. Both forms add up to exactly `due`: in the inclusive form each line
+ * Lines as the customer sees them. Both priced forms add up to exactly `due`: in the inclusive form each line
  * carries the percentage, and rounding is settled on one line so no fils are lost.
  */
 export function customerFacingLines(
@@ -107,13 +113,20 @@ export function customerFacingLines(
   markupPercent: number,
   presentation: OpenOrderPresentation
 ): CustomerFacingLine[] {
+  if (presentation === 'quantities') {
+    // A line whose cost is not known yet still counts as work or material on the job.
+    return lines
+      .filter((l) => l.desc.trim() || lineCost(l) !== 0)
+      .map((l) => ({ id: l.id, date: l.date || null, kind: l.kind, desc: l.desc, qty: Number(l.qty) || 0, unitPrice: 0, total: 0, isMarkup: false }));
+  }
   const totals = computeOpenOrderTotals(lines, markupPercent);
   const priced = lines
     .filter((l) => lineCost(l) !== 0)
-    .map((l) => ({ date: l.date || null, kind: l.kind, desc: l.desc, qty: Number(l.qty) || 0, unitCost: Number(l.unitCost) || 0 }));
+    .map((l) => ({ id: l.id, date: l.date || null, kind: l.kind, desc: l.desc, qty: Number(l.qty) || 0, unitCost: Number(l.unitCost) || 0 }));
 
   if (presentation === 'cost_plus_markup') {
     const out: CustomerFacingLine[] = priced.map((l) => ({
+      id: l.id,
       date: l.date,
       kind: l.kind,
       desc: l.desc,
@@ -123,7 +136,7 @@ export function customerFacingLines(
       isMarkup: false,
     }));
     if (totals.markup > 0) {
-      out.push({ date: null, kind: null, desc: markupLineLabel(totals.markupPercent), qty: 1, unitPrice: totals.markup, total: totals.markup, isMarkup: true });
+      out.push({ id: 'markup', date: null, kind: null, desc: markupLineLabel(totals.markupPercent), qty: 1, unitPrice: totals.markup, total: totals.markup, isMarkup: true });
     }
     return out;
   }
@@ -132,7 +145,7 @@ export function customerFacingLines(
   const out: CustomerFacingLine[] = priced.map((l) => {
     // The total is quantity × the rounded price, as the invoice works it out again whenever it is saved.
     const unitPrice = round3(l.unitCost * factor);
-    return { date: l.date, kind: l.kind, desc: l.desc, qty: l.qty, unitPrice, total: round3(unitPrice * l.qty), isMarkup: false };
+    return { id: l.id, date: l.date, kind: l.kind, desc: l.desc, qty: l.qty, unitPrice, total: round3(unitPrice * l.qty), isMarkup: false };
   });
   const diff = round3(totals.due - out.reduce((s, l) => round3(s + l.total), 0));
   if (diff !== 0 && out.length > 0) {
@@ -151,4 +164,24 @@ export function customerFacingLines(
     if (!divides) line.qty = 1;
   }
   return out;
+}
+
+export interface OpenOrderPrintContent {
+  lines: CustomerFacingLine[];
+  /** Some lines were left out: the paper then says nothing of the whole order's value or receipts. */
+  partial: boolean;
+  /** Sum of the printed lines, with their share of the percentage. */
+  total: number;
+}
+
+/** What the paper lists. The percentage is worked out on the printed lines alone, so it does not give away the rest. */
+export function openOrderPrintContent(
+  lines: ReadonlyArray<OpenOrderLine>,
+  markupPercent: number,
+  presentation: OpenOrderPresentation,
+  excluded: ReadonlySet<string>
+): OpenOrderPrintContent {
+  const partial = customerFacingLines(lines, markupPercent, presentation).some((l) => !l.isMarkup && excluded.has(l.id));
+  const printed = customerFacingLines(lines.filter((l) => !excluded.has(l.id)), markupPercent, presentation);
+  return { lines: printed, partial, total: printed.reduce((s, l) => round3(s + l.total), 0) };
 }

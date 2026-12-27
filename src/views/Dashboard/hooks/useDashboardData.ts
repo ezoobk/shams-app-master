@@ -275,7 +275,7 @@ export function useDashboardData({
   return {
     currentYear,
     invoicesCount: invoices.length,
-    customersCount: customers.length,
+    customersCount: customers.filter((c) => !c.isCash).length,
     employeesCount: employees.length,
     activeEmployeesCount,
     shiftsCount: shifts.length,

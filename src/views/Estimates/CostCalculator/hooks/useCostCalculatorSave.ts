@@ -1,6 +1,7 @@
 import type React from 'react';
 import { apiCalculateEstimatePricing } from '../../../../api/client';
 import { logAudit } from '../../../../context/AuditLogContext';
+import { useConfirm } from '../../../../context/ConfirmContext';
 import { useAuth } from '../../../../context/AuthContext';
 import { useEstimates } from '../../../../context/EstimatesContext';
 import { useMaterials } from '../../../../context/MaterialsContext';
@@ -15,6 +16,7 @@ import type { PendingSaveState, PendingStructureState, PriceChangeEntry } from '
 import {
   areCalculatorSpecsValid,
   hasDuplicateEstimateSpecs,
+  missingEstimatePrice,
   normalizeCalculatorText,
   pricingRequest,
   type PricingBasis,
@@ -80,6 +82,7 @@ export function useCostCalculatorSave({
     useMaterials();
   const { workOrders, setWorkOrders } = useWorkOrders();
   const toast = useToast();
+  const confirm = useConfirm();
 
   const discardAndExit = () => {
     setViewState('list');
@@ -290,7 +293,7 @@ export function useCostCalculatorSave({
     }
   };
 
-  const handleSaveClick = (asNew = false) => {
+  const handleSaveClick = async (asNew = false) => {
     if (isSavingEstimate || isUploadingAttachments) {
       toast.warning('يرجى الانتظار حتى اكتمال معالجة ورفع المرفقات.');
       return;
@@ -316,6 +319,26 @@ export function useCostCalculatorSave({
       );
       return;
     }
+
+    const missingPrice = missingEstimatePrice(materials, sellPrice, pricingBasisRef.current.driver);
+    if (missingPrice === 'empty' && !editingEstimate) {
+      toast.warning('التقدير فارغ وسعره صفر. أضف مادة واحدة على الأقل بكميتها، أو اكتب سعر البيع، ثم احفظ.');
+      return;
+    }
+    if (
+      missingPrice &&
+      !(await confirm({
+        title: 'سعر التقدير صفر',
+        message:
+          missingPrice === 'empty'
+            ? 'لا توجد مواد في هذا التقدير ولا سعر بيع. هل تحفظه بسعر صفر؟'
+            : 'أسعار المواد المضافة صفر، فسيُحفظ التقدير بسعر صفر. أدخل أسعارها، أو احفظه هكذا وأكمله لاحقاً.',
+        confirmLabel: 'حفظ بسعر صفر',
+        cancelLabel: 'رجوع',
+        variant: 'primary',
+      }))
+    )
+      return;
 
     const cleanedMaterials = materials.filter((mat) => {
       const isMasterItem =

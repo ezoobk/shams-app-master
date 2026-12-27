@@ -111,8 +111,19 @@ export function buildGlobalRateLimiter() {
   });
 }
 
+/** What the app itself asks for a signed-in user on every open; nothing here takes a password or a code. */
+const OWN_ACCOUNT_PATHS = new Set(['/api/auth/me', '/api/auth/me/nav-preferences', '/api/auth/me/guide-state']);
+
+function isSignedInOwnAccountRequest(req: Request): boolean {
+  if (!OWN_ACCOUNT_PATHS.has((req.originalUrl || req.path).split('?')[0])) return false;
+  const header = req.headers.authorization;
+  return Boolean(header?.startsWith('Bearer ') && verifyAuthToken(header.slice(7).trim())?.id);
+}
+
 /**
- * Strict login/auth limiter (`15` attempts per minute by default).
+ * Strict login/auth limiter (`15` attempts per minute by default), counted per address. A signed-in user's
+ * own account requests are left to the global per-user limiter, or an office sharing one address would
+ * run out just by opening the app.
  */
 export function buildAuthRateLimiter() {
   const parsedMax = Number.parseInt(process.env.AUTH_RATE_LIMIT_MAX || '15', 10);
@@ -121,6 +132,7 @@ export function buildAuthRateLimiter() {
     max: Number.isFinite(parsedMax) && parsedMax > 0 ? parsedMax : 15,
     standardHeaders: true,
     legacyHeaders: false,
+    skip: isSignedInOwnAccountRequest,
     message: {
       success: false,
       error: 'تم تجاوز الحد المسموح لمحاولات تسجيل الدخول، يرجى المحاولة بعد دقيقة',
@@ -210,6 +222,22 @@ export function buildAgentRateLimiter() {
       success: false,
       code: 'AGENT_RATE_LIMITED',
       error: 'تم تجاوز حد طلبات وكيل البصمة (60 طلباً في الدقيقة). يرجى الانتظار قليلاً.',
+    },
+  });
+}
+
+/** Pairing codes are short, so guesses are limited (10 tries per 15 minutes per IP by default). */
+export function buildAgentPairingRateLimiter() {
+  const parsedMax = Number.parseInt(process.env.AGENT_PAIRING_RATE_LIMIT_MAX || '10', 10);
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: Number.isFinite(parsedMax) && parsedMax > 0 ? parsedMax : 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      success: false,
+      code: 'AGENT_PAIRING_RATE_LIMITED',
+      error: 'محاولات ربط كثيرة. انتظر ربع ساعة ثم حاول برمز جديد.',
     },
   });
 }

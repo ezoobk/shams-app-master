@@ -25,6 +25,8 @@ const PUBLIC_PATHS = new Set<string>([
   '/api/public/branding',
   '/api/public/showcase',
   '/api/public/purchase-requests',
+  '/api/public/agent-pairing/claim',
+  '/api/public/agent-installer',
   '/api/storage/signed',
 ]);
 

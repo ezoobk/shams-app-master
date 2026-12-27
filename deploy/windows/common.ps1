@@ -40,6 +40,9 @@ function Install-App([string]$AppDir) {
   try {
     Invoke-Checked 'Installing packages' { npm ci --no-audit --no-fund }
     Invoke-Checked 'Building the web app' { npm run build }
+    # The setup file companies download from the fingerprint settings. The site works without it.
+    try { Invoke-Checked 'Building the fingerprint agent' { npm run agent:package } }
+    catch { Write-Warning "The fingerprint agent was not built: $_" }
   } finally {
     Remove-Item Env:ELECTRON_SKIP_BINARY_DOWNLOAD -ErrorAction SilentlyContinue
     Pop-Location

@@ -6,7 +6,9 @@ import {
   blankEstimateStart,
   copyEstimateForNew,
   librarySectionRows,
+  rowsWithNewSections,
 } from '../src/views/Estimates/CostCalculator/utils/estimateStart';
+import { missingEstimatePrice } from '../src/views/Estimates/CostCalculator/utils/costCalculatorMath';
 
 const worksOf: WorksOf[] = [
   { id: 'cut', name: 'التقطيع' },
@@ -36,6 +38,26 @@ describe('starting a blank estimate', () => {
     const start = blankEstimateStart(['paint', 'cut'], worksOf, rows);
     expect(start.sectionIds).toEqual(['cut', 'paint']);
     expect(start.materials.map((m) => m.id)).toEqual(['a', 'c', 'd']);
+  });
+});
+
+describe('a company without sections', () => {
+  it('its first sections bring their items and keep what was typed', () => {
+    const items: MasterItem[] = [{ id: 'I1', worksOfId: 'cut', name: 'لوح' }, { id: 'I2', worksOfId: 'paint', name: 'طلاء' }];
+    const typed = row('mine', 'paint', { name: 'دهان' });
+    const rows = rowsWithNewSections([row('', ''), typed], worksOf, items);
+    expect(rows.map((m) => [m.worksOf, m.itemName])).toEqual([['paint', 'mine'], ['cut', 'لوح']]);
+  });
+
+  it('an estimate without a price is noticed before it is saved', () => {
+    const priced = row('a', 'cut', { name: 'خشب', qty: 2, price: 5 });
+    expect(missingEstimatePrice([], '', 'profitPercentage')).toBe('empty');
+    expect(missingEstimatePrice([row('a', 'cut')], '', 'profitPercentage')).toBe('empty');
+    expect(missingEstimatePrice([{ ...priced, price: 0 }], '0', 'profitPercentage')).toBe('zero');
+    expect(missingEstimatePrice([priced], '', 'profitPercentage')).toBeNull();
+    expect(missingEstimatePrice([], '250', 'sellPrice')).toBeNull();
+    expect(missingEstimatePrice([priced], '0', 'sellPrice')).toBe('zero');
+    expect(missingEstimatePrice([priced], '', 'sellPrice')).toBeNull();
   });
 });
 

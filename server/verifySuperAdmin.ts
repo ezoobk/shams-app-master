@@ -9,6 +9,7 @@ import { ensurePlatformTenant, seedSuperAdmin } from './db/seedSuperAdmin';
 import { signAuthToken, verifyAuthToken } from './middleware/auth';
 import { closeSseHub } from './routes/eventsRoutes';
 import { uploadTenantFileBuffer } from './services/storage/storageService';
+import { linkAgentForVerify } from './verifyAgentHelpers';
 import { httpJson } from './verifyBillingHelpers';
 
 const PNG_1X1_BYTES = Buffer.from(
@@ -314,7 +315,7 @@ export async function verifySuperAdmin(): Promise<void> {
     assert.ok(resetAudit.includes('ACCOUNT_RECOVERY_ISSUED') && !resetAudit.includes(linkToken), 'recovery is audited without the token');
 
     // 8) System health & agents endpoint without secrets or hashes
-    assert.equal((await httpJson(baseUrl, '/api/zkteco/agents', { method: 'POST', body: JSON.stringify({ name: 'جهاز مصنع ب', deviceIp: '192.168.10.50' }) }, tenantB.token)).status, 201);
+    await linkAgentForVerify(baseUrl, tenantB.token);
 
     const [healthRes, agentsRes] = await Promise.all([
       httpJson(baseUrl, '/api/admin/system-health', {}, superToken),

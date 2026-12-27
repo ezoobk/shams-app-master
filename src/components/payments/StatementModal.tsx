@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
-import { Printer, Download, RefreshCw, FileText, ArrowDownCircle, ArrowUpCircle } from 'lucide-react';
+import { Printer, Download, RefreshCw, FileText, ChevronDown, ArrowDownCircle, ArrowUpCircle } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { Field, Input } from '../ui/Field';
@@ -8,7 +8,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { usePrint } from '../../context/PrintContext';
 import { formatCurrency } from '../../utils/formatters';
-import { getPartyStatement, type PartyStatement } from '../../api/paymentsApi';
+import { getPartyStatement, type PartyStatement, type StatementLine } from '../../api/paymentsApi';
+import { toDailyCashStatement, type CashDayLine } from '../../config/cashCustomer';
 import type { PartyType, PaymentDirection } from '../../config/payments';
 import { VoucherFormModal } from './VoucherFormModal';
 import { localDateISO } from '../../utils/localDate';
@@ -22,7 +23,12 @@ export interface StatementModalProps {
 
 const fmtDate = (d: string | null | undefined) => (d ? new Date(d).toLocaleDateString('ar-LY') : '—');
 
-/** Account statement (كشف حساب) for a customer or supplier over an optional date range. */
+const dayItems = (line: StatementLine): StatementLine[] => (line as Partial<CashDayLine>).items ?? [];
+
+/**
+ * Account statement (كشف حساب) for a customer or supplier over an optional date range. The walk-in cash
+ * customer's shows one line per day, which opens to its invoices and vouchers.
+ */
 export const StatementModal: React.FC<StatementModalProps> = ({ partyType, partyId, partyName, onClose }) => {
   const { hasPermission } = useAuth();
   const toast = useToast();
@@ -36,7 +42,19 @@ export const StatementModal: React.FC<StatementModalProps> = ({ partyType, party
 
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [statement, setStatement] = useState<PartyStatement | null>(null);
+  const [loaded, setStatement] = useState<PartyStatement | null>(null);
+  const statement: PartyStatement | null = useMemo(
+    () => (loaded?.isCash ? toDailyCashStatement(loaded) : loaded),
+    [loaded],
+  );
+  const isCash = Boolean(statement?.isCash);
+  const [openDays, setOpenDays] = useState<ReadonlySet<string>>(new Set());
+  const toggleDay = (date: string) =>
+    setOpenDays((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(date)) next.add(date);
+      return next;
+    });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,7 +88,7 @@ export const StatementModal: React.FC<StatementModalProps> = ({ partyType, party
 
   const exportExcel = () => {
     if (!statement) return;
-    const headers = ['التاريخ', 'المرجع', 'البيان', 'مدين', 'دائن', 'الرصيد'];
+    const headers = ['التاريخ', 'المرجع', 'البيان', isCash ? 'مبيعات' : 'مدين', isCash ? 'مقبوض' : 'دائن', 'الرصيد'];
     const rows: (string | number)[][] = [
       [statement.from || '', '', 'رصيد مرحّل', '', '', statement.broughtForward],
       ...statement.lines.map((l) => [l.date, l.ref, l.description, l.debit || '', l.credit || '', l.balance]),
@@ -91,9 +109,10 @@ export const StatementModal: React.FC<StatementModalProps> = ({ partyType, party
   };
 
   const partyLabel = partyType === 'customer' ? 'العميل' : partyType === 'supplier' ? 'المورد' : 'الحساب';
-  const debitLabel =
-    partyType === 'customer' ? 'فواتير (مدين)' : partyType === 'supplier' ? 'مشتريات (مدين)' : 'مصروف / صرف (مدين)';
-  const creditLabel = partyType === 'account' ? 'مقبوض (دائن)' : 'دفعات (دائن)';
+  const debitLabel = isCash
+    ? 'المبيعات'
+    : partyType === 'customer' ? 'فواتير (مدين)' : partyType === 'supplier' ? 'مشتريات (مدين)' : 'مصروف / صرف (مدين)';
+  const creditLabel = isCash ? 'المقبوض' : partyType === 'account' ? 'مقبوض (دائن)' : 'دفعات (دائن)';
   return (
     <>
       <Modal
@@ -123,6 +142,8 @@ export const StatementModal: React.FC<StatementModalProps> = ({ partyType, party
             <div className="flex-1" />
             <div className="flex flex-wrap items-center gap-2">
               {canCreate &&
+                !loading &&
+                (!isCash || (statement?.closingBalance ?? 0) > 0.0005) &&
                 directions.map((d) => (
                   <Button
                     key={d}
@@ -173,6 +194,12 @@ export const StatementModal: React.FC<StatementModalProps> = ({ partyType, party
                 </div>
               </dl>
 
+              {isCash && Math.abs(statement.closingBalance) > 0.0005 && (
+                <p role="alert" className="bg-danger-soft text-danger-ink rounded-control p-3 text-sm font-bold">
+                  رصيد العميل النقدي يجب أن يكون صفراً. راجع الأيام التي لا يتساوى فيها المبيع والمقبوض.
+                </p>
+              )}
+
               <ul className="md:hidden divide-y divide-border-subtle border border-border-subtle rounded-control text-sm">
                 <li className="py-3 px-3 flex items-center justify-between gap-3 bg-surface-muted">
                   <span className="font-bold text-ink-muted">رصيد مرحّل · {fmtDate(statement.from)}</span>
@@ -182,27 +209,69 @@ export const StatementModal: React.FC<StatementModalProps> = ({ partyType, party
                   <li key={`${line.ref}-${i}`} className="py-3 px-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="text-ink">{line.description}</p>
+                        {isCash ? (
+                          <DayToggle line={line} open={openDays.has(line.date)} onToggle={toggleDay} />
+                        ) : (
+                          <p className="text-ink">{line.description}</p>
+                        )}
                         <p className="mt-0.5 text-xs text-ink-muted">
-                          {fmtDate(line.date)} · <bdi className="font-mono break-all">{line.ref}</bdi>
+                          {fmtDate(line.date)}
+                          {line.ref && (
+                            <>
+                              {' '}
+                              · <bdi className="font-mono break-all">{line.ref}</bdi>
+                            </>
+                          )}
                         </p>
                       </div>
                       <div className="text-end shrink-0">
-                        {line.debit ? (
-                          <p className="tabular-nums text-ink" dir="ltr">
-                            +{formatCurrency(line.debit)}
-                          </p>
-                        ) : null}
-                        {line.credit ? (
-                          <p className="tabular-nums text-success-ink" dir="ltr">
-                            −{formatCurrency(line.credit)}
-                          </p>
-                        ) : null}
+                        {isCash ? (
+                          <>
+                            <p className="text-ink">
+                              مبيعات <span className="tabular-nums">{formatCurrency(line.debit)}</span>
+                            </p>
+                            <p className="text-success-ink">
+                              مقبوض <span className="tabular-nums">{formatCurrency(line.credit)}</span>
+                            </p>
+                          </>
+                        ) : (
+                          <>
+                            {line.debit ? (
+                              <p className="tabular-nums text-ink" dir="ltr">
+                                +{formatCurrency(line.debit)}
+                              </p>
+                            ) : null}
+                            {line.credit ? (
+                              <p className="tabular-nums text-success-ink" dir="ltr">
+                                −{formatCurrency(line.credit)}
+                              </p>
+                            ) : null}
+                          </>
+                        )}
                         <p className="text-xs font-bold text-ink-muted">
                           الرصيد <span className="tabular-nums">{formatCurrency(line.balance)}</span>
                         </p>
                       </div>
                     </div>
+                    {openDays.has(line.date) && dayItems(line).length > 0 && (
+                      <ul className="mt-2 rounded-control bg-surface-muted px-3 divide-y divide-border-subtle text-xs">
+                        {dayItems(line).map((item, n) => (
+                          <li key={`${item.ref}-${n}`} className="py-2 flex justify-between gap-3">
+                            <span className="min-w-0 text-ink">
+                              {item.description}
+                              <bdi className="block font-mono break-all text-ink-muted">{item.ref}</bdi>
+                            </span>
+                            <span
+                              className={`shrink-0 tabular-nums ${item.credit ? 'text-success-ink' : 'text-ink'}`}
+                              dir="ltr"
+                            >
+                              {item.credit ? '−' : '+'}
+                              {formatCurrency(item.credit || item.debit)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </li>
                 ))}
                 {statement.lines.length === 0 && (
@@ -217,8 +286,8 @@ export const StatementModal: React.FC<StatementModalProps> = ({ partyType, party
                       <th className="p-2.5 text-center w-28">التاريخ</th>
                       <th className="p-2.5 w-48 text-start">المرجع</th>
                       <th className="p-2.5 text-start">البيان</th>
-                      <th className="p-2.5 text-center w-28">مدين</th>
-                      <th className="p-2.5 text-center w-28">دائن</th>
+                      <th className="p-2.5 text-center w-28">{isCash ? 'مبيعات' : 'مدين'}</th>
+                      <th className="p-2.5 text-center w-28">{isCash ? 'مقبوض' : 'دائن'}</th>
                       <th className="p-2.5 text-center w-32">الرصيد</th>
                     </tr>
                   </thead>
@@ -234,12 +303,19 @@ export const StatementModal: React.FC<StatementModalProps> = ({ partyType, party
                       </td>
                     </tr>
                     {statement.lines.map((line, i) => (
-                      <tr key={`${line.ref}-${i}`} className="hover:bg-surface-muted/50">
+                      <React.Fragment key={`${line.ref}-${i}`}>
+                      <tr className="hover:bg-surface-muted/50">
                         <td className="p-2.5 text-center text-ink-muted whitespace-nowrap">{fmtDate(line.date)}</td>
                         <td className="p-2.5 font-mono text-xs break-all">
                           <bdi>{line.ref}</bdi>
                         </td>
-                        <td className="p-2.5 text-ink">{line.description}</td>
+                        <td className="p-2.5 text-ink">
+                          {isCash ? (
+                            <DayToggle line={line} open={openDays.has(line.date)} onToggle={toggleDay} />
+                          ) : (
+                            line.description
+                          )}
+                        </td>
                         <td className="p-2.5 text-center tabular-nums text-ink">
                           {line.debit ? formatCurrency(line.debit) : ''}
                         </td>
@@ -248,6 +324,26 @@ export const StatementModal: React.FC<StatementModalProps> = ({ partyType, party
                         </td>
                         <td className="p-2.5 text-center font-bold tabular-nums">{formatCurrency(line.balance)}</td>
                       </tr>
+                      {openDays.has(line.date) &&
+                        dayItems(line).map((item, n) => (
+                          <tr key={`${item.ref}-${n}`} className="bg-surface-muted/60 text-xs">
+                            <td className="p-2" />
+                            <td className="p-2 font-mono break-all">
+                              <bdi>{item.ref}</bdi>
+                            </td>
+                            <td className="p-2 ps-8 text-ink-muted">{item.description}</td>
+                            <td className="p-2 text-center tabular-nums">
+                              {item.debit ? formatCurrency(item.debit) : ''}
+                            </td>
+                            <td className="p-2 text-center tabular-nums text-success-ink">
+                              {item.credit ? formatCurrency(item.credit) : ''}
+                            </td>
+                            <td className="p-2 text-center tabular-nums text-ink-muted">
+                              {formatCurrency(item.balance)}
+                            </td>
+                          </tr>
+                        ))}
+                      </React.Fragment>
                     ))}
                     {statement.lines.length === 0 && (
                       <tr>
@@ -277,3 +373,23 @@ export const StatementModal: React.FC<StatementModalProps> = ({ partyType, party
     </>
   );
 };
+
+/** A cash day's summary, which opens the invoices and vouchers behind it. */
+const DayToggle: React.FC<{ line: StatementLine; open: boolean; onToggle: (date: string) => void }> = ({
+  line,
+  open,
+  onToggle,
+}) => (
+  <button
+    type="button"
+    aria-expanded={open}
+    onClick={() => onToggle(line.date)}
+    className="min-h-9 flex items-center gap-1.5 text-start text-ink rounded-control focus-visible:outline-2 focus-visible:outline-brand-primary"
+  >
+    <ChevronDown
+      className={`w-4 h-4 shrink-0 text-ink-muted transition-transform ${open ? 'rotate-180' : ''}`}
+      aria-hidden="true"
+    />
+    {line.description}
+  </button>
+);

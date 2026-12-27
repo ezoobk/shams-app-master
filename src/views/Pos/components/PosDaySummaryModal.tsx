@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { RotateCcw, Undo2 } from "lucide-react";
 import { IconButton } from "../../../components/ui/Button";
 import { ReturnInvoiceDialog } from "../../../components/payments";
@@ -7,12 +7,14 @@ import { useAuth } from "../../../context/AuthContext";
 import type { ReturnableInvoice } from "../../../config/salesReturn";
 import { getPosDaySummary } from "../../../api/posApi";
 import { Button } from "../../../components/ui/Button";
+import { Field, Input } from "../../../components/ui/Field";
 import { Modal } from "../../../components/ui/Modal";
 import {
   POS_PAYMENT_METHOD_LABELS,
   type PosDaySummary,
 } from "../../../config/posSale";
 import { formatCurrency } from "../../../utils/formatters";
+import { localDateISO } from "../../../utils/localDate";
 
 const Row: React.FC<{
   label: React.ReactNode;
@@ -27,10 +29,14 @@ const Row: React.FC<{
   </div>
 );
 
-/** Today's quick sales, for matching the till at the end of the day. */
+/** A day's quick sales, today first, for matching the till or reviewing an earlier day. */
 export const PosDaySummaryModal: React.FC<{ onClose: () => void }> = ({
   onClose,
 }) => {
+  const today = localDateISO();
+  const [date, setDate] = useState(today);
+  const isToday = date === today;
+  const latest = useRef(0);
   const [data, setData] = useState<PosDaySummary | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -41,12 +47,23 @@ export const PosDaySummaryModal: React.FC<{ onClose: () => void }> = ({
     hasFeature("sales_returns") && (hasPermission("pos", "return") || hasPermission("invoices", "return"));
 
   const load = useCallback(async () => {
+    const request = ++latest.current;
     setLoading(true);
-    const res = await getPosDaySummary();
+    const res = await getPosDaySummary(date);
+    if (request !== latest.current) return; // another day was picked meanwhile
     setLoading(false);
-    setError(res.success ? "" : res.error || "تعذر تحميل ملخص اليوم.");
-    if (res.success && res.data) setData(res.data);
-  }, []);
+    if (!res.success || !res.data) {
+      setError(res.error || "تعذر تحميل الملخص.");
+      setData(null);
+    } else if (res.data.date !== date) {
+      // A server that predates the date choice always answers with its own today.
+      setError("تعذر عرض هذا اليوم. حدّث الخادم ثم أعد المحاولة.");
+      setData(null);
+    } else {
+      setError("");
+      setData(res.data);
+    }
+  }, [date]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -55,7 +72,7 @@ export const PosDaySummaryModal: React.FC<{ onClose: () => void }> = ({
     <Modal
       isOpen
       onClose={onClose}
-      title="ملخص اليوم"
+      title={isToday ? "ملخص اليوم" : "ملخص يوم سابق"}
       description={data ? `مبيعات البيع السريع ليوم ${data.date}` : undefined}
       footer={
         <>
@@ -71,6 +88,27 @@ export const PosDaySummaryModal: React.FC<{ onClose: () => void }> = ({
         </>
       }
     >
+      <div className="flex flex-wrap items-end gap-2 mb-4">
+        <Field label="اليوم" className="flex-1 min-w-40">
+          {({ id }) => (
+            <Input
+              id={id}
+              type="date"
+              max={today}
+              value={date}
+              onChange={(e) => {
+                const day = e.target.value;
+                if (day && day <= today) setDate(day);
+              }}
+            />
+          )}
+        </Field>
+        {!isToday && (
+          <Button variant="ghost" onClick={() => setDate(today)}>
+            العودة إلى اليوم
+          </Button>
+        )}
+      </div>
       {error && (
         <p role="alert" className="text-sm text-danger-ink mb-3">
           {error}
@@ -81,7 +119,7 @@ export const PosDaySummaryModal: React.FC<{ onClose: () => void }> = ({
       )}
       {data && data.count === 0 && data.returns.count === 0 && (
         <p className="text-sm text-ink-muted py-6 text-center">
-          لا توجد مبيعات اليوم.
+          {isToday ? "لا توجد مبيعات اليوم." : "لا توجد مبيعات في هذا اليوم."}
         </p>
       )}
       {data && (data.count > 0 || data.returns.count > 0) && (
@@ -103,7 +141,7 @@ export const PosDaySummaryModal: React.FC<{ onClose: () => void }> = ({
             {data.returns.count > 0 && (
               <>
                 <Row
-                  label={`المرتجعات اليوم (${data.returns.count})`}
+                  label={`${isToday ? "المرتجعات اليوم" : "المرتجعات"} (${data.returns.count})`}
                   value={formatCurrency(data.returns.netTotal)}
                 />
                 {data.returns.refunded > 0 && (
@@ -116,7 +154,7 @@ export const PosDaySummaryModal: React.FC<{ onClose: () => void }> = ({
             )}
           </dl>
           <p className="text-xs text-ink-muted">
-            طرق الدفع تُظهر ما يجب أن يكون في الصندوق: المقبوض اليوم ناقص ما رُدّ
+            طرق الدفع تُظهر ما يجب أن يكون في الصندوق: المقبوض في اليوم ناقص ما رُدّ
             للزبائن.
           </p>
           {data.byMethod.length > 0 && (
@@ -149,7 +187,9 @@ export const PosDaySummaryModal: React.FC<{ onClose: () => void }> = ({
           )}
           {data.sales.length > 0 && (
             <section>
-              <h3 className="font-bold text-ink mb-1">مبيعات اليوم</h3>
+              <h3 className="font-bold text-ink mb-1">
+                {isToday ? "مبيعات اليوم" : "المبيعات"}
+              </h3>
               <ul className="divide-y divide-border-subtle">
                 {data.sales.map((s) => (
                   <li key={s.id} className="flex items-center gap-2 py-1.5">

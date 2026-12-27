@@ -1,4 +1,5 @@
-import { maskAgentApiKey, type AgentConfig } from './config.js';
+import os from 'node:os';
+import { AGENT_VERSION, localNetworks, maskAgentApiKey, type AgentConfig } from './config.js';
 import type { OfflineAttendanceBuffer } from './offlineBuffer.js';
 
 export const SLOW_PAUSE_BACKOFF_MS = 15 * 60 * 1000; // 15 minutes for 401/402/403
@@ -14,6 +15,32 @@ export interface FlushQueueSummary {
   lastError: string | null;
   lastHttpStatus: number | null;
 }
+
+export interface RemoteDevice {
+  id: string;
+  name: string;
+  ip: string;
+  port: number;
+  commKey: string;
+  command: { id: string; kind: 'test' | 'pull' } | null;
+}
+
+export interface DeviceReport {
+  id: string;
+  ok: boolean;
+  errorCode?: string | null;
+  error?: string | null;
+  serialNumber?: string | null;
+  model?: string | null;
+  logCount?: number | null;
+  lastPunchAt?: string | null;
+  commandId?: string | null;
+  message?: string | null;
+}
+
+export type CheckInResult =
+  | { ok: true; status: number; devices: RemoteDevice[] }
+  | { ok: false; status?: number; error: string };
 
 export interface AgentLogger {
   info: (msg: string) => void;
@@ -61,8 +88,9 @@ export class CloudUploader {
 
     const maskedKey = maskAgentApiKey(this.config.agentApiKey);
 
+    let batchSize = MAX_BATCH_SIZE;
     while (true) {
-      const batch = this.buffer.getPendingBatch(MAX_BATCH_SIZE);
+      const batch = this.buffer.getPendingBatch(batchSize);
       if (batch.length === 0) break;
 
       const ids = batch.map((r) => r.id);
@@ -99,7 +127,13 @@ export class CloudUploader {
           continue;
         }
 
+        // One unreadable punch must not take the good ones around it down: narrow the batch to find it.
+        if (res.status === 400 && batch.length > 1) {
+          batchSize = Math.ceil(batch.length / 2);
+          continue;
+        }
         if (res.status === 400) {
+          batchSize = MAX_BATCH_SIZE;
           const reason = body.error || `HTTP 400 Invalid Batch (${body.code || 'INVALID'})`;
           this.buffer.markPermanentFailure(ids, reason);
           summary.failedPermanentRows += ids.length;
@@ -148,7 +182,8 @@ export class CloudUploader {
     return summary;
   }
 
-  async sendHeartbeat(extraMeta: Record<string, unknown> = {}): Promise<{ ok: boolean; status?: number; error?: string }> {
+  /** Tells the site the agent is alive and what it saw on each device; the answer is the devices to read. */
+  async checkIn(reports: DeviceReport[]): Promise<CheckInResult> {
     const maskedKey = maskAgentApiKey(this.config.agentApiKey);
     const stats = this.buffer.getStats();
 
@@ -160,29 +195,33 @@ export class CloudUploader {
           'X-Agent-Key': this.config.agentApiKey,
         },
         body: JSON.stringify({
-          deviceIp: this.config.zkDeviceIp,
+          hostName: os.hostname(),
+          networks: localNetworks(),
+          agentVersion: AGENT_VERSION,
           metadata: {
             pendingCount: stats.pending,
             syncedCount: stats.synced,
             failedPermanentCount: stats.failedPermanent,
             uptimeSec: Math.round(process.uptime()),
-            ...extraMeta,
           },
+          devices: reports,
         }),
         signal: AbortSignal.timeout(this.config.httpTimeoutMs),
       });
 
-      if (!res.ok) {
-        const body = (await res.json().catch(() => ({}))) as { error?: string };
+      const body = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        data?: { config?: { devices?: RemoteDevice[] } };
+      };
+      if (!res.ok || !body.data?.config) {
         const errText = body.error || `HTTP ${res.status}`;
-        this.logger.warn(`[Agent Heartbeat] Rejected (${res.status}) for ${maskedKey}: ${errText}`);
+        this.logger.warn(`[Agent CheckIn] Rejected (${res.status}) for ${maskedKey}: ${errText}`);
         return { ok: false, status: res.status, error: errText };
       }
-
-      return { ok: true, status: res.status };
+      return { ok: true, status: res.status, devices: body.data.config.devices ?? [] };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
-      this.logger.warn(`[Agent Heartbeat] Unreachable (${maskedKey}): ${msg}`);
+      this.logger.warn(`[Agent CheckIn] Unreachable (${maskedKey}): ${msg}`);
       return { ok: false, error: msg };
     }
   }

@@ -30,7 +30,8 @@ export const ROLE_TEMPLATES: Array<{ id: string; label: string; description: str
     id: 'cashier',
     label: 'كاشير',
     description: 'البيع السريع وملخص اليوم، وعرض العملاء',
-    grants: { dashboard: ['view'], pos: ['view', 'sell', 'summary'], customers: ['view'] },
+    // No dashboard: a cashier signs in to the quick sale page.
+    grants: { pos: ['view', 'sell', 'summary'], customers: ['view'] },
   },
   {
     id: 'sales',
@@ -82,7 +83,10 @@ export const ROLE_TEMPLATES: Array<{ id: string; label: string; description: str
     id: 'viewer',
     label: 'عرض فقط',
     description: 'يفتح كل الصفحات دون إضافة أو تعديل',
-    grants: Object.fromEntries(Object.keys(PAGE_PERMISSIONS).map((p) => [p, ['view']])),
+    grants: {
+      ...Object.fromEntries(Object.keys(PAGE_PERMISSIONS).map((p) => [p, ['view']])),
+      dashboard: PAGE_PERMISSIONS.dashboard.actions.filter((a) => a === 'view' || a.startsWith('view_')),
+    },
   },
 ];
 

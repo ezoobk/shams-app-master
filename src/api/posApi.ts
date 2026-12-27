@@ -43,13 +43,16 @@ export async function createPosSale(
   }
 }
 
-/** Today's quick sales: count, total, per payment method and per cashier. */
-export async function getPosDaySummary(): Promise<ApiResult<PosDaySummary>> {
+/** A day's quick sales (YYYY-MM-DD): count, total, per payment method and per cashier. */
+export async function getPosDaySummary(date: string): Promise<ApiResult<PosDaySummary>> {
   const headers = new Headers();
   const token = getAuthToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
   try {
-    const res = await fetch(`${API_BASE_URL}/api/pos/summary`, { headers });
+    const res = await fetch(
+      `${API_BASE_URL}/api/pos/summary?date=${encodeURIComponent(date)}`,
+      { headers },
+    );
     const json = (await res
       .json()
       .catch(() => ({}))) as ApiResult<PosDaySummary>;

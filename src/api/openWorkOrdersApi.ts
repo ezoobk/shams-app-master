@@ -1,5 +1,5 @@
 import { API_BASE_URL, getAuthToken, type ApiResult } from './client';
-import type { OpenOrderLine, OpenOrderPresentation, OpenOrderTotals } from '../config/openWorkOrder';
+import type { OpenOrderLine, OpenOrderTotals } from '../config/openWorkOrder';
 import type { PaymentMethod } from '../config/payments';
 
 export interface OpenWorkOrderPayment {
@@ -82,8 +82,5 @@ export const updateOpenWorkOrder = (id: string, input: OpenWorkOrderInput) =>
 export const deleteOpenWorkOrder = (id: string) => request<void>(`/${encodeURIComponent(id)}`, { method: 'DELETE' });
 export const addOpenWorkOrderPayment = (id: string, input: OpenWorkOrderPaymentInput) =>
   request<{ order: OpenWorkOrder }>(`/${encodeURIComponent(id)}/payments`, { method: 'POST', body: input });
-export const closeOpenWorkOrder = (id: string, presentation: OpenOrderPresentation) =>
-  request<{ order: OpenWorkOrder; invoiceId: string }>(`/${encodeURIComponent(id)}/close`, {
-    method: 'POST',
-    body: { presentation },
-  });
+export const closeOpenWorkOrder = (id: string) =>
+  request<{ order: OpenWorkOrder; invoiceId: string }>(`/${encodeURIComponent(id)}/close`, { method: 'POST' });

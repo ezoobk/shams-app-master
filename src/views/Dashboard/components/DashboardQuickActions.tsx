@@ -27,7 +27,7 @@ export const DashboardQuickActions: React.FC<DashboardQuickActionsProps> = ({
   onGoToCreateLetter,
 }) => {
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div data-guide="dash-quick" className="flex flex-wrap items-center gap-2">
       {canQaLetters && (
         <Button variant="secondary" icon={Mail} onClick={onGoToCreateLetter}>
           مراسلة

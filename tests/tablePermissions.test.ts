@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canUseStoreKey, canUseTable, TABLE_PERMISSIONS, type TableAction } from '../src/config/tablePermissions';
+import { canUseStoreKey, canUseTable, readsForQuickSaleOnly, TABLE_PERMISSIONS, type TableAction } from '../src/config/tablePermissions';
 import { templatePermissions } from '../src/config/userRoleTemplates';
 import { PAGE_PERMISSIONS } from '../src/context/authPermissions';
 import { TABLE_DEFINITIONS } from '../server/db/repos/tableDefinitions';
@@ -31,6 +31,25 @@ describe('table permissions', () => {
     expect(canUseTable(sales, 'master_materials', 'delete')).toBe(false);
     expect(canUseTable(sales, 'hr_payroll_records', 'read')).toBe(false);
     expect(canUseTable(sales, 'audit_logs', 'read')).toBe(false);
+  });
+
+  it('opening the dashboard alone, or a cashier role, opens no company figures', () => {
+    for (const user of [only('dashboard', 'view'), role('cashier'), { role: 'user', permissions: { ...templatePermissions('cashier'), dashboard: ['view'] } }]) {
+      for (const table of ['estimates', 'purchase_invoices', 'hr_employees', 'hr_transactions', 'audit_logs', 'letters']) {
+        expect(canUseTable(user, table, 'read'), table).toBe(false);
+      }
+    }
+    expect(canUseTable(only('dashboard', 'view'), 'invoices', 'read')).toBe(false);
+    expect(canUseTable(only('dashboard', 'view', 'view_hr_card'), 'hr_employees', 'read')).toBe(true);
+  });
+
+  it('a cashier reads invoices and work orders for quick sale only', () => {
+    for (const table of ['invoices', 'work_orders']) {
+      expect(readsForQuickSaleOnly(role('cashier'), table), table).toBe(true);
+      expect(readsForQuickSaleOnly(role('sales'), table), table).toBe(false);
+      expect(readsForQuickSaleOnly({ role: 'admin' }, table), table).toBe(false);
+    }
+    expect(readsForQuickSaleOnly(role('cashier'), 'customers')).toBe(false);
   });
 
   it('a sales user keeps their own work', () => {

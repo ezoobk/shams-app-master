@@ -95,7 +95,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
           />
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+        <nav data-guide="nav" className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
           {nav.groups.map((group) => (
             <div key={group.id} className="space-y-0.5">
               {group.label && (
@@ -182,6 +182,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
           <button
             type="button"
             aria-haspopup="dialog"
+            data-guide="customize-menu"
             onClick={() => setCustomizeOpen(true)}
             className={`${NAV_BUTTON} h-9 text-xs font-semibold text-ink-muted hover:bg-surface-muted`}
           >
@@ -203,7 +204,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
               <span className="font-mono text-[11px] text-ink-muted">{language === 'ar' ? 'AR / EN' : 'EN / AR'}</span>
             </button>
           )}
-          <div className="flex items-center gap-3 px-1">
+          <div data-guide="sidebar-account" className="flex items-center gap-3 px-1">
             <span className="w-9 h-9 rounded-full bg-brand-soft text-brand-primary flex items-center justify-center font-bold text-sm shrink-0">
               {currentUser.displayName ? currentUser.displayName.charAt(0) : 'U'}
             </span>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useDirectZkSync } from '../../hooks/useDirectZkSync';
 import { useEmployeesController } from './Employees/hooks/useEmployeesController';
 import { EmployeesHeader } from './Employees/components/EmployeesHeader';
 import { EmployeesStatsGrid } from './Employees/components/EmployeesStatsGrid';
@@ -11,7 +12,8 @@ import { BulkShiftModal } from './Employees/components/BulkShiftModal';
 
 export const EmployeesView: React.FC = () => {
   const c = useEmployeesController();
-  const canSync = c.hasPermission('hr', 'sync');
+  const directZkSync = useDirectZkSync();
+  const canSync = directZkSync && c.hasPermission('hr', 'sync');
   const canCreate = c.hasPermission('hr', 'create');
   const canEdit = c.hasPermission('hr', 'edit');
   const canDelete = c.hasPermission('hr', 'delete');

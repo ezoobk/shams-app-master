@@ -28,6 +28,18 @@ export function librarySectionRows(worksOfId: string, masterItems: ReadonlyArray
     }));
 }
 
+/** The rows of an estimate after its company got its first sections: empty rows for the new sections' items. */
+export function rowsWithNewSections(
+  rows: ReadonlyArray<EstimateMaterial>,
+  worksOf: ReadonlyArray<WorksOf>,
+  masterItems: ReadonlyArray<MasterItem>
+): EstimateMaterial[] {
+  // A blank row that belongs to no section has nowhere to show.
+  const kept = rows.filter((m) => m.worksOf || (m.itemName || '').trim() || (m.name || '').trim());
+  const used = new Set(kept.map((m) => String(m.worksOf ?? '')));
+  return [...kept, ...worksOf.filter((w) => !used.has(String(w.id))).flatMap((w) => librarySectionRows(String(w.id), masterItems))];
+}
+
 /**
  * A blank estimate limited to the ticked sections. Ticking every section keeps today's behaviour (no own
  * list, so sections added to the library later show up too).

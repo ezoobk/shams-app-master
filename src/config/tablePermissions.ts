@@ -167,6 +167,18 @@ export function canUseTable(user: PermissionUser | null | undefined, table: stri
   return holdsAny(user, TABLE_PERMISSIONS[table]?.[action] ?? []);
 }
 
+const QUICK_SALE_GRANTS = ['pos.view', 'pos.sell'];
+
+/**
+ * True when only the quick sale page opens this table to the user. The server then sends just what that
+ * page needs (server/services/quickSaleRows.ts): no costs, profits, totals or customers.
+ */
+export function readsForQuickSaleOnly(user: PermissionUser | null | undefined, table: string): boolean {
+  if (table !== 'invoices' && table !== 'work_orders') return false;
+  const grants = TABLE_PERMISSIONS[table].read as readonly string[];
+  return holdsAny(user, QUICK_SALE_GRANTS) && !holdsAny(user, grants.filter((g) => !QUICK_SALE_GRANTS.includes(g)));
+}
+
 /**
  * `/api/store/:key` values that belong to one page. Other keys (saved notes, print counts, the estimate
  * cart, document counters) are shared by the whole company.

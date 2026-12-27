@@ -1,4 +1,5 @@
 import React from 'react';
+import { useDirectZkSync } from '../../hooks/useDirectZkSync';
 import { isLogMatchingEmployee } from '../../context/HRContext';
 import { useAttendanceController } from './Attendance/hooks/useAttendanceController';
 import { AttendanceHeader } from './Attendance/components/AttendanceHeader';
@@ -12,7 +13,8 @@ import { ManualPunchModal } from './Attendance/components/ManualPunchModal';
 export const AttendanceView: React.FC = () => {
   const c = useAttendanceController();
   const canCreate = c.hasPermission('hr', 'create');
-  const canSync = c.hasPermission('hr', 'sync');
+  const directZkSync = useDirectZkSync();
+  const canSync = directZkSync && c.hasPermission('hr', 'sync');
 
   const hasManualLogsForViewingEmp = Boolean(
     c.viewingEmp &&

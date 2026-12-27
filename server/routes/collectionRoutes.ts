@@ -16,6 +16,7 @@ import {
   filterPermittedUpsertInTx,
   hasStorePermissionInTx,
   PermissionDeniedError,
+  tableRowReaderInTx,
 } from '../middleware/tablePermission';
 import { withTenantTxRoute } from '../middleware/routeHelpers';
 import { txQuery } from '../db/tenantContext';
@@ -33,6 +34,8 @@ import { stripUserSecrets } from './authRoutes';
 import { scheduleTenantChangeBroadcast } from './eventsRoutes';
 import { refreshSessionRevocationsAfterResponse } from '../services/sessionRevocation';
 import { countActiveEmployeesInTx, enforceEmployeeQuotaAfterUpsertInTx } from '../services/resourceQuotaService';
+import { assertCashCustomerUnchangedInTx, assertNotDeletingCashCustomerInTx } from '../services/cashCustomer';
+import { linkDocumentPartiesInTx, linkDocumentsToPartiesInTx, preparePartyDeletionInTx } from '../services/partyDocumentLink';
 import { assertUniquePartyNamesInTx } from '../services/partyNameGuard';
 import { applyStoredCreditForDocumentsInTx, releaseDocumentAllocationsInTx } from '../services/paymentService';
 import {
@@ -118,7 +121,7 @@ export function createCollectionRouter(): Router {
         await assertTenantFeatureInTx(req, requiredFeature);
       }
 
-      await assertTablePermissionInTx(req, table, 'read');
+      const readRow = await tableRowReaderInTx(req, table);
 
       const filters = extractFilterOptions(req.query);
       const pageParam = parsePositiveInt(req.query.page);
@@ -135,7 +138,7 @@ export function createCollectionRouter(): Router {
             ? paged.items
                 .filter((item) => item.role !== 'super_admin')
                 .map((item) => stripUserSecrets(item))
-            : paged.items;
+            : paged.items.map(readRow);
         res.json({
           success: true,
           data: safeItems,
@@ -152,7 +155,7 @@ export function createCollectionRouter(): Router {
       const safeRows =
         table === 'users'
           ? rows.filter((row) => row.role !== 'super_admin').map((row) => stripUserSecrets(row))
-          : rows;
+          : rows.map(readRow);
       res.json({ success: true, data: safeRows });
     })
   );
@@ -175,13 +178,13 @@ export function createCollectionRouter(): Router {
     '/work_orders/:id',
     ...withTenantTxRoute(async (req: Request, res: Response) => {
       const woId = typeof req.params.id === 'string' ? req.params.id : '';
-      await assertTablePermissionInTx(req, 'work_orders', 'read');
+      const readRow = await tableRowReaderInTx(req, 'work_orders');
       const order = await getById('work_orders', woId);
       if (!order) {
         res.status(404).json({ success: false, error: 'Work order not found' });
         return;
       }
-      res.json({ success: true, data: order });
+      res.json({ success: true, data: readRow(order) });
     })
   );
 
@@ -238,9 +241,13 @@ export function createCollectionRouter(): Router {
         }
       }
 
+      if (table === 'customers') await assertCashCustomerUnchangedInTx(typedItems);
       if (table === 'customers' || table === 'suppliers') {
         await assertUniquePartyNamesInTx(table, typedItems);
       }
+      const documentsLinked = table === 'customers' || table === 'suppliers' ? await linkDocumentsToPartiesInTx(table, typedItems) : 0;
+      const partyLinks =
+        table === 'invoices' || table === 'purchase_invoices' ? await linkDocumentPartiesInTx(table, typedItems) : [];
 
       const tenantId = req.tenantContext?.tenantId ?? req.user?.tenantId;
       const employeesBefore =
@@ -286,7 +293,11 @@ export function createCollectionRouter(): Router {
         );
       }
       scheduleTenantChangeBroadcast(res, tenantId, table);
-      res.json({ success: true });
+      if (documentsLinked > 0) scheduleTenantChangeBroadcast(res, tenantId, table === 'customers' ? 'invoices' : 'purchase_invoices');
+      if (partyLinks.some((l) => l.created)) {
+        scheduleTenantChangeBroadcast(res, tenantId, table === 'invoices' ? 'customers' : 'suppliers');
+      }
+      res.json(partyLinks.length > 0 ? { success: true, data: { partyLinks } } : { success: true });
     })
   );
 
@@ -335,6 +346,9 @@ export function createCollectionRouter(): Router {
       if (table === 'master_materials') {
         await assertMaterialsNotUsedByCompositesInTx(ids as Array<string | number>);
       }
+
+      if (table === 'customers') await assertNotDeletingCashCustomerInTx(ids as Array<string | number>);
+      if (table === 'customers' || table === 'suppliers') await preparePartyDeletionInTx(table, ids as Array<string | number>);
 
       await deleteFromCollection(table, ids as Array<string | number>);
       const deleteTenantId = req.tenantContext?.tenantId ?? req.user?.tenantId;

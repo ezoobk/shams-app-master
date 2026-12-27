@@ -76,7 +76,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
   };
 
   const getSupplierInvoicesCount = (s: Supplier) => {
-    return purchaseInvoices.filter(inv => inv.supplierId === s.id || inv.supplierName === s.name).length;
+    return purchaseInvoices.filter(inv => inv.supplierId ? inv.supplierId === s.id : inv.supplierName === s.name).length;
   };
 
   const handleViewInvoices = (s: Supplier) => {
@@ -131,8 +131,9 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ onViewSupplierInvo
       variant: 'danger',
     });
     if (!ok) return;
-    setSuppliers(suppliers.filter(x => x.id !== s.id));
-    toast.success('تم حذف المورد');
+    // The server refuses while the supplier has invoices or vouchers; the sync notice then says why.
+    const res = await setSuppliers(suppliers.filter(x => x.id !== s.id), { optimistic: false });
+    if (res.success) toast.success('تم حذف المورد');
   };
 
   const filteredSuppliers = useMemo(() => {

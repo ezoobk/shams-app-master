@@ -1,5 +1,7 @@
 import { useState, useMemo, useRef, useCallback } from 'react';
 import type { CollectionSetter } from '../../../hooks/useDatabaseCollection';
+import { useConfirm } from '../../../context/ConfirmContext';
+import { lookalikeParties, lookalikeQuestion, partyLinkNotice } from '../../../config/partyLinks';
 import { useToast } from '../../../context/ToastContext';
 import { findDuplicateParty } from '../../../config/partyNames';
 import type { PurchaseInvoice, PurchaseItem, Supplier, MasterMaterial } from '../../../types';
@@ -17,7 +19,7 @@ export interface UsePurchaseEditorProps {
   purchaseInvoices: PurchaseInvoice[];
   setPurchaseInvoices: CollectionSetter<PurchaseInvoice>;
   suppliers: Supplier[];
-  setSuppliers: (suppliers: Supplier[]) => void;
+  setSuppliers: CollectionSetter<Supplier>;
   masterMaterials: MasterMaterial[];
   currentUser?: { id: string; displayName?: string; username: string } | null;
   generateIdAsync: (type: string, prefix?: string, suffix?: string, year?: number) => Promise<string>;
@@ -39,6 +41,7 @@ export function usePurchaseEditor({
   idCountersRef,
 }: UsePurchaseEditorProps) {
   const toast = useToast();
+  const confirm = useConfirm();
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [editingInvoiceId, setEditingInvoiceId] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -236,6 +239,13 @@ export function usePurchaseEditor({
       return;
     }
 
+    // A finished purchase in a name nobody registered registers that supplier; ask when it may be a misspelling.
+    const savedAs = purchaseInvoices.find((inv) => inv.id === editingInvoiceId)?.supplierName?.trim();
+    if (selectedSupplierId === '__manual__' && hasItems && !isDraftForm && savedAs !== supplierName.trim()) {
+      const lookalikes = lookalikeParties(supplierName, suppliers);
+      if (lookalikes.length > 0 && !(await confirm(lookalikeQuestion('supplier', supplierName, lookalikes)))) return;
+    }
+
     setIsSaving(true);
     setSaveError(null);
 
@@ -248,7 +258,7 @@ export function usePurchaseEditor({
         : null;
       const invoiceYear = invoiceDate ? new Date(invoiceDate).getFullYear() : new Date().getFullYear();
 
-      const { result } = await savePurchaseInvoiceWithReservation({
+      const { invoiceData, result } = await savePurchaseInvoiceWithReservation({
         editingInvoiceId,
         reservedInvoiceRef,
         supplierName,
@@ -280,6 +290,9 @@ export function usePurchaseEditor({
         throw new Error(result.error || 'فشل حفظ فاتورة المشتريات على الخادم الرئيسي.');
       }
 
+      const typedByHand = selectedSupplierId === '__manual__' ? { ...invoiceData, supplierId: undefined } : invoiceData;
+      const notice = determinedStatus === 'completed' ? partyLinkNotice('supplier', typedByHand, result) : null;
+      if (notice) toast.success(notice);
       setIsEditorOpen(false);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'حدث خطأ غير متوقع أثناء حفظ فاتورة المشتريات على الخادم.';

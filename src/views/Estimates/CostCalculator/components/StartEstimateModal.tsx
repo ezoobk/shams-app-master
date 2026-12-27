@@ -79,7 +79,7 @@ export const StartEstimateModal: React.FC<StartEstimateModalProps> = ({ worksOf,
       {mode === 'blank' ? (
         allIds.length === 0 ? (
           <p className="text-sm text-ink-muted">
-            لا توجد أقسام بعد. أضفها من «التقديرات ← أقسام الأعمال والبنود»، أو ابدأ وأضف البنود يدوياً.
+            لا توجد أقسام بعد. اضغط «ابدأ التقدير» وستجد في الحاسبة كيف تضيفها.
           </p>
         ) : (
           <div>

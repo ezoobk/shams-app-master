@@ -82,9 +82,9 @@ export const ZkConnectionCard: React.FC<ZkConnectionCardProps> = ({
               <Input
                 id={id}
                 dir="ltr"
-                value={formSettings.zkDeviceIp || '192.168.16.200'}
+                value={formSettings.zkDeviceIp || ''}
                 onChange={e => onPatch({ zkDeviceIp: e.target.value })}
-                placeholder="192.168.16.200"
+                placeholder="192.168.1.201"
                 className="text-end font-mono"
               />
             )}
@@ -221,7 +221,7 @@ export const ZkConnectionCard: React.FC<ZkConnectionCardProps> = ({
       <p className="text-[11px]">
         يقوم النظام بمزامنة الحركات آلياً في الخلفية مباشرة من عنوان الجهاز{' '}
         <code dir="ltr" className="rounded bg-surface-card/60 px-1 py-0.5 font-mono font-bold">
-          192.168.16.200
+          {formSettings.zkDeviceIp || '—'}
         </code>{' '}
         عند بداية الدوام ونهايته لتسجيل أوقات الحضور والانصراف اللحظية.
       </p>

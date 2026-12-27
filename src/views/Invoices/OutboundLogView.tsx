@@ -151,6 +151,7 @@ export const OutboundLogView: React.FC<OutboundLogViewProps> = ({
         setSortConfig={filters.setSortConfig}
       />
 
+      <div data-guide="inv-list">
       {filters.activeSubTab === 'general' && (
         <GeneralOutboundTable
           viewMode={filters.viewMode}
@@ -196,6 +197,7 @@ export const OutboundLogView: React.FC<OutboundLogViewProps> = ({
           setExportModalTarget={actions.setExportModalTarget}
         />
       )}
+      </div>
 
       {showDrivers && <DriversView embedded />}
 

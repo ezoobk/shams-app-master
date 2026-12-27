@@ -35,6 +35,8 @@ export interface Customer {
   notes?: string;
   /** Debt carried over from before the system (positive = the customer owes us). */
   openingBalance?: number;
+  /** The company's fixed walk-in cash customer; set by the server. */
+  isCash?: boolean;
 }
 
 export interface Driver {
@@ -348,6 +350,8 @@ export interface Invoice {
   convertedTo?: string[];
   /** Where it was made: 'pos' for quick sales (docs/design/quick-sale-pos.md); empty for the invoice editor. */
   source?: string | null;
+  /** Production invoice: the open work order it was made for (kept outside the order's lines). */
+  openWorkOrderId?: string | null;
 }
 
 export interface LetterTableContent {
@@ -518,6 +522,8 @@ export interface HRSyncStats {
   usersCount?: number;
   path?: string;
   connectionMode?: 'direct' | 'file' | string;
+  /** Website only: the company's agent checked in within the last minutes. */
+  agentConnected?: boolean;
   ip?: string;
   serialNumber?: string;
   lastError?: string;

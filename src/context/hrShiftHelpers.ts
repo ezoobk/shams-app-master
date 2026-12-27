@@ -2,7 +2,7 @@ import type { HRAttendanceLog, HREmployee, HRSettings, HRShift } from '../types'
 
 export const DEFAULT_HR_SETTINGS: HRSettings = {
   zkConnectionMode: 'direct',
-  zkDeviceIp: '192.168.16.200',
+  zkDeviceIp: '',
   zkDevicePort: 4370,
   zktecoDbPath: '',
   defaultShiftId: '5',

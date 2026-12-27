@@ -68,6 +68,7 @@ export async function verifyPagePermissions(): Promise<void> {
     };
     const sales = await addUser('sales', templatePermissions('sales'));
     const cashier = await addUser('cashier', templatePermissions('cashier'));
+    const opener = await addUser('opener', { dashboard: ['view'] });
     const buyer = await addUser('buyer', { purchases: ['view', 'create'] });
 
     const upsert = (token: string, table: string, ...rows: unknown[]) => call(token, `/collection/${table}/upsert`, rows);
@@ -134,6 +135,20 @@ export async function verifyPagePermissions(): Promise<void> {
     check((await upsert(buyer, 'suppliers', { id: 'S3', name: 'مورد من المشتريات' })).status === 200, 'purchasing adds a supplier from a purchase');
     check(denied(await remove(buyer, 'suppliers', 'S3')), 'purchasing cannot delete a supplier');
     check(denied(await upsert(cashier, 'invoices', { id: 'INV9', date: '2026-01-05', type: 'نهائية', items: [] })), 'a cashier cannot write an invoice directly');
+    for (const table of ['estimates', 'purchase_invoices', 'hr_employees', 'hr_payroll_records', 'audit_logs', 'suppliers', 'letters']) {
+      check((await read(cashier, table)) === 403, `a cashier cannot read ${table}`);
+      check((await read(opener, table)) === 403, `opening the dashboard alone does not give ${table}`);
+    }
+    assert.equal((await upsert(admin, 'work_orders', { id: 'WO3', date: '2026-01-06', customerName: 'زبون سري', items: [{ serialNumber: 'SN3', desc: 'باب', status: 'جاهز', sellPrice: 75, totalCost: 41, profitPercentage: 83 }] })).status, 200);
+    const rowsOf = async (token: string, path: string) => JSON.stringify((await call(token, path)).body);
+    for (const path of ['/collection/work_orders', '/collection/work_orders?page=1&limit=50', '/work_orders/WO3']) {
+      const seen = await rowsOf(cashier, path);
+      check(seen.includes('SN3') && seen.includes('"sellPrice":75'), `a cashier finds the ready product (${path})`);
+      check(!/totalCost|profit|زبون سري|materials/i.test(seen), `without its cost, profit or customer (${path})`);
+    }
+    const seenInvoices = await rowsOf(cashier, '/collection/invoices');
+    check(seenInvoices.includes('SN1') && !/total|paid|customer/i.test(seenInvoices.replace(/^.*?"data":/, '')), 'a cashier gets sold serial numbers without invoice amounts');
+    check((await rowsOf(admin, '/collection/work_orders')).includes('"totalCost":41'), 'the manager still reads the cost');
     check((await read(cashier, 'pos_layouts')) === 200, 'a cashier reads the quick sale layouts');
 
     // 7. A change of permissions counts at once, with the same session

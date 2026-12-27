@@ -22,8 +22,11 @@ export interface OpenWorkOrderPrintData {
   status: 'open' | 'closed';
   invoiceId: string | null;
   presentation: OpenOrderPresentation;
-  /** Already in the chosen presentation (customerFacingLines). */
+  /** Already in the chosen presentation, without the lines left out (openOrderPrintContent). */
   lines: CustomerFacingLine[];
+  /** Some lines were left out: only the printed lines' total is shown, never the order's value or receipts. */
+  partial: boolean;
+  printedTotal: number;
   totals: OpenOrderTotals;
   payments: Array<{ id: string; date: string; amount: number; method: PaymentMethod }>;
 }
@@ -36,8 +39,9 @@ export interface OpenWorkOrderPrintTemplateProps {
 
 const fmtDate = (d: string | null | undefined) => (d ? new Date(d).toLocaleDateString('ar-LY') : '—');
 
-/** Customer copy of an open work order: lines in the presentation chosen at print time, totals and receipts. */
+/** Customer copy of an open work order: the lines and presentation chosen at print time, totals and receipts. */
 export const OpenWorkOrderPrintTemplate: React.FC<OpenWorkOrderPrintTemplateProps> = ({ data, appSettings, excludedPages }) => {
+  const priced = data.presentation !== 'quantities';
   const showMarkupRow = data.presentation === 'cost_plus_markup' && data.totals.markup > 0;
   return (
     <PrintPageWrapper id="open-work-order" title="أمر عمل" isExcluded={excludedPages.includes('open-work-order')}>
@@ -80,8 +84,12 @@ export const OpenWorkOrderPrintTemplate: React.FC<OpenWorkOrderPrintTemplateProp
             <th className="p-2 border-l border-slate-400">البيان</th>
             <th className="p-2 border-l border-slate-400 text-center w-20">النوع</th>
             <th className="p-2 border-l border-slate-400 text-center w-20">الكمية</th>
-            <th className="p-2 border-l border-slate-400 text-center w-28">السعر</th>
-            <th className="p-2 text-center w-28">الإجمالي</th>
+            {priced && (
+              <>
+                <th className="p-2 border-l border-slate-400 text-center w-28">السعر</th>
+                <th className="p-2 text-center w-28">الإجمالي</th>
+              </>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -92,8 +100,12 @@ export const OpenWorkOrderPrintTemplate: React.FC<OpenWorkOrderPrintTemplateProp
               <td className="p-2 border-l border-slate-300 whitespace-pre-line">{line.desc}</td>
               <td className="p-2 border-l border-slate-300 text-center">{line.kind ? OPEN_ORDER_LINE_KIND_LABELS[line.kind] : ''}</td>
               <td className="p-2 border-l border-slate-300 text-center font-mono">{line.isMarkup ? '' : line.qty}</td>
-              <td className="p-2 border-l border-slate-300 text-center font-mono dir-ltr">{line.isMarkup ? '' : formatCurrency(line.unitPrice)}</td>
-              <td className="p-2 text-center font-mono dir-ltr">{formatCurrency(line.total)}</td>
+              {priced && (
+                <>
+                  <td className="p-2 border-l border-slate-300 text-center font-mono dir-ltr">{line.isMarkup ? '' : formatCurrency(line.unitPrice)}</td>
+                  <td className="p-2 text-center font-mono dir-ltr">{formatCurrency(line.total)}</td>
+                </>
+              )}
             </tr>
           ))}
         </tbody>
@@ -101,7 +113,7 @@ export const OpenWorkOrderPrintTemplate: React.FC<OpenWorkOrderPrintTemplateProp
 
       <div className="flex flex-wrap justify-between gap-4 items-start">
         <div className="flex-1 min-w-[240px]">
-          {data.payments.length > 0 && (
+          {priced && !data.partial && data.payments.length > 0 && (
             <table className="w-full text-right border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-100 border-y border-slate-500">
@@ -125,32 +137,38 @@ export const OpenWorkOrderPrintTemplate: React.FC<OpenWorkOrderPrintTemplateProp
           )}
           {data.notes && <p className="text-xs text-slate-600 mt-3 whitespace-pre-line">ملاحظات: {data.notes}</p>}
         </div>
-        <div className="w-72 bg-slate-100 p-4 border border-slate-300 rounded-lg space-y-1.5 text-sm">
-          {showMarkupRow && (
-            <>
-              <div className="flex justify-between">
-                <span>إجمالي المصروف</span>
-                <span className="font-mono dir-ltr">{formatCurrency(data.totals.spent)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>نسبة المقاول ({data.totals.markupPercent}%)</span>
-                <span className="font-mono dir-ltr">{formatCurrency(data.totals.markup)}</span>
-              </div>
-            </>
-          )}
-          <div className="flex justify-between font-black text-base border-t border-slate-300 pt-1.5">
-            <span>الإجمالي المستحق</span>
-            <span className="font-mono dir-ltr">{formatCurrency(data.totals.due)}</span>
+        {priced && (
+          <div className="w-72 bg-slate-100 p-4 border border-slate-300 rounded-lg space-y-1.5 text-sm">
+            {!data.partial && showMarkupRow && (
+              <>
+                <div className="flex justify-between">
+                  <span>إجمالي المصروف</span>
+                  <span className="font-mono dir-ltr">{formatCurrency(data.totals.spent)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>نسبة المقاول ({data.totals.markupPercent}%)</span>
+                  <span className="font-mono dir-ltr">{formatCurrency(data.totals.markup)}</span>
+                </div>
+              </>
+            )}
+            <div className="flex justify-between font-black text-base border-t border-slate-300 pt-1.5">
+              <span>{data.partial ? 'إجمالي البنود المطبوعة' : 'الإجمالي المستحق'}</span>
+              <span className="font-mono dir-ltr">{formatCurrency(data.partial ? data.printedTotal : data.totals.due)}</span>
+            </div>
+            {!data.partial && (
+              <>
+                <div className="flex justify-between">
+                  <span>المدفوع</span>
+                  <span className="font-mono dir-ltr">{formatCurrency(data.totals.paid)}</span>
+                </div>
+                <div className="flex justify-between font-bold text-indigo-700">
+                  <span>المتبقي</span>
+                  <span className="font-mono dir-ltr">{formatCurrency(data.totals.remaining)}</span>
+                </div>
+              </>
+            )}
           </div>
-          <div className="flex justify-between">
-            <span>المدفوع</span>
-            <span className="font-mono dir-ltr">{formatCurrency(data.totals.paid)}</span>
-          </div>
-          <div className="flex justify-between font-bold text-indigo-700">
-            <span>المتبقي</span>
-            <span className="font-mono dir-ltr">{formatCurrency(data.totals.remaining)}</span>
-          </div>
-        </div>
+        )}
       </div>
     </PrintPageWrapper>
   );

@@ -39,7 +39,7 @@ export const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({
   <>
     <PageHeader
       title="سجل الحضور والانصراف اليومي"
-      subtitle="مزامنة مباشرة مع جهاز البصمة ZKTeco وتحليل أوقات الحضور والانصراف والتأخير"
+      subtitle="أوقات الحضور والانصراف والتأخير من جهاز البصمة"
       icon={Clock}
     />
 
@@ -82,12 +82,15 @@ export const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({
       </div>
     </div>
 
-    {syncStats && (
+    {syncStats && (syncStats.connectionMode !== 'agent' || syncStats.agentConnected || syncStats.lastSyncAt) && (
       <div className="bg-info-soft text-info-ink rounded-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <span className="w-2 h-2 rounded-full bg-success-ink animate-pulse shrink-0" aria-hidden="true" />
           <span className="break-all">
-            قاعدة بيانات ZKTeco متصلة
+            {syncStats.connectionMode !== 'agent'
+              ? 'جهاز البصمة ZKTeco'
+              : syncStats.agentConnected
+                ? 'وسيط البصمة متصل'
+                : 'وسيط البصمة غير متصل الآن'}
             {syncStats.path && (
               <>
                 :{' '}
@@ -104,10 +107,10 @@ export const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({
           )}
         </div>
         <div className="shrink-0">
-          آخر سحب:{' '}
+          {syncStats.connectionMode === 'agent' ? 'آخر بصمات وصلت' : 'آخر سحب'}:{' '}
           <span className="font-bold tabular-nums">
             {syncStats.lastSyncAt
-              ? new Date(syncStats.lastSyncAt).toLocaleTimeString('ar-LY', { hour: '2-digit', minute: '2-digit' })
+              ? new Date(syncStats.lastSyncAt).toLocaleString('ar-LY', { dateStyle: 'short', timeStyle: 'short' })
               : 'غير محدد'}
           </span>
         </div>

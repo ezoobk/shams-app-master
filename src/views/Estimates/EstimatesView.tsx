@@ -107,6 +107,7 @@ export const EstimatesView = ({
             {canCreate && (
               <Button
                 icon={Plus}
+                data-guide="est-new"
                 onClick={() => {
                   vm.setEditingEstimate(null);
                   setViewState('calculator');
@@ -210,6 +211,7 @@ export const EstimatesView = ({
         )}
       </div>
 
+      <div data-guide="est-list">
       {vm.viewMode === 'cards' ? (
         <EstimatesCardsGrid
           estimates={vm.paginatedEstimates}
@@ -243,6 +245,7 @@ export const EstimatesView = ({
           onEditDenied={() => vm.toast.error('ليس لديك صلاحية للتعديل')}
         />
       )}
+      </div>
 
       {vm.filteredEstimates.length > 0 && (
         <div className="mt-4 mb-8 px-4 py-3 rounded-card border border-border-subtle bg-surface-card shadow-card flex flex-col sm:flex-row justify-between items-center gap-3">

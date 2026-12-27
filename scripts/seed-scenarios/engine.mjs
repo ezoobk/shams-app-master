@@ -177,9 +177,10 @@ async function registerOrLogin(ctx) {
 }
 
 async function hasExistingData(ctx) {
-  const r = await ctx.api.request('GET', '/collection/customers?limit=1');
+  const r = await ctx.api.request('GET', '/collection/customers');
   const rows = r.json?.data?.items ?? r.json?.data ?? [];
-  return Array.isArray(rows) && rows.length > 0;
+  // Every company is created with its own cash customer.
+  return Array.isArray(rows) && rows.some((c) => !c.isCash);
 }
 
 async function setupCompany(ctx) {
@@ -291,6 +292,11 @@ async function seedParties(ctx) {
     openingBalance: c.openingBalance ?? 0,
   }));
   d.customers.forEach((c, i) => ctx.customers.set(c.key, customers[i]));
+  // «عميل نقدي» already exists in every company: use it instead of adding a second one.
+  const saved = await ctx.api.request('GET', '/collection/customers');
+  const cash = (saved.json?.data?.items ?? saved.json?.data ?? []).find((c) => c.isCash);
+  const own = customers.find((c) => cash && c.name === cash.name);
+  if (own) own.id = cash.id;
   await ctx.api.upsert('customers', customers);
 
   const suppliers = d.suppliers.map((s, i) => ({

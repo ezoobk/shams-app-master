@@ -1,95 +1,94 @@
 import { API_BASE_URL, getAuthToken, type ApiResult } from './client';
 
-export interface AgentDeviceView {
+/** The program on the company's PC that reads the fingerprint devices. */
+export interface FingerprintAgent {
   id: string;
-  tenantId: string;
-  name: string;
-  serialNumber: string | null;
-  deviceIp: string | null;
-  apiKeyPrefix: string;
-  status: 'active' | 'revoked';
+  hostName: string | null;
+  networks: string[];
   isConnected: boolean;
   lastHeartbeatAt: string | null;
   lastSyncAt: string | null;
-  lastSyncCount: number;
-  createdBy: string | null;
-  createdAt: string;
-  updatedAt: string;
 }
 
-export interface IssuedAgentDeviceResult {
-  device: AgentDeviceView;
-  apiKey: string;
-}
-
-export interface CreateAgentDeviceInput {
+export interface FingerprintDevice {
+  id: string;
   name: string;
-  serialNumber?: string;
-  deviceIp?: string;
+  ip: string;
+  port: number;
+  hasCommKey: boolean;
+  serialNumber: string | null;
+  model: string | null;
+  logCount: number | null;
+  lastOkAt: string | null;
+  lastPunchAt: string | null;
+  lastErrorCode: string | null;
+  lastError: string | null;
+  lastErrorAt: string | null;
+  command: {
+    kind: 'test' | 'pull';
+    requestedAt: string;
+    doneAt: string | null;
+    ok: boolean | null;
+    message: string | null;
+  } | null;
 }
 
-async function agentAdminRequest<T>(
-  path: string,
-  method: 'GET' | 'POST' | 'DELETE' = 'GET',
-  body?: unknown
-): Promise<ApiResult<T>> {
+export interface FingerprintSetupData {
+  agent: FingerprintAgent | null;
+  devices: FingerprintDevice[];
+  /** Bytes; null when the setup file is not on the server. */
+  installerSize: number | null;
+}
+
+export interface FingerprintDeviceInput {
+  name: string;
+  ip: string;
+  port: number;
+  /** Left out, the saved one stays; empty removes it. */
+  commKey?: string;
+}
+
+export interface PunchAlert {
+  reason: 'not_linked' | 'agent_offline' | 'device_error' | 'no_punches';
+  since: string;
+  deviceName: string | null;
+}
+
+async function request<T>(path: string, method = 'GET', body?: unknown): Promise<ApiResult<T>> {
   const headers = new Headers();
   const token = getAuthToken();
   if (token) headers.set('Authorization', `Bearer ${token}`);
-  if (body !== undefined) {
-    headers.set('Content-Type', 'application/json');
-  }
-
+  if (body !== undefined) headers.set('Content-Type', 'application/json');
   try {
-    const res = await fetch(`${API_BASE_URL}${path}`, {
+    const res = await fetch(`${API_BASE_URL}/api/zkteco${path}`, {
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
     const parsed = (await res.json().catch(() => ({}))) as ApiResult<T>;
-    if (!res.ok || !parsed.success) {
-      return {
-        ...parsed,
-        success: false,
-        status: res.status,
-        error: parsed.error || `تعذر إتمام الطلب (${res.status})`,
-      };
-    }
-    return parsed;
-  } catch (err: unknown) {
-    return {
-      success: false,
-      error: err instanceof Error ? err.message : 'تعذر الاتصال بالخادم.',
-    };
+    return res.ok && parsed.success
+      ? parsed
+      : { ...parsed, success: false, status: res.status, error: parsed.error || `تعذر إتمام الطلب (${res.status})` };
+  } catch {
+    return { success: false, error: 'تعذر الاتصال بالخادم.' };
   }
 }
 
-export async function fetchAgentDevices(): Promise<ApiResult<AgentDeviceView[]>> {
-  return agentAdminRequest<AgentDeviceView[]>('/api/zkteco/agents');
-}
+const devicePath = (id: string): string => `/devices/${encodeURIComponent(id)}`;
 
-export async function createAgentDevice(
-  input: CreateAgentDeviceInput
-): Promise<ApiResult<IssuedAgentDeviceResult>> {
-  return agentAdminRequest<IssuedAgentDeviceResult>('/api/zkteco/agents', 'POST', input);
-}
+export const fetchFingerprintSetup = () => request<FingerprintSetupData>('/setup');
+export const fetchPunchAlert = () => request<PunchAlert | null>('/alert');
+export const createPairingCode = () => request<{ code: string; expiresAt: string }>('/pairing-code', 'POST');
+export const stopFingerprintAgent = () => request<void>('/agent/stop', 'POST');
+export const deleteFingerprintDevice = (id: string) => request<void>(devicePath(id), 'DELETE');
+export const saveFingerprintDevice = (id: string | null, input: FingerprintDeviceInput) =>
+  id ? request<FingerprintDevice>(devicePath(id), 'PUT', input) : request<FingerprintDevice>('/devices', 'POST', input);
+export const runDeviceCommand = (id: string, command: 'test' | 'pull') =>
+  request<FingerprintDevice>(`${devicePath(id)}/command`, 'POST', { command });
 
-export async function rotateAgentDeviceKey(
-  deviceId: string
-): Promise<ApiResult<IssuedAgentDeviceResult>> {
-  return agentAdminRequest<IssuedAgentDeviceResult>(
-    `/api/zkteco/agents/${encodeURIComponent(deviceId)}/rotate-key`,
-    'POST'
-  );
-}
-
-export async function deleteAgentDevice(
-  deviceId: string,
-  mode: 'delete' | 'revoke' = 'delete'
-): Promise<ApiResult<{ mode: string }>> {
-  const query = mode === 'revoke' ? '?mode=revoke' : '';
-  return agentAdminRequest<{ mode: string }>(
-    `/api/zkteco/agents/${encodeURIComponent(deviceId)}${query}`,
-    'DELETE'
-  );
+/** Starts the browser download of the setup file through a short-lived link. */
+export async function downloadAgentInstaller(): Promise<ApiResult<{ url: string }>> {
+  const res = await request<{ url: string }>('/installer-link', 'POST');
+  if (res.success && res.data) window.location.assign(`${API_BASE_URL}${res.data.url}`);
+  return res;
 }

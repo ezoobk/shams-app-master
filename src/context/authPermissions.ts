@@ -85,14 +85,6 @@ export function normalizeUserPermissions(rawUser: User): User {
       finalUser.permissions[p] = PAGE_PERMISSIONS[p]?.actions || ['view'];
     });
   }
-  if (finalUser.permissions.dashboard && finalUser.permissions.dashboard.includes('view')) {
-    const hasGranular = finalUser.permissions.dashboard.some(
-      (a) => (a.startsWith('view_') && a !== 'view_financials') || a.startsWith('qa_')
-    );
-    if (!hasGranular) {
-      finalUser.permissions.dashboard = [...PAGE_PERMISSIONS.dashboard.actions];
-    }
-  }
   return finalUser;
 }
 
@@ -113,14 +105,7 @@ export function evaluateUserPermission(
     });
   }
 
-  const userActions = perms[pageId] || [];
-  if (pageId === 'dashboard' && action !== 'view' && userActions.includes('view')) {
-    const hasConfiguredGranular = userActions.some(
-      (a) => (a.startsWith('view_') && a !== 'view_financials') || a.startsWith('qa_')
-    );
-    if (!hasConfiguredGranular) {
-      return true;
-    }
-  }
-  return userActions.includes(action);
+  // Only what is granted: opening the dashboard shows no card on its own, because each card also opens its
+  // documents on the server (src/config/tablePermissions.ts).
+  return (perms[pageId] || []).includes(action);
 }

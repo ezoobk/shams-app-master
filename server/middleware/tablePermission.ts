@@ -1,6 +1,7 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
-import { canUseStoreKey, canUseTable, type TableAction } from '../../src/config/tablePermissions';
+import { canUseStoreKey, canUseTable, readsForQuickSaleOnly, type TableAction } from '../../src/config/tablePermissions';
 import { txQuery } from '../db/tenantContext';
+import { quickSaleRow } from '../services/quickSaleRows';
 
 export class PermissionDeniedError extends Error {
   readonly statusCode = 403;
@@ -18,7 +19,7 @@ type RequestUser = NonNullable<Request['user']>;
  * The signed-in user with the permissions saved now, so a page a manager opens or closes counts at once
  * instead of at the next sign-in. Users without a row in this company keep what their token says.
  */
-async function currentUserInTx(req: Request): Promise<RequestUser | null> {
+export async function currentUserInTx(req: Request): Promise<RequestUser | null> {
   const user = req.user;
   const tenantId = req.tenantContext?.tenantId ?? user?.tenantId;
   if (!user || !tenantId || user.role === 'super_admin') return user ?? null;
@@ -36,6 +37,15 @@ export async function hasTablePermissionInTx(req: Request, table: string, action
 
 export async function assertTablePermissionInTx(req: Request, table: string, action: TableAction): Promise<void> {
   if (!(await hasTablePermissionInTx(req, table, action))) throw new PermissionDeniedError();
+}
+
+type Row = Record<string, unknown>;
+
+/** Checks reading a table and returns how each row is sent: whole, or only what quick sale needs. */
+export async function tableRowReaderInTx(req: Request, table: string): Promise<(row: Row) => Row> {
+  const user = await currentUserInTx(req);
+  if (!canUseTable(user, table, 'read')) throw new PermissionDeniedError();
+  return readsForQuickSaleOnly(user, table) ? (row) => quickSaleRow(table, row) : (row) => row;
 }
 
 /**

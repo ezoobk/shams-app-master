@@ -18,7 +18,7 @@ export const CalculatorSectionsBar: React.FC<CalculatorSectionsBarProps> = ({ se
   const available = worksOf.filter((w) => !sectionIds.includes(String(w.id)));
 
   return (
-    <div className="flex flex-col lg:flex-row lg:items-center gap-3 bg-surface-card border border-border-subtle rounded-card shadow-card px-4 py-3">
+    <div data-guide="calc-sections-bar" className="flex flex-col lg:flex-row lg:items-center gap-3 bg-surface-card border border-border-subtle rounded-card shadow-card px-4 py-3">
       <div className="flex items-center gap-2 min-w-0 flex-1">
         <Layers className="w-5 h-5 text-brand-primary shrink-0" aria-hidden="true" />
         <span className="text-sm text-ink">

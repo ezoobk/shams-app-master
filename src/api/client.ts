@@ -10,6 +10,7 @@
 
 import type { User, AuditLogEntry, AttachmentItem, WorkOrder, HRSyncStats } from '../types';
 import type { NavPreferences } from '../config/navPreferences';
+import type { GuideState } from '../config/guideState';
 import {
   extractApiErrorInfo,
   formatNetworkError,
@@ -91,7 +92,7 @@ export interface ApiResult<T = unknown> {
 const inFlightGetRequests = new Map<string, Promise<ApiResult<unknown>>>();
 
 // ─── Network Error Handler ──────────────────────────────────────────────────
-async function safeFetch<T>(url: string, options?: RequestInit, retryCount = 0): Promise<ApiResult<T>> {
+async function safeFetch<T>(url: string, options?: RequestInit): Promise<ApiResult<T>> {
   const method = (options?.method || 'GET').toUpperCase();
   const isGet = method === 'GET';
 
@@ -100,7 +101,8 @@ async function safeFetch<T>(url: string, options?: RequestInit, retryCount = 0):
     return inFlightGetRequests.get(url) as Promise<ApiResult<T>>;
   }
 
-  const fetchPromise = (async (): Promise<ApiResult<T>> => {
+  // A retry runs the attempt again, not safeFetch: that would return this same promise and wait on itself forever.
+  const attempt = async (retryCount: number): Promise<ApiResult<T>> => {
     const externalSignal = options?.signal;
     if (externalSignal?.aborted) {
       return { success: false, aborted: true, error: '' };
@@ -137,7 +139,7 @@ async function safeFetch<T>(url: string, options?: RequestInit, retryCount = 0):
           const backoff = 600 * (retryCount + 1);
           console.warn(`[API] 429 rate limit on ${url}, retrying in ${backoff}ms (attempt ${retryCount + 1})...`);
           await new Promise((resolve) => setTimeout(resolve, backoff));
-          return safeFetch<T>(url, options, retryCount + 1);
+          return attempt(retryCount + 1);
         }
 
         const isAuthLoginRoute = url.includes('/api/auth/login');
@@ -169,7 +171,8 @@ async function safeFetch<T>(url: string, options?: RequestInit, retryCount = 0):
       console.error(`[API] Network error on ${url}:`, formattedError);
       return { success: false, error: formattedError };
     }
-  })();
+  };
+  const fetchPromise = attempt(0);
 
   if (isGet) {
     inFlightGetRequests.set(url, fetchPromise);
@@ -208,7 +211,7 @@ export async function getAuthMe(): Promise<
     const user: User = resolvedSlug ? { ...rawUser, tenantSlug: resolvedSlug } : rawUser;
     return { success: true, data: { user, tenantSlug: resolvedSlug } };
   }
-  return { success: false, error: res.error || 'جلسة غير صالحة' };
+  return { success: false, error: res.error || 'جلسة غير صالحة', status: res.status };
 }
 
 /** خيارات القائمة الجانبية الخاصة بالمستخدم الحالي (التبويبات التي أخفاها) */
@@ -221,6 +224,19 @@ export async function saveNavPreferences(prefs: NavPreferences): Promise<ApiResu
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(prefs),
+  });
+}
+
+/** ما شاهده المستخدم الحالي من دليل الاستخدام */
+export async function getGuideState(): Promise<ApiResult<GuideState>> {
+  return safeFetch<GuideState>(`${API_BASE_URL}/api/auth/me/guide-state`);
+}
+
+export async function saveGuideState(state: GuideState): Promise<ApiResult<GuideState>> {
+  return safeFetch<GuideState>(`${API_BASE_URL}/api/auth/me/guide-state`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(state),
   });
 }
 
