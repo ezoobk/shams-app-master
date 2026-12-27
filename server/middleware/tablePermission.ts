@@ -1,6 +1,15 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
-import { canUseStoreKey, canUseTable, readsForQuickSaleOnly, type TableAction } from '../../src/config/tablePermissions';
+import {
+  canSeeCosts,
+  canSeeSalaries,
+  canUseStoreKey,
+  canUseTable,
+  readsForQuickSaleOnly,
+  type TableAction,
+} from '../../src/config/tablePermissions';
 import { txQuery } from '../db/tenantContext';
+import { hideSalaries, restoreHiddenCostsInTx, visibleRow } from '../services/hiddenFields';
+import { withTenantTxRoute, type FlexibleRouteHandler } from './routeHelpers';
 import { quickSaleRow } from '../services/quickSaleRows';
 
 export class PermissionDeniedError extends Error {
@@ -41,16 +50,19 @@ export async function assertTablePermissionInTx(req: Request, table: string, act
 
 type Row = Record<string, unknown>;
 
-/** Checks reading a table and returns how each row is sent: whole, or only what quick sale needs. */
+/** Checks reading a table and returns how each row is sent: whole, without costs or salaries, or only what quick sale needs. */
 export async function tableRowReaderInTx(req: Request, table: string): Promise<(row: Row) => Row> {
   const user = await currentUserInTx(req);
   if (!canUseTable(user, table, 'read')) throw new PermissionDeniedError();
-  return readsForQuickSaleOnly(user, table) ? (row) => quickSaleRow(table, row) : (row) => row;
+  if (readsForQuickSaleOnly(user, table)) return (row) => quickSaleRow(table, row);
+  const may = { costs: canSeeCosts(user), salaries: canSeeSalaries(user) };
+  return may.costs && may.salaries ? (row) => row : (row) => visibleRow(table, row, may);
 }
 
 /**
  * Checks a batch save row by row: new rows need `create`, rows that exist need `edit`. Returns the rows to
- * save: for the audit log, rows already written are left as they are instead of refusing the new ones.
+ * save: for the audit log, rows already written are left as they are instead of refusing the new ones, and
+ * products keep the costs that whoever saves them was not sent.
  */
 export async function filterPermittedUpsertInTx(
   req: Request,
@@ -58,6 +70,14 @@ export async function filterPermittedUpsertInTx(
   items: Array<Record<string, unknown>>
 ): Promise<Array<Record<string, unknown>>> {
   const user = await currentUserInTx(req);
+  return restoreHiddenCostsInTx(table, await permittedRowsInTx(user, table, items), canSeeCosts(user));
+}
+
+async function permittedRowsInTx(
+  user: RequestUser | null,
+  table: string,
+  items: Array<Record<string, unknown>>
+): Promise<Array<Record<string, unknown>>> {
   const mayCreate = canUseTable(user, table, 'create');
   const mayEdit = canUseTable(user, table, 'edit');
   if (mayCreate && mayEdit) return items;
@@ -79,6 +99,20 @@ export async function filterPermittedUpsertInTx(
 
 export async function hasStorePermissionInTx(req: Request, key: string, action: 'read' | 'write'): Promise<boolean> {
   return canUseStoreKey(await currentUserInTx(req), key, action);
+}
+
+/**
+ * A tenant route whose answers carry whole employees (the day's attendance): whoever opens it for the
+ * dashboard card, and does not see salaries, gets the same answer without them.
+ */
+export function withSalariesHiddenRoute(handler: FlexibleRouteHandler): ReturnType<typeof withTenantTxRoute> {
+  return withTenantTxRoute(async (req, res) => {
+    if (!canSeeSalaries(await currentUserInTx(req))) {
+      const send = res.json.bind(res);
+      res.json = (body: unknown) => send(hideSalaries(body));
+    }
+    return handler(req, res);
+  });
 }
 
 /** For routes outside a tenant transaction: checks a table rule against the session token. */

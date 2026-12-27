@@ -91,13 +91,13 @@ export function createCollectionRouter(): Router {
     '/collection/audit_logs/:id',
     ...withTenantTxRoute(async (req: Request, res: Response) => {
       const itemId = typeof req.params.id === 'string' ? req.params.id : '';
-      await assertTablePermissionInTx(req, 'audit_logs', 'read');
+      const readRow = await tableRowReaderInTx(req, 'audit_logs');
       const entry = await getById('audit_logs', itemId);
       if (!entry) {
         res.status(404).json({ success: false, error: 'Audit log not found' });
         return;
       }
-      res.json({ success: true, data: entry });
+      res.json({ success: true, data: readRow(entry) });
     })
   );
 

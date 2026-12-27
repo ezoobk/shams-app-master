@@ -167,6 +167,19 @@ export function canUseTable(user: PermissionUser | null | undefined, table: stri
   return holdsAny(user, TABLE_PERMISSIONS[table]?.[action] ?? []);
 }
 
+/**
+ * Costs, profits and material prices of products. The estimates and work orders pages show them, and the
+ * financial reports. Reading invoices, or a dashboard card, does not: those rows are sent without them.
+ */
+export function canSeeCosts(user: PermissionUser | null | undefined): boolean {
+  return holdsAny(user, [...ESTIMATE_WRITE, 'estimates.view', 'workOrders.view', 'reports.view_financials']);
+}
+
+/** Salaries, rates and amounts of advances. The dashboard's HR card counts people, so it gets none of them. */
+export function canSeeSalaries(user: PermissionUser | null | undefined): boolean {
+  return holdsAny(user, [...HR_WRITE, 'hr.view', 'hr.delete', 'reports.view_financials']);
+}
+
 const QUICK_SALE_GRANTS = ['pos.view', 'pos.sell'];
 
 /**

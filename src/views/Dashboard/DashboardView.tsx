@@ -106,6 +106,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <DashboardWorkOrdersSection
           currentYear={currentYear}
           metrics={woMetrics}
+          showCost={permissions.canViewCosts}
           latestWOMovements={latestWOMovements}
           onGoToWorkOrders={actions.handleGoToWorkOrders}
           onMovementClick={actions.handleMovementClick}

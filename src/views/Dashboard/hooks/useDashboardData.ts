@@ -7,6 +7,7 @@ import { useShippingOrders } from '../../../context/ShippingOrdersContext';
 import { useLetters } from '../../../context/LettersContext';
 import { usePurchases } from '../../../context/PurchasesContext';
 import { useHR } from '../../../context/HRContext';
+import { canSeeCosts } from '../../../config/tablePermissions';
 import { useAuth } from '../../../context/AuthContext';
 import { useAuditLog } from '../../../context/AuditLogContext';
 import { useSubscription } from '../../../context/SubscriptionContext';
@@ -62,6 +63,8 @@ export function useDashboardData({
   const hasAnyFinancialSummary = canViewInvoicesSummary || canViewPurchasesSummary;
 
   const canViewWOMovements = hasPermission('dashboard', 'view_wo_movements');
+  // The server sends no costs to someone without them, so the card would show a total of zero.
+  const canViewCosts = canSeeCosts(currentUser);
   const canViewHRCard = hasPermission('dashboard', 'view_hr_card');
   const canViewHRShortcuts = hasPermission('dashboard', 'view_hr_shortcuts');
   const canViewRecentActivity = hasPermission('dashboard', 'view_recent_activity');
@@ -293,6 +296,7 @@ export function useDashboardData({
       canViewPurchasesSummary,
       hasAnyFinancialSummary,
       canViewWOMovements,
+      canViewCosts,
       canViewHRCard,
       canViewHRShortcuts,
       canViewRecentActivity,
