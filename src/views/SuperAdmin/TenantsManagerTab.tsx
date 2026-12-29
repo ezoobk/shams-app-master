@@ -4,6 +4,7 @@ import { pageSlice } from '../../components/ui/pageWindow';
 import { Building2, Cpu, Search, Users } from 'lucide-react';
 import {
   updateAdminTenantFeatures,
+  type TenantFeaturesPayload,
   updateAdminTenantPlan,
   updateAdminTenantStatus,
   type AdminPlanView,
@@ -20,7 +21,6 @@ import { Input, Select } from '../../components/ui/Field';
 import { TenantsActionModals } from './components/TenantsActionModals';
 import { TenantPricingModal } from './components/TenantPricingModal';
 import { TenantFeaturesModal } from './components/TenantFeaturesModal';
-import type { FeatureKey } from '../../config/featureMap';
 
 interface TenantsManagerTabProps {
   tenants: AdminTenantSummary[];
@@ -136,7 +136,7 @@ export const TenantsManagerTab: React.FC<TenantsManagerTabProps> = ({
     await onRefresh();
   };
 
-  const handleSaveFeatures = async (payload: { add: FeatureKey[]; remove: FeatureKey[]; reason?: string }) => {
+  const handleSaveFeatures = async (payload: TenantFeaturesPayload) => {
     if (!featuresTarget) return;
     setBusyId(featuresTarget.id);
     const res = await updateAdminTenantFeatures(featuresTarget.id, payload);
@@ -145,7 +145,7 @@ export const TenantsManagerTab: React.FC<TenantsManagerTabProps> = ({
       onNotify(res.error || 'تعذر تحديث وحدات الشركة.', true);
       return;
     }
-    onNotify(`تم تحديث الوحدات المفعّلة لشركة "${featuresTarget.name}".`);
+    onNotify(`تم تحديث نشاط ووحدات شركة "${featuresTarget.name}".`);
     setFeaturesTarget(null);
     await onRefresh();
   };

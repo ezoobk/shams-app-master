@@ -28,6 +28,8 @@ export interface NavigationParams {
   workOrdersCreate?: boolean;
   /** Work Orders page: the open work order shown in the editor (kept across the print preview). */
   openWorkOrderId?: string;
+  /** Subscription page: the plan already chosen on arrival (from a locked page). */
+  billingPlan?: string;
 }
 
 export type EstimatesSubTab = 'estimates' | 'categories' | 'sections';
@@ -112,6 +114,7 @@ export function sanitizeNavigationParams(params?: NavigationParams): NavigationP
   }
   if (params.workOrdersCreate === true) next.workOrdersCreate = true;
   if (typeof params.openWorkOrderId === 'string' && params.openWorkOrderId) next.openWorkOrderId = params.openWorkOrderId;
+  if (typeof params.billingPlan === 'string' && params.billingPlan) next.billingPlan = params.billingPlan;
   if (params.workOrdersFilter) {
     const wo: WorkOrdersNavFilter = {};
     if (params.workOrdersFilter.mfgStatus !== undefined) wo.mfgStatus = params.workOrdersFilter.mfgStatus;
@@ -156,7 +159,8 @@ export function areNavParamsEqual(a: NavigationParams, b: NavigationParams): boo
     a.lettersCreate !== b.lettersCreate ||
     a.workOrdersSection !== b.workOrdersSection ||
     a.workOrdersCreate !== b.workOrdersCreate ||
-    a.openWorkOrderId !== b.openWorkOrderId
+    a.openWorkOrderId !== b.openWorkOrderId ||
+    a.billingPlan !== b.billingPlan
   ) {
     return false;
   }

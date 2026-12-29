@@ -20,6 +20,7 @@ import { listDiscountCodesInTx, saveDiscountCodeInTx, setTenantPricingInTx } fro
 import { createPlanInTx, listAdminPlansInTx, setPlanArchivedInTx, updatePlanInTx } from '../services/planCatalogService';
 import { FEATURE_KEYS } from '../../src/config/featureMap';
 import { DISCOUNT_CODE_PATTERN, EDITABLE_PLAN_FEATURES, PLAN_CODE_PATTERN } from '../../src/config/planEditing';
+import { INDUSTRY_KEYS } from '../../src/config/industryProfiles';
 import { BILLING_CYCLES } from '../../src/config/billingCycles';
 
 const updateTenantStatusSchema = z.object({
@@ -45,6 +46,7 @@ const featureKeyListSchema = z.array(z.enum(FEATURE_KEYS)).max(FEATURE_KEYS.leng
 const updateTenantFeaturesSchema = z.object({
   add: featureKeyListSchema,
   remove: featureKeyListSchema,
+  industry: z.enum(INDUSTRY_KEYS).optional(),
   reason: z.string().trim().max(500).optional(),
 });
 
@@ -291,6 +293,7 @@ export function createSuperAdminRouter(): Router {
         actorUserId: req.user?.id || 'super_admin',
         actorUsername: req.user?.username || 'super_admin',
         overrides: { add: parsed.data.add, remove: parsed.data.remove },
+        industry: parsed.data.industry,
         reason: parsed.data.reason,
       });
       res.json({ success: true, data: updated });

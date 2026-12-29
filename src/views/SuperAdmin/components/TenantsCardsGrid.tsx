@@ -51,7 +51,7 @@ export const TenantActionButtons: React.FC<
         الباقة
       </Button>
       <Button size="sm" variant="secondary" icon={Blocks} disabled={busy} onClick={() => onOpenFeaturesModal(t)}>
-        الوحدات
+        النشاط والوحدات
       </Button>
       <Button
         size="sm"

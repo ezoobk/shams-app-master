@@ -41,6 +41,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [idCounters, setIdCounters, isCountersLoading] = useDatabaseObject<Record<string, number>>('shams_idCounters', DEFAULT_COUNTERS);
   const { isLoading: subLoading, hasFeature } = useSubscription();
   const shippingAllowed = !subLoading && hasFeature('shipping');
+  const workOrdersAllowed = !subLoading && hasFeature('work_orders');
   
   // We sync the state to a ref for synchronous access in generateId
   const idCountersRef = useRef(idCounters);
@@ -134,7 +135,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
 
       // 3. Work Orders & Serial Numbers: ONLY audits 'wo' & 'sn'
-      if (!triggerTable || triggerTable === 'work_orders') {
+      if (workOrdersAllowed && (!triggerTable || triggerTable === 'work_orders')) {
         const woRes = await getCollection<WorkOrder>('work_orders');
         let maxWo = 0;
         let maxSn = 0;
@@ -191,7 +192,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     } catch (err) {
       console.error('[SettingsContext] Failed to audit counters:', err);
     }
-  }, [setIdCounters, isCountersLoading, subLoading, shippingAllowed]);
+  }, [setIdCounters, isCountersLoading, subLoading, shippingAllowed, workOrdersAllowed]);
 
   // Keep ref updated when DB changes (from SSE or initial load)
   React.useEffect(() => {
@@ -219,7 +220,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     };
     window.addEventListener('shams-db-change', handleDbChange);
     return () => window.removeEventListener('shams-db-change', handleDbChange);
-  }, [auditAndHealCounters, isCountersLoading, subLoading, shippingAllowed]);
+  }, [auditAndHealCounters, isCountersLoading, subLoading, shippingAllowed, workOrdersAllowed]);
 
   const currentYear = new Date().getFullYear();
 

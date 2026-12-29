@@ -3,6 +3,7 @@ import { FileText, Tags, Building2, Users, BookOpen, LayoutDashboard, Layers, Sh
 import { ErrorBoundary } from '../common/ErrorBoundary';
 import { SubTabNav } from '../ui/SubTabNav';
 import { LoadingSkeleton } from '../ui/LoadingSkeleton';
+import { useAuth } from '../../context/AuthContext';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { useNavigation } from '../../context/NavigationContext';
 import { lazyPage } from '../../utils/loadChunk';
@@ -77,7 +78,8 @@ export const AppRouter: React.FC<AppRouterProps> = ({
   const { activeTab, navParams, navigate, updateNavParams } = useNavigation();
   const setActiveTab = React.useCallback((tab: string) => navigate(tab), [navigate]);
   const customersSubTab = navParams.customersSubTab ?? 'overview';
-  const { hasFeature, isLoading: subLoading, subscription } = useSubscription();
+  const { hasFeature, isLoading: subLoading, subscription, plans } = useSubscription();
+  const { currentUser } = useAuth();
   const estimatesActiveSubTab = resolveEstimatesSubTab(navParams.estimatesSubTab, hasPermission);
   const purchasesSupplierFilter = navParams.supplierFilter ?? '';
 
@@ -105,8 +107,10 @@ export const AppRouter: React.FC<AppRouterProps> = ({
     return (
       <PlanLockedScreen
         feature={tabFeature}
-        planNameAr={subscription?.planNameAr}
-        onUpgrade={() => setActiveTab('billing')}
+        subscription={subscription}
+        plans={plans}
+        canUpgrade={currentUser?.role === 'admin'}
+        onUpgrade={(billingPlan) => navigate('billing', billingPlan ? { billingPlan } : undefined)}
       />
     );
   }

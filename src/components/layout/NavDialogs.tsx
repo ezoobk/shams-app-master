@@ -2,74 +2,38 @@ import React, { useEffect, useState } from 'react';
 import { Lock, RotateCcw } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
-import { FEATURE_LABELS_AR, isFeatureKey } from '../../config/featureMap';
-import { ALWAYS_SHOWN_TABS } from '../../config/navPreferences';
-import type { LockedNavItem, NavGroup } from './navItems';
-
-export interface UpgradeDialogProps {
-  item: LockedNavItem | null;
-  planNameAr?: string | null;
-  onClose: () => void;
-  onRequestUpgrade: () => void;
-}
-
-/** Shown to the company admin on a plan-locked page: what it is, and the way to upgrade. */
-export const UpgradeDialog: React.FC<UpgradeDialogProps> = ({ item, planNameAr, onClose, onRequestUpgrade }) => {
-  const label = item ? (isFeatureKey(item.feature) ? FEATURE_LABELS_AR[item.feature] : item.feature) : '';
-  return (
-    <Modal
-      isOpen={!!item}
-      onClose={onClose}
-      size="sm"
-      title={
-        <span className="inline-flex items-center gap-2">
-          <Lock className="w-4 h-4 text-warning-ink" aria-hidden="true" />
-          {item?.label}
-        </span>
-      }
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            إغلاق
-          </Button>
-          <Button onClick={onRequestUpgrade}>طلب ترقية</Button>
-        </>
-      }
-    >
-      <div className="space-y-2 text-sm text-ink">
-        <p>
-          وحدة «{label}» غير مشمولة في باقتك الحالية
-          {planNameAr ? (
-            <>
-              {' '}
-              «<span className="font-semibold">{planNameAr}</span>»
-            </>
-          ) : null}
-          .
-        </p>
-        <p className="text-ink-muted">
-          من صفحة الاشتراك تختار الباقة التي تشملها وترسل طلب الترقية، وتُفتح الوحدة لكل مستخدمي شركتك بعد اعتماده.
-        </p>
-      </div>
-    </Modal>
-  );
-};
+import { ALWAYS_SHOWN_TABS, type NavPreferences } from '../../config/navPreferences';
+import type { NavGroup } from './navItems';
 
 export interface CustomizeMenuDialogProps {
   isOpen: boolean;
   groups: NavGroup[];
+  /** Pages the plan lacks (company admin only); 0 leaves their checkbox out. */
+  lockedCount: number;
   hidden: readonly string[];
+  hideLocked: boolean;
   onClose: () => void;
-  onSave: (hidden: string[]) => void;
+  onSave: (prefs: NavPreferences) => void;
 }
 
 /** Lets each user hide the menu pages they do not use. Hidden pages still open from search. */
-export const CustomizeMenuDialog: React.FC<CustomizeMenuDialogProps> = ({ isOpen, groups, hidden, onClose, onSave }) => {
+export const CustomizeMenuDialog: React.FC<CustomizeMenuDialogProps> = ({
+  isOpen,
+  groups,
+  lockedCount,
+  hidden,
+  hideLocked,
+  onClose,
+  onSave,
+}) => {
   const [draft, setDraft] = useState<Set<string>>(() => new Set(hidden));
+  const [showLocked, setShowLocked] = useState(!hideLocked);
 
   useEffect(() => {
-    if (isOpen) setDraft(new Set(hidden));
-  }, [isOpen, hidden]);
+    if (!isOpen) return;
+    setDraft(new Set(hidden));
+    setShowLocked(!hideLocked);
+  }, [isOpen, hidden, hideLocked]);
 
   const toggle = (id: string, shown: boolean) =>
     setDraft((prev) => {
@@ -78,6 +42,11 @@ export const CustomizeMenuDialog: React.FC<CustomizeMenuDialogProps> = ({ isOpen
       else next.add(id);
       return next;
     });
+
+  const restoreDefault = () => {
+    setDraft(new Set());
+    setShowLocked(true);
+  };
 
   // Only ids the user can see now are saved; choices for pages they lost access to are dropped.
   const availableIds = new Set(groups.flatMap((g) => g.items.map((i) => i.id)));
@@ -91,13 +60,13 @@ export const CustomizeMenuDialog: React.FC<CustomizeMenuDialogProps> = ({ isOpen
       description="اختر الأقسام التي تظهر لك في القائمة الجانبية. الأقسام المخفية تبقى متاحة من البحث، وهذا الاختيار لك وحدك."
       footer={
         <>
-          <Button variant="ghost" icon={RotateCcw} onClick={() => setDraft(new Set())} className="me-auto">
+          <Button variant="ghost" icon={RotateCcw} onClick={restoreDefault} className="me-auto">
             استعادة الافتراضي
           </Button>
           <Button variant="ghost" onClick={onClose}>
             إلغاء
           </Button>
-          <Button onClick={() => onSave([...draft].filter((id) => availableIds.has(id)))}>حفظ</Button>
+          <Button onClick={() => onSave({ hidden: [...draft].filter((id) => availableIds.has(id)), hideLocked: !showLocked })}>حفظ</Button>
         </>
       }
     >
@@ -130,6 +99,22 @@ export const CustomizeMenuDialog: React.FC<CustomizeMenuDialogProps> = ({ isOpen
             })}
           </fieldset>
         ))}
+        {lockedCount > 0 && (
+          <fieldset className="space-y-1 pt-3 border-t border-border-subtle">
+            <legend className="sr-only">خارج باقتك</legend>
+            <label className="flex items-center gap-3 min-h-9 px-2 rounded-control text-sm text-ink select-none cursor-pointer hover:bg-surface-muted">
+              <input
+                type="checkbox"
+                className="w-4 h-4 accent-brand-primary"
+                checked={showLocked}
+                onChange={(e) => setShowLocked(e.target.checked)}
+              />
+              <Lock className="w-4 h-4 text-ink-muted shrink-0" aria-hidden="true" />
+              <span className="flex-1">متاح في باقات أخرى</span>
+              <span className="text-[11px] text-ink-muted tabular-nums">{lockedCount}</span>
+            </label>
+          </fieldset>
+        )}
       </div>
     </Modal>
   );

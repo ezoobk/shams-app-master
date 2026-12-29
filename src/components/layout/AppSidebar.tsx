@@ -3,15 +3,15 @@ import { LogOut, X, Lock, Globe, ChevronDown, SlidersHorizontal } from 'lucide-r
 import { LANGUAGE_SWITCHER_ENABLED, useI18n } from '../../context/I18nContext';
 import { useSettings } from '../../context/SettingsContext';
 import { useAuth } from '../../context/AuthContext';
-import { useSubscription } from '../../context/SubscriptionContext';
 import { useToast } from '../../context/ToastContext';
 import { resolveHeaderBrandName } from '../../context/authSessionHelpers';
 import { PLATFORM_NAME_AR } from '../../config/platformBrand';
 import { TenantBrandBadge } from '../ui/TenantBrandBadge';
 import { IconButton } from '../ui/Button';
 import type { useAppNav } from './useAppNav';
-import { roleLabelKey, type LockedNavItem } from './navItems';
-import { CustomizeMenuDialog, UpgradeDialog } from './NavDialogs';
+import { roleLabelKey } from './navItems';
+import type { NavPreferences } from '../../config/navPreferences';
+import { CustomizeMenuDialog } from './NavDialogs';
 
 const NAV_BUTTON =
   'relative w-full h-10 flex items-center gap-3 px-3 rounded-control text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-primary';
@@ -44,10 +44,8 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
     fallbackTitle: t('app.title'),
   });
 
-  const { subscription } = useSubscription();
   const toast = useToast();
   const [lockedOpen, setLockedOpen] = useState(false);
-  const [upgradeItem, setUpgradeItem] = useState<LockedNavItem | null>(null);
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const lockedListRef = useRef<HTMLDivElement>(null);
 
@@ -56,9 +54,9 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
     if (lockedOpen) lockedListRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [lockedOpen]);
 
-  const saveHidden = async (hidden: string[]) => {
+  const saveCustomized = async (prefs: NavPreferences) => {
     setCustomizeOpen(false);
-    const saved = await nav.saveHidden({ hidden });
+    const saved = await nav.savePreferences(prefs);
     if (!saved) toast.warning('حُفظ التخصيص على هذا الجهاز فقط، وتعذّر حفظه في حسابك. حاول مرة أخرى لاحقاً.');
   };
 
@@ -111,7 +109,8 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                     type="button"
                     aria-current={isActive ? 'page' : undefined}
                     onClick={() => {
-                      if (nav.openTab(item.id)) setIsSidebarOpen(false);
+                      nav.openTab(item.id);
+                      setIsSidebarOpen(false);
                     }}
                     className={`${NAV_BUTTON} ${
                       isActive ? 'bg-brand-soft text-brand-ink font-semibold' : 'text-ink hover:bg-surface-muted'
@@ -136,7 +135,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
             </div>
           ))}
 
-          {nav.locked.length > 0 && (
+          {nav.locked.length > 0 && !nav.hideLocked && (
             <div className="space-y-0.5 pt-3 border-t border-border-subtle">
               <button
                 type="button"
@@ -146,7 +145,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                 className={`${NAV_BUTTON} h-9 text-xs font-semibold text-ink-muted hover:bg-surface-muted`}
               >
                 <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span className="flex-1 text-start">متاح في باقات أعلى</span>
+                <span className="flex-1 text-start">متاح في باقات أخرى</span>
                 <span className="tabular-nums">{nav.locked.length}</span>
                 <ChevronDown
                   className={`w-4 h-4 shrink-0 transition-transform ${lockedOpen ? 'rotate-180' : ''}`}
@@ -161,9 +160,14 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                       <button
                         key={item.id}
                         type="button"
-                        aria-haspopup="dialog"
-                        onClick={() => setUpgradeItem(item)}
-                        className={`${NAV_BUTTON} text-ink-muted hover:bg-surface-muted`}
+                        aria-current={nav.activeTab === item.id ? 'page' : undefined}
+                        onClick={() => {
+                          nav.openTab(item.id);
+                          setIsSidebarOpen(false);
+                        }}
+                        className={`${NAV_BUTTON} ${
+                          nav.activeTab === item.id ? 'bg-surface-muted text-ink font-semibold' : 'text-ink-muted hover:bg-surface-muted'
+                        }`}
                       >
                         <Icon className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
                         <span className="flex-1 text-start truncate">{item.label}</span>
@@ -217,21 +221,14 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
         </div>
       </aside>
 
-      <UpgradeDialog
-        item={upgradeItem}
-        planNameAr={subscription?.planNameAr}
-        onClose={() => setUpgradeItem(null)}
-        onRequestUpgrade={() => {
-          setUpgradeItem(null);
-          if (nav.openTab('billing')) setIsSidebarOpen(false);
-        }}
-      />
       <CustomizeMenuDialog
         isOpen={customizeOpen}
         groups={nav.available}
+        lockedCount={nav.locked.length}
         hidden={nav.hidden}
+        hideLocked={nav.hideLocked}
         onClose={() => setCustomizeOpen(false)}
-        onSave={(hidden) => void saveHidden(hidden)}
+        onSave={(prefs) => void saveCustomized(prefs)}
       />
     </>
   );

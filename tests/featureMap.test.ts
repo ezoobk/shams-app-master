@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   applyFeatureOverrides,
-  featureLockedMessageAr,
   FEATURE_KEYS,
   FEATURE_LABELS_AR,
   normalizeFeatureOverrides,
@@ -49,9 +48,9 @@ describe('Phase 2: shared feature map', () => {
   });
 
   it('treats full HR as including attendance', () => {
-    expect(applyFeatureOverrides(['core', 'hr'], null)).toContain('attendance');
-    expect(applyFeatureOverrides(['core', 'attendance'], null)).not.toContain('hr');
-    expect(applyFeatureOverrides(['core', 'hr'], { remove: ['hr'] })).not.toContain('attendance');
+    expect(applyFeatureOverrides(['core', 'hr'], null, null)).toContain('attendance');
+    expect(applyFeatureOverrides(['core', 'attendance'], null, null)).not.toContain('hr');
+    expect(applyFeatureOverrides(['core', 'hr'], { remove: ['hr'] }, null)).not.toContain('attendance');
   });
 
   it('applies add/remove overrides on top of plan features and never removes core', () => {
@@ -60,8 +59,8 @@ describe('Phase 2: shared feature map', () => {
     expect(effective).toContain('shipping');
     expect(effective).not.toContain('invoices');
     expect(effective).toContain('core');
-    expect(applyFeatureOverrides(STARTER, null)).toEqual(STARTER);
-    expect(applyFeatureOverrides(STARTER, '{bad')).toEqual(STARTER);
+    expect(applyFeatureOverrides(STARTER, null, null)).toEqual(STARTER);
+    expect(applyFeatureOverrides(STARTER, '{bad', null)).toEqual(STARTER);
   });
 
   it('normalizes stored overrides: drops unknown keys, dedupes, and add wins over remove', () => {
@@ -72,11 +71,21 @@ describe('Phase 2: shared feature map', () => {
     expect(normalizeFeatureOverrides(undefined)).toEqual({ add: [], remove: [] });
   });
 
-  it('labels every feature and explains a locked module without naming a plan', () => {
+  it('labels every feature', () => {
     for (const k of FEATURE_KEYS) expect(FEATURE_LABELS_AR[k]).toBeTruthy();
     expect(SELLABLE_FEATURES).not.toContain('core');
-    expect(featureLockedMessageAr('hr')).toContain(FEATURE_LABELS_AR.hr);
-    expect(featureLockedMessageAr('hr')).not.toMatch(/Pro|الاحترافية/);
-    expect(featureLockedMessageAr('invoices')).toContain('غير مفعّلة');
+  });
+
+  it('opens open work orders on Starter for a contracting company only', () => {
+    const starter = ['core', 'invoices', 'contracting_work_orders'];
+    expect(applyFeatureOverrides(starter, null, 'contracting')).toContain('work_orders');
+    for (const other of ['general', 'blacksmith', null, undefined]) {
+      expect(applyFeatureOverrides(starter, null, other)).not.toContain('work_orders');
+    }
+    // What the platform owner set for one company still has the last word, both ways.
+    expect(applyFeatureOverrides(starter, { remove: ['work_orders'] }, 'contracting')).not.toContain('work_orders');
+    expect(applyFeatureOverrides(starter, { add: ['work_orders'] }, 'general')).toContain('work_orders');
+    // A plan with work orders is not affected by the activity.
+    expect(applyFeatureOverrides(['core', 'work_orders'], null, 'general')).toContain('work_orders');
   });
 });

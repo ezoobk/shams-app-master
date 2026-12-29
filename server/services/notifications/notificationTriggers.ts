@@ -31,8 +31,8 @@ async function tenantHasNotificationsEnabledInTx(tenantId: string): Promise<{
   companyName: string;
   adminPhone: string | null;
 }> {
-  const subRes = await txQuery<{ features: unknown; feature_overrides: unknown; tenant_name: string }>(
-    `SELECT p.features, s.feature_overrides, t.name AS tenant_name
+  const subRes = await txQuery<{ features: unknown; feature_overrides: unknown; industry: string | null; tenant_name: string }>(
+    `SELECT p.features, s.feature_overrides, t.settings->>'industry' AS industry, t.name AS tenant_name
      FROM public.tenants t
      LEFT JOIN public.subscriptions s ON s.tenant_id = t.id
      LEFT JOIN public.plans p ON p.code = COALESCE(s.plan_code, NULLIF(t.plan, ''), 'starter')
@@ -45,7 +45,7 @@ async function tenantHasNotificationsEnabledInTx(tenantId: string): Promise<{
     return { allowed: false, companyName: FALLBACK_COMPANY_NAME_AR, adminPhone: null };
   }
   const planFeatures = Array.isArray(row.features) ? row.features.map(String) : [];
-  const features = applyFeatureOverrides(planFeatures, row.feature_overrides);
+  const features = applyFeatureOverrides(planFeatures, row.feature_overrides, row.industry);
   if (!features.includes('notifications')) {
     return { allowed: false, companyName: row.tenant_name || FALLBACK_COMPANY_NAME_AR, adminPhone: null };
   }

@@ -120,7 +120,8 @@ export const WorkOrdersView: React.FC<WorkOrdersViewProps> = ({
   const { hasFeature } = useSubscription();
 
   // Products made from estimates, or open work orders (no estimate, no template).
-  const section = navParams.workOrdersSection ?? 'products';
+  // Without estimates (contractors on Starter) the work is all in open orders.
+  const section = navParams.workOrdersSection ?? (hasFeature('estimates') || workOrders.length > 0 ? 'products' : 'open');
   const [showNewChoice, setShowNewChoice] = useState(false);
   const [openCreateRequest, setOpenCreateRequest] = useState(0);
   const canCreate = hasPermission('workOrders', 'create');
