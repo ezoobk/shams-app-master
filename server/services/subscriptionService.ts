@@ -109,6 +109,7 @@ interface SubJoinRow {
   max_storage_mb: number | null;
   features: unknown;
   feature_overrides: unknown;
+  industry: string | null;
   custom_prices: unknown;
   custom_price_note: string | null;
   setup_fee_paid_at: string | Date | null;
@@ -324,6 +325,7 @@ export async function fetchTenantSubscriptionStatusInTx(
     `SELECT s.tenant_id, s.plan_code, s.status, s.billing_cycle,
             s.trial_ends_at, s.current_period_start, s.current_period_end,
             p.name_ar, p.name_en, p.max_users, p.max_devices, p.max_employees, p.max_storage_mb,
+            (SELECT t.settings->>'industry' FROM public.tenants t WHERE t.id = s.tenant_id) AS industry,
             p.features, s.feature_overrides, s.custom_prices, s.custom_price_note, s.setup_fee_paid_at
      FROM public.subscriptions s
      JOIN public.plans p ON p.code = s.plan_code
@@ -339,7 +341,7 @@ export async function fetchTenantSubscriptionStatusInTx(
               'monthly'::text AS billing_cycle, t.trial_ends_at,
               t.created_at AS current_period_start, t.trial_ends_at AS current_period_end,
               p.name_ar, p.name_en, p.max_users, p.max_devices, p.max_employees, p.max_storage_mb,
-              p.features, '{}'::jsonb AS feature_overrides, '{}'::jsonb AS custom_prices,
+              p.features, '{}'::jsonb AS feature_overrides, t.settings->>'industry' AS industry, '{}'::jsonb AS custom_prices,
               ''::text AS custom_price_note, NULL::timestamptz AS setup_fee_paid_at
        FROM public.tenants t
        JOIN public.plans p ON p.code = COALESCE(NULLIF(t.plan, ''), 'starter')
@@ -381,7 +383,7 @@ export async function fetchTenantSubscriptionStatusInTx(
     maxEmployees: nullableInt(row.max_employees),
     maxStorageMb: nullableInt(row.max_storage_mb),
     // Effective entitlements: plan features adjusted by super-admin per-tenant add/remove overrides.
-    features: applyFeatureOverrides(parseFeaturesList(row.features), row.feature_overrides),
+    features: applyFeatureOverrides(parseFeaturesList(row.features), row.feature_overrides, row.industry),
     customPrices: normalizeCustomPrices(row.custom_prices),
     customPriceNote: row.custom_price_note ?? '',
     setupFeePaid: row.setup_fee_paid_at !== null && row.setup_fee_paid_at !== undefined,

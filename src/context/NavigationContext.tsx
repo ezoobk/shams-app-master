@@ -45,7 +45,9 @@ function getBrowserHistory(): HistoryAdapter | null {
 export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { currentUser, hasPermission } = useAuth();
   const { hasFeature, isLoading: subLoading } = useSubscription();
-  const hrFeatureAllowed = subLoading || hasFeature('attendance');
+  // The company admin may open a page the plan lacks: it explains the module and its price.
+  const isCompanyAdmin = currentUser?.role === 'admin';
+  const hrFeatureAllowed = subLoading || isCompanyAdmin || hasFeature('attendance');
   const userId = currentUser?.id;
 
   const [navState, setNavState] = useState<NavigationHistoryState>(() =>
@@ -88,16 +90,16 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   // Redirect to permitted fallback once subscription resolves
   useEffect(() => {
     if (subLoading) return;
-    const hrAllowed = hasFeature('attendance');
+    const hrAllowed = isCompanyAdmin || hasFeature('attendance');
     if (isTabPermittedForNavigation(navStateRef.current.tab, hasPermission, hrAllowed)) return;
     applyResetState(hrAllowed, userId);
-  }, [subLoading, hasFeature, hasPermission, userId, applyResetState]);
+  }, [subLoading, hasFeature, isCompanyAdmin, hasPermission, userId, applyResetState]);
 
   // Sync browser Back/Forward via React state only (never pushState on popstate)
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const handlePopState = (event: PopStateEvent) => {
-      const hrAllowed = subLoading || hasFeature('attendance');
+      const hrAllowed = subLoading || isCompanyAdmin || hasFeature('attendance');
       const { state: restored, fellBack } = computePopStateTransition(
         event.state,
         hasPermission,
@@ -113,7 +115,7 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [hasPermission, hasFeature, subLoading, userId]);
+  }, [hasPermission, hasFeature, isCompanyAdmin, subLoading, userId]);
 
   const navigate = useCallback(
     (tab: string, params?: NavigationParams) => {

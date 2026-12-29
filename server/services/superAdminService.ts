@@ -3,6 +3,7 @@ import { BillingServiceError, getBillingCycleDays, toIsoOrNull, type BillingCycl
 import { recordSuperAdminAuditInTx } from './superAdminAuditService';
 import { normalizeCustomPrices, type CustomPrices } from '../../src/config/planPricing';
 import { applyFeatureOverrides, normalizeFeatureOverrides, type FeatureOverrides } from '../../src/config/featureMap';
+import type { IndustryKey } from '../../src/config/industryProfiles';
 
 export type TenantStatusValue = 'trial' | 'active' | 'past_due' | 'suspended' | 'cancelled';
 
@@ -24,6 +25,8 @@ export interface AdminTenantSummary {
   currentPeriodEnd: string | null;
   /** Plan features before overrides. */
   planFeatures: string[];
+  /** Activity chosen at registration (null for companies older than activities). Decides ACTIVITY_FEATURES. */
+  industry: string | null;
   /** Super-admin per-tenant add/remove adjustments on top of the plan. */
   featureOverrides: FeatureOverrides;
   /** Effective entitlements (plan + overrides). */
@@ -54,6 +57,7 @@ interface TenantSummaryDbRow {
   current_period_start: string | Date | null;
   current_period_end: string | Date | null;
   plan_features: unknown;
+  industry: string | null;
   feature_overrides: unknown;
   custom_prices: unknown;
   custom_price_note: string | null;
@@ -82,8 +86,9 @@ function mapTenantRow(r: TenantSummaryDbRow): AdminTenantSummary {
     currentPeriodStart: toIsoOrNull(r.current_period_start),
     currentPeriodEnd: toIsoOrNull(r.current_period_end),
     planFeatures,
+    industry: r.industry,
     featureOverrides: normalizeFeatureOverrides(r.feature_overrides),
-    features: applyFeatureOverrides(planFeatures, r.feature_overrides),
+    features: applyFeatureOverrides(planFeatures, r.feature_overrides, r.industry),
     customPrices: normalizeCustomPrices(r.custom_prices),
     customPriceNote: r.custom_price_note ?? '',
     setupFeePaid: r.setup_fee_paid_at !== null && r.setup_fee_paid_at !== undefined,
@@ -108,6 +113,7 @@ const TENANT_SELECT_SQL = `
          s.current_period_start,
          s.current_period_end,
          p.features AS plan_features,
+         t.settings->>'industry' AS industry,
          COALESCE(s.feature_overrides, '{}'::jsonb) AS feature_overrides,
          COALESCE(s.custom_prices, '{}'::jsonb) AS custom_prices,
          COALESCE(s.custom_price_note, '') AS custom_price_note,
@@ -325,7 +331,7 @@ export async function updateTenantPlanInTx(opts: {
 }
 
 /**
- * Sets a tenant's per-module overrides (sell or withhold single modules regardless of plan).
+ * Sets a tenant's per-module overrides (sell or withhold single modules regardless of plan) and its activity.
  * Overrides survive plan changes. Creates the subscription row from the tenant record when missing.
  */
 export async function updateTenantFeatureOverridesInTx(opts: {
@@ -333,19 +339,30 @@ export async function updateTenantFeatureOverridesInTx(opts: {
   actorUserId: string;
   actorUsername: string;
   overrides: unknown;
+  /** Left out: the activity stays as it is. */
+  industry?: IndustryKey;
   reason?: string;
 }): Promise<AdminTenantSummary> {
   if (!isValidUuid(opts.tenantId)) {
     throw new BillingServiceError(400, 'INVALID_TENANT_ID', 'معرّف الشركة غير صالح.');
   }
   const targetId = opts.tenantId.trim().toLowerCase();
-  const lockedRes = await txQuery<{ id: string; slug: string }>(
-    'SELECT id, slug FROM public.tenants WHERE id = $1 FOR UPDATE',
+  const lockedRes = await txQuery<{ id: string; slug: string; industry: string | null }>(
+    "SELECT id, slug, settings->>'industry' AS industry FROM public.tenants WHERE id = $1 FOR UPDATE",
     [targetId]
   );
   const tenant = lockedRes.rows[0];
   if (!tenant) {
     throw new BillingServiceError(404, 'TENANT_NOT_FOUND', 'لم يتم العثور على الشركة المطلوبة.');
+  }
+  const industryChanged = opts.industry !== undefined && opts.industry !== tenant.industry;
+  if (industryChanged) {
+    await txQuery(
+      `UPDATE public.tenants
+       SET settings = COALESCE(settings, '{}'::jsonb) || jsonb_build_object('industry', $2::text), updated_at = NOW()
+       WHERE id = $1`,
+      [targetId, opts.industry]
+    );
   }
 
   const previousRes = await txQuery<{ feature_overrides: unknown }>(
@@ -375,7 +392,12 @@ export async function updateTenantFeatureOverridesInTx(opts: {
     targetTenantId: targetId,
     targetEntityId: targetId,
     reason: opts.reason?.trim() || 'تعديل الوحدات المفعّلة للشركة',
-    details: { tenantSlug: tenant.slug, previous, next },
+    details: {
+      tenantSlug: tenant.slug,
+      previous,
+      next,
+      ...(industryChanged ? { industry: { from: tenant.industry, to: opts.industry } } : {}),
+    },
   });
 
   return getTenantSummaryByIdInTx(targetId);

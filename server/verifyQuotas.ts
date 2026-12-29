@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { createServerApp } from './app';
 import { loadLocalEnvIfPresent } from './db/migrate';
-import { FEATURE_KEYS } from '../src/config/featureMap';
+import { ACTIVITY_FEATURES, FEATURE_KEYS } from '../src/config/featureMap';
 import { closePool, createPool } from './db/pool';
 import { closeSseHub } from './routes/eventsRoutes';
 
@@ -114,7 +114,8 @@ export async function verifyQuotas(): Promise<void> {
     };
     assert.equal(subStatus.planCode, 'enterprise', 'the free trial runs on the plan with every module');
     for (const key of FEATURE_KEYS) {
-      assert.ok(subStatus.features.includes(key), `${key} must be open during the trial`);
+      // A module for one activity only is covered by the module it opens.
+      assert.ok(subStatus.features.includes(ACTIVITY_FEATURES[key]?.opens ?? key), `${key} must be open during the trial`);
     }
     assert.equal(subStatus.status, 'trial');
     assert.equal(subStatus.maxUsers, null);
@@ -321,8 +322,12 @@ export async function verifyQuotas(): Promise<void> {
     assert.equal((await httpJson(baseUrl, '/api/collection/estimates', {}, token)).status, 200, 'override add:estimates keeps estimates');
     await ownerPool.query("UPDATE public.subscriptions SET feature_overrides = '{}'::jsonb WHERE tenant_id = $1", [tenantId]);
 
-    // Starter keeps its core modules (work orders, invoices, purchases + service routes)
-    for (const path of ['/api/collection/work_orders', '/api/collection/invoices', '/api/collection/purchase_invoices', '/api/collection/customers']) {
+    // Starter keeps its core modules; work orders open for contracting companies only (this one is general)
+    const workOrdersStatus = async () => (await httpJson(baseUrl, '/api/collection/work_orders', {}, token)).status;
+    assert.equal(await workOrdersStatus(), 403, 'starter has no work orders for a general company');
+    await ownerPool.query(`UPDATE public.tenants SET settings = settings || '{"industry":"contracting"}'::jsonb WHERE id = $1`, [tenantId]);
+    assert.equal(await workOrdersStatus(), 200, 'starter opens work orders for a contracting company');
+    for (const path of ['/api/collection/invoices', '/api/collection/purchase_invoices', '/api/collection/customers']) {
       assert.equal((await httpJson(baseUrl, path, {}, token)).status, 200, `${path} must stay open on starter`);
     }
     assert.notEqual((await httpJson(baseUrl, '/api/invoices/calculate', { method: 'POST', body: '{}' }, token)).status, 403);

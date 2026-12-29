@@ -1,10 +1,9 @@
 import { useCallback, useMemo } from 'react';
 import { useI18n } from '../../context/I18nContext';
 import { useSubscription } from '../../context/SubscriptionContext';
-import { useToast } from '../../context/ToastContext';
 import { useNavigation } from '../../context/NavigationContext';
 import type { NavigationParams, PermissionCheckFn } from '../../context/navigationHelpers';
-import { featureLockedMessageAr, resolveViewFeature } from '../../config/featureMap';
+import { resolveViewFeature } from '../../config/featureMap';
 import { arrangeNavGroups, buildCommandItems, buildNavGroups } from './navItems';
 import { useNavPreferences } from './useNavPreferences';
 
@@ -25,9 +24,8 @@ export function useAppNav({ hasPermission, role, userKey, onRefreshHr }: AppNavO
   const { t } = useI18n();
   const { activeTab, navigate } = useNavigation();
   const { hasFeature, isLoading: subLoading } = useSubscription();
-  const toast = useToast();
 
-  const { hidden, save: saveHidden } = useNavPreferences(userKey);
+  const { hidden, hideLocked, save: savePreferences } = useNavPreferences(userKey);
 
   const lockedFeatureFor = useCallback(
     (tabId: string): string | null => {
@@ -45,21 +43,15 @@ export function useAppNav({ hasPermission, role, userKey, onRefreshHr }: AppNavO
   // Search finds every page the user can open, including the ones they hid from the menu.
   const commands = useMemo(() => buildCommandItems(available, t, hasPermission), [available, t, hasPermission]);
 
-  /** Opens a page; returns false when the plan blocks it (a toast explains why). */
+  /** Opens a page. One the plan lacks opens on what it does and what it costs (PlanLockedScreen). */
   const openTab = useCallback(
-    (tabId: string, params?: NavigationParams): boolean => {
-      const locked = lockedFeatureFor(tabId);
-      if (locked) {
-        toast.warning(featureLockedMessageAr(locked));
-        return false;
-      }
-      if (tabId === 'hr') onRefreshHr();
+    (tabId: string, params?: NavigationParams) => {
+      if (tabId === 'hr' && !lockedFeatureFor(tabId)) onRefreshHr();
       navigate(tabId, params);
       window.scrollTo(0, 0);
-      return true;
     },
-    [lockedFeatureFor, navigate, onRefreshHr, toast]
+    [lockedFeatureFor, navigate, onRefreshHr]
   );
 
-  return { activeTab, groups, available, locked, hidden, saveHidden, commands, openTab };
+  return { activeTab, groups, available, locked, hidden, hideLocked, savePreferences, commands, openTab };
 }

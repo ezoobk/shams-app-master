@@ -159,7 +159,7 @@ export function buildNavGroups(t: Translate, can: PermissionCheckFn, role?: stri
   })).filter((group) => group.items.length > 0);
 }
 
-/** A page the plan does not include, listed for the company admin under «متاح في باقات أعلى». */
+/** A page the plan does not include, listed for the company admin under «متاح في باقات أخرى». */
 export interface LockedNavItem extends NavItem {
   feature: string;
 }
@@ -175,7 +175,7 @@ export interface ArrangedNav {
 
 /**
  * Splits the permitted pages three ways. Pages without permission never reach here
- * (buildNavGroups drops them). Plan-locked pages go to the admin's «higher plans» list and
+ * (buildNavGroups drops them). Plan-locked pages go to the admin's «other plans» list and
  * nowhere else: other users cannot upgrade, so seeing them only confuses.
  */
 export function arrangeNavGroups(

@@ -57,5 +57,5 @@ export function useNavPreferences(userKey: string | null) {
     [userKey]
   );
 
-  return { hidden: prefs.hidden, save };
+  return { hidden: prefs.hidden, hideLocked: prefs.hideLocked, save };
 }
