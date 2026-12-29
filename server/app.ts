@@ -15,6 +15,7 @@ import {
   buildHelmetMiddleware,
 } from './middleware/security';
 import { requireTablePermission, withSalariesHiddenRoute } from './middleware/tablePermission';
+import { createWebAppRouter } from './middleware/webApp';
 import { createAttendanceRouter } from './routes/attendanceRoutes';
 import { createAuthRouter } from './routes/authRoutes';
 import { createTwoFactorRouter } from './routes/twoFactorRoutes';
@@ -148,13 +149,7 @@ export function createServerApp(options: CreateServerAppOptions = {}): Express {
   });
 
   if (serveStatic && fs.existsSync(distPath)) {
-    app.use(express.static(distPath));
-    const indexPath = path.join(distPath, 'index.html');
-    if (fs.existsSync(indexPath)) {
-      app.get(/.*/, (_req: Request, res: Response) => {
-        res.sendFile(indexPath);
-      });
-    }
+    app.use(createWebAppRouter(distPath));
   }
 
   app.use(apiErrorHandler);

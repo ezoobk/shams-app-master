@@ -4,8 +4,10 @@ import { useAuth } from '../context/AuthContext';
 import { useAuditLog, logAudit } from '../context/AuditLogContext';
 import { useSettings } from '../context/SettingsContext';
 import { useToast } from '../context/ToastContext';
+import { useConfirm } from '../context/ConfirmContext';
 import { useDatabaseObject } from './useDatabaseObject';
 import { renderAndExportPDF } from '../utils/pdfExporter';
+import { OutdatedPageError } from '../utils/loadChunk';
 import { buildThermalReceiptData } from '../components/print/thermalPrintUtils';
 import { executeThermalPrintWithFallback } from '../api/printBridgeApi';
 import type { Invoice, PrintData, PrintPayload } from '../types';
@@ -34,6 +36,7 @@ export function usePrintManager(props?: UsePrintManagerProps) {
   const { logs } = useAuditLog();
   const { appSettings } = useSettings();
   const toast = useToast();
+  const confirm = useConfirm();
 
   const [printStats, setPrintStats] = useDatabaseObject<Record<string, PrintStatsRecord>>('shams_print_stats', {});
   const [excludedPages, setExcludedPages] = useState<string[]>([]);
@@ -260,6 +263,18 @@ export function usePrintManager(props?: UsePrintManagerProps) {
       });
     } catch (err: unknown) {
       console.error('PDF export error:', err);
+      if (err instanceof OutdatedPageError) {
+        // Ask first: the document may be open over a form that is not saved yet
+        const reload = await confirm({
+          title: 'صدر تحديث للنظام',
+          message: 'فُتحت هذه الصفحة قبل التحديث، ويلزم تحديثها ليعمل تصدير PDF. احفظ عملك أولاً، فما لم يُحفظ سيضيع.',
+          confirmText: 'تحديث الصفحة',
+          cancelText: 'ليس الآن',
+          variant: 'primary',
+        });
+        if (reload) window.location.reload();
+        return;
+      }
       const msg = err instanceof Error ? err.message : String(err);
       toast.error(`حدث خطأ أثناء تصدير PDF: ${msg}`);
     } finally {
