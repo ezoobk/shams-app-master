@@ -1,3 +1,4 @@
+import { activeMaterials } from "../../../config/materialDetails";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPosSale } from "../../../api/posApi";
 import { executeThermalPrintWithFallback } from "../../../api/printBridgeApi";
@@ -74,6 +75,10 @@ const round3 = (n: number) => Math.round(n * 1000) / 1000;
 export function usePosSale() {
   const { currentUser, hasPermission } = useAuth();
   const { masterMaterials } = useMaterials();
+  const offeredMaterials = useMemo(
+    () => activeMaterials(masterMaterials),
+    [masterMaterials],
+  );
   const { invoices } = useInvoices();
   const { workOrders } = useWorkOrders();
   const { customers } = useCustomers();
@@ -118,12 +123,12 @@ export function usePosSale() {
   const suggestedPages = useMemo(
     () =>
       defaultBoardPages(
-        masterMaterials,
+        offeredMaterials,
         invoices,
         products.length > 0,
         suggestedServicesPage(resolveIndustryKey(appSettings.industry)),
       ),
-    [masterMaterials, invoices, products.length, appSettings.industry],
+    [offeredMaterials, invoices, products.length, appSettings.industry],
   );
   const pages = layout?.pages?.length ? layout.pages : suggestedPages;
 
@@ -469,7 +474,7 @@ export function usePosSale() {
     products: products.filter(
       (p) => !cart.some((l) => l.serialNumber === p.serialNumber),
     ),
-    materials: masterMaterials,
+    materials: offeredMaterials,
     customers,
     cart,
     addLine,

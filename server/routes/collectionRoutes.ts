@@ -39,6 +39,11 @@ import { linkDocumentPartiesInTx, linkDocumentsToPartiesInTx, preparePartyDeleti
 import { assertUniquePartyNamesInTx } from '../services/partyNameGuard';
 import { applyStoredCreditForDocumentsInTx, releaseDocumentAllocationsInTx } from '../services/paymentService';
 import {
+  prepareMaterialDetailsInTx,
+  preparePurchaseLinesInTx,
+  releaseMaterialCategoriesInTx,
+} from '../services/materialDetailsService';
+import {
   assertMaterialsNotUsedByCompositesInTx,
   recomputeCompositeMaterialsInTx,
 } from '../services/compositeMaterialService';
@@ -267,6 +272,8 @@ export function createCollectionRouter(): Router {
           }
         }
       }
+      if (table === 'master_materials') await prepareMaterialDetailsInTx(typedItems);
+      if (table === 'purchase_invoices') await preparePurchaseLinesInTx(typedItems);
       const upsertSummary = await upsertCollection(table, typedItems);
       if (employeesBefore !== null && tenantId) {
         await enforceEmployeeQuotaAfterUpsertInTx(tenantId, employeesBefore);
@@ -352,6 +359,9 @@ export function createCollectionRouter(): Router {
 
       await deleteFromCollection(table, ids as Array<string | number>);
       const deleteTenantId = req.tenantContext?.tenantId ?? req.user?.tenantId;
+      if (table === 'material_categories' && (await releaseMaterialCategoriesInTx(ids.map(String))) > 0) {
+        scheduleTenantChangeBroadcast(res, deleteTenantId, 'master_materials');
+      }
       if (deleteTenantId && (table === 'invoices' || table === 'purchase_invoices')) {
         // Shares of spread vouchers on the deleted invoices go back to the party's credit.
         await releaseDocumentAllocationsInTx(

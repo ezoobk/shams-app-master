@@ -65,6 +65,21 @@ export interface MasterMaterial {
   yieldQty?: number;
   /** Optional sell prices by grade, offered on invoice lines. */
   priceTiers?: PriceTier[];
+  /** The company's own code; unique when given, like the barcode. */
+  code?: string | null;
+  barcode?: string | null;
+  categoryId?: string | null;
+  description?: string | null;
+  /** Usual supplier. */
+  supplierId?: string | null;
+  /** false = stopped: not offered on new documents, kept on the ones that use it. */
+  isActive?: boolean;
+}
+
+export interface MaterialCategory {
+  id: string;
+  name: string;
+  orderIndex?: number;
 }
 
 export interface WorksOf {
@@ -594,6 +609,8 @@ export interface Supplier {
 
 export interface PurchaseItem {
   id: string;
+  /** The material this line buys; without one the line is an expense. */
+  materialId?: string;
   itemName: string;
   qty: number;
   unit: string;

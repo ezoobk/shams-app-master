@@ -15,6 +15,7 @@ export interface PurchaseInvoiceEditorModalProps {
   editor: ReturnType<typeof usePurchaseEditor>;
   suppliers: Supplier[];
   masterMaterials: MasterMaterial[];
+  canCreateMaterials: boolean;
   currentUser?: { id: string; displayName?: string; username: string } | null;
 }
 
@@ -22,6 +23,7 @@ export const PurchaseInvoiceEditorModal: React.FC<PurchaseInvoiceEditorModalProp
   editor,
   suppliers,
   masterMaterials,
+  canCreateMaterials,
   currentUser,
 }) => {
   const {
@@ -218,6 +220,12 @@ export const PurchaseInvoiceEditorModal: React.FC<PurchaseInvoiceEditorModalProp
               onAddItem={handleAddItem}
               onRemoveItem={handleRemoveItem}
               onItemChange={handleItemChange}
+              onItemNameDone={editor.handleItemNameDone}
+              onLinkItem={editor.handleLinkItem}
+              onUnlinkItem={editor.handleUnlinkItem}
+              onCreateMaterial={editor.handleCreateMaterial}
+              lastPurchases={editor.lastPurchases}
+              canCreateMaterials={canCreateMaterials}
             />
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

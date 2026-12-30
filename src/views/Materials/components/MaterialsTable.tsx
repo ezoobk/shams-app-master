@@ -1,6 +1,7 @@
 import React from 'react';
-import { ArrowDown, ArrowUp, Check, Edit, Package, Tags, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ClipboardList, Edit, Package, Tags, Trash2, X } from 'lucide-react';
 import { CompositeBadge } from './CompositeBadge';
+import { MaterialDetailBadges } from './MaterialDetailBadges';
 import type { MasterMaterial, WorksOf } from '../../../types';
 import { formatCurrency } from '../../../utils/formatters';
 import { UnitSelect } from '../../../components/ui/UnitSelect';
@@ -37,6 +38,8 @@ interface MaterialsTableProps {
   onDelete: (mat: MasterMaterial) => void;
   onToggleTag: (matId: string | number, workId: string) => void;
   onEditTiers: (mat: MasterMaterial) => void;
+  onEditDetails: (mat: MasterMaterial) => void;
+  categoryNames: ReadonlyMap<string, string>;
 }
 
 /** Sortable table displaying raw materials with inline editing and work-section tagging. */
@@ -58,6 +61,8 @@ export const MaterialsTable: React.FC<MaterialsTableProps> = ({
   onDelete,
   onToggleTag,
   onEditTiers,
+  onEditDetails,
+  categoryNames,
 }) => {
   const sortHeader = (key: MaterialSortKey, label: string, className = '') => {
     const active = sortConfig.key === key;
@@ -112,6 +117,7 @@ export const MaterialsTable: React.FC<MaterialsTableProps> = ({
                       <span className="font-bold text-ink inline-flex flex-wrap items-center gap-2">
                         {mm.name}
                         <CompositeBadge material={mm} />
+                        <MaterialDetailBadges material={mm} categoryName={categoryNames.get(mm.categoryId ?? '')} />
                       </span>
                     )}
                   </td>
@@ -177,6 +183,7 @@ export const MaterialsTable: React.FC<MaterialsTableProps> = ({
                               aria-expanded={tagging}
                               onClick={() => setTaggingId(tagging ? null : mm.id)}
                             />
+                            <IconButton icon={ClipboardList} size="sm" label={`بيانات ${mm.name}`} onClick={() => onEditDetails(mm)} />
                             <IconButton icon={Tags} size="sm" label={`أسعار ${mm.name} حسب الدرجة`} onClick={() => onEditTiers(mm)} />
                             <IconButton icon={Edit} size="sm" label={`تعديل ${mm.name}`} onClick={() => onStartEdit(mm)} />
                           </>

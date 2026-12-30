@@ -13,6 +13,15 @@ import {
   processAndUploadPurchaseAttachments,
   savePurchaseInvoiceWithReservation,
 } from './purchaseEditorHelpers';
+import {
+  autoLinkMaterial,
+  lastPurchases,
+  linkPurchaseLine,
+  materialNamed,
+  unlinkPurchaseLine,
+} from '../../../config/materialDetails';
+import { normalizeMaterialId } from '../../../config/compositeMaterials';
+import { normalizeUnitPair } from '../../../config/units';
 import { localDateISO } from '../../../utils/localDate';
 
 export interface UsePurchaseEditorProps {
@@ -21,6 +30,7 @@ export interface UsePurchaseEditorProps {
   suppliers: Supplier[];
   setSuppliers: CollectionSetter<Supplier>;
   masterMaterials: MasterMaterial[];
+  setMasterMaterials: CollectionSetter<MasterMaterial>;
   currentUser?: { id: string; displayName?: string; username: string } | null;
   generateIdAsync: (type: string, prefix?: string, suffix?: string, year?: number) => Promise<string>;
   hasCreatePermission: boolean;
@@ -34,6 +44,7 @@ export function usePurchaseEditor({
   suppliers,
   setSuppliers,
   masterMaterials,
+  setMasterMaterials,
   currentUser,
   generateIdAsync,
   hasCreatePermission,
@@ -77,6 +88,7 @@ export function usePurchaseEditor({
     [validItems]
   );
   const discountVal = Number(discount) || 0;
+  const bought = useMemo(() => lastPurchases(purchaseInvoices), [purchaseInvoices]);
   const netTotal = Math.max(0, subtotal - discountVal);
 
   const isDraftForm = useMemo(() => {
@@ -152,7 +164,48 @@ export function usePurchaseEditor({
   };
 
   const handleItemChange = (idx: number, field: keyof PurchaseItem, value: string | number) => {
-    setItems((prev) => applyPurchaseItemFieldChange(prev, idx, field, value, masterMaterials));
+    setItems((prev) => applyPurchaseItemFieldChange(prev, idx, field, value));
+  };
+
+  const updateItem = (idx: number, change: (item: PurchaseItem) => PurchaseItem) =>
+    setItems((prev) => prev.map((item, i) => (i === idx ? change(item) : item)));
+
+  const handleLinkItem = (idx: number, material: MasterMaterial) =>
+    updateItem(idx, (item) => linkPurchaseLine(item, material, bought.get(normalizeMaterialId(material.id))?.price));
+
+  const handleUnlinkItem = (idx: number) => updateItem(idx, unlinkPurchaseLine);
+
+  /** Leaving the name of a line: one written exactly as a registered material is linked to it. */
+  const handleItemNameDone = (idx: number) => {
+    const material = items[idx] && autoLinkMaterial(items[idx], masterMaterials);
+    if (material) handleLinkItem(idx, material);
+  };
+
+  /** Registers what a line buys as a new material (its price is what was paid) and links the line to it. */
+  const handleCreateMaterial = async (idx: number): Promise<boolean> => {
+    const item = items[idx];
+    const name = item?.itemName.trim();
+    if (!name) return false;
+    const existing = materialNamed(name, masterMaterials);
+    if (existing) {
+      handleLinkItem(idx, existing);
+      return true;
+    }
+    const material: MasterMaterial = {
+      id: Date.now(),
+      name,
+      defaultPrice: Number(item.unitPrice) || 0,
+      ...normalizeUnitPair(item.unit || 'قطعة', null),
+      worksOfIds: [],
+    };
+    const res = await setMasterMaterials((prev) => [...prev, material], { optimistic: false });
+    if (!res.success) {
+      toast.error(res.error || 'تعذّرت إضافة المادة');
+      return false;
+    }
+    handleLinkItem(idx, material);
+    toast.success(`أُضيفت المادة «${name}» وارتبط بها البند`);
+    return true;
   };
 
   const handleSupplierSelect = (id: string) => {
@@ -355,6 +408,11 @@ export function usePurchaseEditor({
     handleAddItem,
     handleRemoveItem,
     handleItemChange,
+    handleItemNameDone,
+    handleLinkItem,
+    handleUnlinkItem,
+    handleCreateMaterial,
+    lastPurchases: bought,
     handleSupplierSelect,
     handleQuickAddSupplier,
     handleFileUpload,

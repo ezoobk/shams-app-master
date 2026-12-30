@@ -10,9 +10,9 @@ import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { Field, Input } from '../../components/ui/Field';
+import { Field, Input, Select } from '../../components/ui/Field';
 import { WorkTagChips } from './components/WorkTagChips';
-import { Package, Plus, List, Grid, ChevronDown, ChevronsDownUp, ChevronsUpDown, FileText, FileCheck, Layers } from 'lucide-react';
+import { Package, Plus, List, Grid, ChevronDown, ChevronsDownUp, ChevronsUpDown, FileText, FileCheck, Layers, Search, Tag } from 'lucide-react';
 import type { Invoice, MasterMaterial } from '../../types';
 import { MaterialsCardsGrid } from './components/MaterialsCardsGrid';
 import { MaterialsTable, type MaterialSortKey } from './components/MaterialsTable';
@@ -20,7 +20,13 @@ import { useSubscription } from '../../context/SubscriptionContext';
 import { CompositeMaterialModal } from './components/CompositeMaterialModal';
 import { PriceTiersModal } from './components/PriceTiersModal';
 import { UnitSelect } from '../../components/ui/UnitSelect';
-import { findCompositesUsing, isCompositeKind } from '../../config/compositeMaterials';
+import { findCompositesUsing, isCompositeKind, normalizeMaterialId } from '../../config/compositeMaterials';
+import { lastPurchases } from '../../config/materialDetails';
+import { usePurchases } from '../../context/PurchasesContext';
+import { useSuppliers } from '../../context/SuppliersContext';
+import { normalizeSearchText } from '../../utils/searchText';
+import { MaterialCategoriesModal } from './components/MaterialCategoriesModal';
+import { MaterialDetailsModal } from './components/MaterialDetailsModal';
 
 interface MaterialsViewProps {
   setActiveTab?: (tab: string) => void;
@@ -29,7 +35,9 @@ interface MaterialsViewProps {
 }
 
 export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsViewProps) => {
-    const { masterMaterials, setMasterMaterials, worksOf } = useMaterials();
+    const { masterMaterials, setMasterMaterials, materialCategories, setMaterialCategories, worksOf } = useMaterials();
+    const { purchaseInvoices } = usePurchases();
+    const { suppliers } = useSuppliers();
     const { hasPermission } = useAuth();
     const { hasFeature, isLoading: subLoading } = useSubscription();
     const toast = useToast();
@@ -47,17 +55,28 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
 
     const [tiersTarget, setTiersTarget] = useState<MasterMaterial | null>(null);
 
-    const saveTiers = async (mat: MasterMaterial): Promise<boolean> => {
+    const [detailsTarget, setDetailsTarget] = useState<MasterMaterial | null>(null);
+    const [categoriesOpen, setCategoriesOpen] = useState(false);
+    const [query, setQuery] = useState('');
+    /** '' = every category, 'none' = without one. */
+    const [categoryFilter, setCategoryFilter] = useState('');
+    const categoryNames = React.useMemo(() => new Map(materialCategories.map((c) => [c.id, c.name])), [materialCategories]);
+    const bought = React.useMemo(() => lastPurchases(purchaseInvoices), [purchaseInvoices]);
+
+    const saveDetails = (mat: MasterMaterial) => saveMaterial(mat, 'تم حفظ بيانات المادة', 'تعذّر حفظ بيانات المادة');
+    const saveTiers = (mat: MasterMaterial) => saveMaterial(mat, 'تم حفظ أسعار الدرجات', 'تعذّر حفظ الأسعار');
+
+    const saveMaterial = async (mat: MasterMaterial, done: string, failed: string): Promise<boolean> => {
       if (!hasPermission('materials', 'edit')) {
         toast.error('ليس لديك صلاحية للتعديل');
         return false;
       }
       const res = await setMasterMaterials(masterMaterials.map((m) => (m.id === mat.id ? mat : m)));
       if (!res.success) {
-        toast.error(res.error || 'تعذّر حفظ الأسعار');
+        toast.error(res.error || failed);
         return false;
       }
-      toast.success('تم حفظ أسعار الدرجات');
+      toast.success(done);
       return true;
     };
 
@@ -98,7 +117,12 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
     };
 
     const sortedAndFilteredMaterials = React.useMemo(() => {
-      const result = [...masterMaterials];
+      const words = normalizeSearchText(query).split(' ').filter(Boolean);
+      const result = masterMaterials.filter((m) => {
+        if (categoryFilter && (categoryFilter === 'none' ? categoryNames.has(m.categoryId ?? '') : m.categoryId !== categoryFilter)) return false;
+        const text = normalizeSearchText([m.name, m.shortName, m.code, m.barcode].filter(Boolean).join(' '));
+        return words.every((w) => text.includes(w));
+      });
       if (sortConfig.key) {
         const sortKey = sortConfig.key;
         result.sort((a, b) => {
@@ -112,7 +136,7 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
         });
       }
       return result;
-    }, [masterMaterials, sortConfig]);
+    }, [masterMaterials, sortConfig, query, categoryFilter, categoryNames]);
 
     const toggleTag = (matId: string | number, workId: string) => {
       if (!hasPermission('materials', 'edit')) {
@@ -209,6 +233,8 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
           onDelete={(mm) => void handleDeleteMaterial(mm)}
           onToggleTag={toggleTag}
           onEditTiers={setTiersTarget}
+          onEditDetails={setDetailsTarget}
+          categoryNames={categoryNames}
         />
       ) : (
         <MaterialsCardsGrid
@@ -227,6 +253,8 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
           onDelete={(mm) => void handleDeleteMaterial(mm)}
           onToggleTag={toggleTag}
           onEditTiers={setTiersTarget}
+          onEditDetails={setDetailsTarget}
+          categoryNames={categoryNames}
         />
       );
     };
@@ -262,6 +290,7 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
     const canCreateMaterial = hasPermission('materials', 'create');
     const compositeInPlan = subLoading || hasFeature('composite_materials');
     const canCreateInvoice = hasPermission('invoices', 'create');
+    const filtering = !!query.trim() || !!categoryFilter;
     const allExpanded = categoriesToRender.length > 0 && categoriesToRender.every((c) => expandedSections.includes(c.id));
 
     return (
@@ -292,6 +321,9 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
                   </button>
                 ))}
               </div>
+              <Button variant="secondary" icon={Tag} onClick={() => setCategoriesOpen(true)}>
+                التصنيفات
+              </Button>
               {canCreateMaterial && compositeInPlan && (
                 <Button variant="secondary" icon={Layers} data-guide="mat-composite" onClick={() => setCompositeTarget(null)} title="مادة تتكون من عدة مواد، ويُحسب سعرها تلقائياً">
                   مادة مركبة جديدة
@@ -356,14 +388,42 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
           </Card>
         )}
 
+        {masterMaterials.length > 0 && (
+          <div className="flex flex-col sm:flex-row gap-2">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-4 h-4 absolute start-3 top-1/2 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
+              <Input
+                type="search"
+                className="ps-9"
+                aria-label="البحث في المواد"
+                placeholder="ابحث بالاسم أو الكود أو الباركود"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
+            {materialCategories.length > 0 && (
+              <Select className="sm:w-56" aria-label="تصفية حسب التصنيف" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
+                <option value="">كل التصنيفات</option>
+                {materialCategories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+                <option value="none">بدون تصنيف</option>
+              </Select>
+            )}
+          </div>
+        )}
+
         {categoriesToRender.length > 0 && (
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm text-ink-muted font-bold">
-              {categoriesToRender.length} أقسام · {masterMaterials.length} مادة
+              {categoriesToRender.length} أقسام · {sortedAndFilteredMaterials.length} مادة
             </span>
             <Button
               variant="ghost"
               size="sm"
+              disabled={filtering}
               icon={allExpanded ? ChevronsDownUp : ChevronsUpDown}
               onClick={() => setExpandedSections(allExpanded ? [] : categoriesToRender.map((c) => c.id))}
             >
@@ -374,7 +434,7 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
 
         <div data-guide="mat-list" className="space-y-3">
           {categoriesToRender.map((category) => {
-            const open = expandedSections.includes(category.id);
+            const open = filtering || expandedSections.includes(category.id);
             const panelId = `materials-section-${category.id}`;
             return (
               <Card flush key={category.id}>
@@ -402,9 +462,31 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
               </Card>
             );
           })}
-          {categoriesToRender.length === 0 && <EmptyState icon={Package} title="لا توجد مواد مضافة حتى الآن." />}
+          {categoriesToRender.length === 0 && <EmptyState icon={Package} title={filtering ? 'لا توجد مادة تطابق البحث.' : 'لا توجد مواد مضافة حتى الآن.'} />}
         </div>
 
+        {detailsTarget && (
+          <MaterialDetailsModal
+            material={detailsTarget}
+            materials={masterMaterials}
+            categories={materialCategories}
+            suppliers={hasPermission('suppliers', 'view') ? suppliers : []}
+            lastPurchase={hasPermission('purchases', 'view') ? bought.get(normalizeMaterialId(detailsTarget.id)) : undefined}
+            onClose={() => setDetailsTarget(null)}
+            onSave={saveDetails}
+          />
+        )}
+        {categoriesOpen && (
+          <MaterialCategoriesModal
+            categories={materialCategories}
+            setCategories={setMaterialCategories}
+            materials={masterMaterials}
+            canCreate={canCreateMaterial}
+            canEdit={hasPermission('materials', 'edit')}
+            canDelete={hasPermission('materials', 'delete')}
+            onClose={() => setCategoriesOpen(false)}
+          />
+        )}
         {tiersTarget && <PriceTiersModal material={tiersTarget} onClose={() => setTiersTarget(null)} onSave={saveTiers} />}
         {compositeTarget !== undefined && (
           <CompositeMaterialModal

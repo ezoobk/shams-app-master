@@ -1,3 +1,5 @@
+import { isLinkedLine } from '../../../config/materialDetails';
+import { Badge } from '../../../components/ui/Badge';
 import React from 'react';
 import { ShoppingBag, Printer, User, Clock, CheckCircle2, Paperclip, FileText } from 'lucide-react';
 import { Modal } from '../../../components/ui/Modal';
@@ -109,7 +111,14 @@ export const PurchaseInvoiceDetailsModal: React.FC<PurchaseInvoiceDetailsModalPr
                   invoice.items.map((it, idx) => (
                     <tr key={idx}>
                       <td className="p-2.5 text-center text-ink-muted font-mono text-xs">{idx + 1}</td>
-                      <td className="p-2.5 font-bold text-ink">{it.itemName}</td>
+                      <td className="p-2.5 font-bold text-ink">
+                        {it.itemName}
+                        {isLinkedLine(it) && (
+                          <Badge tone="neutral" className="ms-2">
+                            مادة
+                          </Badge>
+                        )}
+                      </td>
                       <td className="p-2.5 text-center text-ink">
                         {it.qty} {it.unit}
                       </td>

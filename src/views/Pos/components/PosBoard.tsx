@@ -187,7 +187,7 @@ export const PosBoard: React.FC<{ pos: PosSaleState; compact: boolean }> = ({
                   disabled={missing || noProducts}
                   title={
                     missing
-                      ? "المادة لم تعد موجودة"
+                      ? "المادة موقوفة أو لم تعد موجودة"
                       : noProducts
                         ? "لا توجد منتجات جاهزة غير مباعة"
                         : undefined

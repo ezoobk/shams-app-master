@@ -1,3 +1,4 @@
+import { activeMaterials } from '../../../../config/materialDetails';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useConfirm } from '../../../../context/ConfirmContext';
 import { useEstimates } from '../../../../context/EstimatesContext';
@@ -336,7 +337,7 @@ export function useCostCalculatorState() {
     if (!materialModal) return [];
     const lowerSearch = modalSearch.toLowerCase();
     const sectionId = materialModal.worksOfId;
-    const filtered = masterMaterials.filter(
+    const filtered = activeMaterials(masterMaterials).filter(
       (mm) =>
         mm.name.toLowerCase().includes(lowerSearch) ||
         (mm.shortName && mm.shortName.toLowerCase().includes(lowerSearch))

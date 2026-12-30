@@ -1,24 +1,26 @@
-import React from 'react';
-import { ShoppingBag, Plus, Trash2 } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Link2, Package, Plus, ShoppingBag, Trash2, Unlink } from 'lucide-react';
 import { Input } from '../../../components/ui/Field';
 import { Button, IconButton } from '../../../components/ui/Button';
 import { formatCurrency } from '../../../utils/formatters';
-import type { MasterMaterial } from '../../../types';
+import { isLinkedLine, materialNamed, purchasableMaterials, type LastPurchase } from '../../../config/materialDetails';
+import type { MasterMaterial, PurchaseItem } from '../../../types';
+import { PurchaseMaterialModal } from './PurchaseMaterialModal';
 
 export interface PurchaseInvoiceItemsTableProps {
-  items: Array<{
-    id: string;
-    itemName: string;
-    unit: string;
-    qty: number;
-    unitPrice: number;
-    totalPrice: number;
-  }>;
+  items: PurchaseItem[];
   masterMaterials: MasterMaterial[];
   hasAttachments: boolean;
   onAddItem: () => void;
   onRemoveItem: (index: number) => void;
   onItemChange: (index: number, field: 'itemName' | 'unit' | 'qty' | 'unitPrice', val: string | number) => void;
+  /** The user left the name of a line. */
+  onItemNameDone: (index: number) => void;
+  onLinkItem: (index: number, material: MasterMaterial) => void;
+  onUnlinkItem: (index: number) => void;
+  onCreateMaterial: (index: number) => Promise<boolean>;
+  lastPurchases: ReadonlyMap<string, LastPurchase>;
+  canCreateMaterials: boolean;
 }
 
 export const PurchaseInvoiceItemsTable: React.FC<PurchaseInvoiceItemsTableProps> = ({
@@ -28,7 +30,17 @@ export const PurchaseInvoiceItemsTable: React.FC<PurchaseInvoiceItemsTableProps>
   onAddItem,
   onRemoveItem,
   onItemChange,
+  onItemNameDone,
+  onLinkItem,
+  onUnlinkItem,
+  onCreateMaterial,
+  lastPurchases,
+  canCreateMaterials,
 }) => {
+  const [linkingIdx, setLinkingIdx] = useState<number | null>(null);
+  const nameOnFocus = useRef('');
+  const offered = purchasableMaterials(masterMaterials);
+
   return (
     <section className="space-y-2">
       <div className="flex justify-between items-start flex-wrap gap-2">
@@ -41,8 +53,7 @@ export const PurchaseInvoiceItemsTable: React.FC<PurchaseInvoiceItemsTableProps>
             )}
           </h3>
           <p className="text-xs text-ink-muted mt-0.5">
-            يمكنك كتابة أي بند حر هنا دون التقيد بقائمة المواد، وتقوم القائمة باقتراح المواد المسجلة لمساعدتك في سرعة
-            الإدخال.
+            اختر مادة مسجلة ليرتبط بها البند، أو اكتب أي بند آخر فيُحتسب مصروفاً.
           </p>
         </div>
         <Button variant="soft" size="sm" icon={Plus} onClick={onAddItem}>
@@ -75,23 +86,35 @@ export const PurchaseInvoiceItemsTable: React.FC<PurchaseInvoiceItemsTableProps>
                     list={`mats-list-${idx}`}
                     aria-label={`اسم البند ${idx + 1}`}
                     placeholder="مثال: حديد زاوية 40x40"
-                    className="font-semibold"
+                    className={`font-semibold ${isLinkedLine(item) ? 'bg-surface-muted' : ''}`}
                     value={item.itemName}
+                    readOnly={isLinkedLine(item)}
                     onChange={(e) => onItemChange(idx, 'itemName', e.target.value)}
+                    onFocus={(e) => (nameOnFocus.current = e.target.value)}
+                    onBlur={(e) => e.target.value !== nameOnFocus.current && onItemNameDone(idx)}
                   />
                   <datalist id={`mats-list-${idx}`}>
-                    {masterMaterials.map((m, mIdx) => (
+                    {offered.map((m, mIdx) => (
                       <option key={m.id || mIdx} value={m.name} />
                     ))}
                   </datalist>
+                  <LineLink
+                    item={item}
+                    idx={idx}
+                    suggested={isLinkedLine(item) ? null : materialNamed(item.itemName, masterMaterials)}
+                    onChoose={() => setLinkingIdx(idx)}
+                    onLink={(m) => onLinkItem(idx, m)}
+                    onUnlink={() => onUnlinkItem(idx)}
+                  />
                 </td>
                 <td className="p-1.5">
                   <Input
                     type="text"
                     aria-label={`وحدة البند ${idx + 1}`}
                     placeholder="قطعة"
-                    className="text-center px-1!"
+                    className={`text-center px-1! ${isLinkedLine(item) ? 'bg-surface-muted' : ''}`}
                     value={item.unit}
+                    readOnly={isLinkedLine(item)}
                     onChange={(e) => onItemChange(idx, 'unit', e.target.value)}
                   />
                 </td>
@@ -142,6 +165,77 @@ export const PurchaseInvoiceItemsTable: React.FC<PurchaseInvoiceItemsTableProps>
           </tbody>
         </table>
       </div>
+      {linkingIdx !== null && items[linkingIdx] && (
+        <PurchaseMaterialModal
+          item={items[linkingIdx]}
+          materials={masterMaterials}
+          lastPurchases={lastPurchases}
+          canCreate={canCreateMaterials}
+          onPick={(m) => {
+            onLinkItem(linkingIdx, m);
+            setLinkingIdx(null);
+          }}
+          onCreate={async () => {
+            const done = await onCreateMaterial(linkingIdx);
+            if (done) setLinkingIdx(null);
+            return done;
+          }}
+          onClose={() => setLinkingIdx(null)}
+        />
+      )}
     </section>
   );
 };
+
+const LINK_BUTTON =
+  'inline-flex items-center gap-1 min-h-7 font-bold text-brand-ink hover:underline rounded-control focus-visible:outline-2 focus-visible:outline-brand-primary';
+
+/** Under a line's name: the material it buys, or that it is an expense and how to link it. */
+function LineLink({
+  item,
+  idx,
+  suggested,
+  onChoose,
+  onLink,
+  onUnlink,
+}: {
+  item: PurchaseItem;
+  idx: number;
+  suggested: MasterMaterial | null;
+  onChoose: () => void;
+  onLink: (material: MasterMaterial) => void;
+  onUnlink: () => void;
+}) {
+  if (!item.itemName.trim()) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 px-1 pt-1 text-xs">
+      {isLinkedLine(item) ? (
+        <>
+          <span className="inline-flex items-center gap-1 text-success-ink font-bold">
+            <Package className="w-3.5 h-3.5" aria-hidden="true" />
+            مادة
+          </span>
+          <button type="button" className={LINK_BUTTON} onClick={onUnlink} aria-label={`فك ربط البند ${idx + 1} واحتسابه مصروفاً`}>
+            <Unlink className="w-3.5 h-3.5" aria-hidden="true" />
+            احتسبه مصروفاً
+          </button>
+        </>
+      ) : (
+        <>
+          <span className="text-ink-muted">مصروف</span>
+          {suggested ? (
+            <button type="button" className={LINK_BUTTON} onClick={() => onLink(suggested)} aria-label={`ربط البند ${idx + 1} بالمادة ${suggested.name}`}>
+              <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
+              اربط بمادة «{suggested.name}» ({suggested.unit})
+            </button>
+          ) : (
+            <button type="button" className={LINK_BUTTON} onClick={onChoose} aria-label={`ربط البند ${idx + 1} بمادة`}>
+              <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
+              اربط بمادة
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

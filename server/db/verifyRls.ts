@@ -13,6 +13,7 @@ const EXPECTED_RLS_TABLES = [
   'customers',
   'drivers',
   'master_materials',
+  'material_categories',
   'works_of',
   'master_items',
   'estimate_categories',

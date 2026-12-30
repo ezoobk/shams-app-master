@@ -2,7 +2,7 @@ import type { ApiResult } from '../../../api/client';
 import { uploadStorageFiles, type BatchUploadedAttachment } from '../../../api/storageApi';
 import type { CollectionSetter } from '../../../hooks/useDatabaseCollection';
 import { processAttachmentFile } from '../../../utils/imageCompression';
-import type { PurchaseInvoice, PurchaseItem, Supplier, MasterMaterial } from '../../../types';
+import type { PurchaseInvoice, PurchaseItem, Supplier } from '../../../types';
 import type { AttachmentFile } from '../types';
 import { findDuplicateParty } from '../../../config/partyNames';
 import { localDateISO, toDateInputValue } from '../../../utils/localDate';
@@ -23,23 +23,10 @@ export function applyPurchaseItemFieldChange(
   items: PurchaseItem[],
   idx: number,
   field: keyof PurchaseItem,
-  value: string | number,
-  masterMaterials: MasterMaterial[]
+  value: string | number
 ): PurchaseItem[] {
   const updated = [...items];
   const item = { ...updated[idx], [field]: value };
-
-  if (field === 'itemName') {
-    const trimmed = String(value || '').trim().toLowerCase();
-    const matched = masterMaterials.find((m) => m.name.toLowerCase() === trimmed);
-    if (matched) {
-      if (!item.unit || item.unit === 'قطعة') item.unit = matched.unit || 'قطعة';
-      if (!item.unitPrice || Number(item.unitPrice) === 0) {
-        item.unitPrice = Number(matched.price) || 0;
-        item.totalPrice = (Number(item.qty) || 1) * (Number(matched.price) || 0);
-      }
-    }
-  }
 
   if (field === 'qty' || field === 'unitPrice') {
     const q = field === 'qty' ? Number(value) || 0 : Number(item.qty) || 0;

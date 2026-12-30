@@ -1,3 +1,4 @@
+import { activeMaterials } from '../../../../config/materialDetails';
 import { normalizePriceTiers } from '../../../../config/linePricing';
 import { useEffect, useMemo, useState } from 'react';
 import { apiCalculateInvoice } from '../../../../api/client';
@@ -200,7 +201,7 @@ export function useInvoiceEditorActions({
   };
 
   const availableMaterials = useMemo(
-    () => filterAvailableInvoiceMaterials(masterMaterials, inv.items),
+    () => filterAvailableInvoiceMaterials(activeMaterials(masterMaterials), inv.items),
     [masterMaterials, inv.items]
   );
 

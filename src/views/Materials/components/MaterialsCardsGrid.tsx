@@ -1,9 +1,10 @@
 import React from 'react';
-import { Check, Edit, Package, Tags, Trash2, X } from 'lucide-react';
+import { Check, ClipboardList, Edit, Package, Tags, Trash2, X } from 'lucide-react';
 import type { MasterMaterial, WorksOf } from '../../../types';
 import { formatCurrency } from '../../../utils/formatters';
 import { UnitSelect } from '../../../components/ui/UnitSelect';
 import { CompositeBadge } from './CompositeBadge';
+import { MaterialDetailBadges } from './MaterialDetailBadges';
 import { WorkTagChips } from './WorkTagChips';
 import { Card } from '../../../components/ui/Card';
 import { Button, IconButton } from '../../../components/ui/Button';
@@ -34,6 +35,8 @@ interface MaterialsCardsGridProps {
   onDelete: (mat: MasterMaterial) => void;
   onToggleTag: (matId: string | number, workId: string) => void;
   onEditTiers: (mat: MasterMaterial) => void;
+  onEditDetails: (mat: MasterMaterial) => void;
+  categoryNames: ReadonlyMap<string, string>;
 }
 
 /** Responsive mobile-friendly card grid for raw materials and work-section tagging. */
@@ -53,6 +56,8 @@ export const MaterialsCardsGrid: React.FC<MaterialsCardsGridProps> = ({
   onDelete,
   onToggleTag,
   onEditTiers,
+  onEditDetails,
+  categoryNames,
 }) => {
   return (
     <div className="p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 bg-surface-app/60">
@@ -104,8 +109,9 @@ export const MaterialsCardsGrid: React.FC<MaterialsCardsGridProps> = ({
                       <span className="text-ink-muted font-mono tabular-nums text-xs shrink-0 mt-1">#{idx + 1}</span>
                       <h3 className="font-bold text-ink text-base leading-snug break-words min-w-0">{mm.name}</h3>
                     </div>
-                    <div className="mt-1.5 ms-6">
+                    <div className="mt-1.5 ms-6 flex flex-wrap items-center gap-2">
                       <CompositeBadge material={mm} />
+                      <MaterialDetailBadges material={mm} categoryName={categoryNames.get(mm.categoryId ?? '')} />
                     </div>
                   </div>
                   {mm.shortName && <Badge tone="neutral" className="shrink-0">{mm.shortName}</Badge>}
@@ -138,6 +144,7 @@ export const MaterialsCardsGrid: React.FC<MaterialsCardsGridProps> = ({
                       >
                         ربط بالأقسام
                       </Button>
+                      <IconButton icon={ClipboardList} size="sm" label={`بيانات ${mm.name}`} onClick={() => onEditDetails(mm)} />
                       <IconButton icon={Tags} size="sm" label={`أسعار ${mm.name} حسب الدرجة`} onClick={() => onEditTiers(mm)} />
                       <IconButton icon={Edit} size="sm" label={`تعديل ${mm.name}`} onClick={() => onStartEdit(mm)} />
                     </>

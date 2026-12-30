@@ -56,6 +56,12 @@ export const TABLE_PERMISSIONS: Record<string, TableRule> = {
     edit: ['materials.edit', ...ESTIMATE_WRITE],
     delete: ['materials.delete'],
   },
+  material_categories: {
+    read: ['materials.view', 'purchases.view'],
+    create: ['materials.create'],
+    edit: ['materials.edit'],
+    delete: ['materials.delete'],
+  },
   works_of: {
     read: ['worksOf.view', 'materials.view', 'estimates.view', 'workOrders.view', 'invoices.view', 'purchases.view', 'pos.view', 'pos.sell', 'reports.view', 'settings.manage'],
     create: ['worksOf.create', 'settings.manage', ...ESTIMATE_WRITE],

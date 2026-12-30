@@ -36,7 +36,7 @@ export interface PickerItemBase {
   width?: string | number;
   height?: string | number;
   sellPrice?: number;
-  categoryId?: string;
+  categoryId?: string | null;
   serialNumber?: string;
   mfgStatus?: string;
   status?: string;

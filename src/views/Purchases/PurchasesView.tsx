@@ -33,7 +33,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
 }) => {
   const { purchaseInvoices, setPurchaseInvoices } = usePurchases();
   const { suppliers, setSuppliers } = useSuppliers();
-  const { masterMaterials } = useMaterials();
+  const { masterMaterials, setMasterMaterials } = useMaterials();
   const { setPrintData } = usePrint();
   const { generateIdAsync, idCountersRef } = useSettings();
   const { currentUser, users, hasPermission } = useAuth();
@@ -76,6 +76,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
     suppliers,
     setSuppliers,
     masterMaterials,
+    setMasterMaterials,
     currentUser,
     generateIdAsync,
     hasCreatePermission,
@@ -165,6 +166,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
         editor={editor}
         suppliers={suppliers}
         masterMaterials={masterMaterials}
+        canCreateMaterials={hasPermission('materials', 'create')}
         currentUser={currentUser}
       />
 
