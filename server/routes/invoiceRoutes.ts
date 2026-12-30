@@ -81,7 +81,7 @@ export function createInvoiceRouter(): Router {
         canReturnInvoices,
         canReturnQuickSales,
       });
-      for (const table of ['invoices', 'deleted_invoices', 'payments']) scheduleTenantChangeBroadcast(res, tenantId, table);
+      for (const table of ['invoices', 'deleted_invoices', 'payments', 'inventory']) scheduleTenantChangeBroadcast(res, tenantId, table);
       if (result.restoredSerials.length > 0) scheduleTenantChangeBroadcast(res, tenantId, 'work_orders');
       res.json({ success: true, data: result });
     })

@@ -1,0 +1,460 @@
+import { explodeComposite, isCompositeKind, normalizeMaterialId } from '../../src/config/compositeMaterials';
+import { EPS, roundQty, stockUnitFactor, type StockDocType } from '../../src/config/inventory';
+import { localDateISO } from '../../src/utils/localDate';
+import { invoiceItemQty } from '../../src/utils/invoiceItemQty';
+import { txQuery } from '../db/tenantContext';
+import { InventoryError, loadStockItemsInTx, lockStockInTx, reconcileInTx, type DesiredStock, type StockSettings } from './inventoryLedger';
+
+/**
+ * What each document moves in stock. Every function reads the document as saved, so it gives the same result
+ * whichever way it was saved, and does nothing while the company has stock switched off.
+ */
+
+type Row = Record<string, unknown>;
+
+export interface MaterialRow {
+  id: string;
+  name: string;
+  unit: string | null;
+  kind: string;
+  components: unknown;
+  yieldQty: number;
+}
+
+export async function loadMaterialsInTx(): Promise<Map<string, MaterialRow>> {
+  const res = await txQuery<MaterialRow>(
+    `SELECT regexp_replace(id, '\\.0$', '') AS id, name, unit, kind, components, yield_qty::float8 AS "yieldQty" FROM public.master_materials`
+  );
+  return new Map(res.rows.map((r) => [r.id, r]));
+}
+
+type Kits = Record<string, Record<string, number>>;
+
+/**
+ * Quantities of simple materials behind each line. A composite is expanded with its parts as they were when
+ * this document first used it, so editing the composite later does not change earlier documents.
+ */
+export class StockExpander {
+  private readonly kits: Kits = {};
+
+  private constructor(
+    private readonly docType: StockDocType,
+    private readonly docId: string,
+    private readonly saved: Kits,
+    readonly materials: Map<string, MaterialRow>
+  ) {}
+
+  static async open(docType: StockDocType, docId: string, materials?: Map<string, MaterialRow>): Promise<StockExpander> {
+    const res = await txQuery<{ kits: Kits }>('SELECT kits FROM public.stock_documents WHERE doc_type = $1 AND doc_id = $2', [docType, docId]);
+    return new StockExpander(docType, docId, res.rows[0]?.kits ?? {}, materials ?? (await loadMaterialsInTx()));
+  }
+
+  /** `unit` other than the material's own must convert to it. */
+  parts(materialId: unknown, qty: number, unit?: string | null): Array<{ materialId: string; qty: number }> {
+    const id = normalizeMaterialId(materialId);
+    const material = this.materials.get(id);
+    if (!material) return [];
+    const factor = stockUnitFactor(unit, material);
+    if (factor === null) {
+      throw new InventoryError(
+        422,
+        'STOCK_UNIT_MISMATCH',
+        `وحدة البند «${material.name}» هي «${unit}»، ووحدة المادة في المخزون «${material.unit}». اكتب الكمية بوحدة المادة.`
+      );
+    }
+    const base = qty * factor;
+    if (!isCompositeKind(material.kind)) return [{ materialId: id, qty: roundQty(base) }];
+    const kit =
+      this.saved[id] ??
+      Object.fromEntries([...explodeComposite([...this.materials.values()], id, 1000)].map(([part, q]) => [part, q / 1000]));
+    this.kits[id] = kit;
+    return Object.entries(kit).map(([part, per]) => ({ materialId: part, qty: roundQty(per * base) }));
+  }
+
+  async save(): Promise<void> {
+    if (Object.keys(this.kits).length === 0) return;
+    await txQuery(
+      `INSERT INTO public.stock_documents (tenant_id, doc_type, doc_id, kits)
+       VALUES (NULLIF(current_setting('app.current_tenant', true), '')::uuid, $1, $2, $3::jsonb)
+       ON CONFLICT (tenant_id, doc_type, doc_id) DO UPDATE SET kits = public.stock_documents.kits || EXCLUDED.kits, updated_at = NOW()`,
+      [this.docType, this.docId, JSON.stringify(this.kits)]
+    );
+  }
+}
+
+const isRow = (v: unknown): v is Row => typeof v === 'object' && v !== null && !Array.isArray(v);
+const rowsOf = (v: unknown): Row[] => (Array.isArray(v) ? v.filter(isRow) : []);
+
+/** Documents as they were before a save: whether each already counted, and the products of work orders. */
+export interface StockBefore {
+  counted: Set<string>;
+  products: Map<string, Row>;
+}
+
+const COUNTS_SQL: Record<string, string> = {
+  invoices: `type = 'نهائية'`,
+  purchase_invoices: `COALESCE(status, 'completed') <> 'draft'`,
+};
+
+export async function readStockBeforeInTx(table: string, ids: unknown[]): Promise<StockBefore | null> {
+  if (!['invoices', 'purchase_invoices', 'work_orders'].includes(table)) return null;
+  const settings = await txQuery('SELECT 1 FROM public.inventory_settings WHERE enabled');
+  if (!settings.rowCount) return null;
+  const before: StockBefore = { counted: new Set(), products: new Map() };
+  const docIds = ids.map(String);
+  if (table === 'work_orders') {
+    const res = await txQuery<{ items: unknown }>('SELECT items FROM public.work_orders WHERE id = ANY($1::text[]) FOR UPDATE', [docIds]);
+    for (const item of res.rows.flatMap((r) => rowsOf(r.items))) before.products.set(String(item.serialNumber ?? ''), item);
+  } else {
+    const res = await txQuery<{ id: string }>(
+      `SELECT id FROM public.${table} WHERE id = ANY($1::text[]) AND ${COUNTS_SQL[table]} FOR UPDATE`,
+      [docIds]
+    );
+    for (const r of res.rows) before.counted.add(r.id);
+  }
+  return before;
+}
+
+/** After a save or a delete of invoices, purchases or work orders. True when stock changed. */
+export async function syncStockAfterInTx(table: string, ids: unknown[], before: StockBefore | null, by: string): Promise<boolean> {
+  if (!before) return false;
+  const settings = await lockStockInTx();
+  if (!settings) return false;
+  let changed = false;
+  const docIds = [...new Set(ids.map(String))];
+  if (table === 'work_orders') return syncWorkOrdersInTx(docIds, before.products, settings, by);
+  for (const id of docIds) {
+    const sync = table === 'invoices' ? syncInvoiceInTx : syncPurchaseInTx;
+    changed = (await sync({ id, wasCounted: before.counted.has(id), settings, by })) || changed;
+  }
+  return changed;
+}
+
+interface SyncDoc {
+  id: string;
+  /** It counted before this save; then only what it already moved, or a document saved after the count, may move. */
+  wasCounted: boolean;
+  settings: StockSettings;
+  by: string;
+  returned?: boolean;
+}
+
+const countsFor =
+  (date: string, createdAt: Date | null, wasCounted: boolean) =>
+  (item: { startsOn: string; startsAt: Date }): boolean =>
+    date >= item.startsOn && (!wasCounted || (createdAt !== null && createdAt >= item.startsAt));
+
+/** A final invoice (quick sales included) takes its material lines out. Products were taken out when made. */
+export async function syncInvoiceInTx({ id, wasCounted, settings, by, returned }: SyncDoc): Promise<boolean> {
+  const res = await txQuery<{ date: string; type: string; items: unknown; created_at: Date }>(
+    `SELECT to_char(date, 'YYYY-MM-DD') AS date, type, items, created_at FROM public.invoices WHERE id = $1`,
+    [id]
+  );
+  const inv = res.rows[0];
+  const lines = inv?.type === 'نهائية' ? rowsOf(inv.items).filter((l) => l.isMaterial && l.materialId != null) : [];
+  const desired: DesiredStock[] = [];
+  if (lines.length > 0) {
+    const expander = await StockExpander.open('invoice', id);
+    const tracked = await loadStockItemsInTx(expander.materials.keys());
+    for (const line of lines) {
+      // An untracked material is sold in any unit the user likes.
+      const material = expander.materials.get(normalizeMaterialId(line.materialId));
+      if (!material || (!isCompositeKind(material.kind) && !tracked.has(material.id))) continue;
+      for (const part of expander.parts(material.id, invoiceItemQty(line), line.unit as string)) {
+        desired.push({ ...part, qty: -part.qty, warehouseId: settings.defaultWarehouseId });
+      }
+    }
+    await expander.save();
+  }
+  const date = inv?.date ?? '';
+  return reconcileInTx({
+    docType: 'invoice',
+    docId: id,
+    desired,
+    date,
+    kind: 'sale',
+    undoKind: returned ? 'sale_return' : 'sale',
+    note: returned ? null : wasCounted ? (inv ? 'تعديل الفاتورة' : 'حذف الفاتورة') : null,
+    by,
+    counts: countsFor(date, inv?.created_at ?? null, wasCounted),
+  });
+}
+
+/** A finished purchase brings its linked lines in at their net cost, after the invoice's discount. */
+export async function syncPurchaseInTx({ id, wasCounted, settings, by }: SyncDoc): Promise<boolean> {
+  const res = await txQuery<{ date: string; status: string | null; items: unknown; total: number; net: number; created_at: Date }>(
+    `SELECT to_char(date, 'YYYY-MM-DD') AS date, status, items, total::float8 AS total, net_total::float8 AS net, created_at
+     FROM public.purchase_invoices WHERE id = $1`,
+    [id]
+  );
+  const inv = res.rows[0];
+  const all = inv && inv.status !== 'draft' ? rowsOf(inv.items) : [];
+  const desired: DesiredStock[] = [];
+  if (all.some((l) => l.materialId != null)) {
+    const expander = await StockExpander.open('purchase', id);
+    const gross = all.reduce((sum, l) => sum + (Number(l.totalPrice) || 0), 0);
+    const share = gross > 0 && inv.net >= 0 ? Math.min(1, inv.net / gross) : 1;
+    for (const line of all) {
+      const qty = Number(line.qty) || 0;
+      if (line.materialId == null || qty <= 0) continue;
+      for (const part of expander.parts(line.materialId, qty, line.unit as string)) {
+        desired.push({ ...part, value: (Number(line.totalPrice) || 0) * share, warehouseId: settings.defaultWarehouseId });
+      }
+    }
+  }
+  const date = inv?.date ?? '';
+  const changed = await reconcileInTx({
+    docType: 'purchase',
+    docId: id,
+    desired,
+    date,
+    kind: 'purchase',
+    note: wasCounted ? (inv ? 'تعديل الفاتورة' : 'حذف الفاتورة') : null,
+    by,
+    counts: countsFor(date, inv?.created_at ?? null, wasCounted),
+  });
+  if (changed) {
+    for (const d of desired) {
+      if (d.qty <= 0) continue;
+      await txQuery(
+        `UPDATE public.stock_items SET last_cost = $2, last_purchase_on = $3::date
+         WHERE material_id = $1 AND (last_purchase_on IS NULL OR last_purchase_on <= $3::date)`,
+        [d.materialId, (d.value ?? 0) / d.qty, date]
+      );
+    }
+  }
+  return changed;
+}
+
+// ── Production ────────────────────────────────────────────────────────────────
+
+export interface PlannedLine {
+  key: string;
+  materialId: string | null;
+  name: string;
+  unit: string | null;
+  qty: number;
+  sectionId: string;
+}
+
+/** The estimate lines of a product, each with a key that stays the same while the product is edited. */
+export function plannedLines(product: Row): PlannedLine[] {
+  const seen = new Map<string, number>();
+  return rowsOf(product.materials).flatMap((m) => {
+    const id = String(m.id ?? '');
+    const n = (seen.get(id) ?? 0) + 1;
+    seen.set(id, n);
+    const qty = Number(m.qty) || 0;
+    const name = String(m.name ?? '').trim();
+    if (!name && m.masterId == null) return [];
+    return [
+      {
+        key: n > 1 ? `${id}#${n}` : id,
+        materialId: normalizeMaterialId(m.masterId) || null,
+        name,
+        unit: typeof m.unit === 'string' ? m.unit : null,
+        qty,
+        sectionId: String(m.worksOf ?? ''),
+      },
+    ];
+  });
+}
+
+export const isReady = (product: Row | undefined): boolean =>
+  product?.mfgStatus ? product.mfgStatus === 'جاهز' : product?.status === 'جاهز' || product?.status === 'مباع';
+
+export interface IssueRow {
+  lineKey: string;
+  materialId: string;
+  plannedQty: number;
+  issuedQty: number;
+  autoQty: number;
+  settled: boolean;
+}
+
+export async function loadIssuesInTx(serial: string): Promise<Map<string, IssueRow>> {
+  const res = await txQuery<IssueRow>(
+    `SELECT line_key AS "lineKey", material_id AS "materialId", planned_qty::float8 AS "plannedQty",
+            issued_qty::float8 AS "issuedQty", auto_qty::float8 AS "autoQty", settled
+     FROM public.production_issues WHERE serial_number = $1`,
+    [serial]
+  );
+  return new Map(res.rows.map((r) => [r.lineKey, r]));
+}
+
+export interface StockLine extends PlannedLine {
+  issue: IssueRow | undefined;
+  /** What it takes from stock: the issued material, or the estimate's. */
+  material: MaterialRow | undefined;
+  /** The estimate's quantity in the material's stock unit. */
+  planned: number;
+  /** What «ready» still has to issue: nothing once the quantity was confirmed by hand. */
+  pending: number;
+  /** Why it cannot be issued by itself. */
+  problem: 'unlinked' | 'untracked' | 'unit' | null;
+}
+
+/** The product's estimate lines next to what was issued for them. `tracked`: the materials stock may move. */
+export function stockLines(
+  product: Row,
+  issues: ReadonlyMap<string, IssueRow>,
+  materials: Map<string, MaterialRow>,
+  tracked: ReadonlyMap<string, unknown>
+): StockLine[] {
+  return plannedLines(product).map((line) => {
+    const issue = issues.get(line.key);
+    const material = materials.get(issue?.materialId ?? line.materialId ?? '');
+    const factor = material ? stockUnitFactor(line.unit, material) : null;
+    const planned = roundQty(line.qty * (factor ?? 1));
+    const problem = !material ? 'unlinked' : !movesStock(material, tracked, materials) ? 'untracked' : factor === null ? 'unit' : null;
+    const pending = problem || issue?.settled ? 0 : Math.max(0, roundQty(planned - (issue?.issuedQty ?? 0)));
+    return { ...line, issue, material, planned, pending, problem };
+  });
+}
+
+/** Tracked materials, leaving out those counted after `since`: an older order may have used them already. */
+export async function trackedSinceInTx(materials: Map<string, MaterialRow>, since: Date | null): Promise<Map<string, unknown>> {
+  const items = await loadStockItemsInTx(materials.keys());
+  if (since) for (const [id, item] of items) if (since < item.startsAt) items.delete(id);
+  return items;
+}
+
+/** Sets the quantity a line has taken so far and moves the difference. */
+export async function setIssuedQtyInTx(params: {
+  serial: string;
+  workOrderId: string;
+  lineKey: string;
+  materialId: string;
+  plannedQty: number;
+  issuedQty: number;
+  autoQty: number;
+  settled: boolean;
+  settings: StockSettings;
+  date: string;
+  note?: string;
+  by: string;
+  materials?: Map<string, MaterialRow>;
+  /** For what «ready» issues: materials counted after the order was made were already used up in it. */
+  counts?: (item: { startsOn: string; startsAt: Date }) => boolean;
+}): Promise<void> {
+  const { serial, lineKey, materialId, by } = params;
+  // Kits are remembered per line: a product's lines may use the same composite at different times.
+  const expander = await StockExpander.open('production', `${serial}/${lineKey}`, params.materials);
+  const parts = expander.parts(materialId, params.issuedQty);
+  await expander.save();
+  await reconcileInTx({
+    docType: 'production',
+    docId: serial,
+    lineKey,
+    desired: parts.map((p) => ({ ...p, qty: -p.qty, warehouseId: params.settings.defaultWarehouseId })),
+    date: params.date,
+    kind: 'production',
+    undoKind: 'production_return',
+    note: params.note,
+    by,
+    counts: params.counts,
+  });
+  await txQuery(
+    `INSERT INTO public.production_issues
+       (tenant_id, serial_number, line_key, work_order_id, material_id, planned_qty, issued_qty, auto_qty, settled, updated_by)
+     VALUES (NULLIF(current_setting('app.current_tenant', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9)
+     ON CONFLICT (tenant_id, serial_number, line_key) DO UPDATE SET
+       work_order_id = EXCLUDED.work_order_id, material_id = EXCLUDED.material_id, planned_qty = EXCLUDED.planned_qty,
+       issued_qty = EXCLUDED.issued_qty, auto_qty = EXCLUDED.auto_qty, settled = EXCLUDED.settled,
+       updated_by = EXCLUDED.updated_by, updated_at = NOW()`,
+    [serial, lineKey, params.workOrderId, materialId, params.plannedQty, params.issuedQty, params.autoQty, params.settled, by]
+  );
+}
+
+/**
+ * Work orders were saved: a product that became ready takes what was not issued yet by the estimate; one that
+ * went back gives back what «ready» took by itself; one that no longer exists gives back everything.
+ */
+async function syncWorkOrdersInTx(orderIds: string[], before: Map<string, Row>, settings: StockSettings, by: string): Promise<boolean> {
+  const res = await txQuery<{ id: string; items: unknown; created_at: Date }>(
+    'SELECT id, items, created_at FROM public.work_orders WHERE id = ANY($1::text[])',
+    [orderIds]
+  );
+  const today = localDateISO();
+  let materials: Map<string, MaterialRow> | undefined;
+  let changed = false;
+  const present = new Set<string>();
+  for (const order of res.rows) {
+    for (const product of rowsOf(order.items)) {
+      const serial = String(product.serialNumber ?? '').trim();
+      if (!serial) continue;
+      present.add(serial);
+      const was = isReady(before.get(serial));
+      const now = isReady(product);
+      if (was === now) continue;
+      const issues = await loadIssuesInTx(serial);
+      materials ??= await loadMaterialsInTx();
+      const common = { serial, workOrderId: order.id, settings, date: today, by, materials };
+      if (now) {
+        const tracked = await trackedSinceInTx(materials, order.created_at);
+        for (const line of stockLines(product, issues, materials, tracked)) {
+          const { issue, material } = line;
+          const qty = line.pending;
+          if (!material || line.problem || qty < EPS) continue;
+          await setIssuedQtyInTx({
+            ...common,
+            lineKey: line.key,
+            materialId: material.id,
+            plannedQty: line.planned,
+            issuedQty: roundQty((issue?.issuedQty ?? 0) + qty),
+            autoQty: roundQty((issue?.autoQty ?? 0) + qty),
+            settled: false,
+            note: 'عند التغيير إلى جاهز',
+            counts: (item) => order.created_at >= item.startsAt,
+          });
+          changed = true;
+        }
+      } else {
+        for (const issue of issues.values()) {
+          if (issue.autoQty < EPS) continue;
+          await setIssuedQtyInTx({
+            ...common,
+            lineKey: issue.lineKey,
+            materialId: issue.materialId,
+            plannedQty: issue.plannedQty,
+            issuedQty: Math.max(0, roundQty(issue.issuedQty - issue.autoQty)),
+            autoQty: 0,
+            settled: issue.settled,
+            note: 'الرجوع إلى قيد التصنيع',
+          });
+          changed = true;
+        }
+      }
+    }
+  }
+  for (const [serial] of before) {
+    if (!serial || present.has(serial)) continue;
+    for (const issue of (await loadIssuesInTx(serial)).values()) {
+      if (issue.issuedQty < EPS) continue;
+      materials ??= await loadMaterialsInTx();
+      await setIssuedQtyInTx({
+        serial,
+        workOrderId: '',
+        lineKey: issue.lineKey,
+        materialId: issue.materialId,
+        plannedQty: issue.plannedQty,
+        issuedQty: 0,
+        autoQty: 0,
+        settled: false,
+        settings,
+        date: today,
+        note: 'حُذف المنتج من أمر التصنيع',
+        by,
+        materials,
+      });
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+/** A tracked material, or a composite with a tracked part. */
+export function movesStock(material: MaterialRow, tracked: ReadonlyMap<string, unknown>, materials: Map<string, MaterialRow>): boolean {
+  if (!isCompositeKind(material.kind)) return tracked.has(material.id);
+  return [...explodeComposite([...materials.values()], material.id, 1).keys()].some((part) => tracked.has(part));
+}

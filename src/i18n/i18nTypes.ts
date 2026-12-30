@@ -38,6 +38,7 @@ export type TranslationKey =
   | 'nav.payments'
   | 'nav.customers'
   | 'nav.materials'
+  | 'nav.inventory'
   | 'nav.hr'
   | 'nav.reports'
   | 'nav.systemAdminSection'

@@ -186,6 +186,19 @@ export function canSeeSalaries(user: PermissionUser | null | undefined): boolean
   return holdsAny(user, [...HR_WRITE, 'hr.view', 'hr.delete', 'reports.view_financials']);
 }
 
+/** Quantities in stock: the stock page, and every page that sells, buys or uses materials. */
+export function canSeeStockQuantities(user: PermissionUser | null | undefined): boolean {
+  return holdsAny(user, [
+    'inventory.view', 'materials.view', 'pos.sell', 'invoices.create', 'invoices.edit', 'purchases.create', 'purchases.edit',
+    'workOrders.view', ...ESTIMATE_WRITE,
+  ]);
+}
+
+/** Average costs and stock value. Whoever prices estimates needs the average, as they see material costs already. */
+export function canSeeStockCosts(user: PermissionUser | null | undefined): boolean {
+  return holdsAny(user, ['inventory.view_costs', 'estimates.create', 'estimates.edit']);
+}
+
 const QUICK_SALE_GRANTS = ['pos.view', 'pos.sell'];
 
 /**

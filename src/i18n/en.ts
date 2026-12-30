@@ -38,6 +38,7 @@ export const EN_TRANSLATIONS: TranslationDictionary = {
   'nav.payments': 'Treasury & Vouchers',
   'nav.customers': 'Accounts',
   'nav.materials': 'Materials & Catalog',
+  'nav.inventory': 'Stock',
   'nav.hr': 'Human Resources',
   'nav.reports': 'Reports & Analytics',
   'nav.systemAdminSection': 'System Administration',

@@ -33,6 +33,7 @@ const HRView = lazyPage(() => import('../../views/HR/HRView').then((m) => m.HRVi
 const PublicRequestsView = lazyPage(() =>
   import('../../views/PublicRequests/PublicRequestsView').then((m) => m.PublicRequestsView)
 );
+const InventoryView = lazyPage(() => import('../../views/Inventory/InventoryView').then((m) => m.InventoryView));
 const ReportsView = lazyPage(() => import('../../views/Reports/ReportsView').then((m) => m.ReportsView));
 const SuperAdminDashboardView = lazyPage(() =>
   import('../../views/SuperAdmin/SuperAdminDashboardView').then((m) => m.SuperAdminDashboardView)
@@ -272,6 +273,13 @@ export const AppRouter: React.FC<AppRouterProps> = ({
             setViewState={setViewState}
             setActiveTab={setActiveTab}
           />
+        )}
+
+        {/* 7b. Stock */}
+        {activeTab === 'inventory' && (
+          <Suspense fallback={<LoadingSkeleton />}>
+            <InventoryView />
+          </Suspense>
         )}
 
         {/* 8. Human Resources (HR) */}

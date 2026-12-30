@@ -8,6 +8,8 @@ import { UnitSelect } from '../../../components/ui/UnitSelect';
 import { IconButton } from '../../../components/ui/Button';
 import { Badge } from '../../../components/ui/Badge';
 import { Input } from '../../../components/ui/Field';
+import { useInventory } from '../../../context/InventoryContext';
+import { AvailableNote } from '../../Inventory/StockBadge';
 import { WorkTagChips } from './WorkTagChips';
 
 export type MaterialSortKey = 'id' | 'name' | 'shortName' | 'unit' | 'defaultPrice';
@@ -64,6 +66,7 @@ export const MaterialsTable: React.FC<MaterialsTableProps> = ({
   onEditDetails,
   categoryNames,
 }) => {
+  const stock = useInventory();
   const sortHeader = (key: MaterialSortKey, label: string, className = '') => {
     const active = sortConfig.key === key;
     const Icon = active && sortConfig.direction === 'desc' ? ArrowDown : ArrowUp;
@@ -94,6 +97,7 @@ export const MaterialsTable: React.FC<MaterialsTableProps> = ({
             {sortHeader('shortName', 'الاسم المختصر', 'w-40 text-center')}
             {sortHeader('unit', 'الوحدة', 'w-36 text-center')}
             {sortHeader('defaultPrice', 'السعر الافتراضي', 'w-44 text-center')}
+            {stock.enabled && <th className="px-3 py-3 font-bold w-36 text-center">الرصيد</th>}
             <th className="px-3 py-3 font-bold w-48 text-center">الإجراءات</th>
           </tr>
         </thead>
@@ -165,6 +169,11 @@ export const MaterialsTable: React.FC<MaterialsTableProps> = ({
                       </>
                     )}
                   </td>
+                  {stock.enabled && (
+                    <td className="px-3 py-3 text-center">
+                      {stock.availableOf(mm.id) === null ? <span className="text-ink-muted">—</span> : <AvailableNote available={stock.availableOf(mm.id)} unit={mm.unit} />}
+                    </td>
+                  )}
                   <td className="px-3 py-3">
                     {editing ? (
                       <div className="flex gap-1 justify-center">
@@ -204,7 +213,7 @@ export const MaterialsTable: React.FC<MaterialsTableProps> = ({
                 </tr>
                 {tagging && (
                   <tr className="bg-brand-soft/40">
-                    <td colSpan={6} className="px-4 py-3">
+                    <td colSpan={stock.enabled ? 7 : 6} className="px-4 py-3">
                       <WorkTagChips
                         worksOf={worksOf}
                         selectedIds={mm.worksOfIds ?? []}

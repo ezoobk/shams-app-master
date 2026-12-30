@@ -1,5 +1,7 @@
 import { loadCashCustomerIdInTx } from './cashCustomer';
 import { txQuery } from '../db/tenantContext';
+import { syncInvoiceInTx } from './inventoryDocuments';
+import { lockStockInTx } from './inventoryLedger';
 import { CORE_TABLE_DEFINITIONS } from '../db/repos/coreTableDefinitions';
 import {
   PaymentServiceError,
@@ -16,7 +18,7 @@ import {
  * 2. its serial-numbered products go back to their manufacturing state so they can be sold again,
  * 3. what the customer paid is either kept as credit on their account (it settles their open invoices,
  *    oldest first) or paid back with a refund voucher out of the till.
- * Stock quantities are not tracked yet; restoring them belongs here when they are.
+ * 4. its materials come back to stock at the cost they left with.
  */
 export type ReturnMode = 'credit' | 'refund';
 
@@ -180,6 +182,9 @@ export async function returnInvoiceInTx(input: ReturnInvoiceInput): Promise<Retu
   // 2. Products.
   const serials = (inv.items ?? []).map((it) => String(it?.serialNumber ?? '').trim()).filter(Boolean);
   const restoredSerials = await restoreProducts(serials);
+
+  const stock = await lockStockInTx();
+  if (stock) await syncInvoiceInTx({ id: inv.id, wasCounted: true, returned: true, settings: stock, by: input.user.name });
 
   // 3. Money.
   const refunds: PaymentView[] = [];

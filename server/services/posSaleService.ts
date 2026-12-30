@@ -15,6 +15,8 @@ import {
 import { generateNextIdInTx } from '../db/repos/idGeneratorRepo';
 import { upsertCollection } from '../db/repos/collectionRepo';
 import { txQuery } from '../db/tenantContext';
+import { syncInvoiceInTx } from './inventoryDocuments';
+import { lockStockInTx } from './inventoryLedger';
 import {
   applyStoredCreditForDocumentsInTx,
   createPaymentInTx,
@@ -300,6 +302,8 @@ export async function createPosSaleInTx(params: {
     source: POS_INVOICE_SOURCE,
   };
   await upsertCollection('invoices', [invoice]);
+  const stock = await lockStockInTx();
+  if (stock) await syncInvoiceInTx({ id: invoiceId, wasCounted: false, settings: stock, by: seller.name });
 
   // Each payment goes to the invoice up to its net total. Only a registered customer may hand more (the rules
   // refuse it for a cash sale): the excess is a voucher on their account, which settles their older invoices

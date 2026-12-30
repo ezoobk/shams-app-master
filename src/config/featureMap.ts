@@ -26,6 +26,7 @@ export const FEATURE_KEYS = [
   'showcase',
   'composite_materials',
   'contracting_work_orders',
+  'inventory',
 ] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 
@@ -52,11 +53,13 @@ export const SELLABLE_FEATURES: FeatureKey[] = [
 export const MARKETING_ONLY_FEATURES: FeatureKey[] = ['executive_reports', 'priority_support'];
 
 /**
- * A module that includes another: full HR covers attendance. Applied to every plan and tenant, so a plan
- * with HR never needs attendance listed separately, while a plan can sell attendance alone.
+ * A module that includes another: full HR covers attendance, and estimates bring stock (the owner's decision:
+ * stock is there wherever estimates are). Applied to every plan and tenant, so a plan with HR never needs
+ * attendance listed separately, while a plan can sell attendance alone.
  */
 export const IMPLIED_FEATURES: Partial<Record<FeatureKey, FeatureKey[]>> = {
   hr: ['attendance'],
+  estimates: ['inventory'],
 };
 
 /**
@@ -90,6 +93,7 @@ export const FEATURE_LABELS_AR: Record<FeatureKey, string> = {
   showcase: 'الظهور في صفحة «عملاؤنا»',
   composite_materials: 'المواد المركّبة',
   contracting_work_orders: 'أمر العمل المفتوح (لشركات المقاولات)',
+  inventory: 'المخزون',
 };
 
 export function isFeatureKey(value: unknown): value is FeatureKey {
@@ -138,6 +142,7 @@ export const VIEW_FEATURES: Partial<Record<string, FeatureKey>> = {
   publicRequests: 'public_requests',
   hr: 'attendance',
   reports: 'reports',
+  inventory: 'inventory',
 };
 
 export function resolveViewFeature(viewId: string): FeatureKey | null {

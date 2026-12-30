@@ -59,8 +59,8 @@ describe('Phase 2: shared feature map', () => {
     expect(effective).toContain('shipping');
     expect(effective).not.toContain('invoices');
     expect(effective).toContain('core');
-    expect(applyFeatureOverrides(STARTER, null, null)).toEqual(STARTER);
-    expect(applyFeatureOverrides(STARTER, '{bad', null)).toEqual(STARTER);
+    expect(applyFeatureOverrides(STARTER, null, null)).toEqual([...STARTER, 'inventory']);
+    expect(applyFeatureOverrides(STARTER, '{bad', null)).toEqual([...STARTER, 'inventory']);
   });
 
   it('normalizes stored overrides: drops unknown keys, dedupes, and add wins over remove', () => {

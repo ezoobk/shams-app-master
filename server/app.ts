@@ -41,6 +41,7 @@ import { createAgentRouter } from './routes/agentRoutes';
 import { createSystemRouter } from './routes/systemRoutes';
 import { createPaymentRouter } from './routes/paymentRoutes';
 import { createPosRouter } from './routes/posRoutes';
+import { createInventoryRouter } from './routes/inventoryRoutes';
 import { createOpenWorkOrderRouter } from './routes/openWorkOrderRoutes';
 
 export interface CreateServerAppOptions {
@@ -135,6 +136,7 @@ export function createServerApp(options: CreateServerAppOptions = {}): Express {
   app.use('/api/pos', requireFeature('pos'), createPosRouter());
   // The cost calculator is shared by the estimates and work-order screens.
   app.use('/api/estimates', requireFeature(['estimates', 'work_orders']), createEstimateRouter());
+  app.use('/api/inventory', requireFeature('inventory'), createInventoryRouter());
   app.use('/api/open-work-orders', requireFeature('work_orders'), createOpenWorkOrderRouter());
 
   // Payments ledger, account statements and balances (Phase 4)

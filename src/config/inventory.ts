@@ -1,0 +1,224 @@
+import { explodeComposite, isCompositeKind, normalizeMaterialId, type CompositeMaterialLike } from './compositeMaterials';
+import { resolveUnitCode } from './units';
+import { sameUnit } from './materialDetails';
+
+/**
+ * Inventory rules shared by the API server and the web client (docs/design/inventory.md): how a movement
+ * changes a material's quantity, value and average cost, and what each kind of movement is called.
+ */
+
+export const MOVEMENT_KINDS = {
+  opening: 'رصيد افتتاحي',
+  purchase: 'شراء',
+  purchase_return: 'مرتجع شراء',
+  sale: 'بيع',
+  sale_return: 'مرتجع بيع',
+  production: 'صرف إنتاج',
+  production_return: 'إرجاع من الإنتاج',
+  open_order: 'أمر عمل مفتوح',
+  count: 'جرد',
+  adjust: 'تسوية',
+  transfer: 'تحويل بين المخازن',
+  assembly_out: 'استهلاك في تجميع',
+  assembly_in: 'ناتج تجميع',
+  variance: 'فرق تكلفة',
+} as const;
+export type MovementKind = keyof typeof MOVEMENT_KINDS;
+
+/** What was done with a document's stock; the id opens it. */
+export type StockDocType = 'purchase' | 'invoice' | 'production' | 'open_order' | 'adjustment' | 'transfer' | 'assembly';
+
+export const ADJUST_REASONS = ['جرد', 'تالف', 'مفقود', 'استعمال داخلي', 'تصحيح خطأ إدخال'] as const;
+
+export interface StockState {
+  qty: number;
+  value: number;
+  /** Null until a first cost is known. */
+  avg: number | null;
+}
+
+export interface StockStep {
+  state: StockState;
+  /** Signed value of the movement itself. */
+  value: number;
+  unitCost: number;
+  /** A cost difference to record as its own movement (quantity 0), so the ledger adds up to the value. */
+  variance: number;
+}
+
+export const EPS = 0.0005;
+export const roundQty = (n: number): number => Math.round((Number(n) || 0) * 1000) / 1000;
+const roundCost = (n: number): number => Math.round((Number(n) || 0) * 1_000_000) / 1_000_000;
+
+/**
+ * One movement of `qty` (signed). `value` is its cost when known (what was paid, or what a returned quantity
+ * went out at); otherwise it moves at the average, or at `fallback` while there is none.
+ *
+ * In: the average becomes (value on hand + incoming) ÷ quantity. Coming in to an empty or negative stock, it
+ * becomes the incoming cost. Out: leaves at the average and does not change it.
+ */
+export function stockStep(before: StockState, move: { qty: number; value?: number | null; fallback?: number }): StockStep {
+  const qty = roundQty(move.qty);
+  const known = move.value != null;
+  const newQty = roundQty(before.qty + qty);
+  let value = known ? roundQty(move.value as number) : roundQty(qty * (before.avg ?? move.fallback ?? 0));
+  // Emptying the stock at its average takes whatever value is left, so rounding never stays behind.
+  if (!known && Math.abs(newQty) < EPS && before.qty > EPS) value = roundQty(-before.value);
+
+  const reached = roundQty(before.value + value);
+  let avg = before.avg;
+  let target = reached;
+  if (before.qty > EPS && newQty > EPS && reached >= 0) {
+    if (known || qty > 0) avg = roundCost(reached / newQty);
+  } else {
+    if (known && qty > 0 && before.qty <= EPS) avg = roundCost(value / qty);
+    const fromEmpty = Math.abs(before.qty) < EPS && Math.abs(before.value) < EPS;
+    if (Math.abs(newQty) < EPS) target = 0;
+    else if (avg != null && !fromEmpty) target = roundQty(newQty * avg);
+  }
+  return {
+    state: { qty: newQty, value: target, avg },
+    value,
+    unitCost: roundCost(qty !== 0 ? value / qty : 0),
+    variance: roundQty(target - reached),
+  };
+}
+
+/**
+ * The price of a quantity already received changes by `amount`. What is still on hand takes its share into
+ * the average; the share of what was sold or used is recorded as a cost difference.
+ */
+export function stockRevalue(before: StockState, amount: number, receivedQty: number): StockStep {
+  const onHand = Math.max(0, Math.min(before.qty, receivedQty));
+  const kept = receivedQty > 0 ? roundQty((amount * onHand) / receivedQty) : 0;
+  const value = roundQty(before.value + kept);
+  const avg = before.qty > EPS && value >= 0 ? roundCost(value / before.qty) : before.avg;
+  const target = before.qty > EPS && value >= 0 ? value : before.value;
+  return {
+    state: { qty: before.qty, value: target, avg },
+    value: roundQty(amount),
+    unitCost: 0,
+    variance: roundQty(target - roundQty(before.value + amount)),
+  };
+}
+
+/** How many of the material's unit one `unit` is; null when the two do not convert. */
+export function stockUnitFactor(unit: string | null | undefined, material: { unit?: string | null; altUnits?: ReadonlyArray<AltUnit> | null }): number | null {
+  if (!unit?.trim() || sameUnit(unit, material.unit)) return 1;
+  const alt = (material.altUnits ?? []).find((a) => sameUnit(a.unit, unit));
+  if (alt && Number(alt.factor) > 0) return Number(alt.factor);
+  return STANDARD_FACTORS[`${resolveUnitCode(unit)}>${resolveUnitCode(material.unit)}`] ?? null;
+}
+
+/** Labour is priced like a material but there is none of it on a shelf. */
+export const isTimeUnit = (unit: string | null | undefined): boolean => ['hour', 'day'].includes(resolveUnitCode(unit) ?? '');
+
+/** Another unit a material is bought or sold in: one of it is `factor` of the material's own unit. */
+export interface AltUnit {
+  unit: string;
+  factor: number;
+}
+
+const STANDARD_FACTORS: Record<string, number> = { 'cm>m': 0.01, 'm>cm': 100, 'kg>ton': 0.001, 'ton>kg': 1000 };
+
+export interface Warehouse {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  isActive: boolean;
+}
+
+export interface StockItem {
+  materialId: string;
+  tracked: boolean;
+  startsOn: string;
+  qty: number;
+  reorderLevel: number | null;
+  /** Quantity per warehouse id. */
+  byWarehouse: Record<string, number>;
+  /** Costs are sent only to whoever may see them. */
+  avgCost?: number | null;
+  value?: number;
+  lastCost?: number | null;
+  lastPurchaseOn?: string | null;
+}
+
+export interface InventoryState {
+  enabled: boolean;
+  /** False until the company activates stock for the first time. */
+  everEnabled: boolean;
+  startDate: string | null;
+  trackNew: boolean;
+  warehouses: Warehouse[];
+  items: StockItem[];
+  costsVisible: boolean;
+}
+
+export interface StockMovement {
+  id: string;
+  materialId: string;
+  warehouseId: string;
+  date: string;
+  kind: MovementKind;
+  qty: number;
+  balance: number;
+  unitCost?: number;
+  value?: number;
+  estimated: boolean;
+  docType: StockDocType;
+  docId: string;
+  note: string | null;
+  createdBy: string | null;
+  createdAt: string;
+}
+
+export type StockLevel = 'negative' | 'out' | 'low' | 'ok';
+
+export function stockLevel(item: Pick<StockItem, 'qty' | 'reorderLevel'>): StockLevel {
+  if (item.qty < -EPS) return 'negative';
+  if (item.reorderLevel != null && item.qty <= item.reorderLevel) return item.qty <= EPS ? 'out' : 'low';
+  return item.qty <= EPS ? 'out' : 'ok';
+}
+
+export const stockMap = (items: ReadonlyArray<StockItem>): Map<string, StockItem> =>
+  new Map(items.filter((i) => i.tracked).map((i) => [normalizeMaterialId(i.materialId), i]));
+
+/** «12.5 متر» without trailing zeros. */
+export const formatQty = (n: number): string => roundQty(n).toLocaleString('en-US', { maximumFractionDigits: 3 });
+
+/**
+ * What of a material can be sold or used now. A composite has no balance of its own: it is as many as its
+ * scarcest followed part allows. Null when stock follows neither it nor any part of it.
+ */
+export function availableQty(
+  materialId: unknown,
+  materials: ReadonlyArray<CompositeMaterialLike>,
+  items: ReadonlyMap<string, StockItem>
+): number | null {
+  const id = normalizeMaterialId(materialId);
+  const material = materials.find((m) => normalizeMaterialId(m.id) === id);
+  if (!material || !isCompositeKind(material.kind)) return items.get(id)?.qty ?? null;
+  let least: number | null = null;
+  // Exploded for many, because the parts of one are rounded.
+  for (const [part, qty] of explodeComposite([...materials], id, 1000)) {
+    const item = items.get(part);
+    if (!item || !(qty > 0)) continue;
+    const makes = roundQty((item.qty * 1000) / qty);
+    if (least === null || makes < least) least = makes;
+  }
+  return least;
+}
+
+const DOC_LABELS: Record<StockDocType, string> = {
+  purchase: 'فاتورة شراء',
+  invoice: 'فاتورة',
+  production: 'منتج',
+  open_order: 'أمر عمل مفتوح',
+  adjustment: 'تسوية',
+  transfer: 'تحويل',
+  assembly: 'تجميع',
+};
+
+/** The document behind a movement, as shown under it. */
+export const movementSource = (m: Pick<StockMovement, 'docType' | 'docId'>): string =>
+  `${DOC_LABELS[m.docType] ?? m.docType} ${m.docId}`;

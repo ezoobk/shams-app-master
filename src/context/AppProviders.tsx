@@ -8,6 +8,7 @@ import { PrintProvider } from './PrintContext';
 import { LettersProvider } from './LettersContext';
 import { ShippingOrdersProvider } from './ShippingOrdersContext';
 import { MaterialsProvider } from './MaterialsContext';
+import { InventoryProvider } from './InventoryContext';
 import { EstimatesProvider } from './EstimatesContext';
 import { WorkOrdersProvider } from './WorkOrdersContext';
 import { InvoicesProvider } from './InvoicesContext';
@@ -36,6 +37,7 @@ const AuthenticatedProviders: React.FC<{ children: React.ReactNode }> = ({ child
                       <LettersProvider>
                         <ShippingOrdersProvider>
                           <MaterialsProvider>
+                           <InventoryProvider>
                             <EstimatesProvider>
                               <WorkOrdersProvider>
                                 <InvoicesProvider>
@@ -43,6 +45,7 @@ const AuthenticatedProviders: React.FC<{ children: React.ReactNode }> = ({ child
                                 </InvoicesProvider>
                               </WorkOrdersProvider>
                             </EstimatesProvider>
+                           </InventoryProvider>
                           </MaterialsProvider>
                         </ShippingOrdersProvider>
                       </LettersProvider>

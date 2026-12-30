@@ -43,6 +43,13 @@ import {
   preparePurchaseLinesInTx,
   releaseMaterialCategoriesInTx,
 } from '../services/materialDetailsService';
+import { readStockBeforeInTx, syncStockAfterInTx } from '../services/inventoryDocuments';
+import {
+  assertMaterialsHaveNoStockInTx,
+  assertStockedMaterialsKeepUnitInTx,
+  trackNewMaterialsInTx,
+} from '../services/inventoryService';
+import { stockUserName } from './inventoryRoutes';
 import {
   assertMaterialsNotUsedByCompositesInTx,
   recomputeCompositeMaterialsInTx,
@@ -272,15 +279,24 @@ export function createCollectionRouter(): Router {
           }
         }
       }
-      if (table === 'master_materials') await prepareMaterialDetailsInTx(typedItems);
+      if (table === 'master_materials') {
+        await prepareMaterialDetailsInTx(typedItems);
+        await assertStockedMaterialsKeepUnitInTx(typedItems);
+      }
       if (table === 'purchase_invoices') await preparePurchaseLinesInTx(typedItems);
+      const savedIds = typedItems.map((item) => item.id);
+      const stockBefore = await readStockBeforeInTx(table, savedIds);
       const upsertSummary = await upsertCollection(table, typedItems);
+      if (await syncStockAfterInTx(table, savedIds, stockBefore, stockUserName(req))) {
+        scheduleTenantChangeBroadcast(res, tenantId, 'inventory');
+      }
       if (employeesBefore !== null && tenantId) {
         await enforceEmployeeQuotaAfterUpsertInTx(tenantId, employeesBefore);
       }
       if (table === 'master_materials') {
         // Validates kits (cycles, missing parts, depth) and re-rolls every kit's price from its parts.
         await recomputeCompositeMaterialsInTx();
+        if (await trackNewMaterialsInTx(upsertSummary.insertedItems)) scheduleTenantChangeBroadcast(res, tenantId, 'inventory');
       }
       if (tenantId && (table === 'invoices' || table === 'purchase_invoices')) {
         // Credit kept from an earlier overpayment settles newly saved invoices (oldest first).
@@ -352,13 +368,18 @@ export function createCollectionRouter(): Router {
 
       if (table === 'master_materials') {
         await assertMaterialsNotUsedByCompositesInTx(ids as Array<string | number>);
+        await assertMaterialsHaveNoStockInTx(ids as unknown[]);
       }
 
       if (table === 'customers') await assertNotDeletingCashCustomerInTx(ids as Array<string | number>);
       if (table === 'customers' || table === 'suppliers') await preparePartyDeletionInTx(table, ids as Array<string | number>);
 
+      const stockBefore = await readStockBeforeInTx(table, ids as unknown[]);
       await deleteFromCollection(table, ids as Array<string | number>);
       const deleteTenantId = req.tenantContext?.tenantId ?? req.user?.tenantId;
+      if (await syncStockAfterInTx(table, ids as unknown[], stockBefore, stockUserName(req))) {
+        scheduleTenantChangeBroadcast(res, deleteTenantId, 'inventory');
+      }
       if (table === 'material_categories' && (await releaseMaterialCategoriesInTx(ids.map(String))) > 0) {
         scheduleTenantChangeBroadcast(res, deleteTenantId, 'master_materials');
       }

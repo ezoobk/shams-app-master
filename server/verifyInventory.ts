@@ -5,6 +5,7 @@ import { createServerApp } from './app';
 import { loadLocalEnvIfPresent } from './db/migrate';
 import { closePool, createPool } from './db/pool';
 import { signAuthToken } from './middleware/auth';
+import { verifyStock } from './verifyInventoryStock';
 import { closeSseHub } from './routes/eventsRoutes';
 
 /**
@@ -26,9 +27,9 @@ export async function verifyInventory(): Promise<void> {
 
   try {
     const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    const call = async (token: string, path: string, body?: unknown) => {
+    const call = async (token: string, path: string, body?: unknown, method?: string) => {
       const res = await fetch(`${baseUrl}/api${path}`, {
-        method: body === undefined ? 'GET' : 'POST',
+        method: method ?? (body === undefined ? 'GET' : 'POST'),
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
@@ -123,6 +124,8 @@ export async function verifyInventory(): Promise<void> {
     assert.equal((await call(buyer, '/collection/material_categories')).status, 200);
     assert.equal((await save(buyer, 'material_categories', { id: 'MC9', name: 'جديد' })).status, 403);
     assert.equal((await save(buyer, 'purchase_invoices', purchase('P3', line({ materialId: 'M1' })))).status, 200);
+
+    await verifyStock({ call, register, save, one, list, ownerPool, run });
 
     console.log('[Inventory Verify] PASSED');
   } finally {

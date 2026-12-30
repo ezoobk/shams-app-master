@@ -103,6 +103,7 @@ export function createPosRouter(): Router {
       });
       if (!result.duplicate) {
         scheduleTenantChangeBroadcast(res, tenantId, 'invoices');
+        if (parsed.data.lines.some((l) => l.kind === 'material')) scheduleTenantChangeBroadcast(res, tenantId, 'inventory');
         if (parsed.data.lines.some((l) => l.kind === 'product')) scheduleTenantChangeBroadcast(res, tenantId, 'work_orders');
       }
       res.status(result.duplicate ? 200 : 201).json({ success: true, data: result });

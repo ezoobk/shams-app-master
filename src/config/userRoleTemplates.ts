@@ -8,7 +8,7 @@ export const PERMISSION_SECTIONS: Array<{ id: string; label: string; pages: stri
   {
     id: 'resources',
     label: 'الموارد والتقارير',
-    pages: ['materials', 'worksOf', 'estimateCategories', 'hr', 'reports'],
+    pages: ['materials', 'inventory', 'worksOf', 'estimateCategories', 'hr', 'reports'],
   },
   { id: 'system', label: 'إدارة النظام', pages: ['settings', 'users', 'auditLog'] },
 ];
@@ -44,6 +44,7 @@ export const ROLE_TEMPLATES: Array<{ id: string; label: string; description: str
       pos: ['view', 'sell', 'summary'],
       customers: ['view', 'create', 'edit'],
       payments: ['view', 'create', 'print'],
+      inventory: ['view'],
     },
   },
   {
@@ -58,6 +59,7 @@ export const ROLE_TEMPLATES: Array<{ id: string; label: string; description: str
       payments: 'all',
       customers: ['view', 'create', 'edit'],
       suppliers: ['view', 'create', 'edit'],
+      inventory: ['view', 'view_costs', 'adjust'],
       reports: 'all',
     },
   },
@@ -67,9 +69,10 @@ export const ROLE_TEMPLATES: Array<{ id: string; label: string; description: str
     description: 'أوامر التصنيع وحالاتها، وعرض التقديرات والمواد',
     grants: {
       dashboard: ['view', 'view_wo_movements', 'qa_work_orders'],
-      workOrders: ['view', 'create', 'edit', 'print', 'change_status'],
+      workOrders: ['view', 'create', 'edit', 'print', 'change_status', 'issue_materials'],
       estimates: ['view'],
       materials: ['view'],
+      inventory: ['view'],
       worksOf: ['view'],
     },
   },

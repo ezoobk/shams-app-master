@@ -71,6 +71,7 @@ const FALLBACK_TAB_ORDER = [
   'purchases',
   'customers',
   'materials',
+  'inventory',
   'reports',
   'settings',
 ] as const;

@@ -5,6 +5,8 @@ import { formatCurrency } from '../../../utils/formatters';
 import { UnitSelect } from '../../../components/ui/UnitSelect';
 import { CompositeBadge } from './CompositeBadge';
 import { MaterialDetailBadges } from './MaterialDetailBadges';
+import { useInventory } from '../../../context/InventoryContext';
+import { AvailableNote } from '../../Inventory/StockBadge';
 import { WorkTagChips } from './WorkTagChips';
 import { Card } from '../../../components/ui/Card';
 import { Button, IconButton } from '../../../components/ui/Button';
@@ -59,6 +61,7 @@ export const MaterialsCardsGrid: React.FC<MaterialsCardsGridProps> = ({
   onEditDetails,
   categoryNames,
 }) => {
+  const stock = useInventory();
   return (
     <div className="p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 bg-surface-app/60">
       {materials.map((mm, idx) => {
@@ -121,6 +124,12 @@ export const MaterialsCardsGrid: React.FC<MaterialsCardsGridProps> = ({
                     <span className="text-ink-muted font-bold">الوحدة</span>
                     <span className="text-ink">{mm.unit || '—'}</span>
                   </div>
+                  {stock.availableOf(mm.id) !== null && (
+                    <div className="flex justify-between items-center text-sm">
+                      <span className="text-ink-muted font-bold">الرصيد</span>
+                      <AvailableNote available={stock.availableOf(mm.id)} unit={mm.unit} />
+                    </div>
+                  )}
                   <div className="flex justify-between items-center text-sm bg-surface-muted px-3 py-2 rounded-control">
                     <span className="text-ink-muted font-bold">السعر الافتراضي</span>
                     <span className="font-bold text-ink tabular-nums" dir="ltr">

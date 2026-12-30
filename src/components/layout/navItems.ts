@@ -24,6 +24,7 @@ import {
   Hammer,
   Zap,
   Megaphone,
+  Boxes,
   type LucideIcon,
 } from 'lucide-react';
 import type { TranslationKey } from '../../i18n/i18nTypes';
@@ -111,6 +112,7 @@ const GROUP_DEFS: Array<{ id: NavGroup['id']; labelKey?: TranslationKey; items: 
         labelKey: 'nav.materials',
         permitted: (can) => can('materials', 'view'),
       },
+      { id: 'inventory', icon: Boxes, labelKey: 'nav.inventory', permitted: (can) => can('inventory', 'view') },
       { id: 'hr', icon: UserCheck, labelKey: 'nav.hr', permitted: (can) => can('hr', 'view') },
       { id: 'reports', icon: BarChart3, labelKey: 'nav.reports', permitted: (can) => can('reports', 'view') },
     ],
