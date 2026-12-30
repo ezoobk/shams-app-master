@@ -131,6 +131,57 @@ export async function verifyPagePermissions(): Promise<void> {
     const logs = await ownerPool.query<{ id: string; title: string }>("SELECT id, data->>'title' AS title FROM public.audit_logs WHERE tenant_id = $1 AND id IN ($2, $3) ORDER BY id", [tenantId, 'A1', 'A2']);
     check(logs.rows.length === 2 && logs.rows[0].title === 'الأصل', 'an entry already written stays as it was');
 
+    // Costs and salaries: whoever reads the documents for another page does not receive them, and saving loses none
+    const clerk = await addUser('clerk', { invoices: ['view', 'create', 'edit', 'delete', 'print'] });
+    const counter = await addUser('counter', { dashboard: ['view', 'view_stats', 'view_wo_movements', 'view_hr_card', 'view_hr_shortcuts'] });
+    const part = (over: Record<string, unknown> = {}) => ({ id: 1, name: 'صاج', qty: 2, price: 71, isVisible: true, ...over });
+    const product = { estimateId: 'EC1', desc: 'كرفان', serialNumber: 'SNC', status: 'جاهز', mfgStatus: 'جاهز', sellPrice: 900, totalCost: 717, profitPercentage: 26, materials: [part()] };
+    assert.equal((await upsert(admin, 'estimates', { id: 'EC1', desc: 'كرفان', sellPrice: 900, totalCost: 717, profitPercentage: 26, materials: [part()] })).status, 200);
+    assert.equal((await upsert(admin, 'work_orders', { id: 'WOC', date: '2026-01-05', items: [product] })).status, 200);
+    assert.equal((await upsert(admin, 'invoices', { id: 'INVC', date: '2026-01-05', customerId: 'C1', customerName: 'عميل', type: 'مبدئية', items: [{ ...product, serialNumber: undefined, id: 'EC1' }], total: 900, netTotal: 900 })).status, 200);
+    assert.equal((await upsert(admin, 'hr_employees', { id: 'E1', name: 'موظف', salaryType: 'monthly', basicSalary: 7177, isActive: true })).status, 200);
+    assert.equal((await upsert(admin, 'hr_transactions', { id: 'T1', employeeId: 'E1', type: 'advance', amount: 7178, date: '2026-01-05', status: 'pending' })).status, 200);
+    const rows = async (token: string, table: string) => (await call(token, `/collection/${table}`)).body.data as Array<Record<string, unknown>>;
+    const COSTS = /totalCost|profit|"price"/;
+    for (const table of ['estimates', 'work_orders', 'invoices']) {
+      for (const [name, token] of [['an invoice clerk', clerk], ...(table === 'invoices' ? [] : [['a dashboard reader', counter]])] as const) {
+        const got = await rows(token, table);
+        check(got.length > 0 && !COSTS.test(JSON.stringify(got)), `${name} reads ${table} without costs`);
+      }
+      check(COSTS.test(JSON.stringify(await rows(sales, table))), `whoever has the estimates page still sees costs in ${table}`);
+    }
+    const seen = (await rows(clerk, 'work_orders')).find((w) => w.id === 'WOC') as { items: Array<Record<string, unknown>> };
+    check(seen.items[0].sellPrice === 900 && (seen.items[0].materials as Array<{ name: string }>)[0].name === 'صاج', 'the sale price and the parts to print stay');
+    check(!COSTS.test(JSON.stringify((await call(clerk, '/work_orders/WOC')).body)), 'nor in a single work order');
+    const one = (table: string, id: string) => ownerPool.query(`SELECT items FROM public.${table} WHERE tenant_id = $1 AND id = $2`, [tenantId, id]).then((r) => r.rows[0].items[0]);
+    const kept = (l: { totalCost: number; profitPercentage: number; materials: Array<{ price: number }> }) => l.totalCost === 717 && l.profitPercentage === 26 && l.materials[0].price === 71;
+    check((await upsert(clerk, 'work_orders', { ...seen, items: [{ ...seen.items[0], status: 'مباع' }] })).status === 200, 'the clerk marks the product as sold');
+    const sold = await one('work_orders', 'WOC');
+    check(sold.status === 'مباع' && kept(sold), 'and its cost stays on the work order');
+    const quote = (await rows(clerk, 'invoices')).find((i) => i.id === 'INVC') as { items: Array<Record<string, unknown>> };
+    await upsert(clerk, 'invoices', { ...quote, notes: 'تعديل' });
+    check(kept(await one('invoices', 'INVC')), 'an edited invoice keeps its costs');
+    await upsert(clerk, 'invoices', { ...quote, id: 'INVD', type: 'نهائية', items: [seen.items[0]] });
+    check(kept(await one('invoices', 'INVD')), 'a new invoice takes them from the work order');
+    await upsert(clerk, 'invoices', { ...quote, id: 'INVE', items: [{ ...quote.items[0], totalCost: 1 }] });
+    check(kept(await one('invoices', 'INVE')), 'or from the estimate, not from what the clerk sent');
+    // A technician's invoice carries material prices without a total cost
+    await upsert(admin, 'invoices', { ...quote, id: 'INVT', type: 'إنتاجية', items: [{ desc: 'لحام', serialNumber: 'SNC', sellPrice: 40, materials: [part({ price: 33 })] }] });
+    await upsert(clerk, 'invoices', (await rows(clerk, 'invoices')).find((i) => i.id === 'INVT'));
+    const work = await one('invoices', 'INVT');
+    check(work.materials[0].price === 33 && work.totalCost === undefined, 'a document keeps exactly the costs it had');
+    await upsert(admin, 'work_orders', seen);
+    check(kept(await one('work_orders', 'WOC')), 'a manager undoing the clerk’s change loses no cost');
+
+    const SALARIES = /basicSalary|7177|7178|hourlyRate/;
+    for (const table of ['hr_employees', 'hr_transactions']) {
+      const got = await rows(counter, table);
+      check(got.length === 1 && !SALARIES.test(JSON.stringify(got)), `the dashboard's HR card gets ${table} without salaries`);
+      check(SALARIES.test(JSON.stringify(await rows(admin, table))), `a manager gets ${table} whole`);
+    }
+    const day = await call(counter, '/attendance/analyze-day', { date: '2026-01-05' });
+    check(day.status === 200 && JSON.stringify(day.body).includes('موظف') && !SALARIES.test(JSON.stringify(day.body)), "nor in the day's attendance");
+
     // 6. Other roles
     check((await upsert(buyer, 'suppliers', { id: 'S3', name: 'مورد من المشتريات' })).status === 200, 'purchasing adds a supplier from a purchase');
     check(denied(await remove(buyer, 'suppliers', 'S3')), 'purchasing cannot delete a supplier');

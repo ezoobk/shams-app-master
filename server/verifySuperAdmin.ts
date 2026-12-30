@@ -176,6 +176,34 @@ export async function verifySuperAdmin(): Promise<void> {
     assert.equal((await httpJson(baseUrl, `/api/admin/tenants/${tenantB.tenant.id}/features`, { method: 'POST', body: JSON.stringify({}) }, superToken)).status, 200);
     assert.equal((await httpJson(baseUrl, '/api/collection/invoices', {}, tenantB.token)).status, 200);
 
+    // Starter opens open work orders for contracting companies only; the platform owner sets the activity
+    const setTenantB = (path: string, body: object) =>
+      httpJson(baseUrl, `/api/admin/tenants/${tenantB.tenant.id}/${path}`, { method: 'POST', body: JSON.stringify(body) }, superToken);
+    const openOrdersStatus = async () => (await httpJson(baseUrl, '/api/open-work-orders', {}, tenantB.token)).status;
+    const sqlSaysOpen = async () =>
+      (await ownerPool.query<{ on: boolean }>("SELECT public.tenant_has_feature($1, 'work_orders') AS on", [tenantB.tenant.id])).rows[0].on;
+    assert.equal(await openOrdersStatus(), 200);
+    // Set in the database: this company has more users than Starter allows.
+    const planOfB = (code: string) => ownerPool.query('UPDATE public.subscriptions SET plan_code = $2 WHERE tenant_id = $1', [tenantB.tenant.id, code]);
+    await planOfB('starter');
+    assert.deepEqual([await openOrdersStatus(), await sqlSaysOpen()], [403, false]);
+    assert.equal((await httpJson(baseUrl, '/api/collection/invoices', {}, tenantB.token)).status, 200);
+    assert.equal((await setTenantB('features', { industry: 'bogus' })).status, 400);
+    const contracting = await setTenantB('features', { industry: 'contracting' });
+    assert.equal((contracting.body.data as { industry: string }).industry, 'contracting');
+    assert.ok((contracting.body.data as { features: string[] }).features.includes('work_orders'));
+    assert.deepEqual([await openOrdersStatus(), await sqlSaysOpen()], [200, true]);
+    // Leaving the activity out keeps it; the owner's «off» for one company wins over it.
+    assert.equal((await setTenantB('features', { remove: ['work_orders'] })).status, 200);
+    assert.deepEqual([await openOrdersStatus(), await sqlSaysOpen()], [403, false]);
+    assert.equal((await setTenantB('features', {})).status, 200);
+    assert.equal(await openOrdersStatus(), 200);
+    // The company cannot give itself the activity: its own settings only rename product fields.
+    assert.equal((await setTenantB('features', { industry: 'general' })).status, 200);
+    assert.equal((await httpJson(baseUrl, '/api/store/shams_appSettings', { method: 'POST', body: JSON.stringify({ industry: 'contracting' }) }, tenantB.token)).status, 200);
+    assert.equal(await openOrdersStatus(), 403);
+    await planOfB('enterprise');
+
     // 5b) Plan editor: validated, versioned, applied to subscribers at once, audited; the original plan is put back
     const planBefore = (await ownerPool.query("SELECT * FROM public.plans WHERE code = 'enterprise'")).rows[0];
     const seatsBefore = (await ownerPool.query<{ id: string; max_users: number }>("SELECT id, max_users FROM public.tenants")).rows;

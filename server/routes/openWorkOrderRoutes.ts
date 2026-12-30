@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
-import { MAX_OPEN_ORDER_LINES, OPEN_ORDER_LINE_KINDS } from '../../src/config/openWorkOrder';
+import { lineUnit, MAX_OPEN_ORDER_LINES, OPEN_ORDER_LINE_KINDS, openOrderDatesProblem } from '../../src/config/openWorkOrder';
 import { withTenantTxRoute } from '../middleware/routeHelpers';
 import { requirePagePermission } from '../middleware/pagePermission';
 import { assertTenantFeatureInTx } from '../middleware/quotaGuard';
@@ -24,6 +24,7 @@ const lineSchema = z.object({
   kind: z.enum(OPEN_ORDER_LINE_KINDS),
   desc: z.string().trim().max(300).default(''),
   qty: z.coerce.number().min(0).max(1_000_000),
+  unit: z.string().trim().max(30, 'الوحدة طويلة جداً').optional().nullable().transform(lineUnit),
   unitCost: z.coerce.number().min(-1_000_000_000).max(1_000_000_000),
 });
 
@@ -35,7 +36,11 @@ const orderSchema = z.object({
   deliveryDate: optionalDate,
   notes: z.string().trim().max(2000).optional().nullable(),
   markupPercent: z.coerce.number().min(0, 'النسبة لا تكون سالبة').max(1000).default(20),
+  budget: z.number().min(0, 'الميزانية لا تكون سالبة').max(1_000_000_000).optional().nullable().transform((v) => v ?? null),
   lines: z.array(lineSchema).max(MAX_OPEN_ORDER_LINES, 'عدد البنود كبير جداً').default([]),
+}).superRefine((o, ctx) => {
+  const problem = openOrderDatesProblem(o.startDate, o.deliveryDate);
+  if (problem) ctx.addIssue({ code: 'custom', path: ['deliveryDate'], message: problem });
 });
 
 const paymentSchema = z.object({

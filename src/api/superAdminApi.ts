@@ -1,3 +1,4 @@
+import type { IndustryKey } from '../config/industryProfiles';
 import { API_BASE_URL, getAuthToken, type ApiResult } from './client';
 import type { BillingCycle, PlanCatalogItem, PaymentReceiptView, SubscriptionInvoiceView } from './subscriptionApi';
 import type { PlanLimits, PlanUsage } from '../config/planEditing';
@@ -23,6 +24,8 @@ export interface AdminTenantSummary {
   currentPeriodEnd: string | null;
   /** Plan features before per-tenant overrides. */
   planFeatures: string[];
+  /** Activity on the company record; null for companies older than activities. */
+  industry: string | null;
   featureOverrides: { add: FeatureKey[]; remove: FeatureKey[] };
   /** Effective entitlements (plan + overrides). */
   features: string[];
@@ -171,9 +174,17 @@ export function updateAdminTenantPlan(
   return adminRequest<AdminTenantSummary>(`/api/admin/tenants/${encodeURIComponent(tenantId)}/plan`, 'POST', payload);
 }
 
+export interface TenantFeaturesPayload {
+  add: FeatureKey[];
+  remove: FeatureKey[];
+  /** Left out: unchanged. */
+  industry?: IndustryKey;
+  reason?: string;
+}
+
 export function updateAdminTenantFeatures(
   tenantId: string,
-  payload: { add: FeatureKey[]; remove: FeatureKey[]; reason?: string }
+  payload: TenantFeaturesPayload
 ) {
   return adminRequest<AdminTenantSummary>(`/api/admin/tenants/${encodeURIComponent(tenantId)}/features`, 'POST', payload);
 }

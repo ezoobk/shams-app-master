@@ -25,6 +25,7 @@ export const FEATURE_KEYS = [
   'public_requests',
   'showcase',
   'composite_materials',
+  'contracting_work_orders',
 ] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 
@@ -58,6 +59,15 @@ export const IMPLIED_FEATURES: Partial<Record<FeatureKey, FeatureKey[]>> = {
   hr: ['attendance'],
 };
 
+/**
+ * A module a plan opens for one kind of company only: with contracting_work_orders, a contracting company
+ * gets work orders and any other company gets nothing. The activity is the one kept on the company record
+ * (registration, or the platform owner), not the product labels a company may change in its settings.
+ */
+export const ACTIVITY_FEATURES: Partial<Record<FeatureKey, { industry: string; opens: FeatureKey }>> = {
+  contracting_work_orders: { industry: 'contracting', opens: 'work_orders' },
+};
+
 export const FEATURE_LABELS_AR: Record<FeatureKey, string> = {
   core: 'الأساسيات',
   estimates: 'التسعير وعروض الأسعار',
@@ -79,6 +89,7 @@ export const FEATURE_LABELS_AR: Record<FeatureKey, string> = {
   public_requests: 'طلبات الشراء العامة',
   showcase: 'الظهور في صفحة «عملاؤنا»',
   composite_materials: 'المواد المركّبة',
+  contracting_work_orders: 'أمر العمل المفتوح (لشركات المقاولات)',
 };
 
 export function isFeatureKey(value: unknown): value is FeatureKey {
@@ -149,14 +160,25 @@ export function normalizeFeatureOverrides(raw: unknown): FeatureOverrides {
 }
 
 /** Effective tenant features: plan features + overrides.add − overrides.remove ('core' always kept). */
-export function applyFeatureOverrides(planFeatures: readonly string[], rawOverrides: unknown): string[] {
+export function applyFeatureOverrides(planFeatures: readonly string[], rawOverrides: unknown, industry: unknown): string[] {
   const { add, remove } = normalizeFeatureOverrides(rawOverrides);
   const result = new Set<string>(planFeatures);
   for (const k of add) result.add(k);
+  for (const k of withActivityFeatures(Array.from(result), industry)) result.add(k);
   for (const k of remove) {
     if (k !== 'core') result.delete(k);
   }
   return withImpliedFeatures(Array.from(result));
+}
+
+/** Adds the modules these features open for a company of this activity. */
+export function withActivityFeatures(features: readonly string[], industry: unknown): string[] {
+  const result = new Set<string>(features);
+  for (const key of features) {
+    const rule = isFeatureKey(key) ? ACTIVITY_FEATURES[key] : undefined;
+    if (rule && rule.industry === industry) result.add(rule.opens);
+  }
+  return Array.from(result);
 }
 
 /** Adds the modules that come with another (HR → attendance). */
@@ -166,11 +188,4 @@ export function withImpliedFeatures(features: readonly string[]): string[] {
     for (const implied of (isFeatureKey(key) && IMPLIED_FEATURES[key]) || []) result.add(implied);
   }
   return Array.from(result);
-}
-
-/** User-facing Arabic message shown when a locked module is opened. */
-export function featureLockedMessageAr(feature: string): string {
-  const label = isFeatureKey(feature) ? FEATURE_LABELS_AR[feature] : feature;
-  // No plan name here: which plans include a module is editable by the platform owner.
-  return `وحدة «${label}» غير مفعّلة في اشتراكك الحالي. راجع صفحة الاشتراك لمعرفة الباقات التي تشملها.`;
 }

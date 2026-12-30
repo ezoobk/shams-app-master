@@ -1,5 +1,6 @@
 import {
   computeOpenOrderTotals,
+  lineUnit,
   normalizeMarkupPercent,
   OPEN_ORDER_LINE_KINDS,
   round3,
@@ -49,6 +50,7 @@ export interface OpenWorkOrderView {
   deliveryDate: string | null;
   notes: string;
   markupPercent: number;
+  budget: number | null;
   lines: OpenOrderLine[];
   status: 'open' | 'closed';
   invoiceId: string | null;
@@ -69,6 +71,7 @@ export interface OpenWorkOrderInput {
   deliveryDate?: string | null;
   notes?: string | null;
   markupPercent?: number | null;
+  budget?: number | null;
   lines?: OpenOrderLine[];
 }
 
@@ -82,6 +85,7 @@ interface OrderRow {
   delivery_date: string | Date | null;
   notes: string;
   markup_percent: string;
+  budget: string | null;
   lines: unknown;
   status: 'open' | 'closed';
   invoice_id: string | null;
@@ -124,6 +128,7 @@ function cleanLines(raw: unknown): OpenOrderLine[] {
       kind,
       desc: typeof r.desc === 'string' ? r.desc : '',
       qty: Number(r.qty) || 0,
+      unit: lineUnit(r.unit),
       unitCost: round3(Number(r.unitCost) || 0),
     };
   });
@@ -154,6 +159,7 @@ function mapOrder(r: OrderRow, payments: OpenWorkOrderPayment[]): OpenWorkOrderV
     deliveryDate: dateOnly(r.delivery_date),
     notes: r.notes,
     markupPercent,
+    budget: r.budget === null ? null : Number(r.budget),
     lines,
     status: r.status,
     invoiceId: r.invoice_id,
@@ -247,12 +253,13 @@ export async function createOpenWorkOrderInTx(input: {
   await txQuery(
     `INSERT INTO public.open_work_orders (
        tenant_id, id, title, customer_id, customer_name, site, start_date, delivery_date, notes,
-       markup_percent, lines, created_by
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12)`,
+       markup_percent, lines, created_by, budget
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13)`,
     [
       input.tenantId, id, input.order.title.trim(), customer.id, customer.name, input.order.site?.trim() || '',
       input.order.startDate || null, input.order.deliveryDate || null, input.order.notes?.trim() || '',
       normalizeMarkupPercent(input.order.markupPercent ?? 20), JSON.stringify(lines), input.createdBy,
+      input.order.budget ?? null,
     ]
   );
   return getOpenWorkOrderInTx(id);
@@ -273,12 +280,12 @@ export async function updateOpenWorkOrderInTx(id: string, order: OpenWorkOrderIn
   await txQuery(
     `UPDATE public.open_work_orders SET
        title = $2, customer_id = $3, customer_name = $4, site = $5, start_date = $6, delivery_date = $7,
-       notes = $8, markup_percent = $9, lines = $10::jsonb, updated_at = NOW()
+       notes = $8, markup_percent = $9, lines = $10::jsonb, budget = $11, updated_at = NOW()
      WHERE id = $1`,
     [
       id, order.title.trim(), customer.id, customer.name, order.site?.trim() || '', order.startDate || null,
       order.deliveryDate || null, order.notes?.trim() || '', normalizeMarkupPercent(order.markupPercent ?? 20),
-      JSON.stringify(lines),
+      JSON.stringify(lines), order.budget ?? null,
     ]
   );
   return getOpenWorkOrderInTx(id);

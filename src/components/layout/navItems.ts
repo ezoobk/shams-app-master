@@ -1,3 +1,4 @@
+import { normalizeSearchText } from '../../utils/searchText';
 import {
   LayoutDashboard,
   FileText,
@@ -158,7 +159,7 @@ export function buildNavGroups(t: Translate, can: PermissionCheckFn, role?: stri
   })).filter((group) => group.items.length > 0);
 }
 
-/** A page the plan does not include, listed for the company admin under «متاح في باقات أعلى». */
+/** A page the plan does not include, listed for the company admin under «متاح في باقات أخرى». */
 export interface LockedNavItem extends NavItem {
   feature: string;
 }
@@ -174,7 +175,7 @@ export interface ArrangedNav {
 
 /**
  * Splits the permitted pages three ways. Pages without permission never reach here
- * (buildNavGroups drops them). Plan-locked pages go to the admin's «higher plans» list and
+ * (buildNavGroups drops them). Plan-locked pages go to the admin's «other plans» list and
  * nowhere else: other users cannot upgrade, so seeing them only confuses.
  */
 export function arrangeNavGroups(
@@ -215,18 +216,6 @@ export function buildCommandItems(groups: NavGroup[], t: Translate, can?: Permis
     return [{ key: s.key, id: s.parent, icon: s.icon, label: t(s.labelKey), params: s.params, parentLabel: parent.label }];
   });
   return [...pages.map((p) => ({ ...p, key: p.id })), ...sections];
-}
-
-/** Folds the Arabic letter variants people type interchangeably, and drops diacritics. */
-export function normalizeSearchText(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[ً-ْـ]/g, '')
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/ة/g, 'ه')
-    .replace(/ى/g, 'ي')
-    .replace(/\s+/g, ' ')
-    .trim();
 }
 
 /** Items whose name (or parent page name) contains every word of the query. */

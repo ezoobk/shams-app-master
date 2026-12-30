@@ -12,6 +12,7 @@ import type { WorkOrderMovement, WorkOrderSummaryMetrics } from '../types';
 export interface DashboardWorkOrdersSectionProps {
   currentYear: number;
   metrics: WorkOrderSummaryMetrics;
+  showCost: boolean;
   latestWOMovements: WorkOrderMovement[];
   onGoToWorkOrders: () => void;
   onMovementClick: (movement: WorkOrderMovement) => void;
@@ -20,6 +21,7 @@ export interface DashboardWorkOrdersSectionProps {
 export const DashboardWorkOrdersSection: React.FC<DashboardWorkOrdersSectionProps> = ({
   currentYear,
   metrics,
+  showCost,
   latestWOMovements,
   onGoToWorkOrders,
   onMovementClick,
@@ -37,7 +39,7 @@ export const DashboardWorkOrdersSection: React.FC<DashboardWorkOrdersSectionProp
             <Badge tone="brand">{currentYear}</Badge>
           </span>
         }
-        description="تكلفة التصنيع لهذا العام وآخر الحركات على خط الإنتاج"
+        description={showCost ? 'تكلفة التصنيع لهذا العام وآخر الحركات على خط الإنتاج' : 'أوامر هذا العام وآخر الحركات على خط الإنتاج'}
         actions={
           <Button variant="secondary" size="sm" icon={Factory} iconEnd={ChevronLeft} onClick={onGoToWorkOrders}>
             سجل أوامر التصنيع
@@ -45,16 +47,18 @@ export const DashboardWorkOrdersSection: React.FC<DashboardWorkOrdersSectionProp
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <DashboardMetricBox
-          label="إجمالي التكلفة هذا العام"
-          value={formatCurrency(thisYearWOTotalCost)}
-          unit="د.ل"
-          icon={Coins}
-          tone="brand"
-          onClick={onGoToWorkOrders}
-          title="عرض أوامر التصنيع"
-        />
+      <div className={`grid grid-cols-1 gap-3 ${showCost ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+        {showCost && (
+          <DashboardMetricBox
+            label="إجمالي التكلفة هذا العام"
+            value={formatCurrency(thisYearWOTotalCost)}
+            unit="د.ل"
+            icon={Coins}
+            tone="brand"
+            onClick={onGoToWorkOrders}
+            title="عرض أوامر التصنيع"
+          />
+        )}
         <DashboardMetricBox
           label="أوامر التصنيع هذا العام"
           value={thisYearWorkOrders.length}
@@ -74,7 +78,7 @@ export const DashboardWorkOrdersSection: React.FC<DashboardWorkOrdersSectionProp
         />
       </div>
 
-      {thisYearWOTotalCost > 0 && (
+      {showCost && thisYearWOTotalCost > 0 && (
         <AmountInWords label="إجمالي التكلفة بالحروف:" words={numberToArabicWords(thisYearWOTotalCost)} />
       )}
 

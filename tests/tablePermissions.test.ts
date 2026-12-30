@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canUseStoreKey, canUseTable, readsForQuickSaleOnly, TABLE_PERMISSIONS, type TableAction } from '../src/config/tablePermissions';
+import { canSeeCosts, canSeeSalaries, canUseStoreKey, canUseTable, readsForQuickSaleOnly, TABLE_PERMISSIONS, type TableAction } from '../src/config/tablePermissions';
 import { templatePermissions } from '../src/config/userRoleTemplates';
 import { PAGE_PERMISSIONS } from '../src/context/authPermissions';
 import { TABLE_DEFINITIONS } from '../server/db/repos/tableDefinitions';
@@ -50,6 +50,19 @@ describe('table permissions', () => {
       expect(readsForQuickSaleOnly({ role: 'admin' }, table), table).toBe(false);
     }
     expect(readsForQuickSaleOnly(role('cashier'), 'customers')).toBe(false);
+  });
+
+  it('costs and salaries go only to the pages that show them', () => {
+    for (const user of [only('invoices', 'view', 'create', 'edit'), only('dashboard', 'view', 'view_stats', 'view_wo_movements', 'view_recent_activity'), only('reports', 'view'), role('cashier'), null]) {
+      expect(canSeeCosts(user)).toBe(false);
+    }
+    for (const user of [only('estimates', 'view'), only('workOrders', 'view'), only('reports', 'view', 'view_financials'), role('sales'), role('production'), { role: 'admin' }]) {
+      expect(canSeeCosts(user)).toBe(true);
+    }
+    for (const user of [only('dashboard', 'view', 'view_hr_card', 'view_hr_shortcuts'), only('reports', 'view'), role('sales'), null]) {
+      expect(canSeeSalaries(user)).toBe(false);
+    }
+    for (const user of [only('hr', 'view'), role('hr'), { role: 'admin' }]) expect(canSeeSalaries(user)).toBe(true);
   });
 
   it('a sales user keeps their own work', () => {

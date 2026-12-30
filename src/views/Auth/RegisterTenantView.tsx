@@ -249,7 +249,7 @@ export const RegisterTenantView: React.FC<RegisterTenantViewProps> = ({ onBackTo
             <Field
               label="نوع النشاط"
               required
-              hint="يحدد مسميات حقول المنتجات في التسعير وأوامر العمل والمطبوعات، ويمكن تغييره لاحقاً من الإعدادات."
+              hint="يحدد مسميات حقول المنتجات في التسعير والمطبوعات. اختر «مقاولات» إن كنت تنفّذ مشاريع، فيكون أمر العمل المفتوح ضمن باقة البداية."
             >
               {({ id, describedBy }) => (
                 <Select

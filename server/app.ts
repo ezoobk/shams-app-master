@@ -14,7 +14,8 @@ import {
   buildGlobalRateLimiter,
   buildHelmetMiddleware,
 } from './middleware/security';
-import { requireTablePermission } from './middleware/tablePermission';
+import { requireTablePermission, withSalariesHiddenRoute } from './middleware/tablePermission';
+import { createWebAppRouter } from './middleware/webApp';
 import { createAttendanceRouter } from './routes/attendanceRoutes';
 import { createAuthRouter } from './routes/authRoutes';
 import { createTwoFactorRouter } from './routes/twoFactorRoutes';
@@ -120,7 +121,7 @@ export function createServerApp(options: CreateServerAppOptions = {}): Express {
     '/api/attendance',
     requireFeature('attendance'),
     requireTablePermission('hr_attendance_logs', 'read'),
-    createAttendanceRouter({ reader: pgHrReader, wrapRoute: withTenantTxRoute })
+    createAttendanceRouter({ reader: pgHrReader, wrapRoute: withSalariesHiddenRoute })
   );
   app.use(
     '/api/payroll',
@@ -148,13 +149,7 @@ export function createServerApp(options: CreateServerAppOptions = {}): Express {
   });
 
   if (serveStatic && fs.existsSync(distPath)) {
-    app.use(express.static(distPath));
-    const indexPath = path.join(distPath, 'index.html');
-    if (fs.existsSync(indexPath)) {
-      app.get(/.*/, (_req: Request, res: Response) => {
-        res.sendFile(indexPath);
-      });
-    }
+    app.use(createWebAppRouter(distPath));
   }
 
   app.use(apiErrorHandler);

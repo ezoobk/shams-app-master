@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Save } from 'lucide-react';
-import type { AdminTenantSummary } from '../../../api/superAdminApi';
+import type { AdminTenantSummary, TenantFeaturesPayload } from '../../../api/superAdminApi';
 import { Modal } from '../../../components/ui/Modal';
 import { Button } from '../../../components/ui/Button';
 import { Field, MultilineInput, Select } from '../../../components/ui/Field';
@@ -8,8 +8,10 @@ import {
   applyFeatureOverrides,
   FEATURE_LABELS_AR,
   SELLABLE_FEATURES,
+  withActivityFeatures,
   type FeatureKey,
 } from '../../../config/featureMap';
+import { INDUSTRY_KEYS, INDUSTRY_PROFILES, isIndustryKey } from '../../../config/industryProfiles';
 
 type OverrideMode = 'plan' | 'add' | 'remove';
 
@@ -17,7 +19,7 @@ export interface TenantFeaturesModalProps {
   tenant: AdminTenantSummary;
   busy: boolean;
   onClose: () => void;
-  onSave: (payload: { add: FeatureKey[]; remove: FeatureKey[]; reason?: string }) => void;
+  onSave: (payload: TenantFeaturesPayload) => void;
 }
 
 function initialModes(tenant: AdminTenantSummary): Record<FeatureKey, OverrideMode> {
@@ -39,15 +41,17 @@ function initialModes(tenant: AdminTenantSummary): Record<FeatureKey, OverrideMo
 export const TenantFeaturesModal: React.FC<TenantFeaturesModalProps> = ({ tenant, busy, onClose, onSave }) => {
   const [modes, setModes] = useState<Record<FeatureKey, OverrideMode>>(() => initialModes(tenant));
   const [reason, setReason] = useState('');
-  const planFeatures = tenant.planFeatures ?? [];
+  const [industry, setIndustry] = useState(tenant.industry ?? '');
+  // What the plan opens for this activity, before the company's own changes.
+  const planFeatures = withActivityFeatures(tenant.planFeatures ?? [], industry);
 
   const add = SELLABLE_FEATURES.filter((k) => modes[k] === 'add' && !planFeatures.includes(k));
   const remove = SELLABLE_FEATURES.filter((k) => modes[k] === 'remove' && planFeatures.includes(k));
-  const effective = applyFeatureOverrides(planFeatures, { add, remove });
+  const effective = applyFeatureOverrides(planFeatures, { add, remove }, industry);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSave({ add, remove, reason: reason.trim() || undefined });
+    onSave({ add, remove, ...(isIndustryKey(industry) ? { industry } : {}), reason: reason.trim() || undefined });
   };
 
   return (
@@ -55,7 +59,7 @@ export const TenantFeaturesModal: React.FC<TenantFeaturesModalProps> = ({ tenant
       isOpen
       onClose={onClose}
       size="lg"
-      title={`الوحدات المفعّلة: ${tenant.name}`}
+      title={`النشاط والوحدات: ${tenant.name}`}
       description={
         <>
           الباقة الحالية <span className="font-bold uppercase">{tenant.planCode}</span>. التعديلات هنا تبقى سارية حتى
@@ -68,12 +72,24 @@ export const TenantFeaturesModal: React.FC<TenantFeaturesModalProps> = ({ tenant
             إلغاء
           </Button>
           <Button type="submit" form="tenant-features-form" icon={Save} loading={busy}>
-            حفظ الوحدات
+            حفظ
           </Button>
         </>
       }
     >
       <form id="tenant-features-form" onSubmit={handleSubmit} className="space-y-4" data-testid="tenant-features-modal">
+        <Field label="نوع النشاط" hint="بعض الباقات تفتح أمر العمل المفتوح لشركات المقاولات فقط.">
+          {({ id, describedBy }) => (
+            <Select id={id} aria-describedby={describedBy} value={industry} onChange={(e) => setIndustry(e.target.value)}>
+              {!isIndustryKey(tenant.industry) && <option value="">غير محدد</option>}
+              {INDUSTRY_KEYS.map((key) => (
+                <option key={key} value={key}>
+                  {INDUSTRY_PROFILES[key].labelAr}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
         <ul className="divide-y divide-border-subtle border border-border-subtle rounded-control">
           {SELLABLE_FEATURES.map((key) => {
             const inPlan = planFeatures.includes(key);

@@ -8,7 +8,7 @@ export const PLAN_CODE_PATTERN = /^[a-z][a-z0-9_-]{1,31}$/;
 export const DISCOUNT_CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]{2,31}$/;
 
 /** Modules the editor can switch on or off; everything else in a plan's list is left untouched. */
-export const EDITABLE_PLAN_FEATURES: FeatureKey[] = [...SELLABLE_FEATURES, ...MARKETING_ONLY_FEATURES];
+export const EDITABLE_PLAN_FEATURES: FeatureKey[] = [...SELLABLE_FEATURES, 'contracting_work_orders', ...MARKETING_ONLY_FEATURES];
 
 export interface PlanLimits {
   maxUsers: number | null;

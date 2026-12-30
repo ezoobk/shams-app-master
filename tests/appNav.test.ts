@@ -7,9 +7,9 @@ import {
   buildCommandItems,
   buildNavGroups,
   filterCommandItems,
-  normalizeSearchText,
   roleLabelKey,
 } from '../src/components/layout/navItems';
+import { normalizeSearchText } from '../src/utils/searchText';
 
 const t = (key: TranslationKey) => AR_TRANSLATIONS[key];
 const allowAll = () => true;
@@ -108,11 +108,19 @@ describe('normalizeNavPreferences', () => {
   it('keeps valid unique tab ids and never hides the dashboard', () => {
     expect(normalizeNavPreferences({ hidden: ['hr', 'hr', 'dashboard', 'bad id', 5, 'reports'] })).toEqual({
       hidden: ['hr', 'reports'],
+      hideLocked: false,
     });
   });
 
   it('falls back to nothing hidden for unknown shapes', () => {
-    expect(normalizeNavPreferences(null)).toEqual({ hidden: [] });
-    expect(normalizeNavPreferences({ hidden: 'hr' })).toEqual({ hidden: [] });
+    expect(normalizeNavPreferences(null)).toEqual({ hidden: [], hideLocked: false });
+    expect(normalizeNavPreferences({ hidden: 'hr' })).toEqual({ hidden: [], hideLocked: false });
+  });
+
+  it('remembers that the group of other plans is hidden', () => {
+    expect(normalizeNavPreferences({ hidden: [], hideLocked: true }).hideLocked).toBe(true);
+    // Choices saved before the option existed keep the group shown.
+    expect(normalizeNavPreferences({ hidden: ['hr'] })).toEqual({ hidden: ['hr'], hideLocked: false });
+    expect(normalizeNavPreferences({ hideLocked: 'yes' }).hideLocked).toBe(false);
   });
 });

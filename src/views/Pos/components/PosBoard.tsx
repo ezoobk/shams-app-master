@@ -3,7 +3,7 @@ import { Boxes, PenLine, Search } from "lucide-react";
 import { Input } from "../../../components/ui/Field";
 import { normalizePriceTiers } from "../../../config/linePricing";
 import type { PosButton } from "../../../config/posSale";
-import { normalizeSearchText } from "../../../components/layout/navItems";
+import { normalizeSearchText } from "../../../utils/searchText";
 import { formatCurrency } from "../../../utils/formatters";
 import type { PosSaleState } from "../hooks/usePosSale";
 import { customLine, materialLine, productLine } from "../posCart";

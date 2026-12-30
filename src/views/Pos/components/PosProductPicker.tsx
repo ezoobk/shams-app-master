@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Modal } from "../../../components/ui/Modal";
 import { Input } from "../../../components/ui/Field";
-import { normalizeSearchText } from "../../../components/layout/navItems";
+import { normalizeSearchText } from "../../../utils/searchText";
 import { formatCurrency } from "../../../utils/formatters";
 import type { SellableProduct } from "../posCart";
 

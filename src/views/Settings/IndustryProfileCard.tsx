@@ -127,10 +127,15 @@ export const IndustryProfileCard: React.FC<IndustryProfileCardProps> = ({ canMan
         }
       />
 
-      <Field label="نوع النشاط" className="mb-5 max-w-sm">
-        {({ id }) => (
+      <Field
+        label="نوع النشاط"
+        className="mb-5 max-w-sm"
+        hint="يغيّر مسميات الحقول فقط. الأقسام التي تفتحها باقتك حسب النشاط تغيّرها إدارة المنصة."
+      >
+        {({ id, describedBy }) => (
           <Select
             id={id}
+            aria-describedby={describedBy}
             disabled={!canManage}
             value={industry}
             onChange={(e) => void handleIndustryChange(e.target.value)}

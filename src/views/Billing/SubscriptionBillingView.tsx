@@ -24,6 +24,7 @@ import { ResourceUsageCard } from './ResourceUsageCard';
 import { formatStorageMb } from './formatStorage';
 import { Badge } from '../../components/ui/Badge';
 import { PageContainer } from '../../components/ui/PageContainer';
+import { useNavigation } from '../../context/NavigationContext';
 import { PageHeader } from '../../components/ui/PageHeader';
 
 const cycleLabel = (id: BillingCycle) => `${BILLING_CYCLE_LABELS_AR[id]} (${BILLING_CYCLE_DAYS[id]} يوم)`;
@@ -36,6 +37,7 @@ export const SubscriptionBillingView: React.FC = () => {
     if (!own || publicPlans.some((p) => p.code === own.code)) return publicPlans;
     return [...publicPlans, own];
   }, [publicPlans, subscription?.currentPlan]);
+  const { navParams } = useNavigation();
   const [discount, setDiscount] = useState<{ code: string; breakdown: CheckoutBreakdown; key: string } | null>(null);
   const [discountBusy, setDiscountBusy] = useState(false);
   const [discountError, setDiscountError] = useState('');
@@ -75,11 +77,14 @@ export const SubscriptionBillingView: React.FC = () => {
     void refreshSubscription();
   }, [loadBillingData, refreshSubscription]);
 
+  const askedPlan = navParams.billingPlan;
   useEffect(() => {
-    if (subscription?.planCode && plans.some((p) => p.code === subscription.planCode)) {
+    if (askedPlan && plans.some((p) => p.code === askedPlan)) {
+      setSelectedPlanCode(askedPlan);
+    } else if (subscription?.planCode && plans.some((p) => p.code === subscription.planCode)) {
       setSelectedPlanCode(subscription.planCode === 'starter' ? 'pro' : subscription.planCode);
     }
-  }, [subscription?.planCode, plans]);
+  }, [askedPlan, subscription?.planCode, plans]);
 
   const handleActivatedOrSubmitted = async () => {
     await Promise.all([refreshSubscription(), loadBillingData()]);

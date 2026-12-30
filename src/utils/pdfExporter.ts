@@ -1,4 +1,5 @@
 import { API_BASE_URL, fetchServerCapabilities, getAuthToken } from '../api/client';
+import { loadChunk } from './loadChunk';
 
 export interface PDFExportOptions {
   fileName: string;
@@ -92,8 +93,8 @@ export async function renderAndExportPDF(options: PDFExportOptions): Promise<voi
   // 2. Client fallback via html2canvas-pro + jsPDF
   if (!pdfBlob) {
     const [{ default: html2canvas }, jspdfModule] = await Promise.all([
-      import('html2canvas-pro'),
-      import('jspdf'),
+      loadChunk(() => import('html2canvas-pro')),
+      loadChunk(() => import('jspdf')),
     ]);
 
     const jsPDFModuleTyped = jspdfModule as {

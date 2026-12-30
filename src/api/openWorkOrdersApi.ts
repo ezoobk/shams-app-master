@@ -21,6 +21,8 @@ export interface OpenWorkOrder {
   deliveryDate: string | null;
   notes: string;
   markupPercent: number;
+  /** What the company means to spend on the job; null when none was set. */
+  budget: number | null;
   lines: OpenOrderLine[];
   status: 'open' | 'closed';
   invoiceId: string | null;
@@ -41,6 +43,8 @@ export interface OpenWorkOrderInput {
   deliveryDate: string;
   notes: string;
   markupPercent: number;
+  /** What the company means to spend on the job; null when none was set. */
+  budget: number | null;
   lines: OpenOrderLine[];
 }
 
