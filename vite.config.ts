@@ -1,10 +1,11 @@
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { spawn, spawnSync, type ChildProcess } from 'child_process';
 import net from 'net';
 
-const API_PORT = Number(process.env.DEV_API_PORT) || 3112;
+// SERVER_PORT comes from this folder's .env: a second working copy has its own API beside the first one's.
+const API_PORT = Number(process.env.DEV_API_PORT || loadEnv('development', process.cwd(), 'SERVER_').SERVER_PORT) || 3112;
 
 function isPortInUse(port: number): Promise<boolean> {
   return new Promise((resolve) => {
@@ -19,7 +20,7 @@ function isPortInUse(port: number): Promise<boolean> {
 
 /**
  * Starts the PostgreSQL API (`npm run server:start`) next to `npm run dev` when nothing is listening on
- * port 3112 yet, and stops it with Vite. If the API is already running (started separately), it is reused.
+ * its port yet (SERVER_PORT in .env, else 3112), and stops it with Vite. If the API is already running (started separately), it is reused.
  * Set DEV_SKIP_API=1 to never start it from Vite.
  */
 function devBackendPlugin(): Plugin {
