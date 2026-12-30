@@ -55,6 +55,7 @@ export function InventoryView() {
   const [openId, setOpenId] = useState<string | null>(null);
   const canAdjust = hasPermission('inventory', 'adjust');
   const canManage = hasPermission('inventory', 'manage');
+  const canSeeProfit = hasPermission('inventory', 'view_costs');
   const canRequest = hasFeature('public_requests') && hasPermission('publicRequests', 'create');
   const shownWarehouse = severalWarehouses && state?.warehouses.some((w) => w.id === warehouse) ? warehouse : '';
 
@@ -158,7 +159,7 @@ export function InventoryView() {
               { id: 'adjustments', label: 'الجرد والتسويات', icon: ClipboardCheck },
               { id: 'warehouses', label: 'المخازن', icon: WarehouseIcon },
               ...(masterMaterials.some((m) => m.kind === 'semi') ? [{ id: 'assemblies', label: 'التصنيع المسبق', icon: Hammer }] : []),
-              ...(costs ? [{ id: 'report', label: 'الأرباح والتكاليف', icon: BarChart3 }] : []),
+              ...(canSeeProfit ? [{ id: 'report', label: 'الأرباح والتكاليف', icon: BarChart3 }] : []),
             ]}
             activeTab={tab}
             onChange={(id) => setTab(id as Tab)}
@@ -167,7 +168,7 @@ export function InventoryView() {
           {tab === 'adjustments' && <StockAdjustments />}
           {tab === 'warehouses' && <Warehouses canManage={canManage} canAdjust={canAdjust} />}
           {tab === 'assemblies' && <Assemblies canAdjust={canAdjust} />}
-          {tab === 'report' && costs && <StockReport />}
+          {tab === 'report' && canSeeProfit && <StockReport />}
           {tab === 'balances' && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

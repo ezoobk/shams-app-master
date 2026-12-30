@@ -215,6 +215,10 @@ export async function verifyStock({ call, register, save, ownerPool, run }: Stoc
   const rows = ((await call(reader, '/inventory/movements')).body.data as { rows: Row[] }).rows;
   assert.equal(rows.length > 0 && rows.every((r) => !('value' in r) && !('unitCost' in r)), true);
   assert.equal((await call(reader, '/inventory/settings', { enabled: false }, 'PATCH')).status, 403);
+  // Whoever prices estimates sees average costs, but the company's profit needs its own permission.
+  const estimator = await user('stock_estimator', { inventory: ['view'], estimates: ['view', 'create'] });
+  assert.equal((await state(estimator)).items.some((i) => 'avgCost' in i), true);
+  assert.equal((await call(estimator, `/inventory/report?from=${today}&to=${today}`)).status, 403);
   const hr = await user('stock_hr', { hr: ['view'] });
   assert.equal((await call(hr, '/inventory/state')).status, 403);
   const maker = await user('stock_maker', { workOrders: ['view', 'edit', 'change_status'] });

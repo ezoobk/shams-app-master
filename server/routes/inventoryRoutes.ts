@@ -254,8 +254,9 @@ export function createInventoryRouter(): Router {
   router.get(
     '/report',
     ...withTenantTxRoute(async (req, res) => {
-      const { can, costs } = await viewer(req);
-      need(can('inventory', 'view') && costs);
+      const { can } = await viewer(req);
+      // The company's profit: estimators see material costs, but not this.
+      need(can('inventory', 'view') && can('inventory', 'view_costs'));
       const query = parse(z.object({ from: day, to: day }), req.query, res);
       if (!query) return;
       res.json({ success: true, data: await getInventoryReportInTx(query.from, query.to) });
