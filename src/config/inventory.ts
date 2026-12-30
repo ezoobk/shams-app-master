@@ -1,4 +1,4 @@
-import { explodeComposite, isCompositeKind, normalizeMaterialId, type CompositeMaterialLike } from './compositeMaterials';
+import { explodeComposite, isCompositeKind, normalizeMaterialId, withCompositeCosts, type CompositeMaterialLike } from './compositeMaterials';
 import { resolveUnitCode } from './units';
 import { sameUnit } from './materialDetails';
 
@@ -104,7 +104,7 @@ export function stockRevalue(before: StockState, amount: number, receivedQty: nu
 
 /** How many of the material's unit one `unit` is; null when the two do not convert. */
 export function stockUnitFactor(unit: string | null | undefined, material: { unit?: string | null; altUnits?: ReadonlyArray<AltUnit> | null }): number | null {
-  if (!unit?.trim() || sameUnit(unit, material.unit)) return 1;
+  if (!unit?.trim() || !material.unit?.trim() || sameUnit(unit, material.unit)) return 1;
   const alt = (material.altUnits ?? []).find((a) => sameUnit(a.unit, unit));
   if (alt && Number(alt.factor) > 0) return Number(alt.factor);
   return STANDARD_FACTORS[`${resolveUnitCode(unit)}>${resolveUnitCode(material.unit)}`] ?? null;
@@ -207,6 +207,60 @@ export function availableQty(
     if (least === null || makes < least) least = makes;
   }
   return least;
+}
+
+/** Material prices as estimates use them; `cardPrice` keeps the price the average replaced. */
+export function withStockCosts<T extends CompositeMaterialLike & { cardPrice?: number }>(materials: T[], items: ReadonlyArray<StockItem>): T[] {
+  const costs = new Map(items.filter((i) => i.tracked && Number(i.avgCost) > 0).map((i) => [normalizeMaterialId(i.materialId), roundQty(i.avgCost!)]));
+  if (costs.size === 0) return materials;
+  return withCompositeCosts(
+    materials.map((m) => {
+      const cost = costs.get(normalizeMaterialId(m.id));
+      return cost === undefined ? m : { ...m, defaultPrice: cost, cardPrice: Number(m.defaultPrice) || 0 };
+    })
+  );
+}
+
+export interface StockLine {
+  isMaterial?: boolean;
+  materialId?: string | number | null;
+  unit?: string | null;
+  requestedQty?: number | string;
+  qty?: number | string;
+}
+
+/** Followed materials the lines ask more of than there is. `saved`: lines already taken out by the same document. */
+export function overStock(
+  lines: ReadonlyArray<StockLine>,
+  saved: ReadonlyArray<StockLine>,
+  materials: ReadonlyArray<CompositeMaterialLike & { name?: string; unit?: string | null; altUnits?: ReadonlyArray<AltUnit> | null }>,
+  items: ReadonlyArray<StockItem>
+): Array<{ id: string; name: string; unit: string; needed: number; available: number }> {
+  const byId = new Map(materials.map((m) => [normalizeMaterialId(m.id), m]));
+  const stock = stockMap(items);
+  const needs = (list: ReadonlyArray<StockLine>) => {
+    const sum = new Map<string, number>();
+    for (const line of list) {
+      const id = normalizeMaterialId(line.materialId);
+      const material = line.isMaterial ? byId.get(id) : undefined;
+      if (!material) continue;
+      const qty = (Number(line.requestedQty ?? line.qty) || 0) * (stockUnitFactor(line.unit, material) ?? 1);
+      const parts = isCompositeKind(material.kind) ? explodeComposite([...materials], id, qty) : new Map([[id, qty]]);
+      for (const [part, q] of parts) sum.set(part, (sum.get(part) ?? 0) + q);
+    }
+    return sum;
+  };
+  const before = needs(saved);
+  return [...needs(lines)].flatMap(([id, qty]) => {
+    const item = stock.get(id);
+    const needed = roundQty(qty);
+    if (!item) return [];
+    const available = roundQty(item.qty + (before.get(id) ?? 0));
+    const material = byId.get(id);
+    return needed > available + EPS && needed > (before.get(id) ?? 0) + EPS
+      ? [{ id, name: material?.name ?? id, unit: material?.unit ?? '', needed, available }]
+      : [];
+  });
 }
 
 const DOC_LABELS: Record<StockDocType, string> = {

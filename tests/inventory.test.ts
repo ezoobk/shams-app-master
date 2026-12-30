@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { formatQty, roundQty, stockLevel, stockRevalue, stockStep, stockUnitFactor, type StockState } from '../src/config/inventory';
+import {
+  formatQty,
+  overStock,
+  roundQty,
+  stockLevel,
+  stockRevalue,
+  stockStep,
+  stockUnitFactor,
+  withStockCosts,
+  type StockItem,
+  type StockState,
+} from '../src/config/inventory';
+import { isPriceOutdated } from '../src/views/Estimates/CostCalculator/utils/costCalculatorMath';
 
 const at = (qty: number, value: number, avg: number | null): StockState => ({ qty, value, avg });
 
@@ -75,5 +87,48 @@ describe('units and levels', () => {
     const level = (qty: number, reorderLevel: number | null = null) => stockLevel({ qty, reorderLevel });
     expect([level(-1), level(0), level(3), level(3, 5), level(0, 5), level(6, 5)]).toEqual(['negative', 'out', 'ok', 'low', 'out', 'ok']);
     expect(formatQty(12.5)).toBe('12.5');
+  });
+});
+
+describe('stock while selling and pricing', () => {
+  const item = (materialId: string, qty: number, avgCost: number | null = null, tracked = true): StockItem => ({
+    materialId,
+    tracked,
+    startsOn: '2026-01-01',
+    qty,
+    reorderLevel: null,
+    byWarehouse: {},
+    avgCost,
+  });
+  const materials = [
+    { id: '1', name: 'حديد', unit: 'متر', defaultPrice: 12 },
+    { id: '2', name: 'لحام', unit: 'كجم', defaultPrice: 15 },
+    { id: '9', name: 'طقم', unit: 'طقم', kind: 'kit' as const, yieldQty: 1, defaultPrice: 0, components: [{ materialId: '1', qty: 2 }, { materialId: '2', qty: 1 }] },
+  ];
+
+  it('prices estimates at the average, composites included, and leaves the list itself alone', () => {
+    const priced = withStockCosts(materials, [item('1', 5, 11), item('2', 5, 99, false)]);
+    expect(priced[0]).toMatchObject({ defaultPrice: 11, cardPrice: 12 });
+    expect(priced[1]).toBe(materials[1]);
+    expect(priced[2].defaultPrice).toBe(37);
+    expect(materials[0].defaultPrice).toBe(12);
+    expect(withStockCosts(materials, [item('1', 0, null)])).toBe(materials);
+  });
+
+  it('asks about a changed price only when it really changed', () => {
+    expect(isPriceOutdated(12, { defaultPrice: 11, cardPrice: 12 })).toBe(false);
+    expect(isPriceOutdated(11.05, { defaultPrice: 11, cardPrice: 12 })).toBe(false);
+    expect(isPriceOutdated(9, { defaultPrice: 11, cardPrice: 12 })).toBe(true);
+    expect(isPriceOutdated(11.05, { defaultPrice: 11 })).toBe(true);
+  });
+
+  it('adds up what the lines ask for, through composites, less what the document already took', () => {
+    const stock = [item('1', 5), item('2', 10)];
+    const line = (materialId: string, requestedQty: number) => ({ isMaterial: true, materialId, requestedQty });
+    expect(overStock([line('1', 3), line('9', 1)], [], materials, stock)).toEqual([]);
+    expect(overStock([line('1', 4), line('9', 1)], [], materials, stock)).toEqual([{ id: '1', name: 'حديد', unit: 'متر', needed: 6, available: 5 }]);
+    expect(overStock([line('1', 8)], [line('1', 3)], materials, stock)).toEqual([]);
+    expect(overStock([line('1', 8)], [line('1', 8)], materials, [item('1', -3)])).toEqual([]);
+    expect(overStock([{ materialId: '1', requestedQty: 50 }], [], materials, stock)).toEqual([]);
   });
 });

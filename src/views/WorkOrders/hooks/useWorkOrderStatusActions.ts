@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { fetchProductionStock, type ProductionStockLine } from '../../../api/inventoryApi';
+import { useInventory } from '../../../context/InventoryContext';
 import type { WorkOrder, Invoice, ShippingOrder, WorkOrderSectionStatus } from '../../../types';
 import type { FlattenedWorkOrderItem } from '../types';
 import { getItemStatus } from '../utils/workOrderHelpers';
@@ -31,6 +33,10 @@ export function useWorkOrderStatusActions({
     woId: string;
     woDate?: string;
   } | null>(null);
+
+  const { enabled: stockOn } = useInventory();
+  const [readyStock, setReadyStock] = useState<{ lines: ProductionStockLine[]; confirm: () => void } | null>(null);
+  const checking = useRef(false);
 
   const toggleStatus = async (woId: string, serialNumber: string) => {
     if (!hasPermission('workOrders', 'change_status')) {
@@ -78,10 +84,36 @@ export function useWorkOrderStatusActions({
     });
   };
 
-  const handleSaveSectionStatuses = (
-    newStatuses: WorkOrderSectionStatus[],
-    newMfgStatus: string
-  ) => {
+  /** A product becoming ready takes what was not issued yet from stock, so the user sees it first. */
+  const handleSaveSectionStatuses = async (newStatuses: WorkOrderSectionStatus[], newMfgStatus: string) => {
+    if (!statusModalData || checking.current) return;
+    const { woId, item } = statusModalData;
+    const current = workOrders.find((wo) => wo.id === woId)?.items?.find((i) => i.serialNumber === item.serialNumber);
+    if (!stockOn || newMfgStatus !== 'جاهز' || current?.mfgStatus === 'جاهز' || (!current?.mfgStatus && current?.status === 'جاهز')) {
+      saveSectionStatuses(newStatuses, newMfgStatus);
+      return;
+    }
+    checking.current = true;
+    const res = await fetchProductionStock(item.serialNumber);
+    checking.current = false;
+    if (!res.success || !res.data) {
+      toast.error(res.error || 'تعذر معرفة المواد التي ستُصرف. أعد المحاولة.');
+      return;
+    }
+    if (!res.data.lines.some((l) => l.onReady > 0)) {
+      saveSectionStatuses(newStatuses, newMfgStatus);
+      return;
+    }
+    setReadyStock({
+      lines: res.data.lines,
+      confirm: () => {
+        setReadyStock(null);
+        saveSectionStatuses(newStatuses, newMfgStatus);
+      },
+    });
+  };
+
+  const saveSectionStatuses = (newStatuses: WorkOrderSectionStatus[], newMfgStatus: string) => {
     if (!statusModalData) return;
     const { woId, item, woDate } = statusModalData;
     const serialNumber = item.serialNumber;
@@ -164,5 +196,7 @@ export function useWorkOrderStatusActions({
     setStatusModalData,
     toggleStatus,
     handleSaveSectionStatuses,
+    readyStock,
+    setReadyStock,
   };
 }

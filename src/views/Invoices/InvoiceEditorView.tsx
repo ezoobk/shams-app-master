@@ -17,6 +17,7 @@ import { InvoiceItemsDesktopTable } from './InvoiceEditor/components/InvoiceItem
 import { InvoiceItemsMobileList } from './InvoiceEditor/components/InvoiceItemsMobileList';
 import { InvoiceItemsToolbar } from './InvoiceEditor/components/InvoiceItemsToolbar';
 import { ConvertToFinalModal } from './InvoiceEditor/components/ConvertToFinalModal';
+import { OverStockNotice } from '../Inventory/OverStockNotice';
 import { InvoiceSummaryFooter } from './InvoiceEditor/components/InvoiceSummaryFooter';
 import { NewCustomerModal } from './InvoiceEditor/components/NewCustomerModal';
 import { DEFAULT_INVOICE_NOTES, DEFAULT_INVOICE_TERMS } from './InvoiceEditor/constants';
@@ -245,6 +246,10 @@ export const InvoiceEditorView: React.FC<InvoiceEditorViewProps> = ({
           />
         )}
       </Card>
+
+      {inv.type === 'نهائية' && (
+        <OverStockNotice lines={inv.items} saved={editingInvoice.isDraft || editingInvoice.type !== 'نهائية' ? undefined : editingInvoice.items} />
+      )}
 
       <InvoiceSummaryFooter
         inv={inv}

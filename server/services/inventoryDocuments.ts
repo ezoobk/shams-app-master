@@ -144,6 +144,25 @@ const countsFor =
   (item: { startsOn: string; startsAt: Date }): boolean =>
     date >= item.startsOn && (!wasCounted || (createdAt !== null && createdAt >= item.startsAt));
 
+/**
+ * Which followed materials this document may move: the ones it moved before, and those counted before it.
+ * Other lines are left alone whatever their unit is, so editing an old document is never refused.
+ */
+async function movableInTx(
+  docType: StockDocType,
+  docId: string,
+  materials: Map<string, MaterialRow>,
+  counts: (item: { startsOn: string; startsAt: Date }) => boolean
+): Promise<Map<string, unknown>> {
+  const items = await loadStockItemsInTx(materials.keys());
+  const moved = await txQuery<{ material_id: string }>('SELECT DISTINCT material_id FROM public.stock_movements WHERE doc_type = $1 AND doc_id = $2', [
+    docType,
+    docId,
+  ]);
+  const before = new Set(moved.rows.map((r) => r.material_id));
+  return new Map([...items].filter(([id, item]) => before.has(id) || counts(item)));
+}
+
 /** A final invoice (quick sales included) takes its material lines out. Products were taken out when made. */
 export async function syncInvoiceInTx({ id, wasCounted, settings, by, returned }: SyncDoc): Promise<boolean> {
   const res = await txQuery<{ date: string; type: string; items: unknown; created_at: Date }>(
@@ -151,22 +170,22 @@ export async function syncInvoiceInTx({ id, wasCounted, settings, by, returned }
     [id]
   );
   const inv = res.rows[0];
+  const date = inv?.date ?? '';
+  const counts = countsFor(date, inv?.created_at ?? null, wasCounted);
   const lines = inv?.type === 'نهائية' ? rowsOf(inv.items).filter((l) => l.isMaterial && l.materialId != null) : [];
   const desired: DesiredStock[] = [];
   if (lines.length > 0) {
     const expander = await StockExpander.open('invoice', id);
-    const tracked = await loadStockItemsInTx(expander.materials.keys());
+    const movable = await movableInTx('invoice', id, expander.materials, counts);
     for (const line of lines) {
-      // An untracked material is sold in any unit the user likes.
       const material = expander.materials.get(normalizeMaterialId(line.materialId));
-      if (!material || (!isCompositeKind(material.kind) && !tracked.has(material.id))) continue;
+      if (!material || !movesStock(material, movable, expander.materials)) continue;
       for (const part of expander.parts(material.id, invoiceItemQty(line), line.unit as string)) {
         desired.push({ ...part, qty: -part.qty, warehouseId: settings.defaultWarehouseId });
       }
     }
     await expander.save();
   }
-  const date = inv?.date ?? '';
   return reconcileInTx({
     docType: 'invoice',
     docId: id,
@@ -176,7 +195,7 @@ export async function syncInvoiceInTx({ id, wasCounted, settings, by, returned }
     undoKind: returned ? 'sale_return' : 'sale',
     note: returned ? null : wasCounted ? (inv ? 'تعديل الفاتورة' : 'حذف الفاتورة') : null,
     by,
-    counts: countsFor(date, inv?.created_at ?? null, wasCounted),
+    counts,
   });
 }
 
@@ -188,21 +207,24 @@ export async function syncPurchaseInTx({ id, wasCounted, settings, by }: SyncDoc
     [id]
   );
   const inv = res.rows[0];
+  const date = inv?.date ?? '';
+  const counts = countsFor(date, inv?.created_at ?? null, wasCounted);
   const all = inv && inv.status !== 'draft' ? rowsOf(inv.items) : [];
   const desired: DesiredStock[] = [];
   if (all.some((l) => l.materialId != null)) {
     const expander = await StockExpander.open('purchase', id);
+    const movable = await movableInTx('purchase', id, expander.materials, counts);
     const gross = all.reduce((sum, l) => sum + (Number(l.totalPrice) || 0), 0);
     const share = gross > 0 && inv.net >= 0 ? Math.min(1, inv.net / gross) : 1;
     for (const line of all) {
       const qty = Number(line.qty) || 0;
-      if (line.materialId == null || qty <= 0) continue;
+      const material = expander.materials.get(normalizeMaterialId(line.materialId));
+      if (!material || qty <= 0 || !movesStock(material, movable, expander.materials)) continue;
       for (const part of expander.parts(line.materialId, qty, line.unit as string)) {
         desired.push({ ...part, value: (Number(line.totalPrice) || 0) * share, warehouseId: settings.defaultWarehouseId });
       }
     }
   }
-  const date = inv?.date ?? '';
   const changed = await reconcileInTx({
     docType: 'purchase',
     docId: id,
@@ -211,7 +233,7 @@ export async function syncPurchaseInTx({ id, wasCounted, settings, by }: SyncDoc
     kind: 'purchase',
     note: wasCounted ? (inv ? 'تعديل الفاتورة' : 'حذف الفاتورة') : null,
     by,
-    counts: countsFor(date, inv?.created_at ?? null, wasCounted),
+    counts,
   });
   if (changed) {
     for (const d of desired) {

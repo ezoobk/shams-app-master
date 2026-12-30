@@ -134,7 +134,7 @@ export const WorkOrdersModalsHost: React.FC<WorkOrdersModalsHostProps> = ({
         woId={statusActions.statusModalData?.woId}
         woDate={statusActions.statusModalData?.woDate}
         worksOf={worksOf}
-        onSave={statusActions.handleSaveSectionStatuses}
+        onSave={(statuses, status) => void statusActions.handleSaveSectionStatuses(statuses, status)}
       />
     </>
   );

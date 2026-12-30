@@ -2,6 +2,7 @@ import { activeMaterials } from '../../../../config/materialDetails';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useConfirm } from '../../../../context/ConfirmContext';
 import { useEstimates } from '../../../../context/EstimatesContext';
+import { useCostMaterials } from '../../../../hooks/useCostMaterials';
 import { useMaterials } from '../../../../context/MaterialsContext';
 import { useToast } from '../../../../context/ToastContext';
 import type { Estimate, EstimateMaterial, EstimateSpecsDraft, MasterItem, MasterMaterial, WorksOf } from '../../../../types';
@@ -19,7 +20,9 @@ import { useCostCalculatorPricing } from './useCostCalculatorPricing';
 
 export function useCostCalculatorState() {
   const { estimates, estimateCategories, editingEstimate, editingContext, calculatorDraftRef } = useEstimates();
-  const { masterMaterials, setMasterMaterials, worksOf, setWorksOf, masterItems } = useMaterials();
+  const { setMasterMaterials, worksOf, setWorksOf, masterItems } = useMaterials();
+  // Read-only: what is saved to the materials goes through setMasterMaterials' previous list.
+  const masterMaterials = useCostMaterials();
   const toast = useToast();
   const confirm = useConfirm();
 

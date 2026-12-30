@@ -53,6 +53,8 @@ export interface MasterMaterial {
   name: string;
   shortName?: string;
   defaultPrice: number;
+  /** Only in the list estimates read (`useCostMaterials`): the card's price, where the stock average replaced it. */
+  cardPrice?: number;
   price?: number;
   unit: string;
   /** Standard unit code (see config/units.ts); null/undefined = custom free-text unit. */

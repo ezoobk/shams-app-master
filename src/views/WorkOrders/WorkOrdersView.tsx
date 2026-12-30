@@ -9,6 +9,7 @@ import { usePrint } from '../../context/PrintContext';
 import { useMaterials } from '../../context/MaterialsContext';
 import { useShippingOrders } from '../../context/ShippingOrdersContext';
 import { useInvoices } from '../../context/InvoicesContext';
+import { useInventory } from '../../context/InventoryContext';
 import { useToast } from '../../context/ToastContext';
 import { useNavigation } from '../../context/NavigationContext';
 import { PageContainer } from '../../components/ui/PageContainer';
@@ -23,6 +24,8 @@ import { useLegacyImport } from './hooks/useLegacyImport';
 import { useWorkOrderPrint } from './hooks/useWorkOrderPrint';
 import { useWorkOrderStatusActions } from './hooks/useWorkOrderStatusActions';
 
+import { ProductStockModal } from './ProductStockModal';
+import { ReadyStockModal } from './ReadyStockModal';
 import { WorkOrdersHeader } from './components/WorkOrdersHeader';
 import { WorkOrdersFilterBar } from './components/WorkOrdersFilterBar';
 import { WorkOrdersTable } from './components/WorkOrdersTable';
@@ -62,6 +65,8 @@ export const WorkOrdersView: React.FC<WorkOrdersViewProps> = ({
   const { setEditingEstimate, setEditingContext } = useEstimates();
   const { hasPermission, currentUser } = useAuth();
   const toast = useToast();
+  const { enabled: stockOn } = useInventory();
+  const [issuing, setIssuing] = useState<FlattenedWorkOrderItem | null>(null);
 
   const [showExportModal, setShowExportModal] = useState(false);
   const [showTechnicianInvoiceModal, setShowTechnicianInvoiceModal] = useState(false);
@@ -207,6 +212,7 @@ export const WorkOrdersView: React.FC<WorkOrdersViewProps> = ({
     onCancelShippingForProduct: shippingModal.handleCancelShippingForProduct,
     onPrintShippingOrder: (so: unknown) => setPrintData({ type: 'SHIPPING_ORDER', data: so }),
     onOpenMaterials: handleOpenMaterials,
+    onIssueMaterials: stockOn ? setIssuing : undefined,
   };
 
   return (
@@ -346,6 +352,22 @@ export const WorkOrdersView: React.FC<WorkOrdersViewProps> = ({
           }
         }}
       />
+
+      {issuing && (
+        <ProductStockModal
+          serial={issuing.serialNumber}
+          title={issuing.desc || ''}
+          canIssue={hasPermission('workOrders', 'issue_materials')}
+          onClose={() => setIssuing(null)}
+        />
+      )}
+      {statusActions.readyStock && (
+        <ReadyStockModal
+          lines={statusActions.readyStock.lines}
+          onConfirm={statusActions.readyStock.confirm}
+          onClose={() => statusActions.setReadyStock(null)}
+        />
+      )}
     </PageContainer>
   );
 };

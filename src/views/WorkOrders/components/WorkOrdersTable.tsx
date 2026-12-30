@@ -30,6 +30,7 @@ export interface WorkOrdersTableProps {
   onCancelShippingForProduct: (item: FlattenedWorkOrderItem) => void;
   onPrintShippingOrder: (data: unknown) => void;
   onOpenMaterials: (item: FlattenedWorkOrderItem) => void;
+  onIssueMaterials?: (item: FlattenedWorkOrderItem) => void;
 }
 
 export const WorkOrdersTable: React.FC<WorkOrdersTableProps> = ({
@@ -49,6 +50,7 @@ export const WorkOrdersTable: React.FC<WorkOrdersTableProps> = ({
   onCancelShippingForProduct,
   onPrintShippingOrder,
   onOpenMaterials,
+  onIssueMaterials,
 }) => {
   const sortIcon = (key: string) =>
     sortConfig.key === key ? (
@@ -119,6 +121,7 @@ export const WorkOrdersTable: React.FC<WorkOrdersTableProps> = ({
                   onCancelShippingForProduct={onCancelShippingForProduct}
                   onPrintShippingOrder={onPrintShippingOrder}
                   onOpenMaterials={onOpenMaterials}
+                  onIssueMaterials={onIssueMaterials}
                 />
               );
             })

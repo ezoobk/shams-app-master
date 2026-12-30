@@ -5,6 +5,7 @@ import {
   Image as ImageIcon,
   CheckCheck,
   Wrench,
+  PackageMinus,
 } from 'lucide-react';
 import type { WorkOrder } from '../../../types';
 import type { FlattenedWorkOrderItem } from '../types';
@@ -35,6 +36,8 @@ export interface WorkOrdersGridProps {
   onCancelShippingForProduct: (item: FlattenedWorkOrderItem) => void;
   onPrintShippingOrder: (data: unknown) => void;
   onOpenMaterials: (item: FlattenedWorkOrderItem) => void;
+  /** Given while stock is on: takes the product's materials out of it. */
+  onIssueMaterials?: (item: FlattenedWorkOrderItem) => void;
 }
 
 export const WorkOrdersGrid: React.FC<WorkOrdersGridProps> = ({
@@ -52,6 +55,7 @@ export const WorkOrdersGrid: React.FC<WorkOrdersGridProps> = ({
   onCancelShippingForProduct,
   onPrintShippingOrder,
   onOpenMaterials,
+  onIssueMaterials,
 }) => {
   if (paginatedItems.length === 0) {
     return (
@@ -238,6 +242,11 @@ export const WorkOrdersGrid: React.FC<WorkOrdersGridProps> = ({
                 {hasChangeStatusPermission && (
                   <Button variant="secondary" size="sm" icon={CheckCheck} onClick={() => onToggleStatus(item._woId, item.serialNumber)}>
                     الحالة
+                  </Button>
+                )}
+                {onIssueMaterials && (item.materials?.length ?? 0) > 0 && (
+                  <Button variant="secondary" size="sm" icon={PackageMinus} onClick={() => onIssueMaterials(item)}>
+                    صرف المواد
                   </Button>
                 )}
                 <Button variant="soft" size="sm" onClick={() => onOpenMaterials(item)}>

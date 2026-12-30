@@ -97,7 +97,12 @@ export const PriceEditorModal: React.FC<PriceEditorModalProps> = ({
           <Button size="lg" fullWidth icon={Check} onClick={() => onSaveLocal(mat.id, priceModal.price)}>
             الاستخدام هنا فقط
           </Button>
-          {isComposite ? (
+          {masterMat?.cardPrice !== undefined && !isComposite ? (
+            <p className="text-xs text-ink-muted bg-surface-muted rounded-control p-3 leading-relaxed">
+              تكلفة «{masterMat.name}» هي متوسط ما دُفع في الكمية الموجودة في المخزون (<span dir="ltr">{formatCurrency(masterMat.defaultPrice)}</span>)، وتتغير مع
+              كل شراء. سعرها في بطاقة المادة <span dir="ltr">{formatCurrency(masterMat.cardPrice)}</span>.
+            </p>
+          ) : isComposite ? (
             <p className="text-xs text-warning-ink bg-warning-soft rounded-control p-3 leading-relaxed">
               «{masterMat?.name}» مادة مركبة: سعرها المرجعي يُحسب من مكوناتها. لتغييره عدّل أسعار المكونات أو تركيبها من
               صفحة المواد.

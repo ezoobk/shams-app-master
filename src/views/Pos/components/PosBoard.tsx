@@ -5,6 +5,8 @@ import { normalizePriceTiers } from "../../../config/linePricing";
 import type { PosButton } from "../../../config/posSale";
 import { normalizeSearchText } from "../../../utils/searchText";
 import { formatCurrency } from "../../../utils/formatters";
+import { useInventory } from "../../../context/InventoryContext";
+import { AvailableNote } from "../../Inventory/StockBadge";
 import type { PosSaleState } from "../hooks/usePosSale";
 import { customLine, materialLine, productLine } from "../posCart";
 import { boardGridStyle, tileClass, tileColorStyle } from "../posTile";
@@ -18,6 +20,7 @@ export const PosBoard: React.FC<{ pos: PosSaleState; compact: boolean }> = ({
   const [pageId, setPageId] = useState<string>("");
   const [query, setQuery] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
+  const { availableOf } = useInventory();
   const page = pos.pages.find((p) => p.id === pageId) ?? pos.pages[0];
   const columns = compact
     ? Math.min(pos.settings.columns, 3)
@@ -129,6 +132,11 @@ export const PosBoard: React.FC<{ pos: PosSaleState; compact: boolean }> = ({
                   )}{" "}
                   / {m.unit || "قطعة"}
                 </span>
+                <AvailableNote
+                  available={availableOf(m.id)}
+                  unit={m.unit}
+                  className="text-xs"
+                />
               </button>
             ))}
             {results.products.map((p) => (
@@ -216,6 +224,13 @@ export const PosBoard: React.FC<{ pos: PosSaleState; compact: boolean }> = ({
                     <span className="text-xs text-ink-muted tabular-nums">
                       {formatCurrency(price)}
                     </span>
+                  )}
+                  {b.kind === "material" && !missing && (
+                    <AvailableNote
+                      available={availableOf(b.refId)}
+                      unit={matById.get(String(b.refId))?.unit}
+                      className="text-xs"
+                    />
                   )}
                   {b.kind === "product" && (
                     <span className="text-xs text-ink-muted tabular-nums">

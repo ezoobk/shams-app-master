@@ -4,6 +4,7 @@ import {
   Trash2,
   Image as ImageIcon,
   CheckCheck,
+  PackageMinus,
 } from 'lucide-react';
 import type { WorkOrder } from '../../../types';
 import type { FlattenedWorkOrderItem } from '../types';
@@ -34,6 +35,8 @@ export interface WorkOrdersTableRowProps {
   onCancelShippingForProduct: (item: FlattenedWorkOrderItem) => void;
   onPrintShippingOrder: (data: unknown) => void;
   onOpenMaterials: (item: FlattenedWorkOrderItem) => void;
+  /** Given while stock is on: takes the product's materials out of it. */
+  onIssueMaterials?: (item: FlattenedWorkOrderItem) => void;
 }
 
 export const WorkOrdersTableRow: React.FC<WorkOrdersTableRowProps> = ({
@@ -52,6 +55,7 @@ export const WorkOrdersTableRow: React.FC<WorkOrdersTableRowProps> = ({
   onCancelShippingForProduct,
   onPrintShippingOrder,
   onOpenMaterials,
+  onIssueMaterials,
 }) => {
   const durationText = getItemCompletionDurationText(item);
   return (
@@ -207,10 +211,15 @@ export const WorkOrdersTableRow: React.FC<WorkOrdersTableRowProps> = ({
         </div>
       </td>
       <td className="px-4 py-3 text-center">
-        <div className="flex gap-1.5 justify-center">
+        <div className={`flex gap-1.5 justify-center ${onIssueMaterials ? 'flex-wrap max-w-64 mx-auto' : ''}`}>
           {hasChangeStatusPermission && (
             <Button variant="secondary" size="sm" icon={CheckCheck} onClick={() => onToggleStatus(item._woId, item.serialNumber)}>
               تغيير الحالة
+            </Button>
+          )}
+          {onIssueMaterials && (item.materials?.length ?? 0) > 0 && (
+            <Button variant="secondary" size="sm" icon={PackageMinus} onClick={() => onIssueMaterials(item)}>
+              صرف المواد
             </Button>
           )}
           <Button variant="soft" size="sm" onClick={() => onOpenMaterials(item)}>

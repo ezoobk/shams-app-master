@@ -157,8 +157,13 @@ export const MaterialPickerModal: React.FC<MaterialPickerModalProps> = ({
                   </span>
                   <span className="flex items-center gap-2 shrink-0">
                     {mm.worksOfIds?.includes(materialModal.worksOfId) && <Badge tone="success">مرتبط بالقسم</Badge>}
-                    <span className="font-semibold text-ink tabular-nums whitespace-nowrap">
+                    <span className="font-semibold text-ink tabular-nums whitespace-nowrap text-end">
                       {formatCurrency(mm.defaultPrice)}
+                      {mm.cardPrice !== undefined && (
+                        <span className="block text-[11px] font-normal text-ink-muted">
+                          متوسط التكلفة{mm.cardPrice !== mm.defaultPrice ? ` · السعر ${formatCurrency(mm.cardPrice)}` : ''}
+                        </span>
+                      )}
                     </span>
                   </span>
                 </button>

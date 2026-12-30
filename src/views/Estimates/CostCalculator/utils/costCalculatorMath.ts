@@ -255,6 +255,13 @@ export function didSectionMaterialsChange(
   return false;
 }
 
+/** Has the material's price changed since an estimate used `price`? A stock average counts from 1%. */
+export function isPriceOutdated(price: number, material: Pick<MasterMaterial, 'defaultPrice' | 'cardPrice'>): boolean {
+  const current = Number(material.defaultPrice) || 0;
+  if (material.cardPrice === undefined) return price !== current;
+  return price !== material.cardPrice && Math.abs(price - current) > Math.abs(current) * 0.01;
+}
+
 export function findMasterMaterialMatch(
   mat: EstimateMaterial,
   masterMaterials: ReadonlyArray<MasterMaterial>

@@ -10,6 +10,7 @@ import type {
 import type { PendingPriceUpdateState, PriceChangeEntry } from '../types';
 import {
   findMasterMaterialMatch,
+  isPriceOutdated,
   pricingRequest,
   savedPriceBasis,
   shownPercentage,
@@ -86,7 +87,8 @@ export function useCostCalculatorPricing({
       materials.forEach((mat, idx) => {
         if (!mat.name) return;
         const masterMat = findMasterMaterialMatch(mat, masterMaterials);
-        if (masterMat && Number(masterMat.defaultPrice) !== Number(mat.price)) {
+        // An average moves a little with every purchase, and estimates from before stock used the card's price.
+        if (masterMat && isPriceOutdated(Number(mat.price) || 0, masterMat)) {
           outdatedMaterials.push({
             idx,
             matId: mat.id,
@@ -205,8 +207,8 @@ export function useCostCalculatorPricing({
     const mat = materials.find((m) => m.id === matId);
     if (!mat) return;
     const masterMat = findMasterMaterialMatch(mat, masterMaterials);
-    if (masterMat && isCompositeKind(masterMat.kind)) {
-      // Kit prices are rolled up from components; keep the override on this estimate only.
+    if (masterMat && (isCompositeKind(masterMat.kind) || masterMat.cardPrice !== undefined)) {
+      // Kit prices are rolled up and stocked materials cost their average; keep the override on this estimate only.
       savePriceLocal(matId, price);
       return;
     }

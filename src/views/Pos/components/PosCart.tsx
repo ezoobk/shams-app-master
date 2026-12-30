@@ -13,6 +13,7 @@ import { formatCurrency } from "../../../utils/formatters";
 import { InvoiceLinePricingControls } from "../../Invoices/InvoiceEditor/components/InvoiceLinePricingControls";
 import type { PosSaleState } from "../hooks/usePosSale";
 import { lineTotal } from "../posCart";
+import { OverStockNotice } from "../../Inventory/OverStockNotice";
 
 /** Cart lines with quantity, price (by permission), grade and measured pieces, then totals and discount. */
 export const PosCart: React.FC<{ pos: PosSaleState }> = ({ pos }) => {
@@ -176,6 +177,8 @@ export const PosCart: React.FC<{ pos: PosSaleState }> = ({ pos }) => {
           })}
         </ul>
       )}
+
+      <OverStockNotice lines={pos.cart} className="mt-3" />
 
       <dl className="mt-3 space-y-1.5 text-sm border-t border-border-subtle pt-3">
         <div className="flex justify-between">

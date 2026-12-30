@@ -5,7 +5,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useConfirm } from '../../../context/ConfirmContext';
 import { useCustomers } from '../../../context/CustomersContext';
 import { useEstimates } from '../../../context/EstimatesContext';
-import { useMaterials } from '../../../context/MaterialsContext';
+import { useCostMaterials } from '../../../hooks/useCostMaterials';
 import { useNavigation } from '../../../context/NavigationContext';
 import { usePrint } from '../../../context/PrintContext';
 import { useSettings } from '../../../context/SettingsContext';
@@ -43,7 +43,7 @@ export function useEstimatesView({
 }: UseEstimatesViewParams) {
   const { estimates, setEstimates, estimateCategories, cart, setCart, setEditingEstimate, calculatorDraftRef } =
     useEstimates();
-  const { masterMaterials } = useMaterials();
+  const masterMaterials = useCostMaterials();
   const { generateId } = useSettings();
   const { fields: productFields } = useProductFields();
   const { workOrders, setWorkOrders } = useWorkOrders();
