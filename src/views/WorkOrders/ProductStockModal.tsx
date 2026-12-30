@@ -15,6 +15,7 @@ import { useInventory } from '../../context/InventoryContext';
 import { useMaterials } from '../../context/MaterialsContext';
 import { useToast } from '../../context/ToastContext';
 import { formatCurrency } from '../../utils/formatters';
+import { WarehouseField } from '../Inventory/WarehouseField';
 
 interface Props {
   serial: string;
@@ -37,7 +38,14 @@ const Qty = ({ value }: { value: number }) => (
 /** Takes a product's materials out of stock, line by line or a whole section, at the estimated quantities or others. */
 export function ProductStockModal({ serial, title, canIssue, onClose }: Props) {
   const { worksOf, masterMaterials } = useMaterials();
-  const { availableOf, refresh } = useInventory();
+  const { availableOf, refresh, severalWarehouses, state } = useInventory();
+  const [chosenWarehouse, setChosenWarehouse] = useState<string | null>(null);
+  const warehouseId = chosenWarehouse ?? state?.warehouses.find((w) => w.isDefault)?.id ?? null;
+  /** What the material has now: the linked one, or the one being chosen for the line. */
+  const availableNow = (l: ProductionStockLine) => {
+    const chosen = l.materialId ?? drafts[l.key]?.materialId;
+    return chosen && (severalWarehouses || !l.materialId) ? availableOf(chosen, severalWarehouses ? warehouseId : null) : l.available;
+  };
   const toast = useToast();
   const [data, setData] = useState<ProductionStock | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -110,7 +118,8 @@ export function ProductStockModal({ serial, title, canIssue, onClose }: Props) {
         issued: Number(drafts[l.key].qty),
         later: later.has(l.key),
         materialId: drafts[l.key].materialId || null,
-      }))
+      })),
+      warehouseId
     );
     setSaving(null);
     if (!res.success) {
@@ -135,9 +144,9 @@ export function ProductStockModal({ serial, title, canIssue, onClose }: Props) {
               <span>
                 المقدّر <Qty value={l.planned} /> {l.unit}
               </span>
-              {l.available !== null && (
-                <span className={l.available <= 0 ? 'text-danger-ink' : ''}>
-                  المتوفر <Qty value={l.available} />
+              {availableNow(l) !== null && (
+                <span className={availableNow(l)! <= 0 ? 'text-danger-ink' : ''}>
+                  المتوفر <Qty value={availableNow(l)!} />
                 </span>
               )}
               {l.cost !== undefined && l.issued > 0 && (
@@ -260,6 +269,9 @@ export function ProductStockModal({ serial, title, canIssue, onClose }: Props) {
           <p className="text-sm text-ink-muted">
             الكميات المقترحة من التقدير، ويمكنك زيادتها أو إنقاصها. الكمية التي تؤكدها هنا تُعتبر نهائية للبند، إلا إذا اخترت «سأصرف الباقي لاحقاً».
           </p>
+          {canIssue && (
+            <WarehouseField className="sm:w-72" label="الصرف من" value={warehouseId} onChange={setChosenWarehouse} hint="وعند إنقاص المصروف يعود الفرق إليه أولاً" />
+          )}
           {sections.map((s) => {
             const waiting = s.lines.filter((l) => issuable(l) && l.issued === 0 && !l.settled && l.planned > 0);
             const open = s.lines.filter((l) => drafts[l.key]);
@@ -302,7 +314,7 @@ export function ProductStockModal({ serial, title, canIssue, onClose }: Props) {
                         disabled={saving !== null}
                         onClick={async () => {
                           setSaving(r.key);
-                          const res = await issueProduction(serial, [{ key: r.key, issued: 0, later: false }]);
+                          const res = await issueProduction(serial, [{ key: r.key, issued: 0, later: false }], warehouseId);
                           setSaving(null);
                           if (!res.success) toast.error(res.error || 'تعذر الإرجاع.');
                           else {

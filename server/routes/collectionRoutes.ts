@@ -265,13 +265,13 @@ export function createCollectionRouter(): Router {
       const employeesBefore =
         table === 'hr_employees' && tenantId ? await countActiveEmployeesInTx(tenantId) : null;
       if (table === 'master_materials') {
-        // New kits need the composite materials module; kits made earlier keep working and stay editable.
+        // New composites need the composite materials module; ones made earlier keep working and stay editable.
         const kitIds = typedItems
-          .filter((item) => (item as { kind?: unknown }).kind === 'kit')
+          .filter((item) => ['kit', 'semi'].includes(String((item as { kind?: unknown }).kind)))
           .map((item) => String((item as { id?: unknown }).id ?? ''));
         if (kitIds.length > 0) {
           const existing = await txQuery<{ id: string }>(
-            `SELECT id FROM public.master_materials WHERE id = ANY($1::text[]) AND kind = 'kit'`,
+            `SELECT id FROM public.master_materials WHERE id = ANY($1::text[]) AND kind <> 'simple'`,
             [kitIds]
           );
           if (existing.rows.length < new Set(kitIds).size) {

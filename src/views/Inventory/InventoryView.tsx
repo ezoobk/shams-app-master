@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, ArrowDownUp, BarChart3, Boxes, ClipboardCheck, PackageX, Power, Scale, Search, Wallet } from 'lucide-react';
+import { AlertTriangle, ArrowDownUp, BarChart3, Boxes, ClipboardCheck, Hammer, Megaphone, PackageX, Power, Scale, Search, Wallet, Warehouse as WarehouseIcon } from 'lucide-react';
 import { updateInventorySettings } from '../../api/inventoryApi';
+import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { StatCard } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -10,24 +11,28 @@ import { PageContainer } from '../../components/ui/PageContainer';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Pagination } from '../../components/ui/Pagination';
 import { SubTabNav } from '../../components/ui/SubTabNav';
-import { isCompositeKind, normalizeMaterialId } from '../../config/compositeMaterials';
-import { formatQty, stockLevel, stockMap } from '../../config/inventory';
+import { isKitKind, normalizeMaterialId } from '../../config/compositeMaterials';
+import { EPS, formatQty, roundQty, stockIn, stockLevel, stockMap } from '../../config/inventory';
 import { useAuth } from '../../context/AuthContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import { useInventory } from '../../context/InventoryContext';
 import { useMaterials } from '../../context/MaterialsContext';
+import { useNavigation } from '../../context/NavigationContext';
+import { useSubscription } from '../../context/SubscriptionContext';
 import { useToast } from '../../context/ToastContext';
 import { formatCurrency } from '../../utils/formatters';
 import { normalizeSearchText } from '../../utils/searchText';
 import { ActivateInventory } from './ActivateInventory';
+import { Assemblies } from './Assemblies';
 import { StockAdjustments } from './StockAdjustments';
 import { StockLevelBadge } from './StockBadge';
 import { StockCountModal } from './StockCountModal';
 import { StockItemModal } from './StockItemModal';
 import { StockMovements } from './StockMovements';
 import { StockReport } from './StockReport';
+import { Warehouses } from './Warehouses';
 
-type Tab = 'balances' | 'movements' | 'adjustments' | 'report';
+type Tab = 'balances' | 'movements' | 'adjustments' | 'warehouses' | 'assemblies' | 'report';
 type Show = 'all' | 'short' | 'negative' | 'untracked';
 const PAGE = 50;
 
@@ -35,32 +40,41 @@ const PAGE = 50;
 export function InventoryView() {
   const { hasPermission } = useAuth();
   const { masterMaterials, materialCategories } = useMaterials();
-  const { state, error, refresh } = useInventory();
+  const { state, error, refresh, severalWarehouses } = useInventory();
+  const { navigate } = useNavigation();
+  const { hasFeature } = useSubscription();
   const toast = useToast();
   const confirm = useConfirm();
   const [tab, setTab] = useState<Tab>('balances');
   const [show, setShow] = useState<Show>('all');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
+  const [warehouse, setWarehouse] = useState('');
   const [page, setPage] = useState(1);
   const [counting, setCounting] = useState<'set' | 'add' | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const canAdjust = hasPermission('inventory', 'adjust');
   const canManage = hasPermission('inventory', 'manage');
+  const canRequest = hasFeature('public_requests') && hasPermission('publicRequests', 'create');
+  const shownWarehouse = severalWarehouses && state?.warehouses.some((w) => w.id === warehouse) ? warehouse : '';
 
   const rows = useMemo(() => {
     const items = stockMap(state?.items ?? []);
+    const held = stockMap(stockIn(state?.items ?? [], shownWarehouse).map((i) => (shownWarehouse ? { ...i, value: i.qty * (i.avgCost ?? 0) } : i)));
     return masterMaterials
-      .filter((m) => !isCompositeKind(m.kind))
-      .map((material) => ({ material, id: normalizeMaterialId(material.id), item: items.get(normalizeMaterialId(material.id)) }))
+      .filter((m) => !isKitKind(m.kind))
+      // `item` is the company's balance, which the reorder level is for; `held` is what the chosen warehouse has of it.
+      .map((material) => ({ material, id: normalizeMaterialId(material.id), item: items.get(normalizeMaterialId(material.id)), held: held.get(normalizeMaterialId(material.id)) }))
       // A stopped material stays while something of it is left.
       .filter((r) => r.material.isActive !== false || (r.item && r.item.qty !== 0))
       .sort((a, b) => a.material.name.localeCompare(b.material.name, 'ar'));
-  }, [masterMaterials, state]);
+  }, [masterMaterials, state, shownWarehouse]);
 
   const tracked = rows.filter((r) => r.item);
   const isShort = (r: (typeof rows)[number]) => !!r.item && r.item.reorderLevel != null && stockLevel(r.item) !== 'ok';
-  const isNegative = (r: (typeof rows)[number]) => !!r.item && stockLevel(r.item) === 'negative';
+  const negativeIn = (r: (typeof rows)[number]) =>
+    state?.warehouses.filter((w) => (!shownWarehouse || w.id === shownWarehouse) && (r.item?.byWarehouse[w.id] ?? 0) < -EPS) ?? [];
+  const isNegative = (r: (typeof rows)[number]) => !!r.item && (negativeIn(r).length > 0 || (!shownWarehouse && stockLevel(r.item) === 'negative'));
   const words = normalizeSearchText(query).split(' ').filter(Boolean);
   const found = rows.filter((r) => {
     if (show === 'untracked' ? r.item : !r.item) return false;
@@ -73,12 +87,18 @@ export function InventoryView() {
   const pages = Math.max(1, Math.ceil(found.length / PAGE));
   const current = Math.min(page, pages);
   const costs = !!state?.costsVisible;
-  const total = tracked.reduce((sum, r) => sum + (r.item?.value ?? 0), 0);
+  const total = tracked.reduce((sum, r) => sum + (r.held?.value ?? 0), 0);
   const choose = (next: Show) => {
     setShow(show === next ? 'all' : next);
     setPage(1);
   };
   const opened = openId ? rows.find((r) => r.id === openId) : undefined;
+
+  /** Opens the public request form with what is missing of this material: enough to reach twice its reorder level. */
+  const requestPurchase = ({ material, item }: (typeof rows)[number]) =>
+    navigate('publicRequests', {
+      purchaseRequest: { item: material.name, quantity: Math.max(1, roundQty(2 * (item?.reorderLevel ?? 0) - (item?.qty ?? 0))), unit: material.unit || '' },
+    });
 
   const turnOff = async () => {
     const ok = await confirm({
@@ -136,6 +156,8 @@ export function InventoryView() {
               { id: 'balances', label: 'الأرصدة', icon: Boxes },
               { id: 'movements', label: 'الحركة', icon: ArrowDownUp },
               { id: 'adjustments', label: 'الجرد والتسويات', icon: ClipboardCheck },
+              { id: 'warehouses', label: 'المخازن', icon: WarehouseIcon },
+              ...(masterMaterials.some((m) => m.kind === 'semi') ? [{ id: 'assemblies', label: 'التصنيع المسبق', icon: Hammer }] : []),
               ...(costs ? [{ id: 'report', label: 'الأرباح والتكاليف', icon: BarChart3 }] : []),
             ]}
             activeTab={tab}
@@ -143,6 +165,8 @@ export function InventoryView() {
           />
           {tab === 'movements' && <StockMovements />}
           {tab === 'adjustments' && <StockAdjustments />}
+          {tab === 'warehouses' && <Warehouses canManage={canManage} canAdjust={canAdjust} />}
+          {tab === 'assemblies' && <Assemblies canAdjust={canAdjust} />}
           {tab === 'report' && costs && <StockReport />}
           {tab === 'balances' && (
             <div className="space-y-4">
@@ -177,6 +201,24 @@ export function InventoryView() {
                     {materialCategories.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+                {severalWarehouses && (
+                  <Select
+                    className="sm:w-48"
+                    aria-label="المخزن"
+                    value={shownWarehouse}
+                    onChange={(e) => {
+                      setWarehouse(e.target.value);
+                      setPage(1);
+                    }}
+                  >
+                    <option value="">كل المخازن</option>
+                    {state.warehouses.map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {w.name}
                       </option>
                     ))}
                   </Select>
@@ -216,7 +258,7 @@ export function InventoryView() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border-subtle">
-                      {found.slice((current - 1) * PAGE, current * PAGE).map(({ material, id, item }) => (
+                      {found.slice((current - 1) * PAGE, current * PAGE).map(({ material, id, item, held }) => (
                         <tr key={id} className="hover:bg-surface-muted/60 cursor-pointer" onClick={() => setOpenId(id)}>
                           <td className="px-3 py-2.5">
                             <button
@@ -231,8 +273,27 @@ export function InventoryView() {
                             </button>
                             {item && (
                               <span className="ms-2">
-                                <StockLevelBadge item={item} />
+                                {severalWarehouses && item.qty >= 0 && negativeIn({ material, id, item, held }).length > 0 ? (
+                                  <Badge tone="danger">سالب في {negativeIn({ material, id, item, held }).map((w) => w.name).join('، ')}</Badge>
+                                ) : (
+                                  <StockLevelBadge item={item} />
+                                )}
                               </span>
+                            )}
+                            {show === 'short' && canRequest && (
+                              <Button
+                                size="sm"
+                                variant="soft"
+                                icon={Megaphone}
+                                className="ms-2"
+                                title="ينشر حاجتك في صفحة «طلبات شراء» ليقدم الموردون عروضهم"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  requestPurchase({ material, id, item, held });
+                                }}
+                              >
+                                طلب شراء عام
+                              </Button>
                             )}
                             {material.code && (
                               <span className="block text-xs text-ink-muted" dir="ltr">
@@ -243,8 +304,8 @@ export function InventoryView() {
                           <td className="px-3 py-2.5 text-center whitespace-nowrap">
                             {item ? (
                               <>
-                                <span className={`font-bold tabular-nums ${item.qty < 0 ? 'text-danger-ink' : 'text-ink'}`} dir="ltr">
-                                  {formatQty(item.qty)}
+                                <span className={`font-bold tabular-nums ${(held?.qty ?? 0) < 0 ? 'text-danger-ink' : 'text-ink'}`} dir="ltr">
+                                  {formatQty(held?.qty ?? 0)}
                                 </span>{' '}
                                 <span className="text-xs text-ink-muted">{material.unit}</span>
                               </>
@@ -262,7 +323,7 @@ export function InventoryView() {
                           )}
                           {costs && (
                             <td className="px-3 py-2.5 text-center tabular-nums hidden sm:table-cell" dir="ltr">
-                              {item ? formatCurrency(item.value ?? 0) : '—'}
+                              {held ? formatCurrency(held.value ?? 0) : '—'}
                             </td>
                           )}
                           <td className="px-3 py-2.5 text-center tabular-nums hidden lg:table-cell" dir="ltr">
@@ -290,7 +351,7 @@ export function InventoryView() {
       {counting && (
         <StockCountModal
           mode={counting}
-          rows={tracked.map((r) => ({ id: r.id, name: r.material.name, unit: r.material.unit || '', code: r.material.code, onHand: r.item!.qty }))}
+          rows={tracked.map((r) => ({ id: r.id, name: r.material.name, unit: r.material.unit || '', code: r.material.code, barcode: r.material.barcode, byWarehouse: r.item!.byWarehouse }))}
           onClose={() => setCounting(null)}
           onSaved={() => setTab('adjustments')}
         />

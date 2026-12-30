@@ -34,8 +34,14 @@ export function normalizeMaterialKind(kind: unknown): MaterialKind {
   return kind === 'kit' || kind === 'semi' ? kind : 'simple';
 }
 
+/** Has a recipe, and a price that follows its parts. */
 export function isCompositeKind(kind: unknown): boolean {
   return normalizeMaterialKind(kind) !== 'simple';
+}
+
+/** Has no stock of its own: selling or using it takes its parts. A semi-finished one is made ahead and stocked. */
+export function isKitKind(kind: unknown): boolean {
+  return normalizeMaterialKind(kind) === 'kit';
 }
 
 function toNumber(v: unknown, fallback = 0): number {
@@ -103,8 +109,12 @@ function toNodes(materials: readonly CompositeMaterialLike[]): Map<string, Node>
  * Validates every composite in the set and returns their rolled-up unit costs.
  * Throws CompositeMaterialError (Arabic message) on: empty kit, unknown component, self/cyclic
  * reference, or nesting deeper than MAX_COMPOSITE_DEPTH.
+ * `known`: unit costs that replace the roll-up (what stock paid for semi-finished materials).
  */
-export function computeCompositeCosts(materials: readonly CompositeMaterialLike[]): Map<string, number> {
+export function computeCompositeCosts(
+  materials: readonly CompositeMaterialLike[],
+  known?: ReadonlyMap<string, number>
+): Map<string, number> {
   const nodes = toNodes(materials);
   const costs = new Map<string, number>();
   const depths = new Map<string, number>();
@@ -139,7 +149,7 @@ export function computeCompositeCosts(materials: readonly CompositeMaterialLike[
         `تداخل المواد المركبة في «${node.name}» أعمق من ${MAX_COMPOSITE_DEPTH} مستويات. بسّط التركيب.`
       );
     }
-    const cost = round3(total / node.yieldQty);
+    const cost = known?.get(id) ?? round3(total / node.yieldQty);
     costs.set(id, cost);
     depths.set(id, depth);
     return { cost, depth };
@@ -156,11 +166,11 @@ export function computeCompositeCosts(materials: readonly CompositeMaterialLike[
  * applies after a save), so local state matches the database without a reload. An invalid set (cycle,
  * missing component) is returned unchanged: the server rejects it and the save rolls back.
  */
-export function withCompositeCosts<T extends CompositeMaterialLike>(materials: T[]): T[] {
+export function withCompositeCosts<T extends CompositeMaterialLike>(materials: T[], known?: ReadonlyMap<string, number>): T[] {
   if (!materials.some((m) => isCompositeKind(m.kind))) return materials;
   let costs: Map<string, number>;
   try {
-    costs = computeCompositeCosts(materials);
+    costs = computeCompositeCosts(materials, known);
   } catch {
     return materials;
   }
@@ -191,7 +201,7 @@ export function findCompositesUsing(
   return out;
 }
 
-/** Flattens a kit into simple-material quantities per 1 unit of the kit (for inventory, next release). */
+/** The stocked materials behind `qty` of a kit; a semi-finished one is stocked itself, so it is not opened. */
 export function explodeComposite(
   materials: readonly CompositeMaterialLike[],
   id: string | number,
@@ -202,12 +212,25 @@ export function explodeComposite(
   const walk = (nid: string, q: number, depth: number) => {
     const node = nodes.get(nid);
     if (!node) return;
-    if (node.kind === 'simple' || depth > MAX_COMPOSITE_DEPTH) {
+    if (node.kind !== 'kit' || depth > MAX_COMPOSITE_DEPTH) {
       out.set(nid, round3((out.get(nid) ?? 0) + q));
       return;
     }
     for (const c of node.components) walk(c.materialId, (q * c.qty) / node.yieldQty, depth + 1);
   };
   walk(normalizeMaterialId(id), qty, 0);
+  return out;
+}
+
+/** What making `qty` of a semi-finished material takes by its recipe. */
+export function recipeParts(materials: readonly CompositeMaterialLike[], id: string | number, qty: number): Map<string, number> {
+  const material = materials.find((m) => normalizeMaterialId(m.id) === normalizeMaterialId(id));
+  const out = new Map<string, number>();
+  if (!material) return out;
+  for (const c of normalizeComponents(material.components)) {
+    for (const [part, q] of explodeComposite(materials, c.materialId, (qty * c.qty) / normalizeYieldQty(material.yieldQty))) {
+      out.set(part, round3((out.get(part) ?? 0) + q));
+    }
+  }
   return out;
 }

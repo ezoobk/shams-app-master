@@ -19,8 +19,10 @@ import {
   linkPurchaseLine,
   materialNamed,
   priceInUnit,
+  purchasableMaterials,
   unlinkPurchaseLine,
 } from '../../../config/materialDetails';
+import { materialByCode } from '../../../config/barcode';
 import { normalizeMaterialId } from '../../../config/compositeMaterials';
 import { normalizeUnitPair } from '../../../config/units';
 import { localDateISO } from '../../../utils/localDate';
@@ -68,6 +70,8 @@ export function usePurchaseEditor({
   const [discount, setDiscount] = useState<number | string>(0);
   const [notes, setNotes] = useState('');
   const [extraCosts, setExtraCosts] = useState<PurchaseExtraCost[]>([]);
+  /** Null: the main warehouse. */
+  const [warehouseId, setWarehouseId] = useState<string | null>(null);
   const [attachments, setAttachments] = useState<AttachmentFile[]>([]);
   const [isProcessingAttachments, setIsProcessingAttachments] = useState(false);
   const [manualDraft, setManualDraft] = useState(false);
@@ -120,6 +124,7 @@ export function usePurchaseEditor({
     setDiscount(0);
     setNotes('');
     setExtraCosts([]);
+    setWarehouseId(null);
     setAttachments([]);
     setManualDraft(false);
     setIsSideViewerOpen(false);
@@ -149,6 +154,7 @@ export function usePurchaseEditor({
     setDiscount(inv.discount || 0);
     setNotes(inv.notes || '');
     setExtraCosts(inv.extraCosts ?? []);
+    setWarehouseId(inv.warehouseId ?? null);
     setAttachments(inv.attachments || []);
     setManualDraft(inv.status === 'draft');
     setIsSideViewerOpen(false);
@@ -169,6 +175,20 @@ export function usePurchaseEditor({
 
   const handleItemChange = (idx: number, field: keyof PurchaseItem, value: string | number) => {
     setItems((prev) => applyPurchaseItemFieldChange(prev, idx, field, value));
+  };
+
+  /** A scanned material: one more of it, or a new line in place of the empty one. False when nothing has this code. */
+  const handleScan = (code: string): boolean => {
+    const material = materialByCode(code, purchasableMaterials(masterMaterials));
+    if (!material) return false;
+    const id = normalizeMaterialId(material.id);
+    setItems((prev) => {
+      const same = prev.findIndex((it) => normalizeMaterialId(it.materialId) === id);
+      if (same >= 0) return applyPurchaseItemFieldChange(prev, same, 'qty', (Number(prev[same].qty) || 0) + 1);
+      const line = linkPurchaseLine(createEmptyPurchaseItem(`-${Math.random()}`), material, bought.get(id)?.price);
+      return [...prev.filter((it) => it.itemName.trim()), line];
+    });
+    return true;
   };
 
   const updateItem = (idx: number, change: (item: PurchaseItem) => PurchaseItem) =>
@@ -347,6 +367,7 @@ export function usePurchaseEditor({
             netTotal,
             notes,
             extraCosts,
+            warehouseId,
             attachments,
             determinedStatus,
             existingInvoice,
@@ -395,6 +416,9 @@ export function usePurchaseEditor({
     setNotes,
     extraCosts,
     setExtraCosts,
+    warehouseId,
+    setWarehouseId,
+    handleScan,
     attachments,
     manualDraft,
     setManualDraft,

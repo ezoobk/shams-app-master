@@ -7,10 +7,12 @@ import type { PosSettings } from "../../config/posSale";
 export interface PosDeviceSettings {
   buttonSize: PosSettings["buttonSize"] | "";
   receiptFormat: PosSettings["receiptFormat"] | "";
+  /** The warehouse this counter sells from; empty is the main one. */
+  warehouseId: string;
 }
 
 const KEY = "shams_pos_device";
-const EMPTY: PosDeviceSettings = { buttonSize: "", receiptFormat: "" };
+const EMPTY: PosDeviceSettings = { buttonSize: "", receiptFormat: "", warehouseId: "" };
 
 export function normalizePosDevice(raw: unknown): PosDeviceSettings {
   const r =
@@ -19,6 +21,7 @@ export function normalizePosDevice(raw: unknown): PosDeviceSettings {
     buttonSize: (["sm", "md", "lg"] as const).find((v) => v === r.buttonSize) ?? "",
     receiptFormat:
       (["thermal_80mm", "a4"] as const).find((v) => v === r.receiptFormat) ?? "",
+    warehouseId: typeof r.warehouseId === "string" ? r.warehouseId : "",
   };
 }
 

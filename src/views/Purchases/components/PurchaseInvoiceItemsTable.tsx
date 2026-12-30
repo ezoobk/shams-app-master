@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Link2, Package, Plus, ShoppingBag, Trash2, Unlink } from 'lucide-react';
+import { Link2, Package, Plus, ScanBarcode, ShoppingBag, Trash2, Unlink } from 'lucide-react';
 import { Input, Select } from '../../../components/ui/Field';
 import { Button, IconButton } from '../../../components/ui/Button';
 import { formatCurrency } from '../../../utils/formatters';
@@ -23,6 +23,8 @@ export interface PurchaseInvoiceItemsTableProps {
   /** Given when stock is on: marks an expense line as part of the materials' cost. */
   onToggleCost?: (index: number, toCost: boolean) => void;
   onCreateMaterial: (index: number) => Promise<boolean>;
+  /** A code from a barcode reader; false when no material has it. */
+  onScan: (code: string) => boolean;
   lastPurchases: ReadonlyMap<string, LastPurchase>;
   canCreateMaterials: boolean;
 }
@@ -40,6 +42,7 @@ export const PurchaseInvoiceItemsTable: React.FC<PurchaseInvoiceItemsTableProps>
   onItemUnit,
   onToggleCost,
   onCreateMaterial,
+  onScan,
   lastPurchases,
   canCreateMaterials,
 }) => {
@@ -70,9 +73,12 @@ export const PurchaseInvoiceItemsTable: React.FC<PurchaseInvoiceItemsTableProps>
             اختر مادة مسجلة ليرتبط بها البند، أو اكتب أي بند آخر فيُحتسب مصروفاً.
           </p>
         </div>
-        <Button variant="soft" size="sm" icon={Plus} onClick={onAddItem}>
-          إضافة بند جديد
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {offered.some((m) => m.barcode || m.code) && <ScanBox onScan={onScan} />}
+          <Button variant="soft" size="sm" icon={Plus} onClick={onAddItem}>
+            إضافة بند جديد
+          </Button>
+        </div>
       </div>
 
       <div className="relative overflow-x-auto border border-border-subtle rounded-card bg-surface-card">
@@ -203,6 +209,43 @@ export const PurchaseInvoiceItemsTable: React.FC<PurchaseInvoiceItemsTableProps>
     </section>
   );
 };
+
+/** Where a barcode reader types: every code adds its material, or one more of it. */
+function ScanBox({ onScan }: { onScan: (code: string) => boolean }) {
+  const [code, setCode] = useState('');
+  const [missing, setMissing] = useState('');
+  return (
+    <div className="relative">
+      <ScanBarcode className="w-4 h-4 absolute start-3 top-1/2 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
+      <Input
+        type="text"
+        dir="ltr"
+        className="ps-9 w-52 text-start"
+        aria-label="امسح باركود المادة أو اكتب كودها"
+        title={missing ? `لا توجد مادة بالكود ${missing}` : undefined}
+        placeholder="امسح الباركود"
+        invalid={!!missing}
+        value={code}
+        onChange={(e) => {
+          setCode(e.target.value);
+          setMissing('');
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          if (!code.trim()) return;
+          if (!onScan(code)) setMissing(code.trim());
+          setCode('');
+        }}
+      />
+      {missing && (
+        <span role="alert" className="absolute top-full start-0 z-10 whitespace-nowrap rounded-control bg-danger-soft text-danger-ink px-2 py-0.5 text-xs">
+          لا توجد مادة بالكود <bdi>{missing}</bdi>
+        </span>
+      )}
+    </div>
+  );
+}
 
 /** A choice between the material's units, or the plain field when there is only one. */
 function LineUnit({

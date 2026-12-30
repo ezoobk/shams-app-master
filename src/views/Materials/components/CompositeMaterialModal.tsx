@@ -3,6 +3,7 @@ import { Plus, Save, Trash2 } from 'lucide-react';
 import { Modal } from '../../../components/ui/Modal';
 import { Button, IconButton } from '../../../components/ui/Button';
 import { Field, Input, Select } from '../../../components/ui/Field';
+import { useInventory } from '../../../context/InventoryContext';
 import type { MasterMaterial } from '../../../types';
 import {
   CompositeMaterialError,
@@ -45,6 +46,8 @@ export function CompositeMaterialModal({ material, materials, onClose, onSave }:
     return existing.length > 0 ? existing.map((c) => newRow(c.materialId, String(c.qty))) : [newRow()];
   });
   const [saving, setSaving] = useState(false);
+  const { enabled: stockOn } = useInventory();
+  const [kind, setKind] = useState<'kit' | 'semi'>(material?.kind === 'semi' ? 'semi' : 'kit');
 
   const options = useMemo(
     () =>
@@ -61,7 +64,7 @@ export function CompositeMaterialModal({ material, materials, onClose, onSave }:
   // Cheap enough to recompute each render (a few hundred materials at most).
   const preview = (() => {
     const others = materials.filter((m) => normalizeMaterialId(m.id) !== draftId);
-    const candidate = { id: draftId, name: name || 'المادة الجديدة', kind: 'kit', components, yieldQty, defaultPrice: 0 };
+    const candidate = { id: draftId, name: name || 'المادة الجديدة', kind, components, yieldQty, defaultPrice: 0 };
     try {
       const costs = computeCompositeCosts([...others, candidate]);
       return { cost: costs.get(draftId) ?? 0, error: null as string | null };
@@ -84,7 +87,7 @@ export function CompositeMaterialModal({ material, materials, onClose, onSave }:
       shortName: shortName.trim(),
       unit: unit.trim() || 'طقم',
       unitCode: unit.trim() ? unitCode : 'set',
-      kind: 'kit',
+      kind,
       components,
       yieldQty: normalizeYieldQty(yieldQty),
       defaultPrice: preview.cost ?? 0,
@@ -151,6 +154,26 @@ export function CompositeMaterialModal({ material, materials, onClose, onSave }:
           </div>
         </div>
 
+        {(stockOn || material?.kind === 'semi') && (
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-bold text-ink mb-2">كيف تُخصم من المخزون؟</legend>
+            {(
+              [
+                ['kit', 'عند البيع أو الاستعمال', 'لا رصيد لها، وتُخصم مكوناتها وقتها. مثل طقم إكسسوارات.'],
+                ['semi', 'تُصنع مسبقاً ولها رصيد', 'تنقص مكوناتها عندما تسجل تصنيعها في صفحة المخزون، ثم يُخصم البيع من رصيدها. مثل إطار جاهز.'],
+              ] as const
+            ).map(([value, label, text]) => (
+              <label key={value} className="flex items-start gap-3 min-h-11 cursor-pointer">
+                <input type="radio" name="composite-kind" className="mt-1 h-4 w-4 accent-brand-primary" checked={kind === value} onChange={() => setKind(value)} />
+                <span className="text-sm">
+                  <span className="block font-bold text-ink">{label}</span>
+                  <span className="block text-ink-muted">{text}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        )}
+
         <div>
           <h3 className="text-sm font-bold text-ink mb-2">
             المكونات <span className="text-xs font-normal text-ink-muted">(لكل {normalizeYieldQty(yieldQty)} {unit || 'وحدة'})</span>
@@ -171,7 +194,7 @@ export function CompositeMaterialModal({ material, materials, onClose, onSave }:
                     {options.map((m) => (
                       <option key={String(m.id)} value={normalizeMaterialId(m.id)}>
                         {m.name}
-                        {m.kind === 'kit' ? ' (مركبة)' : ''} · {formatCurrency(m.defaultPrice)}/{m.unit || 'وحدة'}
+                        {m.kind === 'kit' ? ' (مركبة)' : m.kind === 'semi' ? ' (شبه مصنّعة)' : ''} · {formatCurrency(m.defaultPrice)}/{m.unit || 'وحدة'}
                       </option>
                     ))}
                   </Select>

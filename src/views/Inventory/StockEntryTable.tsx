@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { Input, NumberInput } from '../../components/ui/Field';
 import { Pagination } from '../../components/ui/Pagination';
+import { materialByCode } from '../../config/barcode';
 import { formatQty, roundQty } from '../../config/inventory';
 import { normalizeSearchText } from '../../utils/searchText';
 
@@ -10,6 +11,7 @@ export interface StockEntryRow {
   name: string;
   unit: string;
   code?: string | null;
+  barcode?: string | null;
   /** On hand now; shown when given. */
   onHand?: number;
 }
@@ -28,8 +30,8 @@ interface Props {
   qtyLabel: string;
   /** Shown beside the quantity: a cost column, what the count changes, or nothing. */
   costLabel?: string;
-  /** 'set': the entry replaces what is on hand; 'add': it is added to it. */
-  mode?: 'set' | 'add';
+  /** 'set': the entry replaces what is on hand; 'add': it is added to it; 'take': it leaves it. */
+  mode?: 'set' | 'add' | 'take';
   /** Ticks for materials to follow (activation only). */
   skipped?: ReadonlySet<string>;
   onToggle?: (id: string) => void;
@@ -41,10 +43,12 @@ const PAGE = 50;
 export function StockEntryTable({ rows, entries, onChange, qtyLabel, costLabel, mode = 'set', skipped, onToggle }: Props) {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
+  const search = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   const found = useMemo(() => {
     const words = normalizeSearchText(query).split(' ').filter(Boolean);
     return rows.filter((r) => {
-      const text = normalizeSearchText(`${r.name} ${r.code ?? ''}`);
+      const text = normalizeSearchText(`${r.name} ${r.code ?? ''} ${r.barcode ?? ''}`);
       return words.every((w) => text.includes(w));
     });
   }, [rows, query]);
@@ -56,24 +60,33 @@ export function StockEntryTable({ rows, entries, onChange, qtyLabel, costLabel, 
       <div className="relative">
         <Search className="w-4 h-4 absolute start-3 top-1/2 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
         <Input
+          ref={search}
           type="search"
           className="ps-9"
           aria-label="البحث في المواد"
-          placeholder="ابحث بالاسم أو الكود"
+          placeholder="ابحث بالاسم أو الكود، أو امسح الباركود"
           value={query}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            // A scanner types the code and presses Enter: go to the quantity of that material.
+            const hit = materialByCode(query, rows) ?? (found.length === 1 ? found[0] : null);
+            const field = hit && [...(list.current?.querySelectorAll<HTMLInputElement>('input[data-qty]') ?? [])].find((el) => el.dataset.qty === hit.id);
+            field?.focus();
+          }}
           onChange={(e) => {
             setQuery(e.target.value);
             setPage(1);
           }}
         />
       </div>
-      <ul className="divide-y divide-border-subtle border border-border-subtle rounded-card">
+      <ul ref={list} className="divide-y divide-border-subtle border border-border-subtle rounded-card">
         {found.slice((current - 1) * PAGE, current * PAGE).map((row) => {
           const entry = entries[row.id] ?? { qty: '', cost: '' };
           const off = skipped?.has(row.id) ?? false;
           const typed = entry.qty.trim() !== '';
-          const after = mode === 'set' ? Number(entry.qty) : roundQty((row.onHand ?? 0) + Number(entry.qty));
-          const diff = mode === 'set' ? roundQty(Number(entry.qty) - (row.onHand ?? 0)) : Number(entry.qty);
+          const after = mode === 'set' ? Number(entry.qty) : roundQty((row.onHand ?? 0) + (mode === 'take' ? -1 : 1) * Number(entry.qty));
+          const diff = mode === 'set' ? roundQty(Number(entry.qty) - (row.onHand ?? 0)) : (mode === 'take' ? -1 : 1) * Number(entry.qty);
           return (
             <li key={row.id} className={`px-3 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 ${off ? 'opacity-60' : ''}`}>
               <div className="flex items-center gap-2 min-w-0 basis-full sm:basis-0 sm:flex-1">
@@ -99,9 +112,9 @@ export function StockEntryTable({ rows, entries, onChange, qtyLabel, costLabel, 
                       </>
                     )}
                     {row.onHand !== undefined && typed && diff !== 0 && Number.isFinite(diff) && (
-                      <span className={diff < 0 ? 'text-danger-ink' : 'text-success-ink'}>
+                      <span className={mode === 'take' ? (after < 0 ? 'text-danger-ink' : 'text-ink') : diff < 0 ? 'text-danger-ink' : 'text-success-ink'}>
                         {' · '}
-                        {mode === 'set' ? 'الفرق' : 'يصبح'}{' '}
+                        {mode === 'set' ? 'الفرق' : mode === 'take' ? 'يبقى' : 'يصبح'}{' '}
                         <span className="tabular-nums" dir="ltr">
                           {mode === 'set' ? `${diff > 0 ? '+' : ''}${formatQty(diff)}` : formatQty(after)}
                         </span>
@@ -116,8 +129,15 @@ export function StockEntryTable({ rows, entries, onChange, qtyLabel, costLabel, 
                   dir="ltr"
                   className="w-28 text-center"
                   step="any"
-                  min={mode === 'set' ? 0 : undefined}
+                  min={mode === 'add' ? undefined : 0}
                   disabled={off}
+                  data-qty={row.id}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter') return;
+                    e.preventDefault();
+                    setQuery('');
+                    search.current?.focus();
+                  }}
                   aria-label={`${qtyLabel}: ${row.name}`}
                   value={entry.qty}
                   onChange={(e) => onChange(row.id, { qty: e.target.value })}

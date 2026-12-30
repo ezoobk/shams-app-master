@@ -22,7 +22,7 @@ interface Props {
 
 /** One material: its balance and movements, the reorder level, and following it or not. */
 export function StockItemModal({ material, item, canAdjust, onClose }: Props) {
-  const { refresh, state } = useInventory();
+  const { refresh, state, severalWarehouses } = useInventory();
   const toast = useToast();
   const confirm = useConfirm();
   const tracked = !!item?.tracked;
@@ -65,9 +65,9 @@ export function StockItemModal({ material, item, canAdjust, onClose }: Props) {
               {item.value !== undefined && <Fact label="قيمة الرصيد" value={formatCurrency(item.value)} />}
               {item.lastPurchaseOn && <Fact label="آخر شراء" value={item.lastPurchaseOn} />}
             </dl>
-            {(state?.warehouses.length ?? 0) > 1 && (
+            {severalWarehouses && (
               <ul className="flex flex-wrap gap-2 text-sm">
-                {state!.warehouses.map((w) => (
+                {state!.warehouses.filter((w) => w.isActive || item.byWarehouse[w.id]).map((w) => (
                   <li key={w.id} className="rounded-control bg-surface-muted px-3 py-1.5">
                     {w.name}:{' '}
                     <span className="font-bold tabular-nums" dir="ltr">

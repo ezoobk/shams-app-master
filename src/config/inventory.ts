@@ -1,4 +1,4 @@
-import { explodeComposite, isCompositeKind, normalizeMaterialId, withCompositeCosts, type CompositeMaterialLike } from './compositeMaterials';
+import { explodeComposite, isKitKind, normalizeMaterialId, withCompositeCosts, type CompositeMaterialLike } from './compositeMaterials';
 import { resolveUnitCode } from './units';
 import { sameUnit } from './materialDetails';
 
@@ -19,8 +19,8 @@ export const MOVEMENT_KINDS = {
   count: 'جرد',
   adjust: 'تسوية',
   transfer: 'تحويل بين المخازن',
-  assembly_out: 'استهلاك في تجميع',
-  assembly_in: 'ناتج تجميع',
+  assembly_out: 'استعمال في تصنيع مسبق',
+  assembly_in: 'ناتج تصنيع مسبق',
   variance: 'فرق تكلفة',
 } as const;
 export type MovementKind = keyof typeof MOVEMENT_KINDS;
@@ -172,6 +172,32 @@ export interface StockMovement {
   createdAt: string;
 }
 
+export interface StockTransfer {
+  id: string;
+  date: string;
+  fromId: string;
+  toId: string;
+  lines: Array<{ materialId: string; qty: number }>;
+  note: string | null;
+  createdBy: string | null;
+}
+
+/** A semi-finished material made ahead: its parts out, itself in. */
+export interface StockAssembly {
+  id: string;
+  date: string;
+  warehouseId: string;
+  materialId: string;
+  qty: number;
+  value?: number;
+  /** `stocked` false: labour, or a material stock does not follow, counted at its card price. */
+  parts: Array<{ materialId: string; qty: number; value?: number; stocked: boolean }>;
+  note: string | null;
+  createdBy: string | null;
+  cancelled: boolean;
+  cancelledBy: string | null;
+}
+
 export interface ReportProduct {
   serial: string;
   name: string;
@@ -204,6 +230,31 @@ export function stockLevel(item: Pick<StockItem, 'qty' | 'reorderLevel'>): Stock
 export const stockMap = (items: ReadonlyArray<StockItem>): Map<string, StockItem> =>
   new Map(items.filter((i) => i.tracked).map((i) => [normalizeMaterialId(i.materialId), i]));
 
+/** The same items as one warehouse holds them; all of them when none is given. */
+export const stockIn = (items: ReadonlyArray<StockItem>, warehouseId?: string | null): StockItem[] =>
+  warehouseId ? items.map((i) => ({ ...i, qty: i.byWarehouse[warehouseId] ?? 0 })) : [...items];
+
+export const activeWarehouses = (state: Pick<InventoryState, 'warehouses'> | null | undefined): Warehouse[] =>
+  (state?.warehouses ?? []).filter((w) => w.isActive);
+
+/**
+ * How `total` taken out of stock spreads over warehouses, given what each gave so far: more comes from
+ * `warehouseId`; less goes back there first, up to what it gave, then to the others.
+ */
+export function spreadIssue(given: ReadonlyMap<string, number>, total: number, warehouseId: string): Map<string, number> {
+  const next = new Map([...given].filter(([, q]) => q > EPS));
+  let diff = roundQty(total - [...next.values()].reduce((s, q) => s + q, 0));
+  if (diff > 0) next.set(warehouseId, roundQty((next.get(warehouseId) ?? 0) + diff));
+  const order = [warehouseId, ...[...next.keys()].filter((w) => w !== warehouseId)];
+  for (const w of order) {
+    if (diff > -EPS) break;
+    const back = Math.min(next.get(w) ?? 0, -diff);
+    next.set(w, roundQty((next.get(w) ?? 0) - back));
+    diff = roundQty(diff + back);
+  }
+  return new Map([...next].filter(([, q]) => q > EPS));
+}
+
 /** «12.5 متر» without trailing zeros. */
 export const formatQty = (n: number): string => roundQty(n).toLocaleString('en-US', { maximumFractionDigits: 3 });
 
@@ -218,7 +269,7 @@ export function availableQty(
 ): number | null {
   const id = normalizeMaterialId(materialId);
   const material = materials.find((m) => normalizeMaterialId(m.id) === id);
-  if (!material || !isCompositeKind(material.kind)) return items.get(id)?.qty ?? null;
+  if (!material || !isKitKind(material.kind)) return items.get(id)?.qty ?? null;
   let least: number | null = null;
   // Exploded for many, because the parts of one are rounded.
   for (const [part, qty] of explodeComposite([...materials], id, 1000)) {
@@ -238,7 +289,8 @@ export function withStockCosts<T extends CompositeMaterialLike & { cardPrice?: n
     materials.map((m) => {
       const cost = costs.get(normalizeMaterialId(m.id));
       return cost === undefined ? m : { ...m, defaultPrice: cost, cardPrice: Number(m.defaultPrice) || 0 };
-    })
+    }),
+    costs
   );
 }
 
@@ -266,7 +318,7 @@ export function overStock(
       const material = line.isMaterial ? byId.get(id) : undefined;
       if (!material) continue;
       const qty = (Number(line.requestedQty ?? line.qty) || 0) * (stockUnitFactor(line.unit, material) ?? 1);
-      const parts = isCompositeKind(material.kind) ? explodeComposite([...materials], id, qty) : new Map([[id, qty]]);
+      const parts = isKitKind(material.kind) ? explodeComposite([...materials], id, qty) : new Map([[id, qty]]);
       for (const [part, q] of parts) sum.set(part, (sum.get(part) ?? 0) + q);
     }
     return sum;
@@ -291,7 +343,7 @@ const DOC_LABELS: Record<StockDocType, string> = {
   open_order: 'أمر عمل مفتوح',
   adjustment: 'تسوية',
   transfer: 'تحويل',
-  assembly: 'تجميع',
+  assembly: 'تصنيع مسبق',
 };
 
 /** The document behind a movement, as shown under it. */

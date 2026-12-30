@@ -23,6 +23,8 @@ export interface OpenWorkOrder {
   markupPercent: number;
   /** What the company means to spend on the job; null when none was set. */
   budget: number | null;
+  /** Where its materials leave from; null is the main warehouse. */
+  warehouseId: string | null;
   lines: OpenOrderLine[];
   status: 'open' | 'closed';
   invoiceId: string | null;
@@ -45,6 +47,7 @@ export interface OpenWorkOrderInput {
   markupPercent: number;
   /** What the company means to spend on the job; null when none was set. */
   budget: number | null;
+  warehouseId: string | null;
   lines: OpenOrderLine[];
 }
 

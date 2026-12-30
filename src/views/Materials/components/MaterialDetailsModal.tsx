@@ -4,7 +4,8 @@ import { Modal } from '../../../components/ui/Modal';
 import { Button, IconButton } from '../../../components/ui/Button';
 import { UnitSelect } from '../../../components/ui/UnitSelect';
 import { Field, Input, NumberInput, Select, Textarea } from '../../../components/ui/Field';
-import { isCompositeKind } from '../../../config/compositeMaterials';
+import { newBarcodes } from '../../../config/barcode';
+import { isKitKind } from '../../../config/compositeMaterials';
 import { cleanAltUnits, materialCodeOwner, materialCodeTakenMessage, type LastPurchase } from '../../../config/materialDetails';
 import type { MasterMaterial, MaterialCategory, Supplier } from '../../../types';
 import { formatCurrency } from '../../../utils/formatters';
@@ -85,7 +86,14 @@ export function MaterialDetailsModal({ material, materials, categories, supplier
           </Field>
           <Field label="الباركود" error={takenError('barcode')}>
             {({ id }) => (
-              <Input id={id} dir="ltr" value={form.barcode} invalid={taken?.field === 'barcode'} onChange={(e) => set({ barcode: e.target.value })} />
+              <div className="flex gap-2">
+                <Input id={id} dir="ltr" value={form.barcode} invalid={taken?.field === 'barcode'} onChange={(e) => set({ barcode: e.target.value })} />
+                {!form.barcode && (
+                  <Button variant="secondary" title="لمادة ليس عليها باركود من المصنع" onClick={() => set({ barcode: newBarcodes(materials, 1)[0] })}>
+                    إنشاء
+                  </Button>
+                )}
+              </div>
             )}
           </Field>
           <Field label="التصنيف" hint={categories.length === 0 ? 'أضف التصنيفات من زر «التصنيفات» في الصفحة.' : undefined}>
@@ -115,7 +123,7 @@ export function MaterialDetailsModal({ material, materials, categories, supplier
             </Field>
           )}
         </div>
-        {!isCompositeKind(material.kind) && (
+        {!isKitKind(material.kind) && (
           <section aria-label="وحدات أخرى" className="space-y-2">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>

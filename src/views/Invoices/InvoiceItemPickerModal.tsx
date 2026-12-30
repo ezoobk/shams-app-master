@@ -24,6 +24,8 @@ import { Input, Select } from '../../components/ui/Field';
 import { Modal } from '../../components/ui/Modal';
 
 export interface PickerItemBase {
+  code?: string | null;
+  barcode?: string | null;
   id?: string | number;
   name?: string;
   shortName?: string;
@@ -129,6 +131,8 @@ export function InvoiceItemPickerModal<T extends PickerItemBase>({
           return (
             (item.name && item.name.toLowerCase().includes(q)) ||
             (item.shortName && item.shortName.toLowerCase().includes(q)) ||
+            (item.code && item.code.toLowerCase().includes(q)) ||
+            (item.barcode && item.barcode.toLowerCase().includes(q)) ||
             (item.unit && item.unit.toLowerCase().includes(q)) ||
             String(item.defaultPrice || '').includes(q)
           );

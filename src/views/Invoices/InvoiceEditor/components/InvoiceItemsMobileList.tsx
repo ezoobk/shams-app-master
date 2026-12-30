@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
 import type { Invoice, InvoiceItem, MasterMaterial } from '../../../../types';
 import { formatCurrency } from '../../../../utils/formatters';
 import { ProductSpecsInline } from '../../../../components/ui/ProductSpecsInline';
-import { InvoiceLinePricingControls } from './InvoiceLinePricingControls';
+import { InvoiceLinePricingControls, unitIsChosen } from './InvoiceLinePricingControls';
 import { Badge } from '../../../../components/ui/Badge';
 import { IconButton } from '../../../../components/ui/Button';
 import { Card } from '../../../../components/ui/Card';
@@ -134,6 +134,7 @@ export const InvoiceItemsMobileList: React.FC<InvoiceItemsMobileListProps> = ({
                       id={id}
                       type="text"
                       className="text-center px-1.5"
+                      readOnly={unitIsChosen(item, materialsById)}
                       value={item.unit || (item.isMaterial ? 'قطعة' : 'بند')}
                       onChange={(e) => onItemChange(idx, 'unit', e.target.value)}
                       placeholder="الوحدة"

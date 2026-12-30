@@ -3,6 +3,7 @@ import type { ProductionStockLine } from '../../api/inventoryApi';
 import { Button } from '../../components/ui/Button';
 import { Modal } from '../../components/ui/Modal';
 import { formatQty } from '../../config/inventory';
+import { useInventory } from '../../context/InventoryContext';
 
 interface Props {
   lines: ProductionStockLine[];
@@ -12,6 +13,8 @@ interface Props {
 
 /** Shown before a product becomes «ready»: what is taken from stock with it. */
 export function ReadyStockModal({ lines, onConfirm, onClose }: Props) {
+  const { severalWarehouses, state, availableOf } = useInventory();
+  const main = severalWarehouses ? state?.warehouses.find((w) => w.isDefault) : undefined;
   const taken = lines.filter((l) => l.onReady > 0);
   const skipped = lines.filter((l) => (l.problem === 'unlinked' || l.problem === 'unit') && l.planned > 0 && !l.settled && l.issued === 0);
   return (
@@ -20,7 +23,7 @@ export function ReadyStockModal({ lines, onConfirm, onClose }: Props) {
       size="lg"
       onClose={onClose}
       title="سيتم صرف الكميات التالية حسب التقدير"
-      description="هذه البنود لم تُصرف بعد، وستُخصم من المخزون عند حفظ المنتج كجاهز."
+      description={`هذه البنود لم تُصرف بعد، وستُخصم من ${main ? `«${main.name}»` : 'المخزون'} عند حفظ المنتج كجاهز.`}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
@@ -35,7 +38,8 @@ export function ReadyStockModal({ lines, onConfirm, onClose }: Props) {
       <div className="space-y-4">
         <ul className="divide-y divide-border-subtle border border-border-subtle rounded-card">
           {taken.map((l) => {
-            const short = l.available !== null && l.available < l.onReady;
+            const available = main && l.materialId ? availableOf(l.materialId, main.id) : l.available;
+            const short = available !== null && available < l.onReady;
             return (
               <li key={l.key} className="flex flex-wrap items-center gap-x-3 px-3 py-2.5 text-sm">
                 <span className="flex-1 min-w-0 font-bold text-ink">{l.name}</span>
@@ -43,7 +47,7 @@ export function ReadyStockModal({ lines, onConfirm, onClose }: Props) {
                   <span className="text-xs text-danger-ink">
                     المتوفر{' '}
                     <span className="tabular-nums" dir="ltr">
-                      {formatQty(l.available!)}
+                      {formatQty(available!)}
                     </span>
                   </span>
                 )}
@@ -59,7 +63,7 @@ export function ReadyStockModal({ lines, onConfirm, onClose }: Props) {
             لن تُخصم البنود التالية، لأنها غير مرتبطة بمادة أو وحدتها مختلفة: {skipped.map((l) => l.name).join('، ')}. اصرفها من زر «صرف المواد».
           </p>
         )}
-        <p className="text-sm text-ink-muted">لتغيير كمية ارجع واصرف البند من زر «صرف المواد» بالكمية المستعملة فعلاً.</p>
+        <p className="text-sm text-ink-muted">لتغيير كمية{main ? ' أو الصرف من مخزن آخر' : ''} ارجع واصرف البند من زر «صرف المواد» بالكمية المستعملة فعلاً.</p>
       </div>
     </Modal>
   );

@@ -12,7 +12,7 @@ import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Field, Input, Select } from '../../components/ui/Field';
 import { WorkTagChips } from './components/WorkTagChips';
-import { Package, Plus, List, Grid, ChevronDown, ChevronsDownUp, ChevronsUpDown, FileText, FileCheck, Layers, Search, Tag } from 'lucide-react';
+import { Barcode, Package, Plus, List, Grid, ChevronDown, ChevronsDownUp, ChevronsUpDown, FileText, FileCheck, Layers, Search, Tag } from 'lucide-react';
 import type { Invoice, MasterMaterial } from '../../types';
 import { MaterialsCardsGrid } from './components/MaterialsCardsGrid';
 import { MaterialsTable, type MaterialSortKey } from './components/MaterialsTable';
@@ -26,6 +26,7 @@ import { usePurchases } from '../../context/PurchasesContext';
 import { useSuppliers } from '../../context/SuppliersContext';
 import { normalizeSearchText } from '../../utils/searchText';
 import { MaterialCategoriesModal } from './components/MaterialCategoriesModal';
+import { BarcodeLabelsModal } from './components/BarcodeLabelsModal';
 import { MaterialDetailsModal } from './components/MaterialDetailsModal';
 
 interface MaterialsViewProps {
@@ -57,6 +58,7 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
 
     const [detailsTarget, setDetailsTarget] = useState<MasterMaterial | null>(null);
     const [categoriesOpen, setCategoriesOpen] = useState(false);
+    const [labelsOpen, setLabelsOpen] = useState(false);
     const [query, setQuery] = useState('');
     /** '' = every category, 'none' = without one. */
     const [categoryFilter, setCategoryFilter] = useState('');
@@ -321,6 +323,11 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
                   </button>
                 ))}
               </div>
+              {masterMaterials.length > 0 && (
+                <Button variant="secondary" icon={Barcode} onClick={() => setLabelsOpen(true)}>
+                  ملصقات الباركود
+                </Button>
+              )}
               <Button variant="secondary" icon={Tag} onClick={() => setCategoriesOpen(true)}>
                 التصنيفات
               </Button>
@@ -485,6 +492,19 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
             canEdit={hasPermission('materials', 'edit')}
             canDelete={hasPermission('materials', 'delete')}
             onClose={() => setCategoriesOpen(false)}
+          />
+        )}
+        {labelsOpen && (
+          <BarcodeLabelsModal
+            materials={masterMaterials}
+            canEdit={hasPermission('materials', 'edit')}
+            onAssign={async (changed) => {
+              const byId = new Map(changed.map((m) => [m.id, m]));
+              const res = await setMasterMaterials(masterMaterials.map((m) => byId.get(m.id) ?? m));
+              if (!res.success) toast.error(res.error || 'تعذّر حفظ الباركود');
+              return res.success;
+            }}
+            onClose={() => setLabelsOpen(false)}
           />
         )}
         {tiersTarget && <PriceTiersModal material={tiersTarget} onClose={() => setTiersTarget(null)} onSave={saveTiers} />}

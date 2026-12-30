@@ -18,6 +18,7 @@ import {
 import { useAuditLog } from "../../../context/AuditLogContext";
 import { useAuth } from "../../../context/AuthContext";
 import { useCustomers } from "../../../context/CustomersContext";
+import { useInventory } from "../../../context/InventoryContext";
 import { useInvoices } from "../../../context/InvoicesContext";
 import { useMaterials } from "../../../context/MaterialsContext";
 import { usePrint } from "../../../context/PrintContext";
@@ -111,6 +112,12 @@ export function usePosSale() {
     savePosDevice(next);
     setDeviceState(next);
   }, []);
+  // A warehouse stopped after this device chose it: back to the main one.
+  const { state: stock, severalWarehouses } = useInventory();
+  const warehouseId = severalWarehouses
+    ? (stock?.warehouses.find((w) => w.isActive && w.id === device.warehouseId) ??
+        stock?.warehouses.find((w) => w.isDefault))?.id ?? null
+    : null;
   const settings = useMemo(
     () => applyPosDevice(normalizePosSettings(layout?.settings), device),
     [layout, device],
@@ -419,6 +426,7 @@ export function usePosSale() {
       discountValue: Number(discountValue) || 0,
       payments,
       notes: notes || null,
+      warehouseId,
     });
     setSaving(false);
     if (!res.success || !res.data) {
@@ -469,6 +477,7 @@ export function usePosSale() {
     settings,
     device,
     setDevice,
+    warehouseId,
     pages,
     suggestedPages,
     products: products.filter(

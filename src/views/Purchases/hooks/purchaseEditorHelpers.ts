@@ -51,6 +51,7 @@ export interface BuildPurchaseInvoicePayloadInput {
   netTotal: number;
   notes: string;
   extraCosts: PurchaseExtraCost[];
+  warehouseId: string | null;
   attachments: AttachmentFile[];
   determinedStatus: 'completed' | 'draft';
   existingInvoice: PurchaseInvoice | null;
@@ -84,6 +85,7 @@ export function buildPurchaseInvoicePayload(input: BuildPurchaseInvoicePayloadIn
     discount: input.discountVal,
     netTotal: input.netTotal,
     extraCosts: input.extraCosts.filter((c) => Number(c.amount) > 0),
+    warehouseId: input.warehouseId,
     // Read-only for the server; kept here so the open list still shows them.
     returns: input.existingInvoice?.returns,
     paidAmount: input.existingInvoice?.paidAmount,

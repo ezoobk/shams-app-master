@@ -38,6 +38,7 @@ const orderSchema = z.object({
   notes: z.string().trim().max(2000).optional().nullable(),
   markupPercent: z.coerce.number().min(0, 'النسبة لا تكون سالبة').max(1000).default(20),
   budget: z.number().min(0, 'الميزانية لا تكون سالبة').max(1_000_000_000).optional().nullable().transform((v) => v ?? null),
+  warehouseId: z.string().trim().max(60).optional().nullable(),
   lines: z.array(lineSchema).max(MAX_OPEN_ORDER_LINES, 'عدد البنود كبير جداً').default([]),
 }).superRefine((o, ctx) => {
   const problem = openOrderDatesProblem(o.startDate, o.deliveryDate);

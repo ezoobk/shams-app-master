@@ -1,4 +1,4 @@
-import { isCompositeKind, normalizeMaterialId } from '../../src/config/compositeMaterials';
+import { isKitKind, normalizeMaterialId } from '../../src/config/compositeMaterials';
 import { EPS, roundQty, type InventoryReport, type ReportProduct } from '../../src/config/inventory';
 import { invoiceItemQty } from '../../src/utils/invoiceItemQty';
 import { txQuery } from '../db/tenantContext';
@@ -100,7 +100,7 @@ export async function getInventoryReportInTx(from: string, to: string): Promise<
         continue;
       }
       const row = sold.get(material.id) ?? { id: material.id, name: material.name, unit: material.unit ?? '', qty: 0, revenue: 0, cost: 0 };
-      row.qty += isCompositeKind(material.kind) ? invoiceItemQty(line) : parts[0].qty;
+      row.qty += isKitKind(material.kind) ? invoiceItemQty(line) : parts[0].qty;
       row.revenue += revenue;
       row.cost += costed.reduce((s, p) => s + p.qty * unitCost.get(`${inv.id}\u0000${p.materialId}`)!, 0);
       sold.set(material.id, row);

@@ -238,10 +238,14 @@ export function buildThermalReceiptHtml(receipt: ThermalReceiptPayload): string 
 
 /** Prints 80mm thermal HTML inside an isolated hidden iframe so main A4 layout & CSS remain untouched. */
 export async function printThermalReceiptInIsolatedIframe(receipt: ThermalReceiptPayload): Promise<void> {
+  await printHtmlInIsolatedIframe(buildThermalReceiptHtml(receipt));
+}
+
+/** Prints a complete HTML document from a hidden frame, leaving the page and its print styles alone. */
+export async function printHtmlInIsolatedIframe(html: string): Promise<void> {
   if (typeof document === 'undefined') {
     throw new Error('الطباعة عبر المتصفح غير متاحة خارج بيئة المتصفح.');
   }
-  const html = buildThermalReceiptHtml(receipt);
   const iframe = document.createElement('iframe');
   iframe.setAttribute('aria-hidden', 'true');
   iframe.style.position = 'fixed';
@@ -264,7 +268,7 @@ export async function printThermalReceiptInIsolatedIframe(receipt: ThermalReceip
     const frameDoc = iframe.contentDocument || iframe.contentWindow?.document;
     const frameWin = iframe.contentWindow;
     if (!frameDoc || !frameWin) {
-      throw new Error('تعذر إنشاء إطار الطباعة الحرارية المعزول.');
+      throw new Error('تعذر إنشاء إطار الطباعة المعزول.');
     }
     frameDoc.open();
     frameDoc.write(html);

@@ -298,6 +298,7 @@ export async function createPosSaleInTx(params: {
     createdBy: { id: seller.id, name: seller.name, displayName: seller.name },
     attachments: [],
     sourceProformaId: null,
+    warehouseId: input.warehouseId || null,
     convertedTo: [],
     source: POS_INVOICE_SOURCE,
   };

@@ -4,7 +4,7 @@ import { activateInventory } from '../../api/inventoryApi';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { isCompositeKind, normalizeMaterialId } from '../../config/compositeMaterials';
+import { isKitKind, normalizeMaterialId } from '../../config/compositeMaterials';
 import { isTimeUnit } from '../../config/inventory';
 import { lastPurchases } from '../../config/materialDetails';
 import { useConfirm } from '../../context/ConfirmContext';
@@ -32,8 +32,8 @@ export function ActivateInventory({ again, canManage }: { again: boolean; canMan
   const rows = useMemo(
     () =>
       masterMaterials
-        .filter((m) => !isCompositeKind(m.kind) && m.isActive !== false && m.name)
-        .map((m) => ({ id: normalizeMaterialId(m.id), name: m.name, unit: m.unit || 'بدون وحدة', code: m.code })),
+        .filter((m) => !isKitKind(m.kind) && m.isActive !== false && m.name)
+        .map((m) => ({ id: normalizeMaterialId(m.id), name: m.name, unit: m.unit || 'بدون وحدة', code: m.code, barcode: m.barcode })),
     [masterMaterials]
   );
   /** Suggested costs: the average before a pause, the last purchase, or the price on the card. */

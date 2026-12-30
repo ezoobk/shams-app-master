@@ -15,6 +15,15 @@ import {
   updateInventorySettingsInTx,
   updateStockItemInTx,
 } from '../services/inventoryService';
+import {
+  assembleInTx,
+  cancelAssemblyInTx,
+  createWarehouseInTx,
+  listAssembliesInTx,
+  listTransfersInTx,
+  transferStockInTx,
+  updateWarehouseInTx,
+} from '../services/stockWarehouseService';
 import { getInventoryReportInTx } from '../services/inventoryReports';
 import { scheduleTenantChangeBroadcast } from './eventsRoutes';
 
@@ -42,7 +51,12 @@ const itemSchema = z.object({
   qty: qty.optional(),
   unitCost: cost,
 });
+const warehouseId = z.string().trim().min(1).max(60);
+const warehouseName = z.string().trim().min(1, 'اكتب اسم المخزن').max(80);
+const qtyLines = z.array(z.object({ materialId, qty })).min(1, 'أضف مادة واحدة على الأقل').max(2000);
+const note = z.string().trim().max(300).optional().nullable();
 const issueSchema = z.object({
+  warehouseId: warehouseId.optional().nullable(),
   lines: z
     .array(z.object({ key: z.string().min(1).max(120), issued: qty, later: z.boolean().default(false), materialId: materialId.optional().nullable() }))
     .min(1)
@@ -162,6 +176,81 @@ export function createInventoryRouter(): Router {
     })
   );
 
+  router.post(
+    '/warehouses',
+    ...withTenantTxRoute(async (req, res) => {
+      need((await viewer(req)).can('inventory', 'manage'));
+      const input = parse(z.object({ name: warehouseName }), req.body, res);
+      if (!input) return;
+      const data = await createWarehouseInTx(input.name);
+      changed(req, res);
+      res.status(201).json({ success: true, data });
+    })
+  );
+
+  router.patch(
+    '/warehouses/:id',
+    ...withTenantTxRoute(async (req, res) => {
+      need((await viewer(req)).can('inventory', 'manage'));
+      const input = parse(z.object({ name: warehouseName.optional(), isDefault: z.literal(true).optional(), isActive: z.boolean().optional() }), req.body, res);
+      if (!input) return;
+      await updateWarehouseInTx(String(req.params.id), input);
+      changed(req, res);
+      res.json({ success: true });
+    })
+  );
+
+  router.get(
+    '/transfers',
+    ...withTenantTxRoute(async (req, res) => {
+      need((await viewer(req)).can('inventory', 'view'));
+      res.json({ success: true, data: await listTransfersInTx() });
+    })
+  );
+
+  router.post(
+    '/transfers',
+    ...withTenantTxRoute(async (req, res) => {
+      need((await viewer(req)).can('inventory', 'adjust'));
+      const input = parse(z.object({ from: warehouseId, to: warehouseId, lines: qtyLines, note }), req.body, res);
+      if (!input) return;
+      const data = await transferStockInTx({ ...input, by: stockUserName(req) });
+      changed(req, res);
+      res.status(201).json({ success: true, data });
+    })
+  );
+
+  router.get(
+    '/assemblies',
+    ...withTenantTxRoute(async (req, res) => {
+      const { can, costs } = await viewer(req);
+      need(can('inventory', 'view'));
+      res.json({ success: true, data: await listAssembliesInTx(costs) });
+    })
+  );
+
+  router.post(
+    '/assemblies',
+    ...withTenantTxRoute(async (req, res) => {
+      need((await viewer(req)).can('inventory', 'adjust'));
+      const input = parse(z.object({ materialId, qty, parts: qtyLines, warehouseId: warehouseId.optional().nullable(), note }), req.body, res);
+      if (!input) return;
+      const data = await assembleInTx({ ...input, by: stockUserName(req) });
+      changed(req, res);
+      res.status(201).json({ success: true, data });
+    })
+  );
+
+  router.post(
+    '/assemblies/:id/cancel',
+    ...withTenantTxRoute(async (req, res) => {
+      need((await viewer(req)).can('inventory', 'adjust'));
+      await cancelAssemblyInTx(String(req.params.id), stockUserName(req));
+      changed(req, res);
+      res.json({ success: true });
+    })
+  );
+
   router.get(
     '/report',
     ...withTenantTxRoute(async (req, res) => {
@@ -189,7 +278,7 @@ export function createInventoryRouter(): Router {
       need((await viewer(req)).can('workOrders', 'issue_materials'));
       const input = parse(issueSchema, req.body, res);
       if (!input) return;
-      await issueProductionInTx(String(req.params.serial), input.lines, stockUserName(req));
+      await issueProductionInTx(String(req.params.serial), input.lines, stockUserName(req), input.warehouseId);
       changed(req, res);
       res.json({ success: true });
     })

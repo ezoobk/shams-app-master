@@ -47,6 +47,8 @@ import { useCostMaterials } from '../../../hooks/useCostMaterials';
 import { normalizeMaterialId } from '../../../config/compositeMaterials';
 import { activeMaterials, altUnitFactor, materialUnits, priceInUnit, sameUnit } from '../../../config/materialDetails';
 import { formatQty } from '../../../config/inventory';
+import { OverStockNotice } from '../../Inventory/OverStockNotice';
+import { WarehouseField } from '../../Inventory/WarehouseField';
 import { LineDescriptionInput } from './LineDescriptionInput';
 import { PrintOptionsModal } from './PrintOptionsModal';
 import { ProductionInvoicesSection } from './ProductionInvoicesSection';
@@ -66,6 +68,9 @@ const newLineId = () => `L${Date.now().toString(36)}${Math.random().toString(36)
 
 const blankLine = (): OpenOrderLine => ({ id: newLineId(), date: localDateISO(), kind: 'materials', desc: '', qty: 1, unit: DEFAULT_LINE_UNIT, unitCost: 0 });
 
+/** The lines that come out of stock, as the over-stock notice reads them. */
+const stockLines = (lines: ReadonlyArray<OpenOrderLine>) => lines.filter((l) => l.materialId).map((l) => ({ ...l, isMaterial: true }));
+
 function toInput(order: OpenWorkOrder | null): OpenWorkOrderInput {
   return {
     title: order?.title ?? '',
@@ -77,6 +82,7 @@ function toInput(order: OpenWorkOrder | null): OpenWorkOrderInput {
     notes: order?.notes ?? '',
     markupPercent: order?.markupPercent ?? DEFAULT_MARKUP_PERCENT,
     budget: order?.budget ?? null,
+    warehouseId: order?.warehouseId ?? null,
     lines: order?.lines?.length ? order.lines : [blankLine()],
   };
 }
@@ -138,7 +144,7 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
   /** Budget against the total spent, before the percentage. */
   const budgetLeft = form.budget === null ? null : round3(form.budget - totals.spent);
   const datesProblem = openOrderDatesProblem(form.startDate, form.deliveryDate);
-  const { enabled: stockOn, itemOf, availableOf } = useInventory();
+  const { enabled: stockOn, availableOf, severalWarehouses, state: stock } = useInventory();
   const materials = useCostMaterials();
   const suggestions = useMemo(
     () => (stockOn ? withMaterialSuggestions(activeMaterials(materials), lineSuggestions(orders)) : lineSuggestions(orders)),
@@ -162,15 +168,14 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
   const stockNote = (line: OpenOrderLine, i: number) => {
     const material = stockOn ? materialOf(line) : undefined;
     if (!material) return null;
-    const available = availableOf(material.id);
-    const item = itemOf(material.id);
+    const available = availableOf(material.id, severalWarehouses ? form.warehouseId || stock?.warehouses.find((w) => w.isDefault)?.id : null);
     return (
       <div className="flex flex-wrap items-center gap-x-3 px-1 pt-1 text-xs">
         <span className="text-success-ink font-bold">
           {available === null ? 'مادة غير متابَعة في المخزون' : 'تُخصم من المخزون'}
         </span>
         {available !== null && (
-          <span className={(item?.qty ?? available) < 0 ? 'text-danger-ink' : 'text-ink-muted'}>
+          <span className={available < 0 ? 'text-danger-ink' : 'text-ink-muted'}>
             الرصيد الآن <bdi className="tabular-nums">{formatQty(available)}</bdi> {material.unit}
           </span>
         )}
@@ -495,10 +500,13 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
           </fieldset>
 
           <section aria-labelledby="owo-lines-title" className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-end justify-between gap-2">
               <h3 id="owo-lines-title" className="font-bold text-ink">
                 بنود التكلفة
               </h3>
+              {form.lines.some((l) => l.materialId) && (
+                <WarehouseField className="ms-auto w-56" label="تُخصم المواد من" value={form.warehouseId} disabled={!canEdit} onChange={(warehouseId) => patch({ warehouseId })} />
+              )}
               {canEdit && (
                 <Button size="sm" variant="soft" icon={Plus} onClick={() => patch({ lines: [...form.lines, blankLine()] })}>
                   إضافة بند
@@ -635,6 +643,13 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
                 </span>
               ))}
             </div>
+            {canEdit && (
+              <OverStockNotice
+                lines={stockLines(form.lines)}
+                saved={(order?.warehouseId ?? null) === form.warehouseId ? stockLines(order?.lines ?? []) : undefined}
+                warehouseId={form.warehouseId}
+              />
+            )}
           </section>
 
             </>

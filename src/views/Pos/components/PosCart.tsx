@@ -178,7 +178,7 @@ export const PosCart: React.FC<{ pos: PosSaleState }> = ({ pos }) => {
         </ul>
       )}
 
-      <OverStockNotice lines={pos.cart} className="mt-3" />
+      <OverStockNotice lines={pos.cart} warehouseId={pos.warehouseId} className="mt-3" />
 
       <dl className="mt-3 space-y-1.5 text-sm border-t border-border-subtle pt-3">
         <div className="flex justify-between">

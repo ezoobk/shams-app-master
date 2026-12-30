@@ -22,6 +22,8 @@ const INVOICE_COLUMNS: readonly ColumnDef[] = [
   c('source', 'source', 'text', null),
   // Production invoices made for an open work order (migration 045).
   c('open_work_order_id', 'openWorkOrderId', 'text', null),
+  // The warehouse its materials leave from (migration 055); NULL is the main one.
+  c('warehouse_id', 'warehouseId', 'text', null),
 ];
 
 export const CORE_TABLE_DEFINITIONS: Readonly<Record<string, TableDef>> = {
@@ -285,6 +287,7 @@ export const CORE_TABLE_DEFINITIONS: Readonly<Record<string, TableDef>> = {
       c('created_by_id', 'createdById', 'text', null),
       { ...c('paid_amount', 'paidAmount', 'numeric', 0), readOnly: true },
       c('extra_costs', 'extraCosts', 'json_array', []),
+      c('warehouse_id', 'warehouseId', 'text', null),
       { ...c('returns', 'returns', 'json_array', []), readOnly: true },
     ],
     defaultOrderBy: 'date DESC NULLS LAST, id DESC',

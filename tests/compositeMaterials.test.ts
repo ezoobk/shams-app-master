@@ -5,6 +5,7 @@ import {
   explodeComposite,
   findCompositesUsing,
   normalizeComponents,
+  recipeParts,
   withCompositeCosts,
 } from '../src/config/compositeMaterials';
 
@@ -13,6 +14,16 @@ const base = [
   { id: 'lock', name: 'قفل', defaultPrice: 12 },
   { id: 'rubber', name: 'مطاط', defaultPrice: 1.2 },
 ];
+
+describe('semi-finished materials', () => {
+  const semi = { id: 'frame', name: 'إطار', kind: 'semi', yieldQty: 2, components: [{ materialId: 'wheel', qty: 4 }, { materialId: 'set', qty: 1 }] };
+  const set = { id: 'set', name: 'طقم', kind: 'kit', components: [{ materialId: 'lock', qty: 1 }] };
+  const list = [...base, set, semi];
+  it('leave stock as themselves, and take their parts when made', () => {
+    expect([...explodeComposite(list, 'frame', 3)]).toEqual([['frame', 3]]);
+    expect(Object.fromEntries(recipeParts(list, 'frame', 3))).toEqual({ wheel: 6, lock: 1.5 });
+  });
+});
 
 describe('composite materials', () => {
   it('rolls up a kit cost from its components and yield', () => {

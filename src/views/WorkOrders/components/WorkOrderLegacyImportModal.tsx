@@ -38,7 +38,7 @@ export const WorkOrderLegacyImportModal: React.FC<WorkOrderLegacyImportModalProp
       title={
         <span className="flex items-center gap-2">
           <Database className="w-5 h-5 text-brand-ink" aria-hidden="true" />
-          إدخال منتجات سابقة (أرصدة افتتاحية / جرد)
+          إدخال منتجات سابقة
         </span>
       }
       description="أدخل المنتجات القديمة بحالتها الحالية وأرقام تصنيعها القديمة لربطها بالنظام."
@@ -48,7 +48,7 @@ export const WorkOrderLegacyImportModal: React.FC<WorkOrderLegacyImportModalProp
             إلغاء
           </Button>
           <Button icon={Save} onClick={onSave}>
-            حفظ الأرصدة المدخلة
+            حفظ المنتجات
           </Button>
         </>
       }

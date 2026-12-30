@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Boxes, PenLine, Search } from "lucide-react";
 import { Input } from "../../../components/ui/Field";
+import { materialByCode } from "../../../config/barcode";
 import { normalizePriceTiers } from "../../../config/linePricing";
 import type { PosButton } from "../../../config/posSale";
 import { normalizeSearchText } from "../../../utils/searchText";
@@ -39,7 +40,7 @@ export const PosBoard: React.FC<{ pos: PosSaleState; compact: boolean }> = ({
       texts.some((t) => t && normalizeSearchText(t).includes(q));
     return {
       materials: pos.materials
-        .filter((m) => hit(m.name, m.shortName))
+        .filter((m) => hit(m.name, m.shortName, m.code, m.barcode))
         .slice(0, 24),
       products: pos.products
         .filter((p) => hit(p.desc, p.serialNumber))
@@ -73,6 +74,12 @@ export const PosBoard: React.FC<{ pos: PosSaleState; compact: boolean }> = ({
   // Enter takes the first hit, so a code typed by a barcode reader sells without touching the mouse.
   const takeFirst = () => {
     if (!results) return;
+    const scanned = materialByCode(query, pos.materials);
+    if (scanned) {
+      pos.addLine(materialLine(scanned));
+      setQuery("");
+      return;
+    }
     const q = normalizeSearchText(query);
     const product =
       results.products.find((p) => normalizeSearchText(p.serialNumber) === q) ??
@@ -96,7 +103,7 @@ export const PosBoard: React.FC<{ pos: PosSaleState; compact: boolean }> = ({
         <Input
           id="pos-search"
           aria-label="بحث في المواد والمنتجات الجاهزة"
-          placeholder="بحث في المواد والمنتجات الجاهزة…"
+          placeholder="ابحث بالاسم، أو امسح الباركود…"
           className="ps-9"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -133,7 +140,7 @@ export const PosBoard: React.FC<{ pos: PosSaleState; compact: boolean }> = ({
                   / {m.unit || "قطعة"}
                 </span>
                 <AvailableNote
-                  available={availableOf(m.id)}
+                  available={availableOf(m.id, pos.warehouseId)}
                   unit={m.unit}
                   className="text-xs"
                 />
@@ -227,7 +234,7 @@ export const PosBoard: React.FC<{ pos: PosSaleState; compact: boolean }> = ({
                   )}
                   {b.kind === "material" && !missing && (
                     <AvailableNote
-                      available={availableOf(b.refId)}
+                      available={availableOf(b.refId, pos.warehouseId)}
                       unit={matById.get(String(b.refId))?.unit}
                       className="text-xs"
                     />

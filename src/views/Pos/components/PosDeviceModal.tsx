@@ -2,6 +2,7 @@ import React from "react";
 import { Button } from "../../../components/ui/Button";
 import { Field, Select } from "../../../components/ui/Field";
 import { Modal } from "../../../components/ui/Modal";
+import { WarehouseField } from "../../Inventory/WarehouseField";
 import type { PosSaleState } from "../hooks/usePosSale";
 import type { PosDeviceSettings } from "../posDevice";
 
@@ -57,6 +58,12 @@ export const PosDeviceModal: React.FC<{
           </Select>
         )}
       </Field>
+      <WarehouseField
+        label="البيع من مخزن"
+        hint="المواد المباعة على هذا الجهاز تُخصم منه."
+        value={pos.warehouseId}
+        onChange={(warehouseId) => pos.setDevice({ ...pos.device, warehouseId })}
+      />
     </div>
   </Modal>
 );

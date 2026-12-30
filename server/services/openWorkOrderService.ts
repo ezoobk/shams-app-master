@@ -53,6 +53,8 @@ export interface OpenWorkOrderView {
   notes: string;
   markupPercent: number;
   budget: number | null;
+  /** Where its materials leave from; null is the main warehouse. */
+  warehouseId: string | null;
   lines: OpenOrderLine[];
   status: 'open' | 'closed';
   invoiceId: string | null;
@@ -74,6 +76,8 @@ export interface OpenWorkOrderInput {
   notes?: string | null;
   markupPercent?: number | null;
   budget?: number | null;
+  /** Not sent by a page opened before warehouses: the stored one stays. */
+  warehouseId?: string | null;
   lines?: OpenOrderLine[];
 }
 
@@ -93,6 +97,7 @@ interface OrderRow {
   notes: string;
   markup_percent: string;
   budget: string | null;
+  warehouse_id: string | null;
   lines: unknown;
   status: 'open' | 'closed';
   invoice_id: string | null;
@@ -168,6 +173,7 @@ function mapOrder(r: OrderRow, payments: OpenWorkOrderPayment[]): OpenWorkOrderV
     notes: r.notes,
     markupPercent,
     budget: r.budget === null ? null : Number(r.budget),
+    warehouseId: r.warehouse_id,
     lines,
     status: r.status,
     invoiceId: r.invoice_id,
@@ -261,13 +267,13 @@ export async function createOpenWorkOrderInTx(input: {
   await txQuery(
     `INSERT INTO public.open_work_orders (
        tenant_id, id, title, customer_id, customer_name, site, start_date, delivery_date, notes,
-       markup_percent, lines, created_by, budget
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13)`,
+       markup_percent, lines, created_by, budget, warehouse_id
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13, $14)`,
     [
       input.tenantId, id, input.order.title.trim(), customer.id, customer.name, input.order.site?.trim() || '',
       input.order.startDate || null, input.order.deliveryDate || null, input.order.notes?.trim() || '',
       normalizeMarkupPercent(input.order.markupPercent ?? 20), JSON.stringify(lines), input.createdBy,
-      input.order.budget ?? null,
+      input.order.budget ?? null, input.order.warehouseId || null,
     ]
   );
   const stockChanged = await syncOpenOrderInTx(id, input.createdBy);
@@ -289,15 +295,16 @@ export async function updateOpenWorkOrderInTx(id: string, order: OpenWorkOrderIn
   await txQuery(
     `UPDATE public.open_work_orders SET
        title = $2, customer_id = $3, customer_name = $4, site = $5, start_date = $6, delivery_date = $7,
-       notes = $8, markup_percent = $9, lines = $10::jsonb, budget = $11, updated_at = NOW()
+       notes = $8, markup_percent = $9, lines = $10::jsonb, budget = $11, warehouse_id = $12, updated_at = NOW()
      WHERE id = $1`,
     [
       id, order.title.trim(), customer.id, customer.name, order.site?.trim() || '', order.startDate || null,
       order.deliveryDate || null, order.notes?.trim() || '', normalizeMarkupPercent(order.markupPercent ?? 20),
       JSON.stringify(lines), order.budget ?? null,
+      order.warehouseId === undefined ? row.warehouse_id : order.warehouseId || null,
     ]
   );
-  const stockChanged = await syncOpenOrderInTx(id, by);
+  const stockChanged = await syncOpenOrderInTx(id, by, row.lines);
   return { order: await getOpenWorkOrderInTx(id), stockChanged };
 }
 

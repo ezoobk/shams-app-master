@@ -1,5 +1,5 @@
 import { API_BASE_URL, getAuthToken, type ApiResult } from './client';
-import type { InventoryReport, InventoryState, StockMovement } from '../config/inventory';
+import type { InventoryReport, InventoryState, StockAssembly, StockMovement, StockTransfer } from '../config/inventory';
 
 export interface CountedLineInput {
   materialId: string;
@@ -96,5 +96,22 @@ export const fetchInventoryReport = (from: string, to: string) => request<Invent
 export const fetchProductionStock = (serial: string) => request<ProductionStock>(`/production/${encodeURIComponent(serial)}`);
 export const issueProduction = (
   serial: string,
-  lines: Array<{ key: string; issued: number; later: boolean; materialId?: string | null }>
-) => request<void>(`/production/${encodeURIComponent(serial)}/issue`, { method: 'POST', body: { lines } });
+  lines: Array<{ key: string; issued: number; later: boolean; materialId?: string | null }>,
+  warehouseId?: string | null
+) => request<void>(`/production/${encodeURIComponent(serial)}/issue`, { method: 'POST', body: { lines, warehouseId } });
+export const createWarehouse = (name: string) => request<{ id: string }>('/warehouses', { method: 'POST', body: { name } });
+export const updateWarehouse = (id: string, body: { name?: string; isDefault?: true; isActive?: boolean }) =>
+  request<void>(`/warehouses/${encodeURIComponent(id)}`, { method: 'PATCH', body });
+
+export interface StockQtyInput {
+  materialId: string;
+  qty: number;
+}
+
+export const fetchTransfers = () => request<StockTransfer[]>('/transfers');
+export const saveTransfer = (body: { from: string; to: string; lines: StockQtyInput[]; note?: string | null }) =>
+  request<{ id: string }>('/transfers', { method: 'POST', body });
+export const fetchAssemblies = () => request<StockAssembly[]>('/assemblies');
+export const saveAssembly = (body: { materialId: string; qty: number; parts: StockQtyInput[]; warehouseId?: string | null; note?: string | null }) =>
+  request<{ id: string }>('/assemblies', { method: 'POST', body });
+export const cancelAssembly = (id: string) => request<void>(`/assemblies/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: {} });

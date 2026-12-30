@@ -4,6 +4,7 @@ import { Button, IconButton } from '../../../../components/ui/Button';
 import { Input, Select } from '../../../../components/ui/Field';
 import { Modal } from '../../../../components/ui/Modal';
 import type { InvoiceItem, MasterMaterial } from '../../../../types';
+import { normalizeMaterialId } from '../../../../config/compositeMaterials';
 import { altUnitFactor, materialUnits, priceInUnit, sameUnit } from '../../../../config/materialDetails';
 import { normalizeUnitPair } from '../../../../config/units';
 import {
@@ -27,6 +28,12 @@ interface InvoiceLinePricingControlsProps {
  * Per-unit pricing helpers under an editable invoice line: pick the material grade (fills the unit
  * price) and, for m² / m lines, compute the quantity from measured pieces.
  */
+/** A material sold in several units has its unit chosen from «وحدة البيع», which changes the price with it; typed, it would not. */
+export const unitIsChosen = (
+  item: { isMaterial?: boolean; materialId?: unknown },
+  materialsById: ReadonlyMap<string, Pick<MasterMaterial, 'altUnits'>>
+): boolean => !!item.isMaterial && !!materialsById.get(normalizeMaterialId(item.materialId))?.altUnits?.length;
+
 export function InvoiceLinePricingControls({ item, material, onPatch }: InvoiceLinePricingControlsProps) {
   const tiers = normalizePriceTiers(material?.priceTiers);
   const mode = measureModeForUnit(item.unit, item.unitCode);

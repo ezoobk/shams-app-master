@@ -63,6 +63,7 @@ const saleSchema = z.object({
     .max(10)
     .default([]),
   notes: z.string().trim().max(500).optional().nullable(),
+  warehouseId: z.string().trim().max(60).optional().nullable(),
 });
 
 /**

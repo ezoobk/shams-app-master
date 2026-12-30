@@ -12,6 +12,7 @@ import type { Supplier, MasterMaterial } from '../../../types';
 import { PurchaseExtraCosts } from './PurchaseExtraCosts';
 import { isLinkedLine } from '../../../config/materialDetails';
 import { useInventory } from '../../../context/InventoryContext';
+import { WarehouseField } from '../../Inventory/WarehouseField';
 import type { usePurchaseEditor } from '../hooks/usePurchaseEditor';
 
 export interface PurchaseInvoiceEditorModalProps {
@@ -230,9 +231,14 @@ export const PurchaseInvoiceEditorModal: React.FC<PurchaseInvoiceEditorModalProp
               onItemUnit={editor.handleItemUnit}
               onToggleCost={stockOn ? editor.handleToggleCost : undefined}
               onCreateMaterial={editor.handleCreateMaterial}
+              onScan={editor.handleScan}
               lastPurchases={editor.lastPurchases}
               canCreateMaterials={canCreateMaterials}
             />
+
+            {stockOn && items.some(isLinkedLine) && (
+              <WarehouseField label="تدخل المواد إلى المخزن" value={editor.warehouseId} onChange={editor.setWarehouseId} className="sm:w-72" />
+            )}
 
             {((stockOn && items.some(isLinkedLine)) || editor.extraCosts.length > 0) && (
               <PurchaseExtraCosts costs={editor.extraCosts} onChange={editor.setExtraCosts} />

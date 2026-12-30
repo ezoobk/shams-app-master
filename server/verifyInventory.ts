@@ -7,6 +7,7 @@ import { closePool, createPool } from './db/pool';
 import { signAuthToken } from './middleware/auth';
 import { verifyStock } from './verifyInventoryStock';
 import { verifyCosting } from './verifyInventoryCosting';
+import { verifyWarehouses } from './verifyInventoryWarehouses';
 import { closeSseHub } from './routes/eventsRoutes';
 
 /**
@@ -21,6 +22,8 @@ export async function verifyInventory(): Promise<void> {
   const run = crypto.randomUUID().slice(0, 8);
   const tenantIds: string[] = [];
 
+  // The checks register more companies than one address may in 15 minutes.
+  process.env.REGISTER_RATE_LIMIT_MAX = '20';
   const app = createServerApp({ serveStatic: false });
   const server = await new Promise<ReturnType<typeof app.listen>>((r) => {
     const s = app.listen(0, '127.0.0.1', () => r(s));
@@ -128,6 +131,7 @@ export async function verifyInventory(): Promise<void> {
 
     await verifyStock({ call, register, save, one, list, ownerPool, run });
     await verifyCosting({ call, register, save, one, list, ownerPool, run });
+    await verifyWarehouses({ call, register, save, one, list, ownerPool, run });
 
     console.log('[Inventory Verify] PASSED');
   } finally {

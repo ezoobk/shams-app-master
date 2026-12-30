@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
 import type { Invoice, InvoiceItem, MasterMaterial } from '../../../../types';
 import { formatCurrency } from '../../../../utils/formatters';
 import { ProductSpecsInline } from '../../../../components/ui/ProductSpecsInline';
-import { InvoiceLinePricingControls } from './InvoiceLinePricingControls';
+import { InvoiceLinePricingControls, unitIsChosen } from './InvoiceLinePricingControls';
 import { Badge } from '../../../../components/ui/Badge';
 import { IconButton } from '../../../../components/ui/Button';
 import { Input, MultilineInput } from '../../../../components/ui/Field';
@@ -137,6 +137,7 @@ export const InvoiceItemsDesktopTable: React.FC<InvoiceItemsDesktopTableProps> =
                   type="text"
                   aria-label={`وحدة البند ${idx + 1}`}
                   className="text-center text-xs"
+                  readOnly={unitIsChosen(item, materialsById)}
                   value={item.unit || (item.isMaterial ? 'قطعة' : 'بند')}
                   onChange={(e) => onItemChange(idx, 'unit', e.target.value)}
                   placeholder="الوحدة"

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ExternalLink, Eye, EyeOff, Inbox, Megaphone, Pencil, Plus, ShieldAlert, Trash2 } from 'lucide-react';
 import { PageContainer } from '../../components/ui/PageContainer';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -7,10 +7,12 @@ import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
+import { useNavigation } from '../../context/NavigationContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import { useToast } from '../../context/ToastContext';
 import {
   MAX_ACTIVE_REQUESTS,
+  PURCHASE_REQUEST_LIMITS,
   REQUEST_STATUS_LABELS,
   deadlineText,
   libyaToday,
@@ -85,14 +87,14 @@ export const PublicRequestsView: React.FC = () => {
 
   const replace = (updated: PurchaseRequestView) => setList((l) => (l ?? []).map((r) => (r.id === updated.id ? updated : r)));
 
-  const openCreate = () => {
+  const openCreate = (from?: { item: string; quantity: number; unit: string }) => {
     setFormError('');
     setForm({
       mode: 'create',
       initial: {
-        item: '',
-        quantity: 0,
-        unit: '',
+        item: from?.item.slice(0, PURCHASE_REQUEST_LIMITS.item) ?? '',
+        quantity: from?.quantity ?? 0,
+        unit: from?.unit.slice(0, PURCHASE_REQUEST_LIMITS.unit) ?? '',
         city: (appSettings.address || '').split(/[-،,]/)[0]?.trim().slice(0, 80) ?? '',
         deadline: addDays(libyaToday(), 14),
         note: '',
@@ -103,6 +105,19 @@ export const PublicRequestsView: React.FC = () => {
       },
     });
   };
+
+  // Arriving from the stock shortages: the form opens once, filled with what is missing.
+  const { navParams, clearNavParams } = useNavigation();
+  const asked = navParams.purchaseRequest;
+  const taken = useRef(false);
+  useEffect(() => {
+    if (!asked || taken.current || list === null) return;
+    taken.current = true;
+    clearNavParams();
+    if (!canCreate) return;
+    if (activeCount >= MAX_ACTIVE_REQUESTS) toast.warning(`عندك ${MAX_ACTIVE_REQUESTS} طلبات ظاهرة، وهو الحد. أغلق أحدها أولاً.`);
+    else openCreate(asked);
+  });
 
   const submit = async (value: PurchaseRequestInput) => {
     if (!form) return;
@@ -170,7 +185,7 @@ export const PublicRequestsView: React.FC = () => {
               <ExternalLink className="h-4 w-4" aria-hidden /> فتح الصفحة العامة
             </a>
             {canCreate && (
-              <Button icon={Plus} onClick={openCreate} disabled={activeCount >= MAX_ACTIVE_REQUESTS}>
+              <Button icon={Plus} onClick={() => openCreate()} disabled={activeCount >= MAX_ACTIVE_REQUESTS}>
                 طلب جديد
               </Button>
             )}
@@ -193,7 +208,7 @@ export const PublicRequestsView: React.FC = () => {
           icon={Megaphone}
           title="لا توجد طلبات بعد"
           description="أضف طلب شراء ليظهر للموردين في صفحة «طلبات شراء»."
-          action={canCreate ? <Button icon={Plus} onClick={openCreate}>طلب جديد</Button> : undefined}
+          action={canCreate ? <Button icon={Plus} onClick={() => openCreate()}>طلب جديد</Button> : undefined}
         />
       ) : (
         <ul className="space-y-3">

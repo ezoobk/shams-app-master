@@ -22,6 +22,8 @@ const EXPECTED_RLS_TABLES = [
   'stock_documents',
   'stock_adjustments',
   'production_issues',
+  'stock_transfers',
+  'stock_assemblies',
   'works_of',
   'master_items',
   'estimate_categories',

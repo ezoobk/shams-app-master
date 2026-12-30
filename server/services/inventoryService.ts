@@ -1,14 +1,14 @@
-import { isCompositeKind, normalizeMaterialId } from '../../src/config/compositeMaterials';
+import { isKitKind, normalizeMaterialId } from '../../src/config/compositeMaterials';
 import { EPS, isTimeUnit, roundQty, type InventoryState, type MovementKind, type StockDocType, type StockItem, type StockMovement, type Warehouse } from '../../src/config/inventory';
 import { sameUnit } from '../../src/config/materialDetails';
 import { localDateISO } from '../../src/utils/localDate';
 import { txQuery } from '../db/tenantContext';
-import { InventoryError, loadStockItemsInTx, lockStockInTx, MAIN_WAREHOUSE_ID, postMovesInTx, type StockMove } from './inventoryLedger';
+import { assertWarehouseInTx, InventoryError, loadStockItemsInTx, lockStockInTx, MAIN_WAREHOUSE_ID, postMovesInTx, type StockMove } from './inventoryLedger';
 import { isReady, loadIssuesInTx, loadMaterialsInTx, movesStock, setIssuedQtyInTx, stockLines, trackedSinceInTx } from './inventoryDocuments';
 
 /** Reading stock, switching it on, and what users enter in it by hand: counts, adjustments, production issues. */
 
-const TENANT = `NULLIF(current_setting('app.current_tenant', true), '')::uuid`;
+export const TENANT = `NULLIF(current_setting('app.current_tenant', true), '')::uuid`;
 
 export async function getInventoryStateInTx(costsVisible: boolean): Promise<InventoryState> {
   const settings = await txQuery<{ enabled: boolean; start_date: string; track_new: boolean }>(
@@ -53,6 +53,8 @@ async function insertAdjustment(params: {
   lines: CountedLine[];
   reason: string;
   warehouseId: string;
+  /** A count of everything there is, wherever it is: other warehouses are emptied into this one. */
+  everywhere?: boolean;
   by: string;
 }): Promise<{ id: string; changed: number }> {
   const { kind, mode, by, warehouseId } = params;
@@ -65,32 +67,29 @@ async function insertAdjustment(params: {
   const items = await loadStockItemsInTx(merged.keys());
   const missing = [...merged.keys()].find((id) => !items.has(id));
   if (missing !== undefined) throw new InventoryError(409, 'MATERIAL_NOT_TRACKED', 'إحدى المواد غير متابَعة في المخزون. حدّث الصفحة.');
-  const balances = await txQuery<{ material_id: string; qty: string }>(
-    'SELECT material_id, qty::text FROM public.stock_balances WHERE warehouse_id = $1 AND material_id = ANY($2::text[])',
-    [warehouseId, [...merged.keys()]]
+  const balances = await txQuery<{ material_id: string; warehouse_id: string; qty: number }>(
+    `SELECT material_id, warehouse_id, qty::float8 AS qty FROM public.stock_balances
+     WHERE material_id = ANY($1::text[]) AND qty <> 0 ORDER BY warehouse_id`,
+    [[...merged.keys()]]
   );
-  const onHand = new Map(balances.rows.map((r) => [r.material_id, Number(r.qty)]));
+  const onHand = new Map(balances.rows.filter((r) => r.warehouse_id === warehouseId).map((r) => [r.material_id, r.qty]));
+  const elsewhere = params.everywhere ? balances.rows.filter((r) => r.warehouse_id !== warehouseId) : [];
   const seq = await txQuery<{ n: number }>('SELECT COUNT(*)::int AS n FROM public.stock_adjustments');
   const id = `ADJ-${String(seq.rows[0].n + 1).padStart(4, '0')}`;
   const date = localDateISO();
   const moves: StockMove[] = [];
   const saved: Array<Record<string, unknown>> = [];
   for (const line of merged.values()) {
-    const before = onHand.get(line.materialId) ?? 0;
-    const delta = roundQty(mode === 'set' ? line.qty - before : line.qty);
+    const here = onHand.get(line.materialId) ?? 0;
+    const others = elsewhere.filter((r) => r.material_id === line.materialId);
+    const before = roundQty(others.reduce((s, r) => s + r.qty, here));
+    const delta = roundQty(mode === 'set' ? line.qty - here : line.qty);
+    const base = { materialId: line.materialId, kind: kind as MovementKind, date, docType: 'adjustment' as StockDocType, docId: id, note: params.reason };
+    for (const o of others) moves.push({ ...base, warehouseId: o.warehouse_id, qty: -o.qty });
     const cost = line.unitCost != null && delta > 0 ? line.unitCost : null;
-    saved.push({ materialId: line.materialId, before, after: roundQty(before + delta), delta, ...(cost === null ? {} : { unitCost: cost }) });
-    moves.push({
-      materialId: line.materialId,
-      warehouseId,
-      qty: delta,
-      value: cost === null ? null : roundQty(cost * delta),
-      kind: kind as MovementKind,
-      date,
-      docType: 'adjustment' as StockDocType,
-      docId: id,
-      note: params.reason,
-    });
+    const after = roundQty(here + delta);
+    saved.push({ materialId: line.materialId, before, after, delta: roundQty(after - before), ...(cost === null ? {} : { unitCost: cost }) });
+    moves.push({ ...base, warehouseId, qty: delta, value: cost === null ? null : roundQty(cost * delta) });
     if (cost !== null && kind === 'opening') {
       await txQuery('UPDATE public.stock_items SET last_cost = COALESCE(last_cost, $2) WHERE material_id = $1', [line.materialId, cost]);
     }
@@ -101,7 +100,7 @@ async function insertAdjustment(params: {
     [id, kind, date, warehouseId, params.reason, JSON.stringify(saved), by]
   );
   await postMovesInTx(moves, by, items);
-  return { id, changed: moves.filter((m) => Math.abs(m.qty) >= EPS).length };
+  return { id, changed: saved.filter((l) => Math.abs(Number(l.delta)) >= EPS).length };
 }
 
 /** Starts (or restarts) following these materials from now: what they hold is what was just counted. */
@@ -120,7 +119,7 @@ async function assertSimpleMaterials(ids: string[]): Promise<void> {
   for (const id of ids) {
     const material = materials.get(id);
     if (!material) throw new InventoryError(404, 'MATERIAL_NOT_FOUND', 'إحدى المواد لم تعد موجودة. حدّث الصفحة.');
-    if (isCompositeKind(material.kind)) {
+    if (isKitKind(material.kind)) {
       throw new InventoryError(422, 'COMPOSITE_NOT_TRACKED', `«${material.name}» مادة مركبة، ورصيدها من مكوناتها. تابع المكونات.`);
     }
   }
@@ -161,6 +160,7 @@ export async function activateInventoryInTx(params: { lines: CountedLine[]; trac
       lines: params.lines,
       reason: again ? 'جرد عند إعادة تفعيل المخزون' : 'رصيد افتتاحي عند تفعيل المخزون',
       warehouseId: settings.defaultWarehouseId,
+      everywhere: true,
       by: params.by,
     });
   }
@@ -176,15 +176,10 @@ export async function updateInventorySettingsInTx(patch: { enabled?: false; trac
 
 const notActive = () => new InventoryError(409, 'INVENTORY_OFF', 'المخزون غير مفعّل.');
 
-async function activeStock() {
+export async function activeStock() {
   const settings = await lockStockInTx();
   if (!settings) throw notActive();
   return settings;
-}
-
-export async function assertWarehouseInTx(id: string): Promise<void> {
-  const res = await txQuery('SELECT 1 FROM public.warehouses WHERE id = $1 AND is_active', [id]);
-  if (!res.rowCount) throw new InventoryError(404, 'WAREHOUSE_NOT_FOUND', 'المخزن غير موجود أو موقوف.');
 }
 
 export async function adjustStockInTx(params: {
@@ -219,6 +214,7 @@ export async function updateStockItemInTx(
       lines: [{ materialId: id, qty: patch.qty ?? 0, unitCost: patch.unitCost }],
       reason: seen.rowCount ? 'جرد عند إعادة متابعة المادة' : 'رصيد افتتاحي',
       warehouseId: settings.defaultWarehouseId,
+      everywhere: true,
       by,
     });
   } else if (patch.tracked === false) {
@@ -231,7 +227,7 @@ export async function updateStockItemInTx(
 
 /** Materials added while stock is on are followed from zero, unless the company chose otherwise. */
 export async function trackNewMaterialsInTx(items: Array<Record<string, unknown>>): Promise<boolean> {
-  const ids = items.filter((m) => !isCompositeKind(m.kind) && !isTimeUnit(m.unit as string)).map((m) => normalizeMaterialId(m.id));
+  const ids = items.filter((m) => !isKitKind(m.kind) && !isTimeUnit(m.unit as string)).map((m) => normalizeMaterialId(m.id));
   if (ids.length === 0) return false;
   // Nothing of it was counted, so every document since stock was switched on may move it.
   const res = await txQuery(
@@ -257,7 +253,7 @@ export async function assertStockedMaterialsKeepUnitInTx(items: Array<Record<str
   for (const item of items) {
     const was = stocked.get(normalizeMaterialId(item.id));
     if (!was) continue;
-    if (isCompositeKind(item.kind)) {
+    if (isKitKind(item.kind)) {
       throw new InventoryError(409, 'STOCKED_MATERIAL', `«${was.name}» لها حركات في المخزون، فلا تتحول إلى مادة مركبة. أضف مادة مركبة جديدة.`);
     }
     if (!sameUnit(item.unit as string, was.unit)) {
@@ -394,9 +390,10 @@ export interface IssueInput {
   materialId?: string | null;
 }
 
-export async function issueProductionInTx(serial: string, inputs: IssueInput[], by: string): Promise<void> {
+export async function issueProductionInTx(serial: string, inputs: IssueInput[], by: string, warehouseId?: string | null): Promise<void> {
   const { order, product } = await findProduct(serial);
   const settings = await activeStock();
+  if (warehouseId) await assertWarehouseInTx(warehouseId);
   const materials = await loadMaterialsInTx();
   const issues = await loadIssuesInTx(serial);
   const tracked = await trackedSinceInTx(materials, null);
@@ -422,6 +419,7 @@ export async function issueProductionInTx(serial: string, inputs: IssueInput[], 
       autoQty: 0,
       settled: !input.later,
       settings,
+      warehouseId,
       date: localDateISO(),
       by,
       materials,

@@ -58,7 +58,7 @@ export const WorkOrdersHeader: React.FC<WorkOrdersHeaderProps> = ({
               ))}
             </div>
             <Button variant="secondary" icon={Database} onClick={onOpenLegacyImportModal}>
-              إدخال أرصدة سابقة (جرد)
+              إدخال منتجات سابقة
             </Button>
             </>
           )}

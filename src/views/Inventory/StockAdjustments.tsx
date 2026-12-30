@@ -6,11 +6,14 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { normalizeMaterialId } from '../../config/compositeMaterials';
 import { formatQty, MOVEMENT_KINDS } from '../../config/inventory';
+import { useInventory } from '../../context/InventoryContext';
 import { useMaterials } from '../../context/MaterialsContext';
 
 /** Every count and adjustment, with what each material was before and after it. */
 export function StockAdjustments() {
   const { masterMaterials } = useMaterials();
+  const { state } = useInventory();
+  const warehouseOf = (id: string) => ((state?.warehouses.length ?? 0) > 1 ? state!.warehouses.find((w) => w.id === id)?.name : undefined);
   const [rows, setRows] = useState<StockAdjustment[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -58,6 +61,7 @@ export function StockAdjustments() {
               </span>
               <Badge tone={a.kind === 'adjust' ? 'warning' : 'brand'}>{MOVEMENT_KINDS[a.kind]}</Badge>
               <span className="font-bold text-sm text-ink">{a.reason}</span>
+              {warehouseOf(a.warehouseId) && <span className="text-xs text-ink-muted">{warehouseOf(a.warehouseId)}</span>}
               <span className="text-xs text-ink-muted ms-auto">
                 <span dir="ltr">{a.date}</span> · {a.createdBy ?? '—'} · تغيّر {changed.length} من {a.lines.length}
               </span>

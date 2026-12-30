@@ -1,5 +1,5 @@
 import type { MasterMaterial, PurchaseInvoice, PurchaseItem } from '../types';
-import { isCompositeKind, normalizeMaterialId } from './compositeMaterials';
+import { isKitKind, normalizeMaterialId } from './compositeMaterials';
 import { normalizeUnitPair, normalizeUnitText } from './units';
 
 /** Material details and the link between purchase lines and materials. Shared by the server and the client. */
@@ -42,9 +42,9 @@ export const materialCodeTakenMessage = (field: 'code' | 'barcode', ownerName: s
 export const activeMaterials = <T extends Pick<MasterMaterial, 'isActive'>>(materials: ReadonlyArray<T>): T[] =>
   materials.filter((m) => m.isActive !== false);
 
-/** A composite is bought as its parts, so a purchase line never points at one. */
+/** A composite is bought as its parts, so a purchase line never points at one. A semi-finished one may be bought ready. */
 export const purchasableMaterials = (materials: ReadonlyArray<MasterMaterial>): MasterMaterial[] =>
-  activeMaterials(materials).filter((m) => !isCompositeKind(m.kind));
+  activeMaterials(materials).filter((m) => !isKitKind(m.kind));
 
 const nameKey = (name: unknown): string => String(name ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
 

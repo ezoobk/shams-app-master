@@ -60,7 +60,7 @@ export interface MasterMaterial {
   /** Standard unit code (see config/units.ts); null/undefined = custom free-text unit. */
   unitCode?: string | null;
   worksOfIds?: string[];
-  /** 'simple' (default) or 'kit' (composite: price rolled up from `components`); 'semi' reserved. */
+  /** 'simple' (default) or 'kit' (composite: price rolled up from `components`); 'semi': made ahead from them and stocked. */
   kind?: MaterialKind;
   /** Composite parts per `yieldQty` units of this material. */
   components?: MaterialComponent[];
@@ -371,6 +371,8 @@ export interface Invoice {
   source?: string | null;
   /** Production invoice: the open work order it was made for (kept outside the order's lines). */
   openWorkOrderId?: string | null;
+  /** The warehouse its materials leave from; the main one when empty. */
+  warehouseId?: string | null;
 }
 
 export interface LetterTableContent {
@@ -671,6 +673,8 @@ export interface PurchaseInvoice {
   createdBy?: string;
   createdById?: string;
   extraCosts?: PurchaseExtraCost[];
+  /** The warehouse its materials enter; the main one when empty. */
+  warehouseId?: string | null;
   /** Written by the return endpoint only. */
   returns?: PurchaseReturn[];
   /** Server-maintained sum of supplier payments (read-only). */

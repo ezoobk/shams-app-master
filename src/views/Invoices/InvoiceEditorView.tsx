@@ -18,6 +18,7 @@ import { InvoiceItemsMobileList } from './InvoiceEditor/components/InvoiceItemsM
 import { InvoiceItemsToolbar } from './InvoiceEditor/components/InvoiceItemsToolbar';
 import { ConvertToFinalModal } from './InvoiceEditor/components/ConvertToFinalModal';
 import { OverStockNotice } from '../Inventory/OverStockNotice';
+import { WarehouseField } from '../Inventory/WarehouseField';
 import { InvoiceSummaryFooter } from './InvoiceEditor/components/InvoiceSummaryFooter';
 import { NewCustomerModal } from './InvoiceEditor/components/NewCustomerModal';
 import { DEFAULT_INVOICE_NOTES, DEFAULT_INVOICE_TERMS } from './InvoiceEditor/constants';
@@ -248,7 +249,20 @@ export const InvoiceEditorView: React.FC<InvoiceEditorViewProps> = ({
       </Card>
 
       {inv.type === 'نهائية' && (
-        <OverStockNotice lines={inv.items} saved={editingInvoice.isDraft || editingInvoice.type !== 'نهائية' ? undefined : editingInvoice.items} />
+        <>
+          {inv.items.some((l) => l.isMaterial) && (
+            <WarehouseField className="sm:w-72" label="تخرج المواد من" value={inv.warehouseId} onChange={(warehouseId) => editor.setInv({ ...inv, warehouseId })} />
+          )}
+          <OverStockNotice
+            lines={inv.items}
+            warehouseId={inv.warehouseId}
+            saved={
+              editingInvoice.isDraft || editingInvoice.type !== 'نهائية' || (editingInvoice.warehouseId ?? null) !== (inv.warehouseId ?? null)
+                ? undefined
+                : editingInvoice.items
+            }
+          />
+        </>
       )}
 
       <InvoiceSummaryFooter

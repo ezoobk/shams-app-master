@@ -192,6 +192,8 @@ export interface PosSaleInput {
   discountValue: number;
   payments: PosSalePayment[];
   notes?: string | null;
+  /** Where the materials leave from; the main warehouse when not given. */
+  warehouseId?: string | null;
 }
 
 const round3 = (n: number) => Math.round(n * 1000) / 1000;

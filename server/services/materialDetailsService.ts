@@ -1,5 +1,5 @@
 import { txQuery } from '../db/tenantContext';
-import { isCompositeKind, normalizeMaterialId } from '../../src/config/compositeMaterials';
+import { isKitKind, normalizeMaterialId } from '../../src/config/compositeMaterials';
 import {
   cleanAltUnits,
   cleanMaterialCode,
@@ -50,7 +50,7 @@ export async function prepareMaterialDetailsInTx(items: Row[]): Promise<void> {
       if (item[key] === undefined && stored) item[key] = stored[key];
     }
     if (item.isActive == null) item.isActive = true;
-    item.altUnits = isCompositeKind(item.kind) ? [] : cleanAltUnits(item.altUnits, item.unit);
+    item.altUnits = isKitKind(item.kind) ? [] : cleanAltUnits(item.altUnits, item.unit);
     for (const key of ['code', 'barcode'] as const) item[key] = cleanMaterialCode(item[key]);
     for (const key of ['categoryId', 'description', 'supplierId'] as const) {
       item[key] = String(item[key] ?? '').trim() || null;
@@ -107,7 +107,7 @@ export async function preparePurchaseLinesInTx(invoices: Row[]): Promise<void> {
       delete line.materialId;
       continue;
     }
-    if (isCompositeKind(material.kind)) {
+    if (isKitKind(material.kind)) {
       throw new MaterialDetailsError(
         422,
         'COMPOSITE_NOT_PURCHASABLE',

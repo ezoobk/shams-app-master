@@ -30,6 +30,8 @@ export interface NavigationParams {
   openWorkOrderId?: string;
   /** Subscription page: the plan already chosen on arrival (from a locked page). */
   billingPlan?: string;
+  /** Public purchase requests: open the form filled with this (from the stock shortages). */
+  purchaseRequest?: { item: string; quantity: number; unit: string };
 }
 
 export type EstimatesSubTab = 'estimates' | 'categories' | 'sections';
@@ -116,6 +118,10 @@ export function sanitizeNavigationParams(params?: NavigationParams): NavigationP
   if (params.workOrdersCreate === true) next.workOrdersCreate = true;
   if (typeof params.openWorkOrderId === 'string' && params.openWorkOrderId) next.openWorkOrderId = params.openWorkOrderId;
   if (typeof params.billingPlan === 'string' && params.billingPlan) next.billingPlan = params.billingPlan;
+  if (params.purchaseRequest && typeof params.purchaseRequest.item === 'string') {
+    const { item, quantity, unit } = params.purchaseRequest;
+    next.purchaseRequest = { item, quantity: Number(quantity) || 0, unit: String(unit ?? '') };
+  }
   if (params.workOrdersFilter) {
     const wo: WorkOrdersNavFilter = {};
     if (params.workOrdersFilter.mfgStatus !== undefined) wo.mfgStatus = params.workOrdersFilter.mfgStatus;
@@ -161,7 +167,10 @@ export function areNavParamsEqual(a: NavigationParams, b: NavigationParams): boo
     a.workOrdersSection !== b.workOrdersSection ||
     a.workOrdersCreate !== b.workOrdersCreate ||
     a.openWorkOrderId !== b.openWorkOrderId ||
-    a.billingPlan !== b.billingPlan
+    a.billingPlan !== b.billingPlan ||
+    a.purchaseRequest?.item !== b.purchaseRequest?.item ||
+    a.purchaseRequest?.quantity !== b.purchaseRequest?.quantity ||
+    a.purchaseRequest?.unit !== b.purchaseRequest?.unit
   ) {
     return false;
   }

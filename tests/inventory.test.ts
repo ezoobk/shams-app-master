@@ -3,6 +3,8 @@ import {
   formatQty,
   overStock,
   roundQty,
+  spreadIssue,
+  stockIn,
   stockLevel,
   stockRevalue,
   stockStep,
@@ -130,5 +132,31 @@ describe('stock while selling and pricing', () => {
     expect(overStock([line('1', 8)], [line('1', 3)], materials, stock)).toEqual([]);
     expect(overStock([line('1', 8)], [line('1', 8)], materials, [item('1', -3)])).toEqual([]);
     expect(overStock([{ materialId: '1', requestedQty: 50 }], [], materials, stock)).toEqual([]);
+  });
+
+  it('keeps a semi-finished material at its own average and balance', () => {
+    const semi = [...materials, { id: '7', name: 'إطار', unit: 'قطعة', kind: 'semi' as const, defaultPrice: 50, components: [{ materialId: '1', qty: 2 }] }];
+    expect(withStockCosts(semi, [item('1', 5, 11), item('7', 2, 30)])[3].defaultPrice).toBe(30);
+    const line = { isMaterial: true, materialId: '7', requestedQty: 3 };
+    expect(overStock([line], [], semi, [item('1', 0), item('7', 2)])).toMatchObject([{ id: '7', needed: 3, available: 2 }]);
+  });
+
+  it('shows what one warehouse holds', () => {
+    const both = { ...item('1', 5), byWarehouse: { a: 4, b: 1 } };
+    expect(stockIn([both], 'b')[0].qty).toBe(1);
+    expect(stockIn([both], 'c')[0].qty).toBe(0);
+    expect(stockIn([both], '')[0].qty).toBe(5);
+  });
+});
+
+describe('issuing from several warehouses', () => {
+  const given = new Map([['a', 4], ['b', 2]]);
+  const spread = (total: number, w: string) => Object.fromEntries(spreadIssue(given, total, w));
+  it('takes more from the chosen one and gives back to it first', () => {
+    expect(spread(9, 'b')).toEqual({ a: 4, b: 5 });
+    expect(spread(5, 'b')).toEqual({ a: 4, b: 1 });
+    expect(spread(1, 'b')).toEqual({ a: 1 });
+    expect(spread(0, 'c')).toEqual({});
+    expect(spread(6, 'c')).toEqual({ a: 4, b: 2 });
   });
 });

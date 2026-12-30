@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchInventoryState } from '../api/inventoryApi';
 import { normalizeMaterialId as normalizeId } from '../config/compositeMaterials';
-import { availableQty, stockMap, type InventoryState, type StockItem } from '../config/inventory';
+import { activeWarehouses, availableQty, stockIn, stockMap, type InventoryState, type StockItem } from '../config/inventory';
 import { canSeeStockQuantities } from '../config/tablePermissions';
 import { useAuth } from './AuthContext';
 import { useMaterials } from './MaterialsContext';
@@ -15,8 +15,10 @@ interface InventoryContextValue {
   error: string | null;
   refresh: () => Promise<void>;
   itemOf: (materialId: unknown) => StockItem | undefined;
-  /** What can be sold or used now; a composite counts its scarcest tracked part. Null when stock does not follow it. */
-  availableOf: (materialId: unknown) => number | null;
+  /** More than one warehouse is in use, so a page says which. */
+  severalWarehouses: boolean;
+  /** What can be sold or used now, in one warehouse or in all; a composite counts its scarcest tracked part. Null when stock does not follow it. */
+  availableOf: (materialId: unknown, warehouseId?: string | null) => number | null;
 }
 
 const EMPTY: InventoryContextValue = {
@@ -26,6 +28,7 @@ const EMPTY: InventoryContextValue = {
   error: null,
   refresh: async () => undefined,
   itemOf: () => undefined,
+  severalWarehouses: false,
   availableOf: () => null,
 };
 
@@ -88,6 +91,13 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const value = useMemo<InventoryContextValue>(() => {
     const items = stockMap(state?.items ?? []);
     const enabled = allowed && !!state?.enabled;
+    const inWarehouse = new Map<string, typeof items>();
+    const itemsIn = (id?: string | null) => {
+      if (!id) return items;
+      const known = inWarehouse.get(id) ?? stockMap(stockIn(state?.items ?? [], id));
+      inWarehouse.set(id, known);
+      return known;
+    };
     return {
       enabled,
       state: allowed ? state : null,
@@ -95,7 +105,8 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       error,
       refresh,
       itemOf: (id) => (enabled ? items.get(normalizeId(id)) : undefined),
-      availableOf: (id) => (enabled ? availableQty(id, masterMaterials, items) : null),
+      severalWarehouses: enabled && activeWarehouses(state).length > 1,
+      availableOf: (id, warehouseId) => (enabled ? availableQty(id, masterMaterials, itemsIn(warehouseId)) : null),
     };
   }, [allowed, state, loading, error, refresh, masterMaterials]);
 

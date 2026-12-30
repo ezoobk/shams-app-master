@@ -42,6 +42,11 @@ export async function lockStockInTx(): Promise<StockSettings | null> {
 
 export const MAIN_WAREHOUSE_ID = 'WH1';
 
+export async function assertWarehouseInTx(id: string): Promise<void> {
+  const res = await txQuery('SELECT 1 FROM public.warehouses WHERE id = $1 AND is_active', [id]);
+  if (!res.rowCount) throw new InventoryError(422, 'WAREHOUSE_NOT_FOUND', 'المخزن المختار غير موجود أو موقوف. اختر مخزناً آخر.');
+}
+
 interface ItemRow {
   materialId: string;
   startsOn: string;
@@ -103,17 +108,52 @@ export interface StockMove {
   note?: string | null;
 }
 
+type Entry = Pick<StockMove, 'materialId' | 'warehouseId' | 'date' | 'docType' | 'docId' | 'lineKey' | 'note'>;
+
+const ledgerWriter = (by: string) => (m: Entry, kind: MovementKind, qty: number, unitCost: number, value: number, estimated: boolean) =>
+  txQuery(
+    `INSERT INTO public.stock_movements
+         (tenant_id, material_id, warehouse_id, date, kind, qty, unit_cost, value, estimated, doc_type, doc_id, line_key, note, created_by)
+       VALUES (NULLIF(current_setting('app.current_tenant', true), '')::uuid, $1, $2, $3::date, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+      [m.materialId, m.warehouseId, m.date, kind, qty, unitCost, value, estimated, m.docType, m.docId, m.lineKey ?? '', m.note ?? null, by]
+  );
+
+const addToBalance = (materialId: string, warehouseId: string, qty: number) =>
+  txQuery(
+    `INSERT INTO public.stock_balances (tenant_id, material_id, warehouse_id, qty)
+     VALUES (NULLIF(current_setting('app.current_tenant', true), '')::uuid, $1, $2, $3)
+     ON CONFLICT (tenant_id, material_id, warehouse_id) DO UPDATE SET qty = public.stock_balances.qty + EXCLUDED.qty`,
+    [materialId, warehouseId, roundQty(qty)]
+  );
+
+/**
+ * Moves quantities between two warehouses at the average. The company has as much as before, so neither the
+ * average nor the value changes.
+ */
+export async function postTransferInTx(
+  doc: { id: string; date: string; from: string; to: string; note?: string | null; by: string },
+  lines: Array<{ materialId: string; qty: number }>
+): Promise<void> {
+  const items = await loadStockItemsInTx(lines.map((l) => l.materialId));
+  const insert = ledgerWriter(doc.by);
+  for (const { materialId, qty } of lines) {
+    const item = items.get(materialId);
+    if (!item) throw new InventoryError(409, 'MATERIAL_NOT_TRACKED', 'إحدى المواد غير متابَعة في المخزون. حدّث الصفحة.');
+    const cost = item.state.avg ?? 0;
+    const value = roundQty(cost * qty);
+    const entry = { materialId, date: doc.date, docType: 'transfer' as const, docId: doc.id, note: doc.note };
+    await insert({ ...entry, warehouseId: doc.from }, 'transfer', -qty, cost, -value, false);
+    await insert({ ...entry, warehouseId: doc.to }, 'transfer', qty, cost, value, false);
+    await addToBalance(materialId, doc.from, -qty);
+    await addToBalance(materialId, doc.to, qty);
+  }
+}
+
 /** Writes the moves in order. Materials that are not tracked are skipped. Returns the signed value of each. */
 export async function postMovesInTx(moves: StockMove[], by: string, loaded?: Map<string, ItemRow>): Promise<number[]> {
   const items = loaded ?? (await loadStockItemsInTx(moves.map((m) => m.materialId)));
   const values: number[] = [];
-  const insert = (m: StockMove, kind: MovementKind, qty: number, unitCost: number, value: number, estimated: boolean) =>
-    txQuery(
-      `INSERT INTO public.stock_movements
-         (tenant_id, material_id, warehouse_id, date, kind, qty, unit_cost, value, estimated, doc_type, doc_id, line_key, note, created_by)
-       VALUES (NULLIF(current_setting('app.current_tenant', true), '')::uuid, $1, $2, $3::date, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-      [m.materialId, m.warehouseId, m.date, kind, qty, unitCost, value, estimated, m.docType, m.docId, m.lineKey ?? '', m.note ?? null, by]
-    );
+  const insert = ledgerWriter(by);
   for (const move of moves) {
     const item = items.get(move.materialId);
     const revalue = move.receivedQty !== undefined;
@@ -132,14 +172,7 @@ export async function postMovesInTx(moves: StockMove[], by: string, loaded?: Map
       `UPDATE public.stock_items SET qty = $2, value = $3, avg_cost = $4, updated_at = NOW() WHERE material_id = $1`,
       [move.materialId, step.state.qty, step.state.value, step.state.avg]
     );
-    if (!revalue) {
-      await txQuery(
-        `INSERT INTO public.stock_balances (tenant_id, material_id, warehouse_id, qty)
-         VALUES (NULLIF(current_setting('app.current_tenant', true), '')::uuid, $1, $2, $3)
-         ON CONFLICT (tenant_id, material_id, warehouse_id) DO UPDATE SET qty = public.stock_balances.qty + EXCLUDED.qty`,
-        [move.materialId, move.warehouseId, roundQty(move.qty)]
-      );
-    }
+    if (!revalue) await addToBalance(move.materialId, move.warehouseId, move.qty);
     values.push(step.value);
   }
   return values;

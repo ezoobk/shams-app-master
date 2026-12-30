@@ -9,18 +9,23 @@ import { useInventory } from '../../context/InventoryContext';
 import { useToast } from '../../context/ToastContext';
 import { downloadSheet } from '../../utils/excelSheet';
 import { localDateISO } from '../../utils/localDate';
+import { WarehouseField } from './WarehouseField';
 import { StockEntryTable, filledLines, type StockEntries, type StockEntryRow } from './StockEntryTable';
 
 interface Props {
   /** 'set': a count (what was found). 'add': an adjustment (what was added or lost). */
   mode: 'set' | 'add';
-  rows: StockEntryRow[];
+  rows: Array<StockEntryRow & { byWarehouse: Record<string, number> }>;
   onClose: () => void;
   onSaved: () => void;
 }
 
-export function StockCountModal({ mode, rows, onClose, onSaved }: Props) {
-  const { refresh } = useInventory();
+export function StockCountModal({ mode, rows: all, onClose, onSaved }: Props) {
+  const { refresh, state, severalWarehouses } = useInventory();
+  const [warehouse, setWarehouse] = useState<string | null>(null);
+  const warehouseId = warehouse ?? state?.warehouses.find((w) => w.isDefault)?.id ?? '';
+  // One warehouse is counted at a time, even when only one is in use: a return may have left some in a stopped one.
+  const rows = useMemo(() => all.map((r) => ({ ...r, onHand: r.byWarehouse[warehouseId] ?? 0 })), [all, warehouseId]);
   const toast = useToast();
   const [entries, setEntries] = useState<StockEntries>({});
   const [reason, setReason] = useState<string>(mode === 'set' ? 'جرد' : '');
@@ -30,7 +35,7 @@ export function StockCountModal({ mode, rows, onClose, onSaved }: Props) {
   const save = async () => {
     if (saving) return;
     setSaving(true);
-    const res = await saveAdjustment({ mode, reason: reason.trim(), lines });
+    const res = await saveAdjustment({ mode, reason: reason.trim(), warehouseId, lines });
     setSaving(false);
     if (!res.success) {
       toast.error(res.error || 'تعذر الحفظ.');
@@ -62,7 +67,7 @@ export function StockCountModal({ mode, rows, onClose, onSaved }: Props) {
               variant="secondary"
               icon={FileDown}
               title="ورقة بأسماء المواد وخانة فارغة، تطبعها وتعدّ بها"
-              onClick={() => downloadSheet(`ورقة جرد ${localDateISO()}`, ['الكود', 'المادة', 'الوحدة', 'الرصيد المسجل', 'الموجود'], rows.map((r) => [r.code ?? '', r.name, r.unit, r.onHand ?? 0, '']))}
+              onClick={() => downloadSheet(`ورقة جرد ${severalWarehouses ? `${state?.warehouses.find((w) => w.id === warehouseId)?.name} ` : ''}${localDateISO()}`, ['الكود', 'المادة', 'الوحدة', 'الرصيد المسجل', 'الموجود'], rows.map((r) => [r.code ?? '', r.name, r.unit, r.onHand ?? 0, '']))}
             >
               ورقة الجرد
             </Button>
@@ -77,6 +82,13 @@ export function StockCountModal({ mode, rows, onClose, onSaved }: Props) {
       }
     >
       <div className="space-y-4">
+        <WarehouseField
+          value={warehouseId}
+          onChange={setWarehouse}
+          // What is typed was counted in this warehouse; it must not move to another one unnoticed.
+          disabled={lines.length > 0}
+          hint={lines.length > 0 ? 'الكميات المكتوبة لهذا المخزن. احفظها أو امسحها لتختار غيره.' : mode === 'set' ? 'كل جرد لمخزن واحد. اكتب ما وجدته فيه وحده.' : undefined}
+        />
         <Field label="السبب" required hint={mode === 'add' ? 'يظهر في حركة كل مادة.' : undefined}>
           {({ id }) => (
             <>
