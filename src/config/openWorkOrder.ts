@@ -3,6 +3,7 @@
  * the total spent. Shared by the server (closing into a final invoice) and the client (editor and print).
  */
 import { normalizeSearchText } from '../utils/searchText';
+import { normalizeMaterialId } from './compositeMaterials';
 
 export const OPEN_ORDER_LINE_KINDS = ['materials', 'labour', 'transport', 'other'] as const;
 export type OpenOrderLineKind = (typeof OPEN_ORDER_LINE_KINDS)[number];
@@ -47,6 +48,8 @@ export interface OpenOrderLine {
   qty: number;
   unit: string;
   unitCost: number;
+  /** Picked from the materials list: its quantity is taken from stock. */
+  materialId?: string;
 }
 
 export interface OpenOrderTotals {
@@ -103,6 +106,26 @@ export interface LineSuggestion {
   desc: string;
   kind: OpenOrderLineKind;
   unit: string;
+  /** A material of the company, not an earlier description: picking it takes the quantity from stock. */
+  materialId?: string;
+  /** What the material costs now. */
+  cost?: number;
+}
+
+/** The company's materials before earlier descriptions, which are left out when they say the same. */
+export function withMaterialSuggestions(
+  materials: ReadonlyArray<{ id: string | number; name: string; unit?: string | null; defaultPrice?: number }>,
+  earlier: ReadonlyArray<LineSuggestion>
+): LineSuggestion[] {
+  const own = materials.map((m): LineSuggestion => ({
+    desc: m.name,
+    kind: 'materials',
+    unit: lineUnit(m.unit),
+    materialId: normalizeMaterialId(m.id),
+    cost: Number(m.defaultPrice) || 0,
+  }));
+  const names = new Set(own.map((s) => normalizeSearchText(s.desc)));
+  return [...own, ...earlier.filter((s) => !names.has(normalizeSearchText(s.desc)))];
 }
 
 /** Descriptions used in earlier orders, each once with its latest kind and unit. Orders come newest first. */
@@ -126,7 +149,7 @@ export function matchLineSuggestions(all: ReadonlyArray<LineSuggestion>, typed: 
   const starts: LineSuggestion[] = [];
   const holds: LineSuggestion[] = [];
   for (const s of all) {
-    if (s.desc === typed.trim()) continue;
+    if (!s.materialId && s.desc === typed.trim()) continue;
     const text = normalizeSearchText(s.desc);
     if (text.startsWith(query)) starts.push(s);
     else if (words.every((w) => text.includes(w))) holds.push(s);

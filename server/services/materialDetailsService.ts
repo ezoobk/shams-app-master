@@ -1,6 +1,7 @@
 import { txQuery } from '../db/tenantContext';
 import { isCompositeKind, normalizeMaterialId } from '../../src/config/compositeMaterials';
 import {
+  cleanAltUnits,
   cleanMaterialCode,
   MATERIAL_DETAIL_KEYS,
   materialCodeOwner,
@@ -28,6 +29,7 @@ interface StoredDetails {
   description: string | null;
   supplierId: string | null;
   isActive: boolean;
+  altUnits: unknown;
 }
 
 /**
@@ -37,7 +39,7 @@ interface StoredDetails {
 export async function prepareMaterialDetailsInTx(items: Row[]): Promise<void> {
   const res = await txQuery<StoredDetails>(
     `SELECT id, name, code, barcode, category_id AS "categoryId", description,
-            supplier_id AS "supplierId", is_active AS "isActive"
+            supplier_id AS "supplierId", is_active AS "isActive", alt_units AS "altUnits"
      FROM public.master_materials`
   );
   const byId = new Map(res.rows.map((r) => [normalizeMaterialId(r.id), r]));
@@ -48,6 +50,7 @@ export async function prepareMaterialDetailsInTx(items: Row[]): Promise<void> {
       if (item[key] === undefined && stored) item[key] = stored[key];
     }
     if (item.isActive == null) item.isActive = true;
+    item.altUnits = isCompositeKind(item.kind) ? [] : cleanAltUnits(item.altUnits, item.unit);
     for (const key of ['code', 'barcode'] as const) item[key] = cleanMaterialCode(item[key]);
     for (const key of ['categoryId', 'description', 'supplierId'] as const) {
       item[key] = String(item[key] ?? '').trim() || null;
@@ -70,9 +73,23 @@ export async function releaseMaterialCategoriesInTx(ids: string[]): Promise<numb
 
 /**
  * Before purchases are saved: a line points at a material of this company or at none (an expense).
- * A composite is refused, because it is bought as its parts.
+ * A composite is refused, because it is bought as its parts. Costs outside the invoice keep their stored
+ * value when the page did not send them.
  */
 export async function preparePurchaseLinesInTx(invoices: Row[]): Promise<void> {
+  const without = invoices.filter((inv) => inv.extraCosts === undefined);
+  if (without.length > 0) {
+    const stored = await txQuery<{ id: string; costs: unknown }>('SELECT id, extra_costs AS costs FROM public.purchase_invoices WHERE id = ANY($1::text[])', [
+      without.map((inv) => String(inv.id ?? '')),
+    ]);
+    const costs = new Map(stored.rows.map((r) => [r.id, r.costs]));
+    for (const inv of without) inv.extraCosts = costs.get(String(inv.id ?? '')) ?? [];
+  }
+  for (const inv of invoices) {
+    inv.extraCosts = (Array.isArray(inv.extraCosts) ? (inv.extraCosts as Row[]) : [])
+      .map((c, i) => ({ id: String(c?.id ?? i + 1), name: String(c?.name ?? '').trim() || 'تكلفة', amount: Math.round((Number(c?.amount) || 0) * 1000) / 1000 }))
+      .filter((c) => c.amount > 0);
+  }
   const lines = invoices.flatMap((inv) => (Array.isArray(inv.items) ? (inv.items as Row[]) : [])).filter((l) => l && typeof l === 'object');
   const ids = new Set(lines.map((l) => normalizeMaterialId(l.materialId)).filter(Boolean));
   const res = ids.size

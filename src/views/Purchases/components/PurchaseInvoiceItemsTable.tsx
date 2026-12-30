@@ -1,9 +1,10 @@
 import React, { useRef, useState } from 'react';
 import { Link2, Package, Plus, ShoppingBag, Trash2, Unlink } from 'lucide-react';
-import { Input } from '../../../components/ui/Field';
+import { Input, Select } from '../../../components/ui/Field';
 import { Button, IconButton } from '../../../components/ui/Button';
 import { formatCurrency } from '../../../utils/formatters';
-import { isLinkedLine, materialNamed, purchasableMaterials, type LastPurchase } from '../../../config/materialDetails';
+import { normalizeMaterialId } from '../../../config/compositeMaterials';
+import { isLinkedLine, materialNamed, materialUnits, purchasableMaterials, sameUnit, type LastPurchase } from '../../../config/materialDetails';
 import type { MasterMaterial, PurchaseItem } from '../../../types';
 import { PurchaseMaterialModal } from './PurchaseMaterialModal';
 
@@ -18,6 +19,9 @@ export interface PurchaseInvoiceItemsTableProps {
   onItemNameDone: (index: number) => void;
   onLinkItem: (index: number, material: MasterMaterial) => void;
   onUnlinkItem: (index: number) => void;
+  onItemUnit: (index: number, unit: string, material: MasterMaterial) => void;
+  /** Given when stock is on: marks an expense line as part of the materials' cost. */
+  onToggleCost?: (index: number, toCost: boolean) => void;
   onCreateMaterial: (index: number) => Promise<boolean>;
   lastPurchases: ReadonlyMap<string, LastPurchase>;
   canCreateMaterials: boolean;
@@ -33,6 +37,8 @@ export const PurchaseInvoiceItemsTable: React.FC<PurchaseInvoiceItemsTableProps>
   onItemNameDone,
   onLinkItem,
   onUnlinkItem,
+  onItemUnit,
+  onToggleCost,
   onCreateMaterial,
   lastPurchases,
   canCreateMaterials,
@@ -40,6 +46,14 @@ export const PurchaseInvoiceItemsTable: React.FC<PurchaseInvoiceItemsTableProps>
   const [linkingIdx, setLinkingIdx] = useState<number | null>(null);
   const nameOnFocus = useRef('');
   const offered = purchasableMaterials(masterMaterials);
+  const hasMaterials = items.some(isLinkedLine);
+  /** The linked material when it can be bought in more than one unit. */
+  const unitsOf = (item: PurchaseItem): MasterMaterial | undefined => {
+    if (!isLinkedLine(item)) return undefined;
+    const id = normalizeMaterialId(item.materialId);
+    const material = masterMaterials.find((m) => normalizeMaterialId(m.id) === id);
+    return material?.altUnits?.length ? material : undefined;
+  };
 
   return (
     <section className="space-y-2">
@@ -105,18 +119,21 @@ export const PurchaseInvoiceItemsTable: React.FC<PurchaseInvoiceItemsTableProps>
                     onChoose={() => setLinkingIdx(idx)}
                     onLink={(m) => onLinkItem(idx, m)}
                     onUnlink={() => onUnlinkItem(idx)}
+                    onToggleCost={onToggleCost && (hasMaterials || item.toCost) ? (on) => onToggleCost(idx, on) : undefined}
                   />
                 </td>
                 <td className="p-1.5">
-                  <Input
-                    type="text"
-                    aria-label={`وحدة البند ${idx + 1}`}
-                    placeholder="قطعة"
-                    className={`text-center px-1! ${isLinkedLine(item) ? 'bg-surface-muted' : ''}`}
-                    value={item.unit}
-                    readOnly={isLinkedLine(item)}
-                    onChange={(e) => onItemChange(idx, 'unit', e.target.value)}
-                  />
+                  <LineUnit item={item} idx={idx} material={unitsOf(item)} onChange={onItemUnit}>
+                    <Input
+                      type="text"
+                      aria-label={`وحدة البند ${idx + 1}`}
+                      placeholder="قطعة"
+                      className={`text-center px-1! ${isLinkedLine(item) ? 'bg-surface-muted' : ''}`}
+                      value={item.unit}
+                      readOnly={isLinkedLine(item)}
+                      onChange={(e) => onItemChange(idx, 'unit', e.target.value)}
+                    />
+                  </LineUnit>
                 </td>
                 <td className="p-1.5">
                   <Input
@@ -187,6 +204,40 @@ export const PurchaseInvoiceItemsTable: React.FC<PurchaseInvoiceItemsTableProps>
   );
 };
 
+/** A choice between the material's units, or the plain field when there is only one. */
+function LineUnit({
+  item,
+  idx,
+  material,
+  onChange,
+  children,
+}: {
+  item: PurchaseItem;
+  idx: number;
+  material?: MasterMaterial;
+  onChange: PurchaseInvoiceItemsTableProps['onItemUnit'];
+  children: React.ReactNode;
+}) {
+  if (!material) return <>{children}</>;
+  const units = materialUnits(material);
+  const current = units.find((u) => sameUnit(u, item.unit));
+  return (
+    <Select
+      aria-label={`وحدة البند ${idx + 1}`}
+      className="px-1!"
+      value={current ?? item.unit}
+      onChange={(e) => onChange(idx, e.target.value, material)}
+    >
+      {current === undefined && <option value={item.unit}>{item.unit}</option>}
+      {units.map((u) => (
+        <option key={u} value={u}>
+          {u}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
 const LINK_BUTTON =
   'inline-flex items-center gap-1 min-h-7 font-bold text-brand-ink hover:underline rounded-control focus-visible:outline-2 focus-visible:outline-brand-primary';
 
@@ -198,6 +249,7 @@ function LineLink({
   onChoose,
   onLink,
   onUnlink,
+  onToggleCost,
 }: {
   item: PurchaseItem;
   idx: number;
@@ -205,6 +257,7 @@ function LineLink({
   onChoose: () => void;
   onLink: (material: MasterMaterial) => void;
   onUnlink: () => void;
+  onToggleCost?: (on: boolean) => void;
 }) {
   if (!item.itemName.trim()) return null;
   return (
@@ -233,6 +286,18 @@ function LineLink({
               <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
               اربط بمادة
             </button>
+          )}
+          {onToggleCost && (
+            <label className="inline-flex items-center gap-1.5 min-h-7 cursor-pointer text-ink" title="للنقل والتحميل المكتوبين في فاتورة المورد">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-brand-primary"
+                checked={!!item.toCost}
+                onChange={(e) => onToggleCost(e.target.checked)}
+                aria-label={`توزيع البند ${idx + 1} على تكلفة المواد`}
+              />
+              وزّعه على تكلفة المواد
+            </label>
           )}
         </>
       )}

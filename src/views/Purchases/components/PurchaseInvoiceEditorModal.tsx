@@ -9,6 +9,9 @@ import { PurchaseInvoiceGeneralForm } from './PurchaseInvoiceGeneralForm';
 import { PurchaseInvoiceAttachmentsSection } from './PurchaseInvoiceAttachmentsSection';
 import { PurchaseInvoiceItemsTable } from './PurchaseInvoiceItemsTable';
 import type { Supplier, MasterMaterial } from '../../../types';
+import { PurchaseExtraCosts } from './PurchaseExtraCosts';
+import { isLinkedLine } from '../../../config/materialDetails';
+import { useInventory } from '../../../context/InventoryContext';
 import type { usePurchaseEditor } from '../hooks/usePurchaseEditor';
 
 export interface PurchaseInvoiceEditorModalProps {
@@ -77,6 +80,7 @@ export const PurchaseInvoiceEditorModal: React.FC<PurchaseInvoiceEditorModalProp
     idCountersRef,
   } = editor;
 
+  const { enabled: stockOn } = useInventory();
   const isBusy = isSaving || isProcessingAttachments;
 
   useEffect(() => {
@@ -223,10 +227,16 @@ export const PurchaseInvoiceEditorModal: React.FC<PurchaseInvoiceEditorModalProp
               onItemNameDone={editor.handleItemNameDone}
               onLinkItem={editor.handleLinkItem}
               onUnlinkItem={editor.handleUnlinkItem}
+              onItemUnit={editor.handleItemUnit}
+              onToggleCost={stockOn ? editor.handleToggleCost : undefined}
               onCreateMaterial={editor.handleCreateMaterial}
               lastPurchases={editor.lastPurchases}
               canCreateMaterials={canCreateMaterials}
             />
+
+            {((stockOn && items.some(isLinkedLine)) || editor.extraCosts.length > 0) && (
+              <PurchaseExtraCosts costs={editor.extraCosts} onChange={editor.setExtraCosts} />
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">

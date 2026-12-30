@@ -38,7 +38,7 @@ export function ActivateInventory({ again, canManage }: { again: boolean; canMan
   );
   /** Suggested costs: the average before a pause, the last purchase, or the price on the card. */
   const costs = useMemo(() => {
-    const bought = lastPurchases(purchaseInvoices);
+    const bought = lastPurchases(purchaseInvoices, masterMaterials);
     const before = new Map((state?.items ?? []).map((i) => [normalizeMaterialId(i.materialId), i.avgCost]));
     return new Map(
       masterMaterials.map((m) => {

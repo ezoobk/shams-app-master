@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { Save } from 'lucide-react';
+import { Plus, Save, Trash2 } from 'lucide-react';
 import { Modal } from '../../../components/ui/Modal';
-import { Button } from '../../../components/ui/Button';
-import { Field, Input, Select, Textarea } from '../../../components/ui/Field';
-import { materialCodeOwner, materialCodeTakenMessage, type LastPurchase } from '../../../config/materialDetails';
+import { Button, IconButton } from '../../../components/ui/Button';
+import { UnitSelect } from '../../../components/ui/UnitSelect';
+import { Field, Input, NumberInput, Select, Textarea } from '../../../components/ui/Field';
+import { isCompositeKind } from '../../../config/compositeMaterials';
+import { cleanAltUnits, materialCodeOwner, materialCodeTakenMessage, type LastPurchase } from '../../../config/materialDetails';
 import type { MasterMaterial, MaterialCategory, Supplier } from '../../../types';
 import { formatCurrency } from '../../../utils/formatters';
 
@@ -28,6 +30,7 @@ export function MaterialDetailsModal({ material, materials, categories, supplier
     supplierId: material.supplierId ?? '',
     description: material.description ?? '',
     isActive: material.isActive !== false,
+    altUnits: (material.altUnits ?? []).map((u) => ({ unit: u.unit, factor: String(u.factor) })),
   });
   const [saving, setSaving] = useState(false);
   const set = (patch: Partial<typeof form>) => setForm((prev) => ({ ...prev, ...patch }));
@@ -36,8 +39,13 @@ export function MaterialDetailsModal({ material, materials, categories, supplier
   const takenError = (field: 'code' | 'barcode') =>
     taken?.field === field ? materialCodeTakenMessage(field, taken.owner.name) : undefined;
 
+  const setUnit = (i: number, patch: Partial<(typeof form.altUnits)[number]>) => set({ altUnits: form.altUnits.map((u, j) => (j === i ? { ...u, ...patch } : u)) });
+  const units = cleanAltUnits(form.altUnits, material.unit);
+  /** A half-written, repeated or same-as-own unit would be dropped silently. */
+  const unitsProblem = units.length < form.altUnits.length;
+
   const handleSave = async () => {
-    if (taken || saving) return;
+    if (taken || unitsProblem || saving) return;
     setSaving(true);
     const ok = await onSave({
       ...material,
@@ -47,6 +55,7 @@ export function MaterialDetailsModal({ material, materials, categories, supplier
       supplierId: form.supplierId || null,
       description: form.description.trim() || null,
       isActive: form.isActive,
+      altUnits: units,
     });
     setSaving(false);
     if (ok) onClose();
@@ -63,7 +72,7 @@ export function MaterialDetailsModal({ material, materials, categories, supplier
           <Button variant="secondary" onClick={onClose}>
             إلغاء
           </Button>
-          <Button icon={Save} loading={saving} disabled={!!taken} onClick={() => void handleSave()}>
+          <Button icon={Save} loading={saving} disabled={!!taken || unitsProblem} onClick={() => void handleSave()}>
             حفظ
           </Button>
         </>
@@ -106,6 +115,29 @@ export function MaterialDetailsModal({ material, materials, categories, supplier
             </Field>
           )}
         </div>
+        {!isCompositeKind(material.kind) && (
+          <section aria-label="وحدات أخرى" className="space-y-2">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-medium text-ink">وحدات أخرى تُشترى أو تُباع بها</h3>
+                <p className="text-xs text-ink-muted">مثال: اللفة = 25 {material.unit || 'متر'}. يبقى الرصيد بوحدة المادة.</p>
+              </div>
+              <Button variant="soft" size="sm" icon={Plus} onClick={() => set({ altUnits: [...form.altUnits, { unit: '', factor: '' }] })}>
+                إضافة وحدة
+              </Button>
+            </div>
+            {form.altUnits.map((u, i) => (
+              <div key={i} className="flex flex-wrap items-center gap-2 text-sm text-ink">
+                <UnitSelect className="flex-1 basis-40" label={`الوحدة الأخرى ${i + 1}`} unit={u.unit} onChange={({ unit }) => setUnit(i, { unit })} />
+                <span aria-hidden="true">=</span>
+                <NumberInput dir="ltr" className="w-24 text-center" min={0} step="any" aria-label={`كم ${material.unit} في الوحدة ${i + 1}`} value={u.factor} onChange={(e) => setUnit(i, { factor: e.target.value })} />
+                <span>{material.unit}</span>
+                <IconButton icon={Trash2} variant="ghost" className="text-danger-ink" label={`حذف الوحدة ${i + 1}`} onClick={() => set({ altUnits: form.altUnits.filter((_, j) => j !== i) })} />
+              </div>
+            ))}
+            {unitsProblem && <p className="text-xs text-danger-ink">اختر لكل وحدة اسماً غير «{material.unit}» ولا يتكرر، واكتب كم تساوي.</p>}
+          </section>
+        )}
         <Field label="الوصف">
           {({ id }) => <Textarea id={id} rows={2} value={form.description} onChange={(e) => set({ description: e.target.value })} />}
         </Field>

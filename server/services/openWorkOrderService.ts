@@ -7,6 +7,8 @@ import {
   type OpenOrderLine,
   type OpenOrderTotals,
 } from '../../src/config/openWorkOrder';
+import { normalizeMaterialId } from '../../src/config/compositeMaterials';
+import { syncOpenOrderInTx } from './inventoryDocuments';
 import { generateNextIdInTx } from '../db/repos/idGeneratorRepo';
 import { upsertCollection } from '../db/repos/collectionRepo';
 import { txQuery } from '../db/tenantContext';
@@ -75,6 +77,11 @@ export interface OpenWorkOrderInput {
   lines?: OpenOrderLine[];
 }
 
+interface Changed {
+  order: OpenWorkOrderView;
+  stockChanged: boolean;
+}
+
 interface OrderRow {
   id: string;
   title: string;
@@ -127,6 +134,7 @@ function cleanLines(raw: unknown): OpenOrderLine[] {
       date: typeof r.date === 'string' ? r.date.slice(0, 10) : '',
       kind,
       desc: typeof r.desc === 'string' ? r.desc : '',
+      ...(normalizeMaterialId(r.materialId) ? { materialId: normalizeMaterialId(r.materialId) } : {}),
       qty: Number(r.qty) || 0,
       unit: lineUnit(r.unit),
       unitCost: round3(Number(r.unitCost) || 0),
@@ -246,7 +254,7 @@ export async function createOpenWorkOrderInTx(input: {
   tenantId: string;
   createdBy: string;
   order: OpenWorkOrderInput;
-}): Promise<OpenWorkOrderView> {
+}): Promise<Changed> {
   const customer = await loadCustomer(input.order.customerId);
   const id = await nextOrderId(input.tenantId);
   const lines = cleanLines(input.order.lines ?? []);
@@ -262,10 +270,11 @@ export async function createOpenWorkOrderInTx(input: {
       input.order.budget ?? null,
     ]
   );
-  return getOpenWorkOrderInTx(id);
+  const stockChanged = await syncOpenOrderInTx(id, input.createdBy);
+  return { order: await getOpenWorkOrderInTx(id), stockChanged };
 }
 
-export async function updateOpenWorkOrderInTx(id: string, order: OpenWorkOrderInput): Promise<OpenWorkOrderView> {
+export async function updateOpenWorkOrderInTx(id: string, order: OpenWorkOrderInput, by: string): Promise<Changed> {
   const row = await loadOpenOrderForChange(id);
   let customer = { id: row.customer_id, name: row.customer_name };
   if (order.customerId !== row.customer_id) {
@@ -288,10 +297,12 @@ export async function updateOpenWorkOrderInTx(id: string, order: OpenWorkOrderIn
       JSON.stringify(lines), order.budget ?? null,
     ]
   );
-  return getOpenWorkOrderInTx(id);
+  const stockChanged = await syncOpenOrderInTx(id, by);
+  return { order: await getOpenWorkOrderInTx(id), stockChanged };
 }
 
-export async function deleteOpenWorkOrderInTx(id: string): Promise<void> {
+/** True when it gave materials back to stock. */
+export async function deleteOpenWorkOrderInTx(id: string, by: string): Promise<boolean> {
   await loadOpenOrderForChange(id);
   const taken = await loadPayments([id]);
   if ((taken.get(id) ?? []).length > 0) {
@@ -302,6 +313,7 @@ export async function deleteOpenWorkOrderInTx(id: string): Promise<void> {
     throw new OpenWorkOrderError(409, 'OPEN_ORDER_HAS_PRODUCTION_INVOICES', 'احذف فواتير الإنتاجية المرتبطة بالأمر أو فك ربطها أولاً.');
   }
   await txQuery('DELETE FROM public.open_work_orders WHERE id = $1', [id]);
+  return syncOpenOrderInTx(id, by);
 }
 
 export async function addOpenWorkOrderPaymentInTx(input: {

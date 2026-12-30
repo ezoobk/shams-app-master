@@ -1,5 +1,5 @@
 import { API_BASE_URL, getAuthToken, type ApiResult } from './client';
-import type { InventoryState, StockMovement } from '../config/inventory';
+import type { InventoryReport, InventoryState, StockMovement } from '../config/inventory';
 
 export interface CountedLineInput {
   materialId: string;
@@ -92,6 +92,7 @@ export const fetchMovements = (filter: MovementFilter) =>
 export const fetchAdjustments = () => request<StockAdjustment[]>('/adjustments');
 export const saveAdjustment = (body: { mode: 'set' | 'add'; reason: string; warehouseId?: string; lines: CountedLineInput[] }) =>
   request<{ id: string; changed: number }>('/adjustments', { method: 'POST', body });
+export const fetchInventoryReport = (from: string, to: string) => request<InventoryReport>(`/report?from=${from}&to=${to}`);
 export const fetchProductionStock = (serial: string) => request<ProductionStock>(`/production/${encodeURIComponent(serial)}`);
 export const issueProduction = (
   serial: string,

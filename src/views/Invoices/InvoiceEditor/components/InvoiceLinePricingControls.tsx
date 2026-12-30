@@ -4,6 +4,8 @@ import { Button, IconButton } from '../../../../components/ui/Button';
 import { Input, Select } from '../../../../components/ui/Field';
 import { Modal } from '../../../../components/ui/Modal';
 import type { InvoiceItem, MasterMaterial } from '../../../../types';
+import { altUnitFactor, materialUnits, priceInUnit, sameUnit } from '../../../../config/materialDetails';
+import { normalizeUnitPair } from '../../../../config/units';
 import {
   MAX_DIMENSION_ROWS,
   computeDimensionQty,
@@ -31,10 +33,37 @@ export function InvoiceLinePricingControls({ item, material, onPatch }: InvoiceL
   const dims = normalizeDimensionRows(item.dimensions, mode);
   const [open, setOpen] = useState(false);
 
-  if (tiers.length === 0 && !mode) return null;
+  const units = material?.altUnits?.length ? materialUnits(material) : [];
+  const factor = material ? altUnitFactor(item.unit, material) : 1;
+  const inUnit = (price: number) => Math.round(price * factor * 1000) / 1000;
+
+  if (tiers.length === 0 && !mode && units.length === 0) return null;
 
   return (
     <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+      {units.length > 0 && material && (
+        <Select
+          aria-label="وحدة البيع"
+          className="w-auto text-xs font-semibold"
+          value={units.find((u) => sameUnit(u, item.unit)) ?? ''}
+          onChange={(e) => {
+            const next = e.target.value;
+            if (!next) return;
+            onPatch({
+              ...normalizeUnitPair(next, null),
+              dimensions: undefined,
+              sellPrice: priceInUnit(item.sellPrice, item.unit, next, material, [material.defaultPrice, ...tiers.map((t) => t.price)]),
+            });
+          }}
+        >
+          {!units.some((u) => sameUnit(u, item.unit)) && <option value="">الوحدة: {item.unit}</option>}
+          {units.map((u) => (
+            <option key={u} value={u}>
+              {sameUnit(u, material.unit) ? u : `${u} (${altUnitFactor(u, material)} ${material.unit})`}
+            </option>
+          ))}
+        </Select>
+      )}
       {tiers.length > 0 && (
         <Select
           aria-label="درجة الخامة"
@@ -42,13 +71,13 @@ export function InvoiceLinePricingControls({ item, material, onPatch }: InvoiceL
           value={item.priceTier && tiers.some((t) => t.name === item.priceTier) ? item.priceTier : ''}
           onChange={(e) => {
             const tier = tiers.find((t) => t.name === e.target.value);
-            onPatch(tier ? { priceTier: tier.name, sellPrice: tier.price } : { priceTier: undefined });
+            onPatch(tier ? { priceTier: tier.name, sellPrice: inUnit(tier.price) } : { priceTier: undefined });
           }}
         >
           <option value="">الدرجة: سعر يدوي</option>
           {tiers.map((t) => (
             <option key={t.name} value={t.name}>
-              {t.name} · {t.price}
+              {t.name} · {inUnit(t.price)}
             </option>
           ))}
         </Select>

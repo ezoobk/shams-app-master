@@ -61,7 +61,7 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
     /** '' = every category, 'none' = without one. */
     const [categoryFilter, setCategoryFilter] = useState('');
     const categoryNames = React.useMemo(() => new Map(materialCategories.map((c) => [c.id, c.name])), [materialCategories]);
-    const bought = React.useMemo(() => lastPurchases(purchaseInvoices), [purchaseInvoices]);
+    const bought = React.useMemo(() => lastPurchases(purchaseInvoices, masterMaterials), [purchaseInvoices, masterMaterials]);
 
     const saveDetails = (mat: MasterMaterial) => saveMaterial(mat, 'تم حفظ بيانات المادة', 'تعذّر حفظ بيانات المادة');
     const saveTiers = (mat: MasterMaterial) => saveMaterial(mat, 'تم حفظ أسعار الدرجات', 'تعذّر حفظ الأسعار');

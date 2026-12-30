@@ -1,12 +1,15 @@
 import { isLinkedLine } from '../../../config/materialDetails';
 import { Badge } from '../../../components/ui/Badge';
-import React from 'react';
-import { ShoppingBag, Printer, User, Clock, CheckCircle2, Paperclip, FileText } from 'lucide-react';
+import React, { useState } from 'react';
+import { ShoppingBag, Printer, Undo2, User, Clock, CheckCircle2, Paperclip, FileText } from 'lucide-react';
 import { Modal } from '../../../components/ui/Modal';
 import { Button } from '../../../components/ui/Button';
 import { isImageAttachment, resolveAttachmentSource } from '../../../api/storageApi';
 import { formatCurrency, parseDateSafely } from '../../../utils/formatters';
+import { formatQty } from '../../../config/inventory';
+import { extraCostsTotal } from '../../../config/purchaseCosts';
 import type { PurchaseInvoice } from '../../../types';
+import { PurchaseReturnModal } from './PurchaseReturnModal';
 
 export interface PurchaseInvoiceDetailsModalProps {
   invoice: PurchaseInvoice | null;
@@ -14,6 +17,7 @@ export interface PurchaseInvoiceDetailsModalProps {
   onPrint: (inv: PurchaseInvoice) => void;
   onOpenAttachment: (inv: PurchaseInvoice, idx: number) => void;
   hasPrintPermission: boolean;
+  hasEditPermission: boolean;
   /** While the attachment lightbox is open on top, Escape belongs to it. */
   isAttachmentViewerOpen?: boolean;
 }
@@ -24,14 +28,17 @@ export const PurchaseInvoiceDetailsModal: React.FC<PurchaseInvoiceDetailsModalPr
   onPrint,
   onOpenAttachment,
   hasPrintPermission,
+  hasEditPermission,
   isAttachmentViewerOpen = false,
 }) => {
+  const [returning, setReturning] = useState(false);
   if (!invoice) return null;
 
   const isDraft = invoice.status === 'draft' || !invoice.items || invoice.items.length === 0;
   const attachments = invoice.attachments || [];
 
   return (
+    <>
     <Modal
       isOpen
       onClose={() => {
@@ -47,6 +54,11 @@ export const PurchaseInvoiceDetailsModal: React.FC<PurchaseInvoiceDetailsModalPr
       description={<bdi className="font-mono">{invoice.id}</bdi>}
       footer={
         <>
+          {hasEditPermission && !isDraft && invoice.items.some((i) => Number(i.qty) > 0) && (
+            <Button variant="secondary" icon={Undo2} className="me-auto" onClick={() => setReturning(true)}>
+              إرجاع إلى المورد
+            </Button>
+          )}
           {hasPrintPermission && (
             <Button variant="secondary" icon={Printer} onClick={() => onPrint(invoice)}>
               طباعة
@@ -118,9 +130,19 @@ export const PurchaseInvoiceDetailsModal: React.FC<PurchaseInvoiceDetailsModalPr
                             مادة
                           </Badge>
                         )}
+                        {it.toCost && (
+                          <Badge tone="neutral" className="ms-2">
+                            على تكلفة المواد
+                          </Badge>
+                        )}
                       </td>
                       <td className="p-2.5 text-center text-ink">
                         {it.qty} {it.unit}
+                        {Number(it.returnedQty) > 0 && (
+                          <span className="block text-xs text-warning-ink">
+                            أُرجع <bdi className="tabular-nums">{formatQty(Number(it.returnedQty))}</bdi>
+                          </span>
+                        )}
                       </td>
                       <td className="p-2.5 text-center font-mono tabular-nums">{formatCurrency(it.unitPrice)}</td>
                       <td className="p-2.5 text-center font-mono tabular-nums font-bold text-ink">
@@ -160,6 +182,33 @@ export const PurchaseInvoiceDetailsModal: React.FC<PurchaseInvoiceDetailsModalPr
             </div>
           </dl>
         </div>
+
+        {(invoice.extraCosts?.length ?? 0) > 0 && (
+          <section className="text-sm">
+            <h3 className="font-bold text-ink mb-1">نقل وجمارك على المواد</h3>
+            <p className="text-ink-muted">
+              {invoice.extraCosts!.map((c) => `${c.name} ${formatCurrency(c.amount)}`).join('، ')}. المجموع{' '}
+              <bdi className="font-bold text-ink tabular-nums">{formatCurrency(extraCostsTotal(invoice.extraCosts))}</bdi>، وليس من حساب المورد.
+            </p>
+          </section>
+        )}
+
+        {(invoice.returns?.length ?? 0) > 0 && (
+          <section className="text-sm">
+            <h3 className="font-bold text-ink mb-1">المرتجع إلى المورد</h3>
+            <ul className="divide-y divide-border-subtle border border-border-subtle rounded-control">
+              {invoice.returns!.map((r) => (
+                <li key={r.id} className="px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <bdi className="text-ink-muted">{r.date}</bdi>
+                  <span className="text-ink">{r.lines.map((l) => `${l.itemName}: ${formatQty(l.qty)} ${l.unit}`).join('، ')}</span>
+                  {r.reason && <span className="text-ink-muted">({r.reason})</span>}
+                  <span className="text-ink-muted">{r.by}</span>
+                  <bdi className="ms-auto font-bold font-mono">{formatCurrency(r.amount)}</bdi>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {invoice.notes && (
           <section className="bg-surface-muted p-4 rounded-control text-sm">
@@ -207,5 +256,7 @@ export const PurchaseInvoiceDetailsModal: React.FC<PurchaseInvoiceDetailsModalPr
         )}
       </div>
     </Modal>
+    {returning && <PurchaseReturnModal invoice={invoice} onClose={() => setReturning(false)} />}
+    </>
   );
 };

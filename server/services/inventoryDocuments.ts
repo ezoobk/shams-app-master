@@ -1,7 +1,9 @@
 import { explodeComposite, isCompositeKind, normalizeMaterialId } from '../../src/config/compositeMaterials';
-import { EPS, roundQty, stockUnitFactor, type StockDocType } from '../../src/config/inventory';
+import { purchaseLineCosts } from '../../src/config/purchaseCosts';
+import { EPS, roundQty, stockUnitFactor, type AltUnit, type StockDocType } from '../../src/config/inventory';
 import { localDateISO } from '../../src/utils/localDate';
 import { invoiceItemQty } from '../../src/utils/invoiceItemQty';
+import type { PurchaseItem } from '../../src/types';
 import { txQuery } from '../db/tenantContext';
 import { InventoryError, loadStockItemsInTx, lockStockInTx, reconcileInTx, type DesiredStock, type StockSettings } from './inventoryLedger';
 
@@ -19,20 +21,24 @@ export interface MaterialRow {
   kind: string;
   components: unknown;
   yieldQty: number;
+  altUnits: AltUnit[] | null;
 }
 
 export async function loadMaterialsInTx(): Promise<Map<string, MaterialRow>> {
   const res = await txQuery<MaterialRow>(
-    `SELECT regexp_replace(id, '\\.0$', '') AS id, name, unit, kind, components, yield_qty::float8 AS "yieldQty" FROM public.master_materials`
+    `SELECT regexp_replace(id, '\\.0$', '') AS id, name, unit, kind, components, yield_qty::float8 AS "yieldQty", alt_units AS "altUnits" FROM public.master_materials`
   );
   return new Map(res.rows.map((r) => [r.id, r]));
 }
 
 type Kits = Record<string, Record<string, number>>;
+/** Among the kits: factors of the alternative units a document used, by «material|unit». */
+const UNITS = '@units';
 
 /**
  * Quantities of simple materials behind each line. A composite is expanded with its parts as they were when
- * this document first used it, so editing the composite later does not change earlier documents.
+ * this document first used it, so editing the composite later does not change earlier documents. The same
+ * goes for the units of the material.
  */
 export class StockExpander {
   private readonly kits: Kits = {};
@@ -49,12 +55,13 @@ export class StockExpander {
     return new StockExpander(docType, docId, res.rows[0]?.kits ?? {}, materials ?? (await loadMaterialsInTx()));
   }
 
-  /** `unit` other than the material's own must convert to it. */
-  parts(materialId: unknown, qty: number, unit?: string | null): Array<{ materialId: string; qty: number }> {
+  /** `unit` other than the material's own must convert to it (`lenient`: counted as its own when it does not). */
+  parts(materialId: unknown, qty: number, unit?: string | null, lenient = false): Array<{ materialId: string; qty: number }> {
     const id = normalizeMaterialId(materialId);
     const material = this.materials.get(id);
     if (!material) return [];
-    const factor = stockUnitFactor(unit, material);
+    const unitKey = `${id}|${unit?.trim() ?? ''}`;
+    const factor = this.saved[UNITS]?.[unitKey] ?? stockUnitFactor(unit, material) ?? (lenient ? 1 : null);
     if (factor === null) {
       throw new InventoryError(
         422,
@@ -62,6 +69,7 @@ export class StockExpander {
         `وحدة البند «${material.name}» هي «${unit}»، ووحدة المادة في المخزون «${material.unit}». اكتب الكمية بوحدة المادة.`
       );
     }
+    if (factor !== 1) this.kits[UNITS] = { ...this.saved[UNITS], ...this.kits[UNITS], [unitKey]: factor };
     const base = qty * factor;
     if (!isCompositeKind(material.kind)) return [{ materialId: id, qty: roundQty(base) }];
     const kit =
@@ -199,10 +207,10 @@ export async function syncInvoiceInTx({ id, wasCounted, settings, by, returned }
   });
 }
 
-/** A finished purchase brings its linked lines in at their net cost, after the invoice's discount. */
-export async function syncPurchaseInTx({ id, wasCounted, settings, by }: SyncDoc): Promise<boolean> {
-  const res = await txQuery<{ date: string; status: string | null; items: unknown; total: number; net: number; created_at: Date }>(
-    `SELECT to_char(date, 'YYYY-MM-DD') AS date, status, items, total::float8 AS total, net_total::float8 AS net, created_at
+/** A finished purchase brings its linked lines in at what they cost (`purchaseLineCosts`). */
+export async function syncPurchaseInTx({ id, wasCounted, settings, by, returned }: SyncDoc): Promise<boolean> {
+  const res = await txQuery<{ date: string; status: string | null; items: unknown; net: number; costs: Array<{ amount: number }>; created_at: Date }>(
+    `SELECT to_char(date, 'YYYY-MM-DD') AS date, status, items, net_total::float8 AS net, extra_costs AS costs, created_at
      FROM public.purchase_invoices WHERE id = $1`,
     [id]
   );
@@ -214,16 +222,16 @@ export async function syncPurchaseInTx({ id, wasCounted, settings, by }: SyncDoc
   if (all.some((l) => l.materialId != null)) {
     const expander = await StockExpander.open('purchase', id);
     const movable = await movableInTx('purchase', id, expander.materials, counts);
-    const gross = all.reduce((sum, l) => sum + (Number(l.totalPrice) || 0), 0);
-    const share = gross > 0 && inv.net >= 0 ? Math.min(1, inv.net / gross) : 1;
-    for (const line of all) {
+    const costs = purchaseLineCosts({ items: all as unknown as PurchaseItem[], netTotal: inv.net, extraCosts: inv.costs });
+    for (const [index, line] of all.entries()) {
       const qty = Number(line.qty) || 0;
       const material = expander.materials.get(normalizeMaterialId(line.materialId));
       if (!material || qty <= 0 || !movesStock(material, movable, expander.materials)) continue;
       for (const part of expander.parts(line.materialId, qty, line.unit as string)) {
-        desired.push({ ...part, value: (Number(line.totalPrice) || 0) * share, warehouseId: settings.defaultWarehouseId });
+        desired.push({ ...part, value: costs.get(index) ?? 0, warehouseId: settings.defaultWarehouseId });
       }
     }
+    await expander.save();
   }
   const changed = await reconcileInTx({
     docType: 'purchase',
@@ -231,7 +239,8 @@ export async function syncPurchaseInTx({ id, wasCounted, settings, by }: SyncDoc
     desired,
     date,
     kind: 'purchase',
-    note: wasCounted ? (inv ? 'تعديل الفاتورة' : 'حذف الفاتورة') : null,
+    undoKind: returned ? 'purchase_return' : 'purchase',
+    note: returned ? 'مرتجع إلى المورد' : wasCounted ? (inv ? 'تعديل الفاتورة' : 'حذف الفاتورة') : null,
     by,
     counts,
   });
@@ -245,6 +254,44 @@ export async function syncPurchaseInTx({ id, wasCounted, settings, by }: SyncDoc
       );
     }
   }
+  return changed;
+}
+
+/**
+ * An open work order takes out the lines whose material was picked from the list; lines written by hand are
+ * its costs only. Each line stands apart: one dated before the count was already used up in it.
+ */
+export async function syncOpenOrderInTx(id: string, by: string): Promise<boolean> {
+  const settings = await lockStockInTx();
+  if (!settings) return false;
+  const res = await txQuery<{ lines: unknown }>('SELECT lines FROM public.open_work_orders WHERE id = $1', [id]);
+  const lines = rowsOf(res.rows[0]?.lines).filter((l) => l.materialId != null && Number(l.qty) > 0);
+  const moved = await txQuery<{ line_key: string }>(`SELECT DISTINCT line_key FROM public.stock_movements WHERE doc_type = 'open_order' AND doc_id = $1`, [id]);
+  const keys = new Set([...moved.rows.map((r) => r.line_key), ...lines.map((l) => String(l.id))]);
+  if (keys.size === 0) return false;
+  const expander = await StockExpander.open('open_order', id);
+  const tracked = await loadStockItemsInTx(expander.materials.keys());
+  const today = localDateISO();
+  let changed = false;
+  for (const key of keys) {
+    const line = lines.find((l) => String(l.id) === key);
+    const material = line && expander.materials.get(normalizeMaterialId(line.materialId));
+    const parts = material && movesStock(material, tracked, expander.materials) ? expander.parts(material.id, Number(line.qty), line.unit as string) : [];
+    const date = String(line?.date || today);
+    changed =
+      (await reconcileInTx({
+        docType: 'open_order',
+        docId: id,
+        lineKey: key,
+        desired: parts.map((p) => ({ ...p, qty: -p.qty, warehouseId: settings.defaultWarehouseId })),
+        date,
+        kind: 'open_order',
+        note: res.rows[0] ? null : 'حذف أمر العمل',
+        by,
+        counts: (item) => date >= item.startsOn,
+      })) || changed;
+  }
+  await expander.save();
   return changed;
 }
 

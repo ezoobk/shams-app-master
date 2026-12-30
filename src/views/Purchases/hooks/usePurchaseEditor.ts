@@ -4,7 +4,7 @@ import { useConfirm } from '../../../context/ConfirmContext';
 import { lookalikeParties, lookalikeQuestion, partyLinkNotice } from '../../../config/partyLinks';
 import { useToast } from '../../../context/ToastContext';
 import { findDuplicateParty } from '../../../config/partyNames';
-import type { PurchaseInvoice, PurchaseItem, Supplier, MasterMaterial } from '../../../types';
+import type { PurchaseExtraCost, PurchaseInvoice, PurchaseItem, Supplier, MasterMaterial } from '../../../types';
 import type { AttachmentFile } from '../types';
 import {
   applyPurchaseItemFieldChange,
@@ -18,6 +18,7 @@ import {
   lastPurchases,
   linkPurchaseLine,
   materialNamed,
+  priceInUnit,
   unlinkPurchaseLine,
 } from '../../../config/materialDetails';
 import { normalizeMaterialId } from '../../../config/compositeMaterials';
@@ -66,6 +67,7 @@ export function usePurchaseEditor({
   const [items, setItems] = useState<PurchaseItem[]>([]);
   const [discount, setDiscount] = useState<number | string>(0);
   const [notes, setNotes] = useState('');
+  const [extraCosts, setExtraCosts] = useState<PurchaseExtraCost[]>([]);
   const [attachments, setAttachments] = useState<AttachmentFile[]>([]);
   const [isProcessingAttachments, setIsProcessingAttachments] = useState(false);
   const [manualDraft, setManualDraft] = useState(false);
@@ -88,7 +90,7 @@ export function usePurchaseEditor({
     [validItems]
   );
   const discountVal = Number(discount) || 0;
-  const bought = useMemo(() => lastPurchases(purchaseInvoices), [purchaseInvoices]);
+  const bought = useMemo(() => lastPurchases(purchaseInvoices, masterMaterials), [purchaseInvoices, masterMaterials]);
   const netTotal = Math.max(0, subtotal - discountVal);
 
   const isDraftForm = useMemo(() => {
@@ -117,6 +119,7 @@ export function usePurchaseEditor({
     setItems([createEmptyPurchaseItem()]);
     setDiscount(0);
     setNotes('');
+    setExtraCosts([]);
     setAttachments([]);
     setManualDraft(false);
     setIsSideViewerOpen(false);
@@ -145,6 +148,7 @@ export function usePurchaseEditor({
     );
     setDiscount(inv.discount || 0);
     setNotes(inv.notes || '');
+    setExtraCosts(inv.extraCosts ?? []);
     setAttachments(inv.attachments || []);
     setManualDraft(inv.status === 'draft');
     setIsSideViewerOpen(false);
@@ -174,6 +178,17 @@ export function usePurchaseEditor({
     updateItem(idx, (item) => linkPurchaseLine(item, material, bought.get(normalizeMaterialId(material.id))?.price));
 
   const handleUnlinkItem = (idx: number) => updateItem(idx, unlinkPurchaseLine);
+
+  /** A linked line written in another unit of its material; a price that was only suggested follows it. */
+  const handleItemUnit = (idx: number, unit: string, material: MasterMaterial) =>
+    updateItem(idx, (item) => {
+      const base = [bought.get(normalizeMaterialId(material.id))?.price, material.defaultPrice];
+      const unitPrice = priceInUnit(item.unitPrice, item.unit, unit, material, base);
+      return { ...item, unit, unitPrice, totalPrice: (Number(item.qty) || 0) * unitPrice };
+    });
+
+  /** An expense line (transport on the supplier's invoice) that is part of what the materials cost. */
+  const handleToggleCost = (idx: number, toCost: boolean) => updateItem(idx, (item) => ({ ...item, toCost: toCost || undefined }));
 
   /** Leaving the name of a line: one written exactly as a registered material is linked to it. */
   const handleItemNameDone = (idx: number) => {
@@ -331,6 +346,7 @@ export function usePurchaseEditor({
             discountVal,
             netTotal,
             notes,
+            extraCosts,
             attachments,
             determinedStatus,
             existingInvoice,
@@ -377,6 +393,8 @@ export function usePurchaseEditor({
     setDiscount,
     notes,
     setNotes,
+    extraCosts,
+    setExtraCosts,
     attachments,
     manualDraft,
     setManualDraft,
@@ -411,6 +429,8 @@ export function usePurchaseEditor({
     handleItemNameDone,
     handleLinkItem,
     handleUnlinkItem,
+    handleItemUnit,
+    handleToggleCost,
     handleCreateMaterial,
     lastPurchases: bought,
     handleSupplierSelect,

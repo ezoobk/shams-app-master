@@ -172,6 +172,27 @@ export interface StockMovement {
   createdAt: string;
 }
 
+export interface ReportProduct {
+  serial: string;
+  name: string;
+  estimated: number;
+  /** Issued materials at their stock cost; the estimate's price for what was not issued. */
+  actual: number;
+  issued: number;
+  /** After the invoice's discount; null while not sold in the period. */
+  revenue: number | null;
+  invoiceId: string | null;
+}
+
+export interface InventoryReport {
+  materials: Array<{ id: string; name: string; unit: string; qty: number; revenue: number; cost: number }>;
+  products: ReportProduct[];
+  /** Sales whose cost stock does not know: free lines, materials it does not follow. */
+  uncosted: number;
+  /** On hand, by days since something last went out. */
+  idle: Array<{ id: string; name: string; unit: string; qty: number; value: number; lastOut: string | null; days: number }>;
+}
+
 export type StockLevel = 'negative' | 'out' | 'low' | 'ok';
 
 export function stockLevel(item: Pick<StockItem, 'qty' | 'reorderLevel'>): StockLevel {

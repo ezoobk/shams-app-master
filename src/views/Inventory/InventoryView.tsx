@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, ArrowDownUp, Boxes, ClipboardCheck, PackageX, Power, Scale, Search, Wallet } from 'lucide-react';
+import { AlertTriangle, ArrowDownUp, BarChart3, Boxes, ClipboardCheck, PackageX, Power, Scale, Search, Wallet } from 'lucide-react';
 import { updateInventorySettings } from '../../api/inventoryApi';
 import { Button } from '../../components/ui/Button';
 import { StatCard } from '../../components/ui/Card';
@@ -25,8 +25,9 @@ import { StockLevelBadge } from './StockBadge';
 import { StockCountModal } from './StockCountModal';
 import { StockItemModal } from './StockItemModal';
 import { StockMovements } from './StockMovements';
+import { StockReport } from './StockReport';
 
-type Tab = 'balances' | 'movements' | 'adjustments';
+type Tab = 'balances' | 'movements' | 'adjustments' | 'report';
 type Show = 'all' | 'short' | 'negative' | 'untracked';
 const PAGE = 50;
 
@@ -135,12 +136,14 @@ export function InventoryView() {
               { id: 'balances', label: 'الأرصدة', icon: Boxes },
               { id: 'movements', label: 'الحركة', icon: ArrowDownUp },
               { id: 'adjustments', label: 'الجرد والتسويات', icon: ClipboardCheck },
+              ...(costs ? [{ id: 'report', label: 'الأرباح والتكاليف', icon: BarChart3 }] : []),
             ]}
             activeTab={tab}
             onChange={(id) => setTab(id as Tab)}
           />
           {tab === 'movements' && <StockMovements />}
           {tab === 'adjustments' && <StockAdjustments />}
+          {tab === 'report' && costs && <StockReport />}
           {tab === 'balances' && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

@@ -26,6 +26,7 @@ const lineSchema = z.object({
   qty: z.coerce.number().min(0).max(1_000_000),
   unit: z.string().trim().max(30, 'الوحدة طويلة جداً').optional().nullable().transform(lineUnit),
   unitCost: z.coerce.number().min(-1_000_000_000).max(1_000_000_000),
+  materialId: z.string().trim().max(120).optional(),
 });
 
 const orderSchema = z.object({
@@ -87,11 +88,12 @@ export function createOpenWorkOrderRouter(): Router {
     ...withTenantTxRoute(async (req: Request, res: Response) => {
       const parsed = orderSchema.safeParse(req.body ?? {});
       if (!parsed.success) return badRequest(res, 'INVALID_OPEN_ORDER_INPUT', parsed.error.issues);
-      const order = await createOpenWorkOrderInTx({
+      const { order, stockChanged } = await createOpenWorkOrderInTx({
         tenantId: req.tenantContext?.tenantId ?? '',
         createdBy: userName(req),
         order: parsed.data,
       });
+      if (stockChanged) scheduleTenantChangeBroadcast(res, req.tenantContext?.tenantId, 'inventory');
       res.status(201).json({ success: true, data: order });
     })
   );
@@ -102,7 +104,9 @@ export function createOpenWorkOrderRouter(): Router {
     ...withTenantTxRoute(async (req: Request, res: Response) => {
       const parsed = orderSchema.safeParse(req.body ?? {});
       if (!parsed.success) return badRequest(res, 'INVALID_OPEN_ORDER_INPUT', parsed.error.issues);
-      res.json({ success: true, data: await updateOpenWorkOrderInTx(String(req.params.id), parsed.data) });
+      const { order, stockChanged } = await updateOpenWorkOrderInTx(String(req.params.id), parsed.data, userName(req));
+      if (stockChanged) scheduleTenantChangeBroadcast(res, req.tenantContext?.tenantId, 'inventory');
+      res.json({ success: true, data: order });
     })
   );
 
@@ -110,7 +114,9 @@ export function createOpenWorkOrderRouter(): Router {
     '/:id',
     requirePagePermission('workOrders', 'delete'),
     ...withTenantTxRoute(async (req: Request, res: Response) => {
-      await deleteOpenWorkOrderInTx(String(req.params.id));
+      if (await deleteOpenWorkOrderInTx(String(req.params.id), userName(req))) {
+        scheduleTenantChangeBroadcast(res, req.tenantContext?.tenantId, 'inventory');
+      }
       res.json({ success: true });
     })
   );

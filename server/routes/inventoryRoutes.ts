@@ -15,6 +15,7 @@ import {
   updateInventorySettingsInTx,
   updateStockItemInTx,
 } from '../services/inventoryService';
+import { getInventoryReportInTx } from '../services/inventoryReports';
 import { scheduleTenantChangeBroadcast } from './eventsRoutes';
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -158,6 +159,17 @@ export function createInventoryRouter(): Router {
       const data = await adjustStockInTx({ ...input, by: stockUserName(req) });
       changed(req, res);
       res.status(201).json({ success: true, data });
+    })
+  );
+
+  router.get(
+    '/report',
+    ...withTenantTxRoute(async (req, res) => {
+      const { can, costs } = await viewer(req);
+      need(can('inventory', 'view') && costs);
+      const query = parse(z.object({ from: day, to: day }), req.query, res);
+      if (!query) return;
+      res.json({ success: true, data: await getInventoryReportInTx(query.from, query.to) });
     })
   );
 

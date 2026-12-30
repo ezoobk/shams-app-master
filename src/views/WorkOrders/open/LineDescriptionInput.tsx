@@ -14,7 +14,7 @@ export interface LineDescriptionInputProps {
 
 const LIST_HEIGHT = 240;
 
-/** A line's description, with descriptions from earlier orders offered while typing. */
+/** A line's description; materials in stock and descriptions from earlier orders are offered while typing. */
 export const LineDescriptionInput: React.FC<LineDescriptionInputProps> = ({ label, value, disabled, suggestions, onChange, onPick }) => {
   const listId = useId();
   const input = useRef<HTMLTextAreaElement>(null);
@@ -103,7 +103,7 @@ export const LineDescriptionInput: React.FC<LineDescriptionInputProps> = ({ labe
           <ul
             id={listId}
             role="listbox"
-            aria-label="بيانات من أوامر سابقة"
+            aria-label="مواد وبيانات من أوامر سابقة"
             dir="rtl"
             style={box}
             className="fixed z-[130] overflow-y-auto rounded-control border border-border-subtle bg-surface-card shadow-overlay text-sm"
@@ -112,7 +112,7 @@ export const LineDescriptionInput: React.FC<LineDescriptionInputProps> = ({ labe
           >
             {matches.map((s, i) => (
               <li
-                key={s.desc}
+                key={s.materialId ? `m${s.materialId}` : s.desc}
                 id={`${listId}-${i}`}
                 role="option"
                 aria-selected={i === active}
@@ -122,7 +122,7 @@ export const LineDescriptionInput: React.FC<LineDescriptionInputProps> = ({ labe
               >
                 <span className="block text-ink whitespace-pre-line break-words">{s.desc}</span>
                 <span className="block text-xs text-ink-muted">
-                  {OPEN_ORDER_LINE_KIND_LABELS[s.kind]} · {s.unit}
+                  {s.materialId ? 'مادة من المخزون' : OPEN_ORDER_LINE_KIND_LABELS[s.kind]} · {s.unit}
                 </span>
               </li>
             ))}

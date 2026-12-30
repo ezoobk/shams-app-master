@@ -26,6 +26,8 @@ import {
   openOrderDatesProblem,
   openOrderPrintContent,
   round3,
+  withMaterialSuggestions,
+  type LineSuggestion,
   type OpenOrderLine,
   type OpenOrderPresentation,
 } from '../../../config/openWorkOrder';
@@ -40,6 +42,11 @@ import {
 } from '../../../api/openWorkOrdersApi';
 import { productionInvoicesOf } from '../../../config/productionInvoice';
 import { useInvoices } from '../../../context/InvoicesContext';
+import { useInventory } from '../../../context/InventoryContext';
+import { useCostMaterials } from '../../../hooks/useCostMaterials';
+import { normalizeMaterialId } from '../../../config/compositeMaterials';
+import { activeMaterials, altUnitFactor, materialUnits, priceInUnit, sameUnit } from '../../../config/materialDetails';
+import { formatQty } from '../../../config/inventory';
 import { LineDescriptionInput } from './LineDescriptionInput';
 import { PrintOptionsModal } from './PrintOptionsModal';
 import { ProductionInvoicesSection } from './ProductionInvoicesSection';
@@ -131,7 +138,14 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
   /** Budget against the total spent, before the percentage. */
   const budgetLeft = form.budget === null ? null : round3(form.budget - totals.spent);
   const datesProblem = openOrderDatesProblem(form.startDate, form.deliveryDate);
-  const suggestions = useMemo(() => lineSuggestions(orders), [orders]);
+  const { enabled: stockOn, itemOf, availableOf } = useInventory();
+  const materials = useCostMaterials();
+  const suggestions = useMemo(
+    () => (stockOn ? withMaterialSuggestions(activeMaterials(materials), lineSuggestions(orders)) : lineSuggestions(orders)),
+    [orders, stockOn, materials]
+  );
+  const materialOf = (line: OpenOrderLine) =>
+    line.materialId ? materials.find((m) => normalizeMaterialId(m.id) === line.materialId) : undefined;
 
   const patch = (p: Partial<OpenWorkOrderInput>) => {
     setForm((f) => ({ ...f, ...p }));
@@ -139,6 +153,40 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
   };
   const patchLine = (id: string, p: Partial<OpenOrderLine>) =>
     patch({ lines: form.lines.map((l) => (l.id === id ? { ...l, ...p } : l)) });
+
+  /** The kind and unit come along. An earlier line's cost does not, because prices change; a material's is today's. */
+  const pickSuggestion = (line: OpenOrderLine, { cost, ...s }: LineSuggestion) =>
+    patchLine(line.id, { ...s, materialId: s.materialId, ...(s.materialId && !(line.unitCost > 0) ? { unitCost: cost ?? 0 } : {}) });
+
+  /** Under a line taken from stock: what is left of it, and how to keep it out. */
+  const stockNote = (line: OpenOrderLine, i: number) => {
+    const material = stockOn ? materialOf(line) : undefined;
+    if (!material) return null;
+    const available = availableOf(material.id);
+    const item = itemOf(material.id);
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 px-1 pt-1 text-xs">
+        <span className="text-success-ink font-bold">
+          {available === null ? 'مادة غير متابَعة في المخزون' : 'تُخصم من المخزون'}
+        </span>
+        {available !== null && (
+          <span className={(item?.qty ?? available) < 0 ? 'text-danger-ink' : 'text-ink-muted'}>
+            الرصيد الآن <bdi className="tabular-nums">{formatQty(available)}</bdi> {material.unit}
+          </span>
+        )}
+        {canEdit && (
+          <button
+            type="button"
+            className="min-h-7 font-bold text-brand-ink hover:underline rounded-control focus-visible:outline-2 focus-visible:outline-brand-primary"
+            aria-label={`لا تخصم البند ${i + 1} من المخزون`}
+            onClick={() => patchLine(line.id, { materialId: undefined })}
+          >
+            لا تخصمه
+          </button>
+        )}
+      </div>
+    );
+  };
 
   const validate = (): string | null => {
     if (!form.title.trim()) return 'يرجى إدخال وصف العمل.';
@@ -495,7 +543,8 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
                           aria-label={`نوع البند ${i + 1}`}
                           value={line.kind}
                           disabled={!canEdit}
-                          onChange={(e) => patchLine(line.id, { kind: e.target.value as OpenOrderLine['kind'] })}
+                          // Only materials are taken from stock.
+                          onChange={(e) => patchLine(line.id, { kind: e.target.value as OpenOrderLine['kind'], ...(e.target.value === 'materials' ? {} : { materialId: undefined }) })}
                         >
                           {OPEN_ORDER_LINE_KINDS.map((k) => (
                             <option key={k} value={k}>
@@ -511,9 +560,9 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
                           disabled={!canEdit}
                           suggestions={suggestions}
                           onChange={(desc) => patchLine(line.id, { desc })}
-                          // The kind and unit come along; the cost does not, because prices change.
-                          onPick={(s) => patchLine(line.id, s)}
+                          onPick={(s) => pickSuggestion(line, s)}
                         />
+                        {stockNote(line, i)}
                       </td>
                       <td className="p-1.5">
                         <NumberInput
@@ -525,7 +574,24 @@ export const OpenWorkOrderEditor: React.FC<OpenWorkOrderEditorProps> = ({ order:
                         />
                       </td>
                       <td className="p-1.5">
-                        {canEdit ? (
+                        {canEdit && materialOf(line) ? (
+                          <Select
+                            aria-label={`وحدة البند ${i + 1}`}
+                            value={materialUnits(materialOf(line)!).find((u) => sameUnit(u, line.unit)) ?? line.unit}
+                            onChange={(e) => {
+                              const material = materialOf(line)!;
+                              patchLine(line.id, { unit: e.target.value, unitCost: priceInUnit(line.unitCost, line.unit, e.target.value, material, [material.defaultPrice]) });
+                            }}
+                          >
+                            {!materialUnits(materialOf(line)!).some((u) => sameUnit(u, line.unit)) && <option value={line.unit}>{line.unit}</option>}
+                            {materialUnits(materialOf(line)!).map((u) => (
+                              <option key={u} value={u}>
+                                {u}
+                                {altUnitFactor(u, materialOf(line)!) === 1 ? '' : ` (${altUnitFactor(u, materialOf(line)!)} ${materialOf(line)!.unit})`}
+                              </option>
+                            ))}
+                          </Select>
+                        ) : canEdit ? (
                           <UnitSelect
                             className="flex-col"
                             label={`وحدة البند ${i + 1}`}

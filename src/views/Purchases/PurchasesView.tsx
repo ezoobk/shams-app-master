@@ -171,11 +171,13 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
       />
 
       <PurchaseInvoiceDetailsModal
-        invoice={actions.viewingInvoiceDetails}
+        // The live row: a return made from here changes it.
+        invoice={actions.viewingInvoiceDetails && (purchaseInvoices.find((i) => i.id === actions.viewingInvoiceDetails!.id) ?? null)}
         onClose={() => actions.setViewingInvoiceDetails(null)}
         onPrint={actions.handlePrintInvoice}
         onOpenAttachment={actions.handleOpenAttachments}
         hasPrintPermission={hasPrintPermission}
+        hasEditPermission={hasEditPermission}
         isAttachmentViewerOpen={Boolean(actions.viewingAttachmentsFor)}
       />
 

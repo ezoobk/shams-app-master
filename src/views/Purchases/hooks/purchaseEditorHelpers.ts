@@ -2,7 +2,7 @@ import type { ApiResult } from '../../../api/client';
 import { uploadStorageFiles, type BatchUploadedAttachment } from '../../../api/storageApi';
 import type { CollectionSetter } from '../../../hooks/useDatabaseCollection';
 import { processAttachmentFile } from '../../../utils/imageCompression';
-import type { PurchaseInvoice, PurchaseItem, Supplier } from '../../../types';
+import type { PurchaseExtraCost, PurchaseInvoice, PurchaseItem, Supplier } from '../../../types';
 import type { AttachmentFile } from '../types';
 import { findDuplicateParty } from '../../../config/partyNames';
 import { localDateISO, toDateInputValue } from '../../../utils/localDate';
@@ -50,6 +50,7 @@ export interface BuildPurchaseInvoicePayloadInput {
   discountVal: number;
   netTotal: number;
   notes: string;
+  extraCosts: PurchaseExtraCost[];
   attachments: AttachmentFile[];
   determinedStatus: 'completed' | 'draft';
   existingInvoice: PurchaseInvoice | null;
@@ -82,6 +83,10 @@ export function buildPurchaseInvoicePayload(input: BuildPurchaseInvoicePayloadIn
     total: input.subtotal,
     discount: input.discountVal,
     netTotal: input.netTotal,
+    extraCosts: input.extraCosts.filter((c) => Number(c.amount) > 0),
+    // Read-only for the server; kept here so the open list still shows them.
+    returns: input.existingInvoice?.returns,
+    paidAmount: input.existingInvoice?.paidAmount,
     notes: input.notes.trim() || undefined,
     attachments: input.attachments.length > 0 ? input.attachments : undefined,
     status: input.determinedStatus,

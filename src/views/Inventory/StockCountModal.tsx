@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Save } from 'lucide-react';
+import { FileDown, Save } from 'lucide-react';
 import { saveAdjustment } from '../../api/inventoryApi';
 import { Button } from '../../components/ui/Button';
 import { Field, Input } from '../../components/ui/Field';
@@ -7,6 +7,8 @@ import { Modal } from '../../components/ui/Modal';
 import { ADJUST_REASONS } from '../../config/inventory';
 import { useInventory } from '../../context/InventoryContext';
 import { useToast } from '../../context/ToastContext';
+import { downloadSheet } from '../../utils/excelSheet';
+import { localDateISO } from '../../utils/localDate';
 import { StockEntryTable, filledLines, type StockEntries, type StockEntryRow } from './StockEntryTable';
 
 interface Props {
@@ -55,6 +57,16 @@ export function StockCountModal({ mode, rows, onClose, onSaved }: Props) {
       footer={
         <>
           <span className="me-auto text-sm text-ink-muted">{lines.length} مادة</span>
+          {mode === 'set' && (
+            <Button
+              variant="secondary"
+              icon={FileDown}
+              title="ورقة بأسماء المواد وخانة فارغة، تطبعها وتعدّ بها"
+              onClick={() => downloadSheet(`ورقة جرد ${localDateISO()}`, ['الكود', 'المادة', 'الوحدة', 'الرصيد المسجل', 'الموجود'], rows.map((r) => [r.code ?? '', r.name, r.unit, r.onHand ?? 0, '']))}
+            >
+              ورقة الجرد
+            </Button>
+          )}
           <Button variant="secondary" onClick={onClose}>
             إلغاء
           </Button>

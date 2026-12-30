@@ -76,6 +76,8 @@ export interface MasterMaterial {
   supplierId?: string | null;
   /** false = stopped: not offered on new documents, kept on the ones that use it. */
   isActive?: boolean;
+  /** Other units it is bought or sold in; one of each is `factor` of `unit`. */
+  altUnits?: Array<{ unit: string; factor: number }> | null;
 }
 
 export interface MaterialCategory {
@@ -620,6 +622,26 @@ export interface PurchaseItem {
   totalPrice: number;
   price?: number;
   notes?: string;
+  /** An expense line (transport…) spread over the cost of the invoice's materials. */
+  toCost?: boolean;
+  /** Sent back to the supplier so far; `qty` is what was kept. */
+  returnedQty?: number;
+}
+
+/** Paid to someone else for this purchase: part of the materials' cost, not of what the supplier is owed. */
+export interface PurchaseExtraCost {
+  id: string;
+  name: string;
+  amount: number;
+}
+
+export interface PurchaseReturn {
+  id: string;
+  date: string;
+  by: string;
+  reason: string | null;
+  amount: number;
+  lines: Array<{ itemName: string; unit: string; qty: number; amount: number }>;
 }
 
 export interface PurchaseAttachment {
@@ -648,6 +670,9 @@ export interface PurchaseInvoice {
   status?: 'completed' | 'draft';
   createdBy?: string;
   createdById?: string;
+  extraCosts?: PurchaseExtraCost[];
+  /** Written by the return endpoint only. */
+  returns?: PurchaseReturn[];
   /** Server-maintained sum of supplier payments (read-only). */
   paidAmount?: number;
 }

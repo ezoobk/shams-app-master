@@ -6,6 +6,7 @@ import { loadLocalEnvIfPresent } from './db/migrate';
 import { closePool, createPool } from './db/pool';
 import { signAuthToken } from './middleware/auth';
 import { verifyStock } from './verifyInventoryStock';
+import { verifyCosting } from './verifyInventoryCosting';
 import { closeSseHub } from './routes/eventsRoutes';
 
 /**
@@ -126,6 +127,7 @@ export async function verifyInventory(): Promise<void> {
     assert.equal((await save(buyer, 'purchase_invoices', purchase('P3', line({ materialId: 'M1' })))).status, 200);
 
     await verifyStock({ call, register, save, one, list, ownerPool, run });
+    await verifyCosting({ call, register, save, one, list, ownerPool, run });
 
     console.log('[Inventory Verify] PASSED');
   } finally {
