@@ -1,3 +1,4 @@
+import { batchLineNumber, isBatchLine, readyQtyOf, withReadyQty } from '../../../../config/productionBatch';
 import type React from 'react';
 import { apiCalculateEstimatePricing } from '../../../../api/client';
 import { logAudit } from '../../../../context/AuditLogContext';
@@ -222,9 +223,19 @@ export function useCostCalculatorSave({
           }
         }
 
+        if (isBatchLine(editingEstimate)) {
+          // A batch's state follows its ready pieces; a copy is the next line of the same order.
+          const order = workOrders.find((wo) => wo.id === woId);
+          const last = Math.max(
+            0,
+            ...(order?.items ?? []).map((i) => Number(/-(\d+)$/.exec(i.serialNumber ?? '')?.[1]) || 0)
+          );
+          finalWOItem = withReadyQty(finalWOItem, asNew ? 0 : readyQtyOf(editingEstimate ?? {}));
+          if (asNew) finalWOItem.serialNumber = batchLineNumber(String(woId), last);
+        } else if (asNew) finalWOItem.serialNumber = generateId('sn');
+
         if (asNew) {
           finalWOItem.id = Date.now();
-          finalWOItem.serialNumber = generateId('sn');
           setWorkOrders(
             workOrders.map((wo) => (wo.id === woId ? { ...wo, items: [finalWOItem, ...wo.items] } : wo))
           );

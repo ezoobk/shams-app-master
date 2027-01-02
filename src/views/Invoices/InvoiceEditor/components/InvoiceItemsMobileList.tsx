@@ -1,6 +1,8 @@
 import React from 'react';
 import { ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
 import type { Invoice, InvoiceItem, MasterMaterial } from '../../../../types';
+import { isBatchLine } from '../../../../config/productionBatch';
+import type { BatchLimit } from '../utils/batchInvoiceLines';
 import { formatCurrency } from '../../../../utils/formatters';
 import { ProductSpecsInline } from '../../../../components/ui/ProductSpecsInline';
 import { InvoiceLinePricingControls, unitIsChosen } from './InvoiceLinePricingControls';
@@ -20,6 +22,8 @@ export interface InvoiceItemsMobileListProps {
   onItemPatch: (index: number, patch: Partial<InvoiceItem>) => void;
   /** Master materials by normalized id, for grade prices on material lines. */
   materialsById: ReadonlyMap<string, MasterMaterial>;
+  /** Final invoices: pieces each batch still has for this invoice. */
+  batchLimitOf?: ReadonlyMap<string, BatchLimit>;
 }
 
 export const InvoiceItemsMobileList: React.FC<InvoiceItemsMobileListProps> = ({
@@ -31,6 +35,7 @@ export const InvoiceItemsMobileList: React.FC<InvoiceItemsMobileListProps> = ({
   onRemoveItem,
   onItemPatch,
   materialsById,
+  batchLimitOf,
 }) => {
   return (
     <div className="block md:hidden space-y-3">
@@ -41,7 +46,9 @@ export const InvoiceItemsMobileList: React.FC<InvoiceItemsMobileListProps> = ({
       ) : (
         items.map((item, idx) => {
           const n = idx + 1;
-          const editableQty = invoiceType === 'مبدئية' || invoiceType === 'إنتاجية' || item.isCustom || item.isMaterial;
+          const editableQty = invoiceType === 'مبدئية' || invoiceType === 'إنتاجية' || item.isCustom || item.isMaterial || isBatchLine(item);
+          const batch =
+            isBatchLine(item) && !item.isCustom && !item.isMaterial ? batchLimitOf?.get(item.serialNumber ?? '') : undefined;
           return (
             <Card key={idx} className="space-y-3 p-3.5">
               <div className="flex justify-between items-center gap-2 border-b border-border-subtle pb-2">
@@ -141,14 +148,15 @@ export const InvoiceItemsMobileList: React.FC<InvoiceItemsMobileListProps> = ({
                     />
                   )}
                 </Field>
-                <Field label="الكمية">
+                <Field label={batch ? `الكمية (المتبقي ${batch.max})` : 'الكمية'}>
                   {({ id }) =>
                     editableQty ? (
                       <Input
                         id={id}
                         type="number"
-                        min="0.001"
-                        step="any"
+                        min={isBatchLine(item) ? 1 : '0.001'}
+                        max={batch?.max}
+                        step={isBatchLine(item) ? 1 : 'any'}
                         dir="ltr"
                         className="text-center px-1.5 font-semibold tabular-nums"
                         value={item.requestedQty ?? 1}

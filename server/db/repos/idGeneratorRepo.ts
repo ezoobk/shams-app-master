@@ -116,6 +116,27 @@ function formatGeneratedId(params: GenerateIdParams, seq: number): string {
   return pad4;
 }
 
+/** Reserves `count` consecutive numbers at once (an issue of many orders), after the largest one in use. */
+export async function reserveIdsInTx(type: 'wo' | 'sn', count: number): Promise<string[]> {
+  if (count <= 0) return [];
+  const ctx = requireTenantContext();
+  if (!ctx.tenantId) throw new Error('[ID Gen] يتطلب توليد الأرقام التسلسلية وجود tenantId نشط.');
+  // The counter's row is locked first, so numbers saved meanwhile by another issue are seen by the scan.
+  await txQuery(
+    `INSERT INTO public.tenant_counters (tenant_id, counter_key, current_value, updated_at) VALUES ($1, $2, 0, NOW())
+     ON CONFLICT (tenant_id, counter_key) DO UPDATE SET updated_at = NOW()`,
+    [ctx.tenantId, type]
+  );
+  const used = await scanExistingMaxSequence(type);
+  const res = await txQuery<{ current_value: string | number }>(
+    `UPDATE public.tenant_counters SET current_value = GREATEST(current_value, $3) + $4, updated_at = NOW()
+     WHERE tenant_id = $1 AND counter_key = $2 RETURNING current_value`,
+    [ctx.tenantId, type, used, count]
+  );
+  const last = Number(res.rows[0].current_value);
+  return Array.from({ length: count }, (_, i) => formatGeneratedId({ type }, last - count + 1 + i));
+}
+
 /**
  * Atomically increments the tenant-scoped counter in `tenant_counters` within an active RLS transaction
  * and formats the ID matching `electron/database/idGenerator.cjs` and characterization tests.

@@ -1,3 +1,4 @@
+import { batchQtyOf, isBatchLine, readyQtyOf, soldQtyBySerial } from '../../../config/productionBatch';
 import type {
   Estimate,
   HRDayAttendanceAnalysis,
@@ -106,7 +107,7 @@ export function getWorkOrderCost(
   if (!wo) return 0;
   let itemsSum = 0;
   if (Array.isArray(wo.items) && wo.items.length > 0) {
-    itemsSum = wo.items.reduce((sum: number, item) => sum + getWorkOrderItemCost(item, estimates), 0);
+    itemsSum = wo.items.reduce((sum: number, item) => sum + getWorkOrderItemCost(item, estimates) * batchQtyOf(item), 0);
   }
   if (itemsSum > 0) return itemsSum;
   if (
@@ -126,19 +127,30 @@ export function getWorkOrderCost(
 export function computeWorkOrderSummaryMetrics(
   workOrders: ReadonlyArray<WorkOrder>,
   estimates: ReadonlyArray<Estimate>,
-  currentYear: number
+  currentYear: number,
+  invoices: ReadonlyArray<Invoice> = []
 ): WorkOrderSummaryMetrics {
   const safeWorkOrders = workOrders || [];
   const allItems = safeWorkOrders.flatMap((wo) => wo.items || []);
 
-  const activeWorkOrdersCount = allItems.filter(
-    (item) => getWorkOrderItemStatus(item).mfgStatus !== 'جاهز'
-  ).length;
+  // Counted in pieces: a batch has many, and each can be finished and sold on its own.
+  const soldPieces = soldQtyBySerial(invoices);
+  const activeWorkOrdersCount = allItems.reduce(
+    (sum, item) =>
+      sum +
+      (isBatchLine(item)
+        ? batchQtyOf(item) - readyQtyOf(item)
+        : getWorkOrderItemStatus(item).mfgStatus !== 'جاهز'
+          ? 1
+          : 0),
+    0
+  );
 
-  const readyWorkOrdersCount = allItems.filter((item) => {
+  const readyWorkOrdersCount = allItems.reduce((sum, item) => {
+    if (isBatchLine(item)) return sum + Math.max(0, readyQtyOf(item) - (soldPieces.get(item.serialNumber) ?? 0));
     const status = getWorkOrderItemStatus(item);
-    return status.mfgStatus === 'جاهز' && status.saleStatus === 'غير مباعة';
-  }).length;
+    return sum + (status.mfgStatus === 'جاهز' && status.saleStatus === 'غير مباعة' ? 1 : 0);
+  }, 0);
 
   const thisYearWorkOrders = safeWorkOrders.filter(
     (wo) => getEntityYear(wo, currentYear) === currentYear
@@ -150,7 +162,7 @@ export function computeWorkOrderSummaryMetrics(
   );
 
   const thisYearWOItemsCount = thisYearWorkOrders.reduce(
-    (total, wo) => total + (Array.isArray(wo.items) ? wo.items.length : 0),
+    (total, wo) => total + (Array.isArray(wo.items) ? wo.items.reduce((n, item) => n + batchQtyOf(item), 0) : 0),
     0
   );
 

@@ -18,6 +18,7 @@ import {
   filterAvailableEstimatesOrProducts,
   filterAvailableInvoiceMaterials,
 } from '../utils/invoiceEditorMath';
+import { batchLimits, productInvoiceLine } from '../utils/batchInvoiceLines';
 import { useInvoiceEditorSave } from './useInvoiceEditorSave';
 
 /** New invoice line for a material; when it has grade prices the first grade is preselected. */
@@ -181,22 +182,14 @@ export function useInvoiceEditorActions({
   };
 
   const handleAddEstimateOrProductItem = (item: Estimate | (WorkOrderItem & { woId?: string })) => {
-    const newItem: InvoiceItem = {
-      ...(JSON.parse(JSON.stringify(item)) as InvoiceItem),
-      notes: '',
-      requestedQty: 1,
-    };
+    const newItem = productInvoiceLine(item);
     setInv((prev) => ({ ...prev, items: [...prev.items, newItem] }));
   };
 
   const handleAddMultipleEstimatesOrProducts = (
     itemsToAdd: Array<Estimate | (WorkOrderItem & { woId?: string })>
   ) => {
-    const newItems: InvoiceItem[] = itemsToAdd.map((item) => ({
-      ...(JSON.parse(JSON.stringify(item)) as InvoiceItem),
-      notes: '',
-      requestedQty: 1,
-    }));
+    const newItems: InvoiceItem[] = itemsToAdd.map((item) => productInvoiceLine(item));
     setInv((prev) => ({ ...prev, items: [...prev.items, ...newItems] }));
   };
 
@@ -218,6 +211,9 @@ export function useInvoiceEditorActions({
       }),
     [inv.type, inv.items, inv.id, estimates, workOrders, invoices, shippingOrders]
   );
+
+  /** Of each batch: how many pieces this invoice may sell. */
+  const batchLimitOf = useMemo(() => batchLimits(workOrders, invoices, inv.id || undefined), [workOrders, invoices, inv.id]);
 
   const closeEditor = () => {
     setEditingInvoice(null);
@@ -250,6 +246,7 @@ export function useInvoiceEditorActions({
     isCalculatingTotals,
     availableMaterials,
     availableEstimatesOrProducts,
+    batchLimitOf: inv.type === 'نهائية' ? batchLimitOf : undefined,
     closeEditor,
     handleItemChange,
     handleItemPatch,

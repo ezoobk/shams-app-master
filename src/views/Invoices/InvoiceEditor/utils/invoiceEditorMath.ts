@@ -7,6 +7,8 @@ import type {
   ShippingOrder,
   WorkOrder,
 } from '../../../../types';
+import { isBatchLine } from '../../../../config/productionBatch';
+import { batchLimits } from './batchInvoiceLines';
 import { invoiceItemQty } from '../../../../utils/invoiceItemQty';
 import type { InvoiceTotalsResult } from '../types';
 
@@ -153,6 +155,7 @@ export function filterAvailableEstimatesOrProducts(params: {
   }
 
   const existingSNs = new Set(items.map((it) => it.serialNumber).filter(Boolean));
+  const limits = batchLimits(workOrders || [], invoices || [], invoiceId);
   return (workOrders || [])
     .flatMap((wo) =>
       (wo.items || []).map((i) => ({
@@ -160,10 +163,13 @@ export function filterAvailableEstimatesOrProducts(params: {
         date: i.date || wo.date,
         lastUpdated: i.lastUpdated || i.date || wo.date,
         woId: wo.id,
+        ...(isBatchLine(i) ? { availableQty: limits.get(i.serialNumber)?.max ?? 0 } : {}),
       }))
     )
     .filter((i) => {
       if (!i.serialNumber || existingSNs.has(i.serialNumber)) return false;
+      // A batch is offered while pieces of it are not sold, even after some were sold or shipped.
+      if (isBatchLine(i)) return (limits.get(i.serialNumber)?.max ?? 0) > 0;
       if (i.status === 'مباع' || i.saleStatus === 'مباع') return false;
       const isSoldInOtherInvoice = (invoices || []).some(
         (otherInv) =>

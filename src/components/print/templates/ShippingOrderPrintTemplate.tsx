@@ -29,6 +29,7 @@ export interface ShippingOrderItem {
   height?: number | string;
   contents?: string;
   serialNumber?: string;
+  qty?: number;
 }
 
 export interface ShippingOrderPrintData {
@@ -72,6 +73,9 @@ export const ShippingOrderPrintTemplate: React.FC<ShippingOrderPrintTemplateProp
         signature: data.issuedBySignature || '',
         stamp: data.issuedByStamp || '',
       };
+
+  // Orders of single units keep the sheet they always had.
+  const hasQty = data.items.some((i) => i.qty !== undefined);
 
   const renderPrintFooter = () => {
     const docId = data?.id;
@@ -137,6 +141,7 @@ export const ShippingOrderPrintTemplate: React.FC<ShippingOrderPrintTemplateProp
               <th className="p-2 border-l border-slate-400 w-12 text-center">#</th>
               <th className="p-2 border-l border-slate-400 w-1/3">المنتج والمواصفات</th>
               <th className="p-2 border-l border-slate-400">المرفقات والمحتويات الداخلية</th>
+              {hasQty && <th className="p-2 border-l border-slate-400 text-center w-20">الكمية</th>}
               <th className="p-2 border-l border-slate-400 text-center w-40">SN (رقم التصنيع)</th>
             </tr>
           </thead>
@@ -149,6 +154,7 @@ export const ShippingOrderPrintTemplate: React.FC<ShippingOrderPrintTemplateProp
                   <PrintProductSpecs item={item} appSettings={appSettings} variant="inline" className="text-xs font-semibold text-slate-700" />
                 </td>
                 <td className="p-2 border-l border-slate-400 font-semibold whitespace-pre-wrap leading-relaxed">{item.contents || '-'}</td>
+                {hasQty && <td className="p-2 border-l border-slate-400 text-center font-bold">{item.qty ?? 1}</td>}
                 <td className="p-2 border-l border-slate-400 text-center font-mono font-bold">{item.serialNumber}</td>
               </tr>
             ))}
@@ -222,6 +228,7 @@ export const ShippingOrderPrintTemplate: React.FC<ShippingOrderPrintTemplateProp
               <th className="p-2 border-l border-slate-400 w-12 text-center">#</th>
               <th className="p-2 border-l border-slate-400 w-1/3">المنتج والمواصفات</th>
               <th className="p-2 border-l border-slate-400">المرفقات والمحتويات الداخلية</th>
+              {hasQty && <th className="p-2 border-l border-slate-400 text-center w-20">الكمية</th>}
               <th className="p-2 border-l border-slate-400 text-center w-40">SN (رقم التصنيع)</th>
             </tr>
           </thead>
@@ -234,6 +241,7 @@ export const ShippingOrderPrintTemplate: React.FC<ShippingOrderPrintTemplateProp
                   <PrintProductSpecs item={item} appSettings={appSettings} variant="inline" className="text-xs font-semibold text-slate-700" />
                 </td>
                 <td className="p-2 border-l border-slate-400 font-semibold whitespace-pre-wrap leading-relaxed">{item.contents || '-'}</td>
+                {hasQty && <td className="p-2 border-l border-slate-400 text-center font-bold">{item.qty ?? 1}</td>}
                 <td className="p-2 border-l border-slate-400 text-center font-mono font-bold">{item.serialNumber}</td>
               </tr>
             ))}

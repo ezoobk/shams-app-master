@@ -93,7 +93,9 @@ export const fetchAdjustments = () => request<StockAdjustment[]>('/adjustments')
 export const saveAdjustment = (body: { mode: 'set' | 'add'; reason: string; warehouseId?: string; lines: CountedLineInput[] }) =>
   request<{ id: string; changed: number }>('/adjustments', { method: 'POST', body });
 export const fetchInventoryReport = (from: string, to: string) => request<InventoryReport>(`/report?from=${from}&to=${to}`);
-export const fetchProductionStock = (serial: string) => request<ProductionStock>(`/production/${encodeURIComponent(serial)}`);
+/** `ready`: for a batch, the ready pieces about to be saved; `onReady` is what they would take. */
+export const fetchProductionStock = (serial: string, ready?: number) =>
+  request<ProductionStock>(`/production/${encodeURIComponent(serial)}${ready === undefined ? '' : `?ready=${ready}`}`);
 export const issueProduction = (
   serial: string,
   lines: Array<{ key: string; issued: number; later: boolean; materialId?: string | null }>,

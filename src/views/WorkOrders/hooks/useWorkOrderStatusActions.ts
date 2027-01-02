@@ -4,6 +4,7 @@ import { useInventory } from '../../../context/InventoryContext';
 import type { WorkOrder, Invoice, ShippingOrder, WorkOrderSectionStatus } from '../../../types';
 import type { FlattenedWorkOrderItem } from '../types';
 import { getItemStatus } from '../utils/workOrderHelpers';
+import { batchQtyOf, readyQtyOf } from '../../../config/productionBatch';
 import { calculateDurationDays, formatDurationDaysAr, parseDateSafely } from '../../../utils/formatters';
 import { logAudit } from '../../../context/AuditLogContext';
 import { useToast } from '../../../context/ToastContext';
@@ -35,7 +36,7 @@ export function useWorkOrderStatusActions({
   } | null>(null);
 
   const { enabled: stockOn } = useInventory();
-  const [readyStock, setReadyStock] = useState<{ lines: ProductionStockLine[]; confirm: () => void } | null>(null);
+  const [readyStock, setReadyStock] = useState<{ lines: ProductionStockLine[]; pieces?: number; confirm: () => void } | null>(null);
   const checking = useRef(false);
 
   const toggleStatus = async (woId: string, serialNumber: string) => {
@@ -78,6 +79,7 @@ export function useWorkOrderStatusActions({
         _shippingStatus: stats.shippingStatus,
         _saleStatus: stats.saleStatus,
         _woDate: targetWo?.date,
+        _counts: { qty: stats.qty, readyQty: stats.readyQty, soldQty: stats.soldQty, shippedQty: stats.shippedQty },
       } as FlattenedWorkOrderItem,
       woId,
       woDate: targetWo?.date,
@@ -85,35 +87,38 @@ export function useWorkOrderStatusActions({
   };
 
   /** A product becoming ready takes what was not issued yet from stock, so the user sees it first. */
-  const handleSaveSectionStatuses = async (newStatuses: WorkOrderSectionStatus[], newMfgStatus: string) => {
+  const handleSaveSectionStatuses = async (newStatuses: WorkOrderSectionStatus[], newMfgStatus: string, readyQty?: number) => {
     if (!statusModalData || checking.current) return;
     const { woId, item } = statusModalData;
     const current = workOrders.find((wo) => wo.id === woId)?.items?.find((i) => i.serialNumber === item.serialNumber);
-    if (!stockOn || newMfgStatus !== 'جاهز' || current?.mfgStatus === 'جاهز' || (!current?.mfgStatus && current?.status === 'جاهز')) {
-      saveSectionStatuses(newStatuses, newMfgStatus);
+    const readyBefore = current ? readyQtyOf(current) : 0;
+    const readyAfter = readyQty ?? (newMfgStatus === 'جاهز' ? 1 : 0);
+    if (!stockOn || readyAfter <= readyBefore) {
+      saveSectionStatuses(newStatuses, newMfgStatus, readyQty);
       return;
     }
     checking.current = true;
-    const res = await fetchProductionStock(item.serialNumber);
+    const res = await fetchProductionStock(item.serialNumber, readyQty);
     checking.current = false;
     if (!res.success || !res.data) {
       toast.error(res.error || 'تعذر معرفة المواد التي ستُصرف. أعد المحاولة.');
       return;
     }
     if (!res.data.lines.some((l) => l.onReady > 0)) {
-      saveSectionStatuses(newStatuses, newMfgStatus);
+      saveSectionStatuses(newStatuses, newMfgStatus, readyQty);
       return;
     }
     setReadyStock({
       lines: res.data.lines,
+      pieces: readyQty === undefined ? undefined : readyAfter - readyBefore,
       confirm: () => {
         setReadyStock(null);
-        saveSectionStatuses(newStatuses, newMfgStatus);
+        saveSectionStatuses(newStatuses, newMfgStatus, readyQty);
       },
     });
   };
 
-  const saveSectionStatuses = (newStatuses: WorkOrderSectionStatus[], newMfgStatus: string) => {
+  const saveSectionStatuses = (newStatuses: WorkOrderSectionStatus[], newMfgStatus: string, readyQty?: number) => {
     if (!statusModalData) return;
     const { woId, item, woDate } = statusModalData;
     const serialNumber = item.serialNumber;
@@ -144,6 +149,7 @@ export function useWorkOrderStatusActions({
                 if (it.serialNumber === serialNumber) {
                   return {
                     ...it,
+                    ...(readyQty === undefined ? {} : { readyQty }),
                     mfgStatus: newMfgStatus,
                     status: newMfgStatus,
                     completedAt: latestCompletedAt,
@@ -163,7 +169,10 @@ export function useWorkOrderStatusActions({
       actionType: 'status_change',
       entityType: 'أوامر التصنيع',
       entityId: `${woId} (${serialNumber})`,
-      title: `تحديث حالة أقسام التصنيع إلى "${newMfgStatus}"`,
+      title:
+        readyQty === undefined || !targetItem
+          ? `تحديث حالة أقسام التصنيع إلى "${newMfgStatus}"`
+          : `تحديث الكمية الجاهزة للدفعة: ${readyQty} من ${batchQtyOf(targetItem)}`,
       details: `المنتج: ${targetItem?.desc || ''} | المكتمل: ${completedCount} من ${
         newStatuses.length
       } أقسام${completionDays !== undefined ? ` | مدة الإنجاز: ${formatDurationDaysAr(completionDays)}` : ''}`,
@@ -172,19 +181,21 @@ export function useWorkOrderStatusActions({
         woId,
         serialNumber,
         mfgStatus: currentMfg,
+        ...(readyQty === undefined ? {} : { readyQty: targetItem?.readyQty ?? 0 }),
         sectionStatuses: targetItem?.sectionStatuses,
       },
       nextState: {
         woId,
         serialNumber,
         mfgStatus: newMfgStatus,
+        ...(readyQty === undefined ? {} : { readyQty }),
         completedAt: latestCompletedAt,
         completionDays,
         sectionStatuses: newStatuses,
       },
     });
 
-    if (newMfgStatus !== 'جاهز') {
+    if (readyQty === undefined && newMfgStatus !== 'جاهز') {
       setSelectedItemsForInvoice((prev) => prev.filter((sn) => sn !== serialNumber));
     }
 

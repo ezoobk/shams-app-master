@@ -89,7 +89,7 @@ export const PosCart: React.FC<{ pos: PosSaleState }> = ({ pos }) => {
                   />
                 </div>
                 <div className="flex flex-wrap items-center gap-2 mt-1.5">
-                  {line.kind === "product" ? (
+                  {line.kind === "product" && line.available === undefined ? (
                     <span className="text-xs text-ink-muted">الكمية 1</span>
                   ) : (
                     <div className="flex items-center gap-1">
@@ -121,6 +121,9 @@ export const PosCart: React.FC<{ pos: PosSaleState }> = ({ pos }) => {
                         label="زيادة الكمية"
                         size="sm"
                         variant="soft"
+                        disabled={
+                          line.available !== undefined && qty >= line.available
+                        }
                         onClick={() =>
                           pos.updateLine(line.key, { requestedQty: qty + 1 })
                         }
@@ -128,6 +131,13 @@ export const PosCart: React.FC<{ pos: PosSaleState }> = ({ pos }) => {
                       <span className="text-xs text-ink-muted">
                         {line.unit}
                       </span>
+                      {line.available !== undefined && (
+                        <span
+                          className={`text-xs ${qty > line.available ? "text-danger-ink font-bold" : "text-ink-muted"}`}
+                        >
+                          الجاهز {line.available}
+                        </span>
+                      )}
                     </div>
                   )}
                   <span className="text-xs text-ink-muted">×</span>

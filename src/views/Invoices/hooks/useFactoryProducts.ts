@@ -1,3 +1,5 @@
+import { isBatchLine } from '../../../config/productionBatch';
+import { batchBuyers } from '../utils/batchShipping';
 import { useState, useMemo } from 'react';
 import { formatShippingOrderId } from '../services/shippingOrderService';
 import { useToast } from '../../../context/ToastContext';
@@ -65,6 +67,21 @@ export function useFactoryProducts({
         const sn = (item.serialNumber || item.sn)?.trim();
         if (!sn) return;
         if (currentSNs.has(sn)) return;
+        if (isBatchLine(item)) {
+          for (const buyer of batchBuyers(item, invoices, shippingOrders, editingShippingOrder._originalId || editingShippingOrder.id)) {
+            if (buyer.qty <= 0 || !buyer.name) continue;
+            list.push({
+              ...item,
+              serialNumber: sn,
+              workOrderId: wo.id,
+              customerName: buyer.name,
+              isReady: true,
+              isSold: true,
+              availableQty: buyer.qty,
+            });
+          }
+          return;
+        }
         if (otherShippedSNs.has(sn)) return;
 
         const isReady = item.mfgStatus === 'جاهز' || item.status === 'جاهز';
@@ -161,6 +178,7 @@ export function useFactoryProducts({
       contents: '',
       customerName: prodCustomer || currentCustomer,
       workOrderId: prod.workOrderId || '',
+      ...(prod.availableQty === undefined ? {} : { qty: prod.availableQty, batchQty: prod.batchQty ?? undefined }),
     };
 
     const finalCustomer = currentCustomer || prodCustomer;

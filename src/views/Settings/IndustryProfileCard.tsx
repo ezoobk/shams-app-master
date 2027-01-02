@@ -14,6 +14,7 @@ import {
   resolveProductFields,
   type ProductFieldConfig,
 } from '../../config/industryProfiles';
+import { resolveNumbering } from '../../config/productionBatch';
 import { useStarterCatalog } from './useStarterCatalog';
 
 export interface IndustryProfileCardProps {
@@ -145,6 +146,28 @@ export const IndustryProfileCard: React.FC<IndustryProfileCardProps> = ({ canMan
                 {INDUSTRY_PROFILES[key].labelAr}
               </option>
             ))}
+          </Select>
+        )}
+      </Field>
+
+      <Field
+        label="الترقيم المعتاد لأوامر التصنيع"
+        className="mb-5 max-w-sm"
+        hint="يُختار تلقائياً عند الإصدار، ويمكن تغييره لكل صنف. لا يغيّر الأوامر الصادرة."
+      >
+        {({ id, describedBy }) => (
+          <Select
+            id={id}
+            aria-describedby={describedBy}
+            disabled={!canManage}
+            value={resolveNumbering(appSettings.workOrderNumbering)}
+            onChange={(e) => {
+              setAppSettings({ ...appSettings, workOrderNumbering: resolveNumbering(e.target.value) });
+              toast.success('حُفظ ترقيم أوامر التصنيع المعتاد.');
+            }}
+          >
+            <option value="unit">رقم لكل وحدة</option>
+            <option value="batch">دفعة برقم واحد</option>
           </Select>
         )}
       </Field>

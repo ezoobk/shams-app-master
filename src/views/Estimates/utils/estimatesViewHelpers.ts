@@ -1,6 +1,5 @@
-import type { Customer, Estimate, EstimateCartItem, Invoice, User, WorkOrder } from '../../../types';
+import type { Customer, Estimate, EstimateCartItem, Invoice, User } from '../../../types';
 import { parseDateSafely } from '../../../utils/formatters';
-import { localDateTimeISO } from '../../../utils/localDate';
 
 export interface EstimatesFilterInput {
   searchTerm: string;
@@ -51,37 +50,6 @@ export function filterAndSortEstimates(
       }
       return getEstimateDate(b).getTime() - getEstimateDate(a).getTime();
     });
-}
-
-/** Expands cart estimates into individual factory work order records. */
-export function buildWorkOrdersFromCart(
-  cart: EstimateCartItem[],
-  generateId: (prefix: 'wo' | 'sn') => string,
-): WorkOrder[] {
-  const created: WorkOrder[] = [];
-  const nowIso = localDateTimeISO();
-  cart.forEach((cartItem) => {
-    for (let i = 0; i < cartItem.requestedQty; i++) {
-      created.push({
-        id: generateId('wo'),
-        date: nowIso,
-        items: [{ ...cartItem, serialNumber: generateId('sn'), status: 'قيد التصنيع' }],
-      });
-    }
-  });
-  return created;
-}
-
-/** Body of the confirmation shown before the cart becomes work orders (one per unit). */
-export function workOrdersFromCartMessage(cart: EstimateCartItem[]): string {
-  const units = cart.reduce((s, c) => s + Math.max(0, Math.floor(Number(c.requestedQty) || 0)), 0);
-  const lines = cart.slice(0, 8).map((c) => `• ${c.desc || 'منتج'} × ${c.requestedQty}`);
-  if (cart.length > lines.length) lines.push(`• و${cart.length - lines.length} بنود أخرى`);
-  return [
-    `سيُنشأ ${units} ${units === 1 ? 'أمر تصنيع' : 'أوامر تصنيع'} (أمر لكل وحدة):`,
-    ...lines,
-    'لا تحتاج أوامر التصنيع إلى عميل: تبقى مخزوناً جاهزاً للبيع وتُربط بفاتورة عند بيعها. ستُفرَّغ السلة بعد الإنشاء.',
-  ].join('\n');
 }
 
 /** Builds a draft proforma invoice payload from selected cart items and customer. */

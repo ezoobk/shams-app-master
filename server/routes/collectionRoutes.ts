@@ -43,6 +43,7 @@ import {
   preparePurchaseLinesInTx,
   releaseMaterialCategoriesInTx,
 } from '../services/materialDetailsService';
+import { assertBatchLimitsInTx } from '../services/batchLimits';
 import { readStockBeforeInTx, syncStockAfterInTx } from '../services/inventoryDocuments';
 import {
   assertMaterialsHaveNoStockInTx,
@@ -287,6 +288,7 @@ export function createCollectionRouter(): Router {
       const savedIds = typedItems.map((item) => item.id);
       const stockBefore = await readStockBeforeInTx(table, savedIds);
       const upsertSummary = await upsertCollection(table, typedItems);
+      await assertBatchLimitsInTx(table, savedIds);
       if (await syncStockAfterInTx(table, savedIds, stockBefore, stockUserName(req))) {
         scheduleTenantChangeBroadcast(res, tenantId, 'inventory');
       }

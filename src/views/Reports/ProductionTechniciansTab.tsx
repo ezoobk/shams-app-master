@@ -1,3 +1,4 @@
+import { batchQtyOf, isBatchLine, readyQtyOf, soldQtyBySerial } from '../../config/productionBatch';
 import React, { useMemo } from 'react';
 import { Factory, Clock, PackageCheck, Wrench, Layers } from 'lucide-react';
 import { calculateDurationDays, formatCurrency } from '../../utils/formatters';
@@ -47,6 +48,7 @@ export const ProductionTechniciansTab: React.FC<ProductionTechniciansTabProps> =
         });
       });
 
+    const soldPieces = soldQtyBySerial(invoices || []);
     let totalItems = 0;
     let readyCount = 0;
     let inProgressCount = 0;
@@ -81,12 +83,32 @@ export const ProductionTechniciansTab: React.FC<ProductionTechniciansTabProps> =
     scopedWorkOrders.forEach(wo => {
       if (!wo || !isWithinDateRange(wo.date, startDate, endDate)) return;
       (wo.items || []).forEach((item) => {
-        totalItems++;
+        totalItems += batchQtyOf(item);
         const mfgStatus = item.mfgStatus || (item.status === 'جاهز' ? 'جاهز' : 'قيد التصنيع');
         const sn = item.serialNumber ? String(item.serialNumber).trim() : '';
         const isSold = item.status === 'مباع' || (sn !== '' && soldSNs.has(sn));
 
-        if (mfgStatus === 'جاهز') {
+        if (isBatchLine(item)) {
+          const ready = readyQtyOf(item);
+          const sold = Math.min(ready, soldPieces.get(sn) ?? 0);
+          readyCount += ready;
+          soldCount += sold;
+          readyUnsoldCount += ready - sold;
+          inProgressCount += batchQtyOf(item) - ready;
+          const lt = mfgStatus === 'جاهز' ? getItemLeadTimeDays(wo.date, item) : null;
+          if (lt !== null) leadTimes.push(lt);
+          if (ready > sold) {
+            const readyDate = getWorkOrderItemCompletionDate(item) || item.lastUpdated || wo.date || '';
+            readyUnsoldItems.push({
+              woId: wo.id,
+              desc: `${item.desc || '--'} (${ready - sold} قطعة)`,
+              serialNumber: sn || '--',
+              chassis: item.chassis || '--',
+              readyDate: readyDate ? String(readyDate).slice(0, 10) : '--',
+              daysInStock: readyDate ? calculateDurationDays(readyDate, today) : null,
+            });
+          }
+        } else if (mfgStatus === 'جاهز') {
           readyCount++;
           const lt = getItemLeadTimeDays(wo.date, item);
           if (lt !== null) leadTimes.push(lt);

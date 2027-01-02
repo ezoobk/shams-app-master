@@ -4,6 +4,8 @@ import sqlite3 from 'sqlite3';
 
 // ── In-Memory Database Harness for idGenerator ──────────────────────────────
 let memDb: Database;
+// Numbers carry the current year: a fixed one here fails every January
+const YEAR = new Date().getFullYear();
 
 const mockDbModule = {
   getDb: () => memDb,
@@ -205,15 +207,15 @@ describe('ID Generation & Sequencing Contract', () => {
 
     const wo1 = await generateNextIdDirect(memDb, { type: 'wo' });
     expect(wo1.seq).toBe(1);
-    expect(wo1.id).toContain('WO-2026-0001');
+    expect(wo1.id).toContain(`WO-${YEAR}-0001`);
 
     const sn1 = await generateNextIdDirect(memDb, { type: 'sn' });
     expect(sn1.seq).toBe(1);
-    expect(sn1.id).toContain('SN-2026-0001');
+    expect(sn1.id).toContain(`SN-${YEAR}-0001`);
 
     const pinv1 = await generateNextIdDirect(memDb, { type: 'pinv', customerName: 'مورد الأنابيب' });
     expect(pinv1.seq).toBe(1);
-    expect(pinv1.id).toContain('Ref-001-PINV-2026');
+    expect(pinv1.id).toContain(`Ref-001-PINV-${YEAR}`);
   });
 
   // 2. Strict Sequential Progression (+1 Only) Contract
@@ -244,10 +246,10 @@ describe('ID Generation & Sequencing Contract', () => {
 
     expect(woList.map((w) => w.seq)).toEqual([1, 2, 3, 4]);
     expect(snList.map((s) => s.seq)).toEqual([1, 2, 3, 4]);
-    expect(woList[0].id).toBe('WO-2026-0001');
-    expect(woList[1].id).toBe('WO-2026-0002');
-    expect(snList[0].id).toBe('SN-2026-0001');
-    expect(snList[1].id).toBe('SN-2026-0002');
+    expect(woList[0].id).toBe(`WO-${YEAR}-0001`);
+    expect(woList[1].id).toBe(`WO-${YEAR}-0002`);
+    expect(snList[0].id).toBe(`SN-${YEAR}-0001`);
+    expect(snList[1].id).toBe(`SN-${YEAR}-0002`);
   });
 
   // 3. Database Scanning & Healing Contract
@@ -279,7 +281,7 @@ describe('ID Generation & Sequencing Contract', () => {
     const nextWo = await generateNextIdDirect(memDb, { type: 'wo' });
     // Must be 5 (4 + 1), not 2027!
     expect(nextWo.seq).toBe(5);
-    expect(nextWo.id).toBe('WO-2026-0005');
+    expect(nextWo.id).toBe(`WO-${YEAR}-0005`);
 
     // Insert items with serial numbers in various formats
     const sampleItems = JSON.stringify([
@@ -291,7 +293,7 @@ describe('ID Generation & Sequencing Contract', () => {
     const nextSn = await generateNextIdDirect(memDb, { type: 'sn' });
     // Must be 9 (8 + 1), not 2027!
     expect(nextSn.seq).toBe(9);
-    expect(nextSn.id).toBe('SN-2026-0009');
+    expect(nextSn.id).toBe(`SN-${YEAR}-0009`);
   });
 
   // 5. String Concatenation Prevention Contract

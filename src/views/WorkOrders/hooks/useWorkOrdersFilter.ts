@@ -4,6 +4,7 @@ import { useResponsiveViewMode } from '../../../hooks/useResponsiveViewMode';
 import { useNavigation } from '../../../context/NavigationContext';
 import type { WorkOrder, Invoice, ShippingOrder } from '../../../types';
 import type { FlattenedWorkOrderItem, WorkOrderSortConfig } from '../types';
+import { batchQtyOf } from '../../../config/productionBatch';
 import {
   getItemStatus,
   getItemCost,
@@ -93,6 +94,9 @@ export function useWorkOrdersFilter({
                 _saleStatus: stats.saleStatus,
                 _shippingStatus: stats.shippingStatus,
                 _techInvoices: stats.techInvoices,
+                _counts: { qty: stats.qty, readyQty: stats.readyQty, soldQty: stats.soldQty, shippedQty: stats.shippedQty },
+                _invs: stats.invs,
+                _sos: stats.sos,
               };
             })
             .filter((i) => {
@@ -113,11 +117,11 @@ export function useWorkOrdersFilter({
                 matchesWoId ||
                 matchesWoDate ||
                 matchesTechSearch ||
-                (i._inv &&
-                  ((i._inv.id && i._inv.id.toLowerCase().includes(searchLower)) ||
-                    (i._inv.customerName &&
-                      i._inv.customerName.toLowerCase().includes(searchLower)))) ||
-                (i._so && i._so.id && i._so.id.toLowerCase().includes(searchLower));
+                i._invs.some(
+                  (inv) =>
+                    inv.id?.toLowerCase().includes(searchLower) || inv.customerName?.toLowerCase().includes(searchLower)
+                ) ||
+                i._sos.some((so) => so.id?.toLowerCase().includes(searchLower));
 
               const matchesMfgStatus =
                 filterMfgStatus === 'الكل' || i._mfgStatus === filterMfgStatus;
@@ -228,8 +232,8 @@ export function useWorkOrdersFilter({
           break;
         case 'cost':
         case 'price':
-          valA = getItemCost(a);
-          valB = getItemCost(b);
+          valA = getItemCost(a) * batchQtyOf(a);
+          valB = getItemCost(b) * batchQtyOf(b);
           break;
         case 'mfgStatus':
           valA = a._mfgStatus || '';

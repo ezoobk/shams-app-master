@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import type { WorkOrderSectionStatus } from '../../../types';
 import { calculateDurationDays, formatDurationDaysAr, parseDateSafely } from '../../../utils/formatters';
+import { batchQtyOf, isBatchLine, readyQtyOf } from '../../../config/productionBatch';
 import { hasOwnSections, itemSections } from '../../../utils/itemSections';
 
 export const getNowLocalISO = () => {
@@ -42,10 +43,12 @@ export interface UseWorkOrderStatusProps {
     mfgStatus?: string;
     status?: string;
     completedAt?: string;
+    batchQty?: number;
+    readyQty?: number;
   } | null;
   woDate?: string;
   worksOf: Array<{ id: string | number; name?: string }>;
-  onSave: (statuses: WorkOrderSectionStatus[], newMfgStatus: string) => void;
+  onSave: (statuses: WorkOrderSectionStatus[], newMfgStatus: string, readyQty?: number) => void;
 }
 
 export function useWorkOrderStatus({
@@ -56,10 +59,16 @@ export function useWorkOrderStatus({
   onSave,
 }: UseWorkOrderStatusProps) {
   const [sections, setSections] = useState<WorkOrderSectionStatus[]>([]);
+  /** Batch lines: the pieces finished so far, as typed. */
+  const [readyInput, setReadyInput] = useState('');
+  const isBatch = isBatchLine(item);
+  const batchQty = item ? batchQtyOf(item) : 1;
+  const readyQty = Math.min(batchQty, Math.max(0, Math.floor(Number(readyInput) || 0)));
   const startDateRef = woDate || item?._woDate || item?.date;
 
   useEffect(() => {
     if (!isOpen || !item) return;
+    setReadyInput(String(readyQtyOf(item)));
 
     const existingStatuses = new Map<string, WorkOrderSectionStatus>();
     if (Array.isArray(item.sectionStatuses)) {
@@ -140,6 +149,8 @@ export function useWorkOrderStatus({
   const completedCount = sections.filter((s) => s.isCompleted).length;
   const totalCount = sections.length;
   const isAllCompleted = totalCount > 0 && completedCount === totalCount;
+  // A batch is ready when all its pieces are, whatever its sections say.
+  const isReady = isBatch ? readyQty >= batchQty : isAllCompleted;
   const progressPercent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
 
   const latestCompletionDate = (() => {
@@ -219,7 +230,7 @@ export function useWorkOrderStatus({
   };
 
   const handleSave = () => {
-    const newMfgStatus = isAllCompleted ? 'جاهز' : 'قيد التصنيع';
+    const newMfgStatus = isReady ? 'جاهز' : 'قيد التصنيع';
     const enrichedSections = sections.map((sec) => ({
       ...sec,
       durationDays:
@@ -227,7 +238,7 @@ export function useWorkOrderStatus({
           ? (calculateDurationDays(startDateRef, sec.completedAt) ?? sec.durationDays)
           : undefined,
     }));
-    onSave(enrichedSections, newMfgStatus);
+    onSave(enrichedSections, newMfgStatus, isBatch ? readyQty : undefined);
   };
 
   return {
@@ -237,6 +248,12 @@ export function useWorkOrderStatus({
     completedCount,
     totalCount,
     isAllCompleted,
+    isReady,
+    isBatch,
+    batchQty,
+    readyQty,
+    readyInput,
+    setReadyInput,
     progressPercent,
     totalDurationText,
     handleToggleSection,

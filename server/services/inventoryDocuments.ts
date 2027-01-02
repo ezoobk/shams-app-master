@@ -1,6 +1,7 @@
 import { explodeComposite, isKitKind, normalizeMaterialId } from '../../src/config/compositeMaterials';
 import { purchaseLineCosts } from '../../src/config/purchaseCosts';
 import { EPS, roundQty, spreadIssue, stockUnitFactor, type AltUnit, type StockDocType } from '../../src/config/inventory';
+import { batchQtyOf, isBatchLine, readyQtyOf } from '../../src/config/productionBatch';
 import { localDateISO } from '../../src/utils/localDate';
 import { invoiceItemQty } from '../../src/utils/invoiceItemQty';
 import type { PurchaseItem } from '../../src/types';
@@ -343,14 +344,15 @@ export interface PlannedLine {
   sectionId: string;
 }
 
-/** The estimate lines of a product, each with a key that stays the same while the product is edited. */
+/** The estimate lines of a product (for a batch: of all its pieces), each with a key that stays the same while the product is edited. */
 export function plannedLines(product: Row): PlannedLine[] {
   const seen = new Map<string, number>();
+  const pieces = batchQtyOf(product);
   return rowsOf(product.materials).flatMap((m) => {
     const id = String(m.id ?? '');
     const n = (seen.get(id) ?? 0) + 1;
     seen.set(id, n);
-    const qty = Number(m.qty) || 0;
+    const qty = (Number(m.qty) || 0) * pieces;
     const name = String(m.name ?? '').trim();
     if (!name && m.masterId == null) return [];
     return [
@@ -368,6 +370,14 @@ export function plannedLines(product: Row): PlannedLine[] {
 
 export const isReady = (product: Row | undefined): boolean =>
   product?.mfgStatus ? product.mfgStatus === 'جاهز' : product?.status === 'جاهز' || product?.status === 'مباع';
+
+/** Finished pieces: all or nothing for a product with its own number, counted for a batch. */
+export const readyPieces = (product: Row | undefined): number =>
+  product && isBatchLine(product) ? readyQtyOf(product) : isReady(product) ? 1 : 0;
+
+/** What a line still has to issue for `ready` of the product's pieces to be covered by the estimate. */
+export const dueFor = (line: StockLine, product: Row, ready: number): number =>
+  line.pending === 0 ? 0 : Math.max(0, roundQty((line.planned * ready) / batchQtyOf(product) - (line.issue?.issuedQty ?? 0)));
 
 export interface IssueRow {
   lineKey: string;
@@ -485,8 +495,8 @@ export async function setIssuedQtyInTx(params: {
 }
 
 /**
- * Work orders were saved: a product that became ready takes what was not issued yet by the estimate; one that
- * went back gives back what «ready» took by itself; one that no longer exists gives back everything.
+ * Work orders were saved: a product that became ready takes what was not issued yet by the estimate (a batch:
+ * up to the share of its ready pieces); one that went back gives back what «ready» took by itself; one that no longer exists gives back everything.
  */
 async function syncWorkOrdersInTx(orderIds: string[], before: Map<string, Row>, settings: StockSettings, by: string): Promise<boolean> {
   const res = await txQuery<{ id: string; items: unknown; created_at: Date }>(
@@ -502,17 +512,17 @@ async function syncWorkOrdersInTx(orderIds: string[], before: Map<string, Row>, 
       const serial = String(product.serialNumber ?? '').trim();
       if (!serial) continue;
       present.add(serial);
-      const was = isReady(before.get(serial));
-      const now = isReady(product);
+      const was = readyPieces(before.get(serial));
+      const now = readyPieces(product);
       if (was === now) continue;
       const issues = await loadIssuesInTx(serial);
       materials ??= await loadMaterialsInTx();
       const common = { serial, workOrderId: order.id, settings, date: today, by, materials };
-      if (now) {
+      if (now > was) {
         const tracked = await trackedSinceInTx(materials, order.created_at);
         for (const line of stockLines(product, issues, materials, tracked)) {
           const { issue, material } = line;
-          const qty = line.pending;
+          const qty = dueFor(line, product, now);
           if (!material || line.problem || qty < EPS) continue;
           await setIssuedQtyInTx({
             ...common,
@@ -522,23 +532,25 @@ async function syncWorkOrdersInTx(orderIds: string[], before: Map<string, Row>, 
             issuedQty: roundQty((issue?.issuedQty ?? 0) + qty),
             autoQty: roundQty((issue?.autoQty ?? 0) + qty),
             settled: false,
-            note: 'عند التغيير إلى جاهز',
+            note: isBatchLine(product) ? `الجاهز ${now} من ${batchQtyOf(product)}` : 'عند التغيير إلى جاهز',
             counts: (item) => order.created_at >= item.startsAt,
           });
           changed = true;
         }
       } else {
         for (const issue of issues.values()) {
-          if (issue.autoQty < EPS) continue;
+          const keep = (issue.plannedQty * now) / batchQtyOf(product);
+          const back = Math.min(issue.autoQty, Math.max(0, roundQty(issue.issuedQty - keep)));
+          if (back < EPS) continue;
           await setIssuedQtyInTx({
             ...common,
             lineKey: issue.lineKey,
             materialId: issue.materialId,
             plannedQty: issue.plannedQty,
-            issuedQty: Math.max(0, roundQty(issue.issuedQty - issue.autoQty)),
-            autoQty: 0,
+            issuedQty: roundQty(issue.issuedQty - back),
+            autoQty: now === 0 ? 0 : roundQty(issue.autoQty - back),
             settled: issue.settled,
-            note: 'الرجوع إلى قيد التصنيع',
+            note: isBatchLine(product) ? `الجاهز ${now} من ${batchQtyOf(product)}` : 'الرجوع إلى قيد التصنيع',
           });
           changed = true;
         }

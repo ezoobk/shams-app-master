@@ -269,7 +269,7 @@ export function createInventoryRouter(): Router {
     ...withTenantTxRoute(async (req, res) => {
       const { can, costs } = await viewer(req);
       need(can('workOrders', 'view'));
-      res.json({ success: true, data: await getProductionStockInTx(String(req.params.serial), costs) });
+      res.json({ success: true, data: await getProductionStockInTx(String(req.params.serial), costs, /^\d+$/.test(String(req.query.ready)) ? Number(req.query.ready) : undefined) });
     })
   );
 

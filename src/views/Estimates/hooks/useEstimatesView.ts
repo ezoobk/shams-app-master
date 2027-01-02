@@ -8,17 +8,13 @@ import { useEstimates } from '../../../context/EstimatesContext';
 import { useCostMaterials } from '../../../hooks/useCostMaterials';
 import { useNavigation } from '../../../context/NavigationContext';
 import { usePrint } from '../../../context/PrintContext';
-import { useSettings } from '../../../context/SettingsContext';
 import { useToast } from '../../../context/ToastContext';
-import { useWorkOrders } from '../../../context/WorkOrdersContext';
 import { useLocalStorage } from '../../../hooks/useLocalStorage';
 import { useResponsiveViewMode } from '../../../hooks/useResponsiveViewMode';
 import type { AttachmentItem, Estimate, Invoice } from '../../../types';
 import { formatCurrency } from '../../../utils/formatters';
 import {
   buildProformaInvoiceFromCart,
-  buildWorkOrdersFromCart,
-  workOrdersFromCartMessage,
   filterAndSortEstimates,
 } from '../utils/estimatesViewHelpers';
 import { useProductFields } from '../../../hooks/useProductFields';
@@ -44,9 +40,8 @@ export function useEstimatesView({
   const { estimates, setEstimates, estimateCategories, cart, setCart, setEditingEstimate, calculatorDraftRef } =
     useEstimates();
   const masterMaterials = useCostMaterials();
-  const { generateId } = useSettings();
   const { fields: productFields } = useProductFields();
-  const { workOrders, setWorkOrders } = useWorkOrders();
+  const [issuingWorkOrders, setIssuingWorkOrders] = useState(false);
   const { customers } = useCustomers();
   const { hasPermission, currentUser } = useAuth();
   const { setPrintData } = usePrint();
@@ -237,35 +232,19 @@ export function useEstimatesView({
     [confirm, estimates, hasPermission, productFields, setEstimates, toast],
   );
 
-  const handleCreateWorkOrder = useCallback(async () => {
+  const handleCreateWorkOrder = useCallback(() => {
     if (!hasPermission('workOrders', 'create')) {
       toast.error('ليس لديك صلاحية لإنشاء أوامر تصنيع.');
       return;
     }
-    if (cart.length === 0) return;
-    const ok = await confirm({
-      title: 'إنشاء أوامر تصنيع للمصنع',
-      message: workOrdersFromCartMessage(cart),
-      confirmLabel: 'إنشاء أوامر التصنيع',
-      variant: 'primary',
-    });
-    if (!ok) return;
-    const newWOs = buildWorkOrdersFromCart(cart, generateId);
-    setWorkOrders([...newWOs, ...workOrders]);
-    newWOs.forEach((wo) => {
-      logAudit({
-        actionType: 'create',
-        entityType: 'أوامر التصنيع',
-        entityId: wo.id,
-        title: `إنشاء أمر تصنيع: ${wo.id} من التقدير`,
-        details: `المنتج: ${wo.items[0]?.desc} (${wo.items[0]?.serialNumber})`,
-        targetCollection: 'work_orders',
-        nextState: wo,
-      });
-    });
+    if (cart.length > 0) setIssuingWorkOrders(true);
+  }, [cart.length, hasPermission, toast]);
+
+  const handleWorkOrdersIssued = useCallback(() => {
+    setIssuingWorkOrders(false);
     setCart([]);
     setActiveTab('workOrders');
-  }, [cart, confirm, generateId, hasPermission, setActiveTab, setCart, setWorkOrders, toast, workOrders]);
+  }, [setActiveTab, setCart]);
 
   const handleCreateProforma = useCallback(() => {
     if (!hasPermission('invoices', 'create')) {
@@ -363,6 +342,9 @@ export function useEstimatesView({
     addToCart,
     handleDeleteEstimate,
     handleCreateWorkOrder,
+    issuingWorkOrders,
+    setIssuingWorkOrders,
+    handleWorkOrdersIssued,
     handleCreateProforma,
     clearAllFilters,
   };

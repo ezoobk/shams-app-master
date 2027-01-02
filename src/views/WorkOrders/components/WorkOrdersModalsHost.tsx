@@ -90,6 +90,10 @@ export const WorkOrdersModalsHost: React.FC<WorkOrdersModalsHostProps> = ({
         setDestination={shippingModal.setDestination}
         shippingContents={shippingModal.shippingContents}
         setShippingContents={shippingModal.setShippingContents}
+        shippingQty={shippingModal.shippingQty}
+        setShippingQty={shippingModal.setShippingQty}
+        shippableQtyOf={shippingModal.shippableQtyOf}
+        buyersNote={shippingModal.buyersNote}
         shippingAttachments={shippingModal.shippingAttachments}
         handleShippingFileUpload={shippingModal.handleShippingFileUpload}
         removeShippingAttachment={shippingModal.removeShippingAttachment}
@@ -134,7 +138,7 @@ export const WorkOrdersModalsHost: React.FC<WorkOrdersModalsHostProps> = ({
         woId={statusActions.statusModalData?.woId}
         woDate={statusActions.statusModalData?.woDate}
         worksOf={worksOf}
-        onSave={(statuses, status) => void statusActions.handleSaveSectionStatuses(statuses, status)}
+        onSave={(statuses, status, readyQty) => void statusActions.handleSaveSectionStatuses(statuses, status, readyQty)}
       />
     </>
   );

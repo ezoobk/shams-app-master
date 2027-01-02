@@ -1,3 +1,5 @@
+import { isBatchLine } from '../../../config/productionBatch';
+import { batchBuyers, shippableTo } from '../utils/batchShipping';
 import { bulkUpsert, bulkDelete } from '../../../api/client';
 import { logAudit } from '../../../context/AuditLogContext';
 import type { ShippingOrder, WorkOrder, Invoice, AppUser, ShippingOrderItem } from '../types';
@@ -23,7 +25,8 @@ export function formatShippingOrderId(currentId: string, customerName: string, d
 export function validateShippingOrder(
   order: ShippingOrder,
   workOrders: WorkOrder[],
-  invoices: Invoice[]
+  invoices: Invoice[],
+  shippingOrders: ShippingOrder[] = []
 ): string | null {
   if (!order.destination || !order.destination.trim()) {
     return 'الرجاء كتابة الوجهة بشكل صحيح';
@@ -55,13 +58,22 @@ export function validateShippingOrder(
     return '⚠️ لا يمكن حفظ أمر النقل:\nيحتوي أمر النقل على منتجات تابعة لزبائن مختلفين. يجب أن تخص كل المنتجات عميلاً واحداً فقط.';
   }
 
+  const badQty = order.items.find((it) => it.qty !== undefined && !(Number(it.qty) > 0));
+  if (badQty) return `اكتب كمية «${badQty.desc}» أكبر من صفر.`;
+
   for (const it of order.items || []) {
     const sn = (it.serialNumber || it.sn)?.trim();
     if (!sn) continue;
     const factoryItem = workOrders
       .flatMap((wo) => wo.items || [])
       .find((wi) => (wi.serialNumber || wi.sn)?.trim() === sn);
-    if (factoryItem) {
+    if (factoryItem && isBatchLine(factoryItem)) {
+      const buyers = batchBuyers(factoryItem, invoices, shippingOrders, order._originalId || order.id);
+      const most = shippableTo(buyers, customerName);
+      const qty = order.items.filter((x) => (x.serialNumber || x.sn)?.trim() === sn).reduce((s, x) => s + (Number(x.qty) || 1), 0);
+      if (!Number.isInteger(qty)) return `كمية «${it.desc || sn}» يجب أن تكون عدداً صحيحاً.`;
+      if (qty > most) return `المتاح للنقل من الدفعة «${it.desc || sn}» إلى (${customerName}) هو ${most}: المباع له والجاهز الذي لم يُنقل.`;
+    } else if (factoryItem) {
       const finalInv = invoices.find(
         (inv) =>
           inv.type === 'نهائية' &&
@@ -100,7 +112,7 @@ export async function persistShippingOrder({
   setWorkOrders,
   setShippingOrders,
 }: SaveShippingOrderParams): Promise<{ savedOrder: ShippingOrder; isNew: boolean }> {
-  const validationError = validateShippingOrder(editingShippingOrder, workOrders, invoices);
+  const validationError = validateShippingOrder(editingShippingOrder, workOrders, invoices, shippingOrders);
   if (validationError) {
     throw new Error(validationError);
   }
@@ -123,6 +135,7 @@ export async function persistShippingOrder({
     updatedWOs = workOrders.map((wo) => {
       let changed = false;
       const newWoItems = (wo.items || []).map((wi) => {
+        if (isBatchLine(wi)) return wi;
         const sn = wi.serialNumber?.trim();
         if (sn && removedSNs.includes(sn)) {
           changed = true;
@@ -159,6 +172,7 @@ export async function persistShippingOrder({
     width: String(it.width || '').trim(),
     height: String(it.height || '').trim(),
     contents: (it.contents || '').trim(),
+    ...(it.qty === undefined ? {} : { qty: Number(it.qty) }),
     customerName: customerName,
   }));
 

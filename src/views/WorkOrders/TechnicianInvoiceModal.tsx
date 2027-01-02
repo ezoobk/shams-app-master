@@ -6,6 +6,8 @@ import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import type { WorkOrderItem, Invoice, InvoiceItem } from '../../types';
 import { ProductSpecsInline } from '../../components/ui/ProductSpecsInline';
+import { batchQtyOf, isBatchLine } from '../../config/productionBatch';
+import { invoiceItemQty } from '../../utils/invoiceItemQty';
 import { Modal } from '../../components/ui/Modal';
 import { Button, IconButton } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
@@ -58,6 +60,7 @@ export const TechnicianInvoiceModal: React.FC<TechnicianInvoiceModalProps> = ({
         technicianName: string;
         specialty: string;
         price: number;
+        qty: number;
       }>
     >();
 
@@ -73,6 +76,7 @@ export const TechnicianInvoiceModal: React.FC<TechnicianInvoiceModalProps> = ({
               technicianName: item.technicianName || inv.customerName || 'غير محدد',
               specialty: item.specialty || 'إنتاجية',
               price: Number(item.sellPrice || 0),
+              qty: invoiceItemQty(item),
             });
             map.set(item.serialNumber, list);
           }
@@ -81,6 +85,18 @@ export const TechnicianInvoiceModal: React.FC<TechnicianInvoiceModalProps> = ({
 
     return map;
   }, [allInvoices]);
+
+  const [itemQtys, setItemQtys] = useState<Record<string, string>>({});
+  /** Pieces of the product already on a production invoice of this specialty. */
+  const invoicedQty = (serialNumber: string) =>
+    (productivityHistory.get(serialNumber) || [])
+      .filter((h) => h.specialty.trim().toLowerCase() === selectedSpecialty.trim().toLowerCase())
+      .reduce((s, h) => s + h.qty, 0);
+  /** A batch is invoiced by quantity: what this specialty has not been paid for, until another is typed. */
+  const qtyOf = (item: WorkOrderItem) =>
+    isBatchLine(item)
+      ? Number(itemQtys[item.serialNumber] ?? Math.max(1, batchQtyOf(item) - invoicedQty(item.serialNumber)))
+      : 1;
 
   // Active items (not excluded)
   const activeItems = useMemo(() => {
@@ -114,7 +130,10 @@ export const TechnicianInvoiceModal: React.FC<TechnicianInvoiceModalProps> = ({
       );
 
       statusMap.set(item.serialNumber, {
-        hasExactConflict: !!exactMatch,
+        // A batch conflicts only when the pieces paid in this specialty would exceed it.
+        hasExactConflict: isBatchLine(item)
+          ? invoicedQty(item.serialNumber) + qtyOf(item) > batchQtyOf(item)
+          : !!exactMatch,
         exactConflictDetails: exactMatch,
         otherSpecialties: otherSpecs,
         historyCount: history.length,
@@ -122,7 +141,8 @@ export const TechnicianInvoiceModal: React.FC<TechnicianInvoiceModalProps> = ({
     });
 
     return statusMap;
-  }, [selectedItems, productivityHistory, selectedSpecialty]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- qtyOf and invoicedQty read only these
+  }, [selectedItems, productivityHistory, selectedSpecialty, itemQtys]);
 
   const hasAnyExactConflictInActive = useMemo(() => {
     return activeItems.some((item) => {
@@ -174,7 +194,7 @@ export const TechnicianInvoiceModal: React.FC<TechnicianInvoiceModalProps> = ({
   const calculateTotal = () => {
     return activeItems.reduce((sum, item) => {
       const price = itemPrices[item.serialNumber] ?? (defaultPrice !== '' ? Number(defaultPrice) : 0);
-      return sum + price;
+      return sum + price * (qtyOf(item) || 0);
     }, 0);
   };
 
@@ -188,6 +208,12 @@ export const TechnicianInvoiceModal: React.FC<TechnicianInvoiceModalProps> = ({
 
     if (activeItems.length === 0) {
       toast.warning('الرجاء تحديد منتج واحد على الأقل لإصدار الفاتورة.');
+      return;
+    }
+
+    const badQty = activeItems.find((i) => !(Number.isInteger(qtyOf(i)) && qtyOf(i) >= 1));
+    if (badQty) {
+      toast.warning(`اكتب كمية «${badQty.desc || badQty.serialNumber}» عدداً صحيحاً من 1 فأكثر.`);
       return;
     }
 
@@ -215,7 +241,8 @@ export const TechnicianInvoiceModal: React.FC<TechnicianInvoiceModalProps> = ({
         specialty: selectedSpecialty,
         technicianName: technicianName.trim(),
         unit: 'بند',
-        requestedQty: 1,
+        requestedQty: qtyOf(item),
+        ...(isBatchLine(item) ? { batchQty: item.batchQty } : {}),
         sellPrice: unitPrice,
         notes: `إنتاجية (${selectedSpecialty}) - رقم التصنيع: ${item.serialNumber}`,
         materials: item.materials || [],
@@ -394,6 +421,7 @@ export const TechnicianInvoiceModal: React.FC<TechnicianInvoiceModalProps> = ({
                   <th className="p-2.5 w-36 text-start">رقم التصنيع S/N</th>
                   <th className="p-2.5 text-start">البيان والمواصفات</th>
                   <th className="p-2.5 text-center w-28">حالة التصنيع</th>
+                  {selectedItems.some((i) => isBatchLine(i)) && <th className="p-2.5 text-center w-24">الكمية</th>}
                   <th className="p-2.5 text-center w-32">تسعيرة الإنتاجية (د.ل)</th>
                   <th className="p-2.5 w-60 text-start">سجل الفواتير السابقة</th>
                   <th className="p-2.5 text-center w-14">استبعاد</th>
@@ -433,6 +461,27 @@ export const TechnicianInvoiceModal: React.FC<TechnicianInvoiceModalProps> = ({
                       <td className="p-2.5 text-center">
                         <Badge tone={isReady ? 'success' : 'warning'}>{status}</Badge>
                       </td>
+                      {selectedItems.some((i) => isBatchLine(i)) && (
+                        <td className="p-2.5 text-center">
+                          {isBatchLine(item) ? (
+                            <>
+                              <Input
+                                type="number"
+                                min="1"
+                                step="1"
+                                aria-label={`الكمية لـ ${item.serialNumber}`}
+                                disabled={isExcluded}
+                                value={itemQtys[item.serialNumber] ?? String(qtyOf(item))}
+                                onChange={(e) => setItemQtys((prev) => ({ ...prev, [item.serialNumber]: e.target.value }))}
+                                className="w-20 mx-auto text-center font-mono px-1!"
+                              />
+                              <span className="text-ink-muted">من {batchQtyOf(item)}</span>
+                            </>
+                          ) : (
+                            1
+                          )}
+                        </td>
+                      )}
                       <td className="p-2.5 text-center">
                         <Input
                           type="number"
@@ -450,7 +499,7 @@ export const TechnicianInvoiceModal: React.FC<TechnicianInvoiceModalProps> = ({
                           <div className="bg-danger-soft text-danger-ink p-1.5 rounded-control">
                             <p className="font-bold flex items-center gap-1">
                               <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                              تكرار لمجال ({selectedSpecialty})
+                              {isBatchLine(item) ? `تجاوز كمية الدفعة في (${selectedSpecialty})` : <>تكرار لمجال ({selectedSpecialty})</>}
                             </p>
                             <p className="mt-0.5">
                               فاتورة: <bdi>{conflict.exactConflictDetails?.invoiceId}</bdi> للفني (

@@ -115,6 +115,17 @@ async function productSourcesInTx(proformaId: string, products: Row[]): Promise<
   return (line) => lines.find((s) => sameProduct(line, s)) ?? byEstimate.get(productId(line));
 }
 
+/** Products of a new work order with the costs of their estimate or quote: the missing ones, or all when the user does not see them. */
+export async function withSourceCostsInTx(products: Row[], proformaId: string, trusted: boolean): Promise<Row[]> {
+  const needs = (l: Row) => isProduct(l) && (!trusted || lacksCost(l));
+  if (!products.some(needs)) return products;
+  const sourceOf = await productSourcesInTx(proformaId, products);
+  return products.map((l) => {
+    const source = needs(l) ? sourceOf(l) : undefined;
+    return source ? withCostsOf(l, source, !trusted) : l;
+  });
+}
+
 /**
  * Someone who does not see costs still saves whole documents: a sale marks its product in the work order.
  * Their copy has no costs, so before saving, each product gets back those of the saved document, whatever it

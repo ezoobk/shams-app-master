@@ -15,7 +15,7 @@ export interface ShippingOrderItemsTableProps {
   workOrders: WorkOrder[];
   factoryProducts: ReturnType<typeof useFactoryProducts>;
   handleAddNewRow: () => void;
-  handleItemChange: (index: number, field: keyof ShippingOrderItem, value: string) => void;
+  handleItemChange: (index: number, field: keyof ShippingOrderItem, value: string | number | undefined) => void;
   handleDeleteProduct: (index: number) => void;
 }
 
@@ -141,7 +141,9 @@ export const ShippingOrderItemsTable: React.FC<ShippingOrderItemsTableProps> = (
                       <Badge tone="neutral" className="font-mono">
                         <bdi>SN: {p.serialNumber}</bdi>
                       </Badge>
-                      <Badge tone="success">جاهز ومباع</Badge>
+                      <Badge tone="success">
+                        {p.availableQty === undefined ? 'جاهز ومباع' : `المتاح للنقل: ${p.availableQty}`}
+                      </Badge>
                       {p.invoiceId && (
                         <Badge tone="info">
                           فاتورة نهائية: <bdi className="font-mono">{p.invoiceId}</bdi>
@@ -211,6 +213,7 @@ export const ShippingOrderItemsTable: React.FC<ShippingOrderItemsTableProps> = (
                     </span>
                   </th>
                   <th className="p-2 text-start w-36">الرقم التسلسلي (SN)</th>
+                  <th className="p-2 text-center w-20">الكمية</th>
                   <th className="p-2 text-start w-32">{primaryLabel}</th>
                   <th className="p-2 text-center w-52">المواصفات</th>
                   <th className="p-2 text-start min-w-[11rem]">المحتويات / الملاحظات</th>
@@ -258,6 +261,22 @@ export const ShippingOrderItemsTable: React.FC<ShippingOrderItemsTableProps> = (
                           placeholder="SN-..."
                           className="font-mono text-end"
                         />
+                      </td>
+                      <td className="p-1.5">
+                        {isCustom || item.batchQty != null ? (
+                          <Input
+                            type="number"
+                            min={1}
+                            step={item.batchQty != null ? 1 : 'any'}
+                            dir="ltr"
+                            aria-label={`الكمية للبند ${idx + 1}`}
+                            value={item.qty ?? 1}
+                            onChange={(e) => handleItemChange(idx, 'qty', e.target.value as unknown as number)}
+                            className="text-center px-1! tabular-nums"
+                          />
+                        ) : (
+                          <div className="pt-2.5 text-center tabular-nums">1</div>
+                        )}
                       </td>
                       <td className="p-1.5">
                         <Input

@@ -1,3 +1,5 @@
+import { isBatchLine, readyQtyOf, soldProductName } from '../../src/config/productionBatch';
+import { soldPiecesInTx } from './batchLimits';
 import { normalizePriceTiers } from '../../src/config/linePricing';
 import {
   checkPosSaleRules,
@@ -118,10 +120,10 @@ async function loadSettingsFor(userId: string) {
 }
 
 /** Locks the work orders holding the given serial numbers and checks each is ready and unsold. */
-async function loadSellableProducts(serials: string[]) {
+async function loadSellableProducts(wanted: ReadonlyMap<string, number>) {
   const found = new Map<string, { woId: string; item: WorkOrderItemJson }>();
   const orders = new Map<string, WorkOrderItemJson[]>();
-  for (const sn of serials) {
+  for (const [sn, qty] of wanted) {
     const res = await txQuery<{ id: string; items: WorkOrderItemJson[] }>(
       `SELECT id, items FROM public.work_orders WHERE items @> $1::jsonb FOR UPDATE`,
       [JSON.stringify([{ serialNumber: sn }])]
@@ -129,6 +131,14 @@ async function loadSellableProducts(serials: string[]) {
     const row = res.rows[0];
     const item = row?.items?.find((it) => String(it?.serialNumber ?? '') === sn);
     if (!row || !item) throw new PosSaleError(404, 'PRODUCT_NOT_FOUND', `لم يتم العثور على المنتج ${sn}.`);
+    if (isBatchLine(item)) {
+      // Counted behind the order's lock, so two cashiers cannot sell the same pieces.
+      const left = Math.max(0, readyQtyOf(item) - ((await soldPiecesInTx([sn])).get(sn) ?? 0));
+      if (!Number.isInteger(qty) || qty < 1) throw new PosSaleError(400, 'INVALID_QTY', `كمية المنتج ${sn} يجب أن تكون عدداً صحيحاً.`);
+      if (qty > left) throw new PosSaleError(409, 'PRODUCT_NOT_READY', `المتاح للبيع من الدفعة ${sn} الآن ${left} فقط.`);
+      found.set(sn, { woId: row.id, item });
+      continue;
+    }
     const ready = item.mfgStatus === 'جاهز' || item.status === 'جاهز';
     if (item.status === 'مباع') throw new PosSaleError(409, 'PRODUCT_SOLD', `المنتج ${sn} مباع.`);
     if (!ready) throw new PosSaleError(409, 'PRODUCT_NOT_READY', `المنتج ${sn} لم يكتمل تصنيعه.`);
@@ -221,7 +231,9 @@ export async function createPosSaleInTx(params: {
   const serials = input.lines.filter((l) => l.kind === 'product').map((l) => String(l.serialNumber ?? '').trim());
   if (serials.some((sn) => !sn)) throw new PosSaleError(400, 'SERIAL_REQUIRED', 'المنتج الجاهز يحتاج رقماً تسلسلياً.');
   if (new Set(serials).size !== serials.length) throw new PosSaleError(400, 'DUPLICATE_SERIAL', 'المنتج نفسه مكرر في السلة.');
-  const { found: products, orders } = await loadSellableProducts(serials);
+  const { found: products, orders } = await loadSellableProducts(
+    new Map(input.lines.filter((l) => l.kind === 'product').map((l) => [String(l.serialNumber ?? '').trim(), Number(l.qty)]))
+  );
 
   const totals = computePosTotals(input.lines, input.discountType, input.discountValue);
   const violation = checkPosSaleRules({
@@ -230,6 +242,7 @@ export async function createPosSaleInTx(params: {
     settings: await loadSettingsFor(seller.id),
     can: seller.permissions,
     catalogPrices: input.lines.map((l) => catalogPriceOf(l, materials, products)),
+    batchLines: input.lines.map((l) => isBatchLine(products.get(String(l.serialNumber ?? '').trim())?.item)),
   });
   if (violation) throw new PosSaleError(violation.code.endsWith('_DENIED') ? 403 : 400, violation.code, violation.message);
 
@@ -267,6 +280,7 @@ export async function createPosSaleInTx(params: {
         width: item.width,
         height: item.height,
         unit: 'قطعة',
+        ...(isBatchLine(item) ? { batchQty: item.batchQty } : {}),
       };
     }
     return { ...base, isCustom: true, unit: line.unit || 'بند' };
@@ -356,7 +370,7 @@ export async function createPosSaleInTx(params: {
 
   for (const [woId, woItems] of orders) {
     const next = woItems.map((it) =>
-      products.has(String(it?.serialNumber ?? ''))
+      products.has(String(it?.serialNumber ?? '')) && !isBatchLine(it)
         ? { ...it, status: 'مباع', mfgStatus: it.mfgStatus || 'جاهز' }
         : it
     );
@@ -450,7 +464,7 @@ export async function getPosDaySummaryInTx(date = localDay()): Promise<PosDaySum
       paid: round3(s.paid),
       products: (s.items ?? [])
         .filter((it) => String(it?.serialNumber ?? '').trim())
-        .map((it) => ({ desc: String(it.desc ?? ''), serialNumber: String(it.serialNumber).trim() })),
+        .map((it) => ({ desc: soldProductName(it), serialNumber: String(it.serialNumber).trim() })),
     })),
     returns: {
       count: returns.rows[0]?.count ?? 0,

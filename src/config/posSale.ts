@@ -304,13 +304,17 @@ export function checkPosSaleRules(params: {
   settings: PosSettings;
   can: PosSalePermissions;
   catalogPrices: ReadonlyArray<number | null>;
+  /** Which lines sell pieces of a batch: these take a quantity, a product with its own number is always 1. */
+  batchLines?: ReadonlyArray<boolean>;
 }): PosRuleViolation | null {
   const { input, totals, settings, can, catalogPrices } = params;
   if (input.lines.length === 0) return { code: 'EMPTY_SALE', message: 'السلة فارغة.' };
   for (const [i, line] of input.lines.entries()) {
     if (!(Number(line.qty) > 0)) return { code: 'INVALID_QTY', message: `كمية البند «${line.desc}» يجب أن تكون أكبر من صفر.` };
     if (!(Number(line.unitPrice) >= 0)) return { code: 'INVALID_PRICE', message: `سعر البند «${line.desc}» غير صالح.` };
-    if (line.kind === 'product' && Number(line.qty) !== 1) {
+    if (params.batchLines?.[i]) {
+      if (!Number.isInteger(Number(line.qty))) return { code: 'INVALID_QTY', message: `كمية البند «${line.desc}» يجب أن تكون عدداً صحيحاً.` };
+    } else if (line.kind === 'product' && Number(line.qty) !== 1) {
       return { code: 'INVALID_QTY', message: `المنتج «${line.desc}» برقم تسلسلي، فكميته 1.` };
     }
     const catalog = catalogPrices[i];

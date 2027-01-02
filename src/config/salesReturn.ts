@@ -1,3 +1,5 @@
+import { soldProductName } from './productionBatch';
+
 /**
  * Sales return (استرجاع) of a final invoice or a quick sale: what the confirmation shows and which
  * choices it offers. The server (server/services/salesReturnService.ts) applies the same rules.
@@ -11,7 +13,7 @@ export interface ReturnableInvoice {
   customerId?: string | null;
   netTotal: number;
   paidAmount?: number;
-  items?: Array<{ desc?: string; serialNumber?: string | null }>;
+  items?: Array<{ desc?: string; serialNumber?: string | null; requestedQty?: number | string; batchQty?: number | null }>;
 }
 
 export interface ReturnResult {
@@ -39,7 +41,7 @@ export function returnModesFor(inv: ReturnableInvoice): ReturnMode[] {
 export function returnedProducts(inv: ReturnableInvoice): Array<{ desc: string; serialNumber: string }> {
   return (inv.items ?? [])
     .filter((it) => Boolean(it.serialNumber && String(it.serialNumber).trim()))
-    .map((it) => ({ desc: it.desc || 'منتج', serialNumber: String(it.serialNumber).trim() }));
+    .map((it) => ({ desc: soldProductName(it), serialNumber: String(it.serialNumber).trim() }));
 }
 
 /** One line telling what happened, for the success message. */

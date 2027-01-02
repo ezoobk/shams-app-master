@@ -1,3 +1,4 @@
+import { batchQtyOf, isBatchLine, readyQtyOf, soldQtyBySerial } from '../../../config/productionBatch';
 import { useMemo, useState } from 'react';
 import { useLocalStorage } from '../../../hooks/useLocalStorage';
 import { useResponsiveViewMode } from '../../../hooks/useResponsiveViewMode';
@@ -91,6 +92,7 @@ export function useReportsData() {
         });
       });
 
+    const soldPieces = soldQtyBySerial(invoices || []);
     let readyUnsoldCount = 0;
     let inProgressWorkOrdersCount = 0;
     const leadTimes: number[] = [];
@@ -105,7 +107,14 @@ export function useReportsData() {
         const mfg = it.mfgStatus || (it.status === 'جاهز' ? 'جاهز' : 'قيد التصنيع');
         const sn = it.serialNumber ? String(it.serialNumber).trim() : '';
         const isSold = it.status === 'مباع' || (sn !== '' && soldSNs.has(sn));
-        if (mfg === 'جاهز') {
+        if (isBatchLine(it)) {
+          // A batch counts by its pieces; its lead time is that of the whole batch.
+          const ready = readyQtyOf(it);
+          readyUnsoldCount += Math.max(0, ready - (soldPieces.get(sn) ?? 0));
+          inProgressWorkOrdersCount += batchQtyOf(it) - ready;
+          const lt = mfg === 'جاهز' ? getItemLeadTimeDays(wo.date, it) : null;
+          if (lt !== null) leadTimes.push(lt);
+        } else if (mfg === 'جاهز') {
           const lt = getItemLeadTimeDays(wo.date, it);
           if (lt !== null) leadTimes.push(lt);
           if (!isSold) readyUnsoldCount++;
@@ -223,6 +232,7 @@ export function useReportsData() {
         'عدد الأصناف': Array.isArray(p.items) ? p.items.length : 0,
       }));
 
+    const soldPieces = soldQtyBySerial(invoices || []);
     const woRows: Record<string, unknown>[] = [];
     (workOrders || [])
       .filter(wo => wo && isWithinDateRange(wo.date, startDate, endDate))
@@ -234,7 +244,11 @@ export function useReportsData() {
             'الرقم التسلسلي': it.serialNumber || '--',
             'الوصف': it.desc || '--',
             'حالة التصنيع': it.mfgStatus || it.status || 'قيد التصنيع',
-            'حالة البيع': it.status === 'مباع' ? 'مباع' : 'غير مباع',
+            'الكمية': batchQtyOf(it),
+            'الجاهز': readyQtyOf(it),
+            'حالة البيع': isBatchLine(it)
+              ? `مباع ${soldPieces.get(it.serialNumber) ?? 0} من ${batchQtyOf(it)}`
+              : it.status === 'مباع' ? 'مباع' : 'غير مباع',
             'مدة الإنجاز (أيام)': getItemLeadTimeDays(wo.date, it) ?? '--',
           });
         });

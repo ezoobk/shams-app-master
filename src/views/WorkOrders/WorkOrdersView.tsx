@@ -33,6 +33,7 @@ import { WorkOrdersGrid } from './components/WorkOrdersGrid';
 import { WorkOrdersPagination } from './components/WorkOrdersPagination';
 import { WorkOrdersSelectionBar } from './components/WorkOrdersSelectionBar';
 import { WorkOrdersModalsHost } from './components/WorkOrdersModalsHost';
+import { isBatchLine } from '../../config/productionBatch';
 import { useProductFields } from '../../hooks/useProductFields';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { SubTabNav } from '../../components/ui/SubTabNav';
@@ -109,6 +110,7 @@ export const WorkOrdersView: React.FC<WorkOrdersViewProps> = ({
     setPrintData,
     hasPermission,
     clearSelection: selectionState.clearSelection,
+    invoices,
   });
 
   // Legacy Import Hook
@@ -172,22 +174,22 @@ export const WorkOrdersView: React.FC<WorkOrdersViewProps> = ({
   };
 
   const handlePrepareShippingModal = () => {
-    if (selectionState.selectedItemsFull.some((i) => i.mfgStatus !== 'جاهز')) {
+    if (selectionState.selectedItemsFull.some((i) => (isBatchLine(i) ? i.readyQty <= i.shippedQty : i.mfgStatus !== 'جاهز'))) {
       toast.warning('لا يمكن نقل المنتجات إلا بعد أن تصبح جاهزة.');
       return;
     }
     const uniqueCustomers = new Set(
-      selectionState.selectedItemsFull.map((i) => i.inv?.customerName || i.customerName).filter(Boolean)
+      selectionState.selectedItemsFull
+        // A batch may be sold to several customers: whoever takes this load is chosen in the window.
+        .flatMap((i) => (isBatchLine(i) && i.invs.length > 1 ? [] : [i.inv?.customerName || i.customerName]))
+        .filter(Boolean)
     );
     if (uniqueCustomers.size > 1) {
       toast.warning('لا يمكن إنشاء أمر نقل واحد لمنتجات تابعة لزبائن مختلفين.');
       return;
     }
-    const detectedCustomer =
-      Array.from(uniqueCustomers)[0] ||
-      selectionState.selectedItemsFull[0]?.customerName ||
-      selectionState.selectedItemsFull[0]?.inv?.customerName ||
-      '';
+    const detectedCustomer = Array.from(uniqueCustomers)[0] || '';
+    shippingModal.setShippingQty({});
     shippingModal.setShippingCustomerName(detectedCustomer);
     shippingModal.setShowShippingModal(true);
   };
@@ -364,6 +366,7 @@ export const WorkOrdersView: React.FC<WorkOrdersViewProps> = ({
       {statusActions.readyStock && (
         <ReadyStockModal
           lines={statusActions.readyStock.lines}
+          pieces={statusActions.readyStock.pieces}
           onConfirm={statusActions.readyStock.confirm}
           onClose={() => statusActions.setReadyStock(null)}
         />

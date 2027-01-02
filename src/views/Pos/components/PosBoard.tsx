@@ -156,6 +156,7 @@ export const PosBoard: React.FC<{ pos: PosSaleState; compact: boolean }> = ({
                 <span className="line-clamp-2">{p.desc || p.serialNumber}</span>
                 <span className="text-xs text-ink-muted tabular-nums">
                   {p.serialNumber} · {formatCurrency(p.sellPrice)}
+                  {p.available !== undefined && ` · المتاح ${p.available}`}
                 </span>
               </button>
             ))}

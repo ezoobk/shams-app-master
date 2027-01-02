@@ -1,3 +1,4 @@
+import { batchQtyOf, isBatchLine } from '../../src/config/productionBatch';
 import { isKitKind, normalizeMaterialId } from '../../src/config/compositeMaterials';
 import { EPS, roundQty, type InventoryReport, type ReportProduct } from '../../src/config/inventory';
 import { invoiceItemQty } from '../../src/utils/invoiceItemQty';
@@ -14,9 +15,10 @@ const serialsOf = (line: Row): string[] => [
 
 /**
  * What products cost: the materials really issued at their stock cost, and for lines nothing was issued for
- * (labour, materials stock does not follow) the estimate's price.
+ * (labour, materials stock does not follow) the estimate's price. Of a batch, only the pieces sold in the
+ * period (`soldQty`), at what one piece cost: issued materials are shared by the pieces they were issued for.
  */
-async function productCostsInTx(serials: string[]): Promise<Map<string, ReportProduct>> {
+async function productCostsInTx(serials: string[], soldQty: ReadonlyMap<string, number>): Promise<Map<string, ReportProduct>> {
   const costs = new Map<string, ReportProduct>();
   if (serials.length === 0) return costs;
   const orders = await txQuery<{ items: unknown }>(
@@ -29,11 +31,11 @@ async function productCostsInTx(serials: string[]): Promise<Map<string, ReportPr
      WHERE doc_type = 'production' AND kind <> 'variance' AND doc_id = ANY($1::text[]) GROUP BY doc_id, line_key`,
     [serials]
   );
-  const issues = await txQuery<{ serial_number: string; line_key: string }>(
-    `SELECT serial_number, line_key FROM public.production_issues WHERE serial_number = ANY($1::text[]) AND (settled OR issued_qty > 0)`,
+  const issues = await txQuery<{ serial_number: string; line_key: string; planned: number; issued: number; settled: boolean }>(
+    `SELECT serial_number, line_key, planned_qty::float8 AS planned, issued_qty::float8 AS issued, settled FROM public.production_issues WHERE serial_number = ANY($1::text[]) AND (settled OR issued_qty > 0)`,
     [serials]
   );
-  const issued = new Set(issues.rows.map((r) => `${r.serial_number}\u0000${r.line_key}`));
+  const issued = new Map(issues.rows.map((r) => [`${r.serial_number}\u0000${r.line_key}`, r]));
   const wanted = new Set(serials);
   for (const product of orders.rows.flatMap((o) => rowsOf(o.items))) {
     const serial = String(product.serialNumber ?? '').trim();
@@ -46,12 +48,24 @@ async function productCostsInTx(serials: string[]): Promise<Map<string, ReportPr
       .forEach((m, i) => lines[i] && priceOf.set(lines[i].key, num(m.price)));
     const lineCost = (l: (typeof lines)[number]) => l.qty * (priceOf.get(l.key) ?? 0);
     const rest = lines.filter((l) => !issued.has(`${serial}\u0000${l.key}`)).reduce((s, l) => s + lineCost(l), 0);
-    const real = moved.rows.filter((r) => r.doc_id === serial).reduce((s, r) => s + r.value, 0);
+    const values = moved.rows.filter((r) => r.doc_id === serial);
+    const real = values.reduce((s, r) => s + r.value, 0);
+    const pieces = batchQtyOf(product);
+    const sold = isBatchLine(product) ? soldQty.get(serial) : undefined;
+    // The whole batch at the rate of what was issued so far; a line issued for some of the pieces covers those only.
+    const whole = !isBatchLine(product)
+      ? real
+      : values.reduce((s, r) => {
+          const issue = issued.get(`${serial}\u0000${r.line_key}`);
+          const covered = !issue || issue.settled || issue.planned < EPS ? 1 : Math.min(1, issue.issued / issue.planned);
+          return s + (covered > 0 ? r.value / covered : r.value);
+        }, 0);
+    const share = sold === undefined ? 1 : sold / pieces;
     costs.set(serial, {
       serial,
-      name: String(product.desc ?? ''),
-      estimated: roundQty(lines.reduce((s, l) => s + lineCost(l), 0)),
-      actual: roundQty(real + rest),
+      name: `${String(product.desc ?? '')}${isBatchLine(product) ? (sold === undefined ? ` (دفعة ${pieces})` : ` (${sold} من ${pieces})`) : ''}`,
+      estimated: roundQty(lines.reduce((s, l) => s + lineCost(l), 0) * share),
+      actual: roundQty((whole + rest) * share),
       issued: roundQty(real),
       revenue: null,
       invoiceId: null,
@@ -77,7 +91,8 @@ export async function getInventoryReportInTx(from: string, to: string): Promise<
   for (const r of moved.rows) if (Math.abs(r.qty) > EPS) unitCost.set(`${r.doc_id}\u0000${r.material_id}`, r.value / r.qty);
 
   const sold = new Map<string, InventoryReport['materials'][number]>();
-  const soldProducts = new Map<string, { revenue: number; invoiceId: string }>();
+  // A batch may be sold by several invoices.
+  const soldProducts = new Map<string, { revenue: number; invoiceIds: string[]; qty: number }>();
   let uncosted = 0;
   for (const inv of invoices.rows) {
     const lines = rowsOf(inv.items);
@@ -89,7 +104,13 @@ export async function getInventoryReportInTx(from: string, to: string): Promise<
       const revenue = amount(line) * share;
       const serials = serialsOf(line);
       if (serials.length > 0) {
-        for (const serial of serials) soldProducts.set(serial, { revenue: revenue / serials.length, invoiceId: inv.id });
+        for (const serial of serials) {
+          const sale = soldProducts.get(serial) ?? { revenue: 0, invoiceIds: [], qty: 0 };
+          sale.revenue += revenue / serials.length;
+          sale.qty += invoiceItemQty(line) / serials.length;
+          if (!sale.invoiceIds.includes(inv.id)) sale.invoiceIds.push(inv.id);
+          soldProducts.set(serial, sale);
+        }
         continue;
       }
       const material = line.isMaterial ? materials.get(normalizeMaterialId(line.materialId)) : undefined;
@@ -111,10 +132,10 @@ export async function getInventoryReportInTx(from: string, to: string): Promise<
     `SELECT DISTINCT doc_id FROM public.stock_movements WHERE doc_type = 'production' AND date >= $1::date AND date <= $2::date`,
     [from, to]
   );
-  const products = await productCostsInTx([...new Set([...soldProducts.keys(), ...made.rows.map((r) => r.doc_id)])]);
+  const products = await productCostsInTx([...new Set([...soldProducts.keys(), ...made.rows.map((r) => r.doc_id)])], new Map([...soldProducts].map(([serial, sale]) => [serial, sale.qty])));
   for (const [serial, sale] of soldProducts) {
     const product = products.get(serial);
-    if (product) Object.assign(product, { revenue: roundQty(sale.revenue), invoiceId: sale.invoiceId });
+    if (product) Object.assign(product, { revenue: roundQty(sale.revenue), invoiceId: sale.invoiceIds.join('، ') });
     else uncosted += sale.revenue;
   }
 

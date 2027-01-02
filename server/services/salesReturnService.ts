@@ -1,3 +1,4 @@
+import { isBatchLine } from '../../src/config/productionBatch';
 import { loadCashCustomerIdInTx } from './cashCustomer';
 import { txQuery } from '../db/tenantContext';
 import { syncInvoiceInTx } from './inventoryDocuments';
@@ -114,7 +115,9 @@ async function restoreProducts(serials: string[]): Promise<string[]> {
   for (const wo of orders.rows) {
     const next = (wo.items ?? []).map((it) => {
       const sn = String(it?.serialNumber ?? '');
-      if (!wanted.has(sn) || it.status !== 'مباع') return it;
+      // Pieces of a batch come back by themselves: what is sold is counted from the invoices.
+      if (wanted.has(sn) && isBatchLine(it)) restored.push(sn);
+      if (!wanted.has(sn) || isBatchLine(it) || it.status !== 'مباع') return it;
       restored.push(sn);
       return { ...it, status: restoredStatus(it) };
     });

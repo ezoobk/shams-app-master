@@ -9,6 +9,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import type { Invoice } from '../../types';
 import { EstimateAttachmentsModal } from './components/EstimateAttachmentsModal';
 import { EstimateCartBar } from './components/EstimateCartBar';
+import { IssueWorkOrdersModal } from '../WorkOrders/IssueWorkOrdersModal';
 import { EstimatesCardsGrid } from './components/EstimatesCardsGrid';
 import { EstimatesTable } from './components/EstimatesTable';
 import { useEstimatesView } from './hooks/useEstimatesView';
@@ -267,6 +268,16 @@ export const EstimatesView = ({
         onCreateWorkOrder={vm.handleCreateWorkOrder}
         onCreateProforma={vm.handleCreateProforma}
       />
+
+      {vm.issuingWorkOrders && (
+        <IssueWorkOrdersModal
+          products={vm.cart.map((c) => ({ item: c, qty: Number(c.requestedQty) }))}
+          source="من التقدير"
+          intro="لا تحتاج أوامر التصنيع إلى عميل: تبقى مخزوناً جاهزاً للبيع وتُربط بفاتورة عند بيعها. ستُفرَّغ السلة بعد الإصدار."
+          onClose={() => vm.setIssuingWorkOrders(false)}
+          onIssued={vm.handleWorkOrdersIssued}
+        />
+      )}
 
       <EstimateAttachmentsModal
         estimate={vm.viewingAttachmentsFor}

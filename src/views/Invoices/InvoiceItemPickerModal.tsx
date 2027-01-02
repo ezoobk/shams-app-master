@@ -13,6 +13,7 @@ import {
   Layers,
   Clock,
 } from 'lucide-react';
+import { batchQtyOf, isBatchLine, readyQtyOf } from '../../config/productionBatch';
 import { formatCurrency, parseDateSafely } from '../../utils/formatters';
 import { useProductFields } from '../../hooks/useProductFields';
 import { getPrimaryFieldLabel } from '../../config/industryProfiles';
@@ -42,6 +43,10 @@ export interface PickerItemBase {
   serialNumber?: string;
   mfgStatus?: string;
   status?: string;
+  batchQty?: number;
+  readyQty?: number;
+  /** Pieces of a batch not sold yet. */
+  availableQty?: number;
   notes?: string;
   woId?: string;
   date?: string;
@@ -496,9 +501,11 @@ export function InvoiceItemPickerModal<T extends PickerItemBase>({
                           </Badge>
                           <span className="font-semibold text-ink text-sm">{item.desc}</span>
                           <Badge tone={ready ? 'success' : 'warning'}>
-                            {item.mfgStatus || (item.status === 'جاهز' ? 'جاهز' : 'قيد التصنيع')}
+                            {isBatchLine(item)
+                              ? `جاهز ${readyQtyOf(item)} من ${batchQtyOf(item)}`
+                              : item.mfgStatus || (item.status === 'جاهز' ? 'جاهز' : 'قيد التصنيع')}
                           </Badge>
-                          <Badge tone="info">غير مباعة</Badge>
+                          <Badge tone="info">{isBatchLine(item) ? `المتبقي للبيع: ${item.availableQty ?? 0}` : 'غير مباعة'}</Badge>
                           {item.woId && (
                             <Badge tone="neutral">
                               <span dir="ltr">{item.woId}</span>

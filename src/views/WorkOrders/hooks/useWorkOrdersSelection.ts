@@ -3,6 +3,8 @@ import { useLocalStorage } from '../../../hooks/useLocalStorage';
 import { useToast } from '../../../context/ToastContext';
 import type { WorkOrder, WorkOrderItem, Invoice, Customer, ShippingOrder, User } from '../../../types';
 import { getItemStatus } from '../utils/workOrderHelpers';
+import { isBatchLine } from '../../../config/productionBatch';
+import { productInvoiceLine } from '../../Invoices/InvoiceEditor/utils/batchInvoiceLines';
 
 export interface UseWorkOrdersSelectionProps {
   workOrders: WorkOrder[];
@@ -48,8 +50,9 @@ export function useWorkOrdersSelection({
 
   const allUnsold =
     selectedItemsFull.length > 0 && selectedItemsFull.every((i) => i.saleStatus === 'غير مباعة');
+  // A batch can be shipped as soon as some of its pieces are sold, while the rest is still for sale.
   const allSold =
-    selectedItemsFull.length > 0 && selectedItemsFull.every((i) => i.saleStatus === 'مباع');
+    selectedItemsFull.length > 0 && selectedItemsFull.every((i) => i.saleStatus === 'مباع' || (isBatchLine(i) && i.soldQty > i.shippedQty));
   const mixedSaleStatus = selectedItemsFull.length > 0 && !allUnsold && !allSold;
 
   const handleSelectForInvoice = (serialNumber: string) => {
@@ -85,14 +88,16 @@ export function useWorkOrdersSelection({
     workOrders.forEach((wo) => {
       (wo.items || []).forEach((item) => {
         if (selectedItemsForInvoice.includes(item.serialNumber)) {
-          itemsToInvoice.push({ ...item, requestedQty: 1, notes: '' });
+          const { qty, readyQty, soldQty } = getItemStatus(item, invoices, shippingOrders);
+          // A batch sells what is ready first; the quantity can be changed on the invoice.
+          itemsToInvoice.push({ ...productInvoiceLine(item, readyQty > soldQty ? readyQty - soldQty : qty - soldQty) });
         }
       });
     });
 
     const customer = customers.find((c) => c.id === finalCustomer);
     const subtotal = itemsToInvoice.reduce(
-      (sum, item) => sum + (Number(item.sellPrice) || 0),
+      (sum, item) => sum + (Number(item.sellPrice) || 0) * (Number(item.requestedQty) || 1),
       0
     );
     const newInvoice = {

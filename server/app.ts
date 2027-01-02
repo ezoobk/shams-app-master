@@ -41,6 +41,7 @@ import { createAgentRouter } from './routes/agentRoutes';
 import { createSystemRouter } from './routes/systemRoutes';
 import { createPaymentRouter } from './routes/paymentRoutes';
 import { createPosRouter } from './routes/posRoutes';
+import { createWorkOrderRouter } from './routes/workOrderRoutes';
 import { createInventoryRouter } from './routes/inventoryRoutes';
 import { createPurchaseRouter } from './routes/purchaseRoutes';
 import { createOpenWorkOrderRouter } from './routes/openWorkOrderRoutes';
@@ -139,6 +140,7 @@ export function createServerApp(options: CreateServerAppOptions = {}): Express {
   app.use('/api/estimates', requireFeature(['estimates', 'work_orders']), createEstimateRouter());
   app.use('/api/inventory', requireFeature('inventory'), createInventoryRouter());
   app.use('/api/purchases', requireFeature('purchases'), createPurchaseRouter());
+  app.use('/api/work-orders', requireFeature('work_orders'), createWorkOrderRouter());
   app.use('/api/open-work-orders', requireFeature('work_orders'), createOpenWorkOrderRouter());
 
   // Payments ledger, account statements and balances (Phase 4)

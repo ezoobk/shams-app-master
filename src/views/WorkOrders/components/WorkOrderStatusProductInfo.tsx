@@ -19,6 +19,8 @@ export interface WorkOrderStatusProductInfoProps {
   progressPercent: number;
   completedCount: number;
   totalCount: number;
+  /** A batch line's state comes from its ready pieces, not from its sections. */
+  batch?: { ready: number; total: number };
 }
 
 export const WorkOrderStatusProductInfo: React.FC<WorkOrderStatusProductInfoProps> = ({
@@ -30,7 +32,9 @@ export const WorkOrderStatusProductInfo: React.FC<WorkOrderStatusProductInfoProp
   progressPercent,
   completedCount,
   totalCount,
+  batch,
 }) => {
+  const isReady = batch ? batch.ready >= batch.total : isAllCompleted;
   return (
     <div className="p-4 bg-surface-muted rounded-control space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -65,13 +69,13 @@ export const WorkOrderStatusProductInfo: React.FC<WorkOrderStatusProductInfoProp
 
         <div className="flex flex-col items-end gap-1">
           <span className="text-xs text-ink-muted">الحالة الإجمالية الحالية</span>
-          <Badge tone={isAllCompleted ? 'success' : 'warning'}>
-            {isAllCompleted ? (
+          <Badge tone={isReady ? 'success' : 'warning'}>
+            {isReady ? (
               <Check className="w-3.5 h-3.5" aria-hidden="true" />
             ) : (
               <Clock className="w-3.5 h-3.5" aria-hidden="true" />
             )}
-            {isAllCompleted ? 'جاهز بالكامل' : 'قيد التصنيع'}
+            {batch ? `جاهز ${batch.ready} من ${batch.total}` : isAllCompleted ? 'جاهز بالكامل' : 'قيد التصنيع'}
           </Badge>
           {isAllCompleted && totalDurationText && (
             <span className="text-xs font-bold text-success-ink">مدة الإنجاز: {totalDurationText}</span>
@@ -90,7 +94,7 @@ export const WorkOrderStatusProductInfo: React.FC<WorkOrderStatusProductInfoProp
           </span>
           {isAllCompleted ? (
             <span className="text-success-ink flex items-center gap-1">
-              <Sparkles className="w-3.5 h-3.5" aria-hidden="true" /> جاهز للتسليم
+              <Sparkles className="w-3.5 h-3.5" aria-hidden="true" /> {batch ? 'اكتملت الأقسام' : 'جاهز للتسليم'}
             </span>
           ) : (
             <span className="text-warning-ink font-medium">متبقي {totalCount - completedCount} قسم</span>

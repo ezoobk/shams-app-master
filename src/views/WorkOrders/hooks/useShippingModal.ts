@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import type { WorkOrder, ShippingOrder, Driver, PrintData, User } from '../../../types';
+import type { Invoice, WorkOrder, WorkOrderItem, ShippingOrder, Driver, PrintData, User } from '../../../types';
 import type { ShippingAttachmentItem } from '../types';
 import { bulkUpsert, bulkDelete } from '../../../api/client';
 import { uploadStorageFiles } from '../../../api/storageApi';
 import { logAudit } from '../../../context/AuditLogContext';
 import { useToast } from '../../../context/ToastContext';
 import { useConfirm } from '../../../context/ConfirmContext';
+import { isBatchLine } from '../../../config/productionBatch';
+import { batchBuyers, shippableTo } from '../../Invoices/utils/batchShipping';
+import { getItemStatus } from '../utils/workOrderHelpers';
 import { localDateTimeISO } from '../../../utils/localDate';
 
 export interface UseShippingModalProps {
@@ -19,6 +22,7 @@ export interface UseShippingModalProps {
   setPrintData: (data: PrintData | null) => void;
   hasPermission: (module: string, action: string) => boolean;
   clearSelection: () => void;
+  invoices: Invoice[];
 }
 
 export function useShippingModal({
@@ -32,6 +36,7 @@ export function useShippingModal({
   setPrintData,
   hasPermission,
   clearSelection,
+  invoices,
 }: UseShippingModalProps) {
   const toast = useToast();
   const confirm = useConfirm();
@@ -42,6 +47,19 @@ export function useShippingModal({
   const [shippingCustomerName, setShippingCustomerName] = useState('');
   const [isSavingShipping, setIsSavingShipping] = useState(false);
   const [shippingContents, setShippingContents] = useState<{ [sn: string]: string }>({});
+  /** Batch lines: pieces to load, as typed; the whole shippable quantity until then. */
+  const [shippingQty, setShippingQty] = useState<Record<string, string>>({});
+  const shippableQtyOf = (item: WorkOrderItem) => {
+    if (shippingCustomerName.trim()) return shippableTo(batchBuyers(item, invoices, shippingOrders), shippingCustomerName);
+    const { readyQty, soldQty, shippedQty } = getItemStatus(item, invoices, shippingOrders);
+    return Math.max(0, Math.min(readyQty, soldQty) - shippedQty);
+  };
+  /** Who bought pieces that can go now, when the batch has several buyers. */
+  const buyersNote = (item: WorkOrderItem) => {
+    const buyers = batchBuyers(item, invoices, shippingOrders).filter((b) => b.qty > 0);
+    return buyers.length > 1 ? `المشترون وما يمكن نقله لكل منهم: ${buyers.map((b) => `${b.name} (${b.qty})`).join('، ')}` : undefined;
+  };
+  const qtyToShip = (item: WorkOrderItem) => Number(shippingQty[item.serialNumber] ?? shippableQtyOf(item));
   const [shippingAttachments, setShippingAttachments] = useState<ShippingAttachmentItem[]>([]);
   const [includeAttachmentsInPrint, setIncludeAttachmentsInPrint] = useState(true);
 
@@ -104,7 +122,20 @@ export function useShippingModal({
       return;
     }
 
-    const unready = itemsToShip.filter((i) => (i.mfgStatus || i.status) !== 'جاهز');
+    const badQty = itemsToShip.find((i) => {
+      const qty = qtyToShip(i);
+      return isBatchLine(i) && !(Number.isInteger(qty) && qty >= 1 && qty <= shippableQtyOf(i));
+    });
+    if (badQty && shippableQtyOf(badQty) === 0) {
+      toast.warning(`لا كمية جاهزة من «${badQty.desc}» مباعة لهذا العميل ولم تُنقل.`);
+      return;
+    }
+    if (badQty) {
+      toast.warning(`كمية «${badQty.desc}» يجب أن تكون عدداً من 1 إلى ${shippableQtyOf(badQty)} (المباع الجاهز الذي لم يُنقل).`);
+      return;
+    }
+
+    const unready = itemsToShip.filter((i) => !isBatchLine(i) && (i.mfgStatus || i.status) !== 'جاهز');
     if (unready.length > 0) {
       toast.warning(
         `⚠️ حماية النظام ومنع النقص:\nلا يمكن شحن المنتجات التالية لأنها غير جاهزة بعد:\n${unready
@@ -117,13 +148,14 @@ export function useShippingModal({
 
     const alreadyShipped = itemsToShip.filter(
       (i) =>
-        i.shippingStatus === 'منقولة' ||
-        shippingOrders.some((so) =>
-          (so.items || []).some(
-            (x: { serialNumber?: string; sn?: string }) =>
-              (x.serialNumber || x.sn)?.trim() === i.serialNumber?.trim()
-          )
-        )
+        !isBatchLine(i) &&
+        (i.shippingStatus === 'منقولة' ||
+          shippingOrders.some((so) =>
+            (so.items || []).some(
+              (x: { serialNumber?: string; sn?: string }) =>
+                (x.serialNumber || x.sn)?.trim() === i.serialNumber?.trim()
+            )
+          ))
     );
     if (alreadyShipped.length > 0) {
       toast.warning(
@@ -146,6 +178,7 @@ export function useShippingModal({
         length: item.length || '',
         width: item.width || '',
         height: item.height || '',
+        ...(isBatchLine(item) ? { qty: qtyToShip(item), batchQty: item.batchQty } : {}),
         contents: (shippingContents[item.serialNumber] || '').trim(),
         customerName: customerName,
         workOrderId: (item as { _woId?: string })._woId || '',
@@ -171,7 +204,7 @@ export function useShippingModal({
       const updatedWOs = workOrders.map((wo) => {
         let hasChange = false;
         const newItems = (wo.items || []).map((item) => {
-          if (selectedItemsForInvoice.includes(item.serialNumber)) {
+          if (!isBatchLine(item) && selectedItemsForInvoice.includes(item.serialNumber)) {
             hasChange = true;
             return {
               ...item,
@@ -189,7 +222,7 @@ export function useShippingModal({
       if (!shpRes.success) throw new Error(shpRes.error || 'فشل حفظ أمر النقل على الخادم.');
 
       const affectedWos = updatedWOs.filter((wo) =>
-        (wo.items || []).some((it) => selectedItemsForInvoice.includes(it.serialNumber))
+        (wo.items || []).some((it) => !isBatchLine(it) && selectedItemsForInvoice.includes(it.serialNumber))
       );
       if (affectedWos.length > 0) {
         const woRes = await bulkUpsert('work_orders', affectedWos);
@@ -220,6 +253,7 @@ export function useShippingModal({
       clearSelection();
       setShippingAttachments([]);
       setShippingContents({});
+      setShippingQty({});
       setDriverId('');
       setDestination('');
       setShippingCustomerName('');
@@ -235,6 +269,7 @@ export function useShippingModal({
     serialNumber: string;
     desc?: string;
     shippingOrderId?: string;
+    batchQty?: number;
     _so?: ShippingOrder;
   }) => {
     if (!hasPermission('invoices', 'delete') && !hasPermission('workOrders', 'edit')) {
@@ -254,7 +289,7 @@ export function useShippingModal({
 
     const confirmed = await confirm({
       title: 'إلغاء أمر النقل',
-      message: `هل أنت متأكد من إلغاء أمر النقل (${soId}) لهذا المنتج؟\n\nالمنتج: ${item.desc} (S/N: ${item.serialNumber})\n\nسيتم إرجاع حالة المنتج فوراً إلى "غير منقولة" في أوامر التصنيع وتحديث سجلات النقل.`,
+      message: `هل أنت متأكد من إلغاء أمر النقل (${soId}) لهذا المنتج؟\n\nالمنتج: ${item.desc} (S/N: ${item.serialNumber})\n\nسيتم إرجاع ${isBatchLine(item) ? 'الكمية التي نقلها هذا الأمر' : 'حالة المنتج فوراً'} إلى "غير منقولة" في أوامر التصنيع وتحديث سجلات النقل.`,
       confirmLabel: 'إلغاء النقل',
       variant: 'danger',
     });
@@ -264,7 +299,7 @@ export function useShippingModal({
       const updatedWOs = workOrders.map((wo) => {
         let hasChange = false;
         const newItems = (wo.items || []).map((wi) => {
-          if (wi.serialNumber === item.serialNumber) {
+          if (!isBatchLine(wi) && wi.serialNumber === item.serialNumber) {
             hasChange = true;
             const copy = { ...wi, shippingStatus: 'غير منقولة' };
             delete copy.shippingOrderId;
@@ -277,7 +312,7 @@ export function useShippingModal({
       });
 
       const targetWo = updatedWOs.find((wo) =>
-        (wo.items || []).some((i) => i.serialNumber === item.serialNumber)
+        (wo.items || []).some((i) => !isBatchLine(i) && i.serialNumber === item.serialNumber)
       );
       if (targetWo) {
         const woRes = await bulkUpsert('work_orders', [targetWo]);
@@ -338,6 +373,10 @@ export function useShippingModal({
     isSavingShipping,
     isUploadingAttachments,
     shippingContents,
+    shippingQty,
+    setShippingQty,
+    shippableQtyOf,
+    buyersNote,
     shippingAttachments,
     includeAttachmentsInPrint,
     setShowShippingModal,

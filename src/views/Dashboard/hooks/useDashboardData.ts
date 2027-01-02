@@ -87,8 +87,8 @@ export function useDashboardData({
   const currentYear = new Date().getFullYear();
 
   const woMetrics = useMemo(
-    () => computeWorkOrderSummaryMetrics(workOrders, estimates, currentYear),
-    [workOrders, estimates, currentYear]
+    () => computeWorkOrderSummaryMetrics(workOrders, estimates, currentYear, invoices),
+    [workOrders, estimates, currentYear, invoices]
   );
 
   const financialMetrics = useMemo(

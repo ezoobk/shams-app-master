@@ -12,6 +12,8 @@ import { copyableInvoiceItems } from '../utils/invoiceEditorMath';
 import { formatCurrency } from '../../../../utils/formatters';
 import { localDateTimeISO } from '../../../../utils/localDate';
 import { useConfirm } from '../../../../context/ConfirmContext';
+import { isBatchLine } from '../../../../config/productionBatch';
+import { batchLimits, batchQtyProblem } from '../utils/batchInvoiceLines';
 import { findInProduction, inProductionMessage } from '../utils/inProductionCheck';
 
 export interface UseInvoiceEditorSaveParams {
@@ -21,7 +23,7 @@ export interface UseInvoiceEditorSaveParams {
 }
 
 export function useInvoiceEditorSave({ inv, editingInvoice, closeEditor }: UseInvoiceEditorSaveParams) {
-  const { setInvoices } = useInvoices();
+  const { invoices, setInvoices } = useInvoices();
   const { customers } = useCustomers();
   const { workOrders, setWorkOrders } = useWorkOrders();
   const confirm = useConfirm();
@@ -60,7 +62,18 @@ export function useInvoiceEditorSave({ inv, editingInvoice, closeEditor }: UseIn
       const newlySold = copyItems
         .map((i) => i.serialNumber)
         .filter((sn): sn is string => Boolean(sn) && !alreadyHere.has(sn));
-      const notReady = findInProduction(newlySold, workOrders);
+      const limits = batchLimits(workOrders, invoices, editingInvoice.isDraft || asNewBranch ? undefined : editingInvoice.id);
+      const overBatch = batchQtyProblem(copyItems, limits);
+      if (overBatch) {
+        toast.warning(overBatch);
+        return;
+      }
+      // Batch quantities already on the saved invoice were confirmed then.
+      const saved = editingInvoice.isDraft || asNewBranch ? [] : editingInvoice.items;
+      const newQty = copyItems.filter(
+        (i) => !saved.some((o) => o.serialNumber === i.serialNumber && (Number(o.requestedQty) || 1) >= (Number(i.requestedQty) || 1))
+      );
+      const notReady = findInProduction(newlySold, workOrders, { lines: newQty, limits });
       if (
         notReady.length > 0 &&
         !(await confirm({
@@ -161,6 +174,8 @@ export function useInvoiceEditorSave({ inv, editingInvoice, closeEditor }: UseIn
             prev.map((wo) => {
               let changed = false;
               const newWoItems = wo.items.map((wi) => {
+                // Sold pieces of a batch are counted from the invoices.
+                if (isBatchLine(wi)) return wi;
                 if (toReady.includes(wi.serialNumber)) {
                   changed = true;
                   return { ...wi, status: wi.mfgStatus || (wi.status === 'جاهز' ? 'جاهز' : 'قيد التصنيع') };

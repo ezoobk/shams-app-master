@@ -250,6 +250,7 @@ export function usePosSale() {
             totals,
             settings,
             can,
+            batchLines: cart.map((l) => l.batchQty != null),
             catalogPrices: cart.map((l) =>
               catalogPrice(l, masterMaterials, products),
             ),

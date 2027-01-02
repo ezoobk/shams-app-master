@@ -5,15 +5,18 @@
  * still open on the proforma:
  * - material / free lines move as they are;
  * - estimate lines can be linked to factory products made from that estimate (work-order items that
- *   are neither sold nor shipped: ready or still in production), one product per unit, at the
- *   proforma's agreed price; the unlinked rest is either sold without a serial number or kept open on
+ *   are neither sold nor shipped: ready or still in production), one product per unit or a quantity of a
+ *   batch, at the proforma's agreed price; the unlinked rest is either sold without a serial number or kept open on
  *   the proforma (and work orders can then be created for it).
  * The proforma stays as the offer record: each line tracks `convertedQty`, and `convertedTo` lists the
  * final invoices made from it, so it can be converted again later for the rest.
  */
+import { isBatchLine } from '../../../../config/productionBatch';
+import { withoutState } from './batchInvoiceLines';
 import type { Invoice, InvoiceItem, WorkOrderItem } from '../../../../types';
 
-export type ConversionProduct = WorkOrderItem & { woId?: string; date?: string };
+/** `availableQty`: pieces of a batch not sold yet. */
+export type ConversionProduct = WorkOrderItem & { woId?: string; date?: string; availableQty?: number };
 
 export type RestChoice = 'sell' | 'keep';
 
@@ -30,6 +33,8 @@ export interface ConversionLine {
 
 export interface LineDecision {
   linkedSerials: string[];
+  /** Pieces taken from each linked batch, by its number; a unit is always one. */
+  batchQty?: Readonly<Record<string, number>>;
   rest: RestChoice;
 }
 
@@ -39,6 +44,16 @@ const num = (v: unknown, fallback = 0) => {
 };
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
 const isReady = (p: ConversionProduct) => (p.mfgStatus || p.status) === 'جاهز';
+/** Pieces a product can give: a unit gives one. */
+const offered = (p: ConversionProduct) => (isBatchLine(p) ? Math.max(0, Math.floor(num(p.availableQty))) : 1);
+
+/** Units of the line covered by the linked products. */
+export function linkedUnits(line: ConversionLine, decision: LineDecision | undefined): number {
+  if (!decision) return 0;
+  return line.candidates
+    .filter((c) => decision.linkedSerials.includes(c.serialNumber))
+    .reduce((s, c) => s + (isBatchLine(c) ? Math.max(0, Math.floor(num(decision.batchQty?.[c.serialNumber]))) : 1), 0);
+}
 
 export function isEstimateLine(item: InvoiceItem): boolean {
   return !item.isMaterial && !item.isCustom && !String(item.serialNumber ?? '').trim() && item.id != null;
@@ -75,14 +90,22 @@ export function buildConversionLines(
 
 /** Default decisions: link as many products as available (ready first), keep the rest open. */
 export function defaultDecisions(lines: readonly ConversionLine[]): Record<number, LineDecision> {
-  const taken = new Set<string>();
+  const taken = new Map<string, number>();
   const out: Record<number, LineDecision> = {};
   for (const line of lines) {
     if (!line.isEstimate) continue;
-    const want = Math.floor(line.openQty);
-    const linked = line.candidates.map((c) => c.serialNumber).filter((sn) => !taken.has(sn)).slice(0, want);
-    linked.forEach((sn) => taken.add(sn));
-    out[line.index] = { linkedSerials: linked, rest: 'keep' };
+    let want = Math.floor(line.openQty);
+    const linked: string[] = [];
+    const batchQty: Record<string, number> = {};
+    for (const c of line.candidates) {
+      const qty = Math.min(want, offered(c) - (taken.get(c.serialNumber) ?? 0));
+      if (qty <= 0) continue;
+      linked.push(c.serialNumber);
+      if (isBatchLine(c)) batchQty[c.serialNumber] = qty;
+      taken.set(c.serialNumber, (taken.get(c.serialNumber) ?? 0) + qty);
+      want -= qty;
+    }
+    out[line.index] = { linkedSerials: linked, batchQty, rest: 'keep' };
   }
   return out;
 }
@@ -106,7 +129,7 @@ export function planConversion(
   const finalItems: InvoiceItem[] = [];
   const remainder: ConversionPlan['remainder'] = [];
   const linkedSerials: string[] = [];
-  const used = new Set<string>();
+  const used = new Map<string, number>();
 
   for (const line of lines) {
     const src = line.item;
@@ -117,24 +140,26 @@ export function planConversion(
     } else {
       const decision = decisions[line.index] ?? { linkedSerials: [], rest: 'keep' as RestChoice };
       const bySerial = new Map(line.candidates.map((c) => [c.serialNumber, c]));
-      const serials = decision.linkedSerials
-        .filter((sn) => bySerial.has(sn) && !used.has(sn))
-        .slice(0, Math.floor(line.openQty));
-      for (const sn of serials) {
-        used.add(sn);
+      for (const sn of new Set(decision.linkedSerials)) {
+        const product = bySerial.get(sn);
+        if (!product) continue;
+        const wanted = isBatchLine(product) ? Math.floor(num(decision.batchQty?.[sn])) : 1;
+        const qty = Math.min(wanted, offered(product) - (used.get(sn) ?? 0), Math.floor(line.openQty) - moved);
+        if (qty <= 0) continue;
+        used.set(sn, (used.get(sn) ?? 0) + qty);
         linkedSerials.push(sn);
-        const product = bySerial.get(sn)!;
+        const { readyQty: _ready, availableQty: _available, ...lineFields } = product;
         finalItems.push({
-          ...(product as unknown as InvoiceItem),
+          ...((isBatchLine(product) ? withoutState(lineFields) : lineFields) as unknown as InvoiceItem),
           desc: product.desc || src.desc,
-          requestedQty: 1,
+          requestedQty: qty,
           sellPrice: num(src.sellPrice),
           notes: src.notes || '',
           estimateId: String(src.id ?? ''),
         });
+        moved += qty;
       }
-      moved = serials.length;
-      const rest = round3(line.openQty - serials.length);
+      const rest = round3(line.openQty - moved);
       if (rest > 0) {
         if (decision.rest === 'sell') {
           finalItems.push({ ...src, requestedQty: rest, convertedQty: undefined, estimateId: String(src.id ?? '') });

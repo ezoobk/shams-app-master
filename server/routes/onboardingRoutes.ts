@@ -7,7 +7,8 @@ import {
   setStoreObject,
   upsertCollection,
 } from '../db/repos/collectionRepo';
-import { requireTenantContext, txQuery, withOwnPlatformAccountInTx } from '../db/tenantContext';
+import { numberingForIndustry } from '../../src/config/productionBatch';
+import { requireTenantContext, runInTenantTransaction, txQuery, withOwnPlatformAccountInTx } from '../db/tenantContext';
 import { signAuthToken } from '../middleware/auth';
 import { withTenantTxRoute, wrapAsyncHandler } from '../middleware/routeHelpers';
 import {
@@ -143,6 +144,22 @@ export function createOnboardingRouter(): Router {
 
       if (!registered) {
         throw new Error('[Onboarding] لم يتم إرجاع سجل المنشأة الجديدة من قاعدة البيانات.');
+      }
+
+      // New companies start with the usual numbering of their activity; without it, one number per unit.
+      if (numberingForIndustry(input.industry) === 'batch') {
+        try {
+          await runInTenantTransaction(
+            () =>
+              txQuery(
+                `UPDATE public.store SET value = value || '{"workOrderNumbering":"batch"}'::jsonb, updated_at = NOW()
+                 WHERE key = 'shams_appSettings'`
+              ),
+            { context: { tenantId: registered.tenant_id, isSuperAdmin: false, userId: registered.user_id, role: 'admin' } }
+          );
+        } catch (err) {
+          console.warn('[Onboarding] لم يُحفظ ترقيم أوامر التصنيع المعتاد:', err instanceof Error ? err.message : err);
+        }
       }
 
       const token = signAuthToken({

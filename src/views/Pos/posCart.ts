@@ -1,4 +1,9 @@
 import {
+  isBatchLine,
+  readyQtyOf,
+  soldQtyBySerial,
+} from "../../config/productionBatch";
+import {
   computeDimensionQty,
   measureModeForUnit,
   normalizeDimensionRows,
@@ -26,6 +31,8 @@ import type {
 export interface CartLine extends InvoiceItem {
   key: string;
   kind: "material" | "product" | "custom";
+  /** A line of a batch: the most that can be sold now. */
+  available?: number;
 }
 
 let seq = 0;
@@ -61,6 +68,9 @@ export function productLine(item: SellableProduct): CartLine {
     unit: "قطعة",
     requestedQty: 1,
     sellPrice: Number(item.sellPrice) || 0,
+    ...(item.available === undefined
+      ? {}
+      : { batchQty: item.item.batchQty, available: item.available }),
   };
 }
 
@@ -82,9 +92,16 @@ export function addToCart(
   line: CartLine,
 ): CartLine[] {
   if (line.kind === "product") {
-    return cart.some((l) => l.serialNumber === line.serialNumber)
-      ? [...cart]
-      : [...cart, line];
+    const same = cart.find((l) => l.serialNumber === line.serialNumber);
+    if (!same) return [...cart, line];
+    // One more piece of a batch, up to what is ready; a product with its own number is sold once.
+    const qty = Number(same.requestedQty) || 0;
+    if (line.available === undefined || qty >= line.available) return [...cart];
+    return cart.map((l) =>
+      l === same
+        ? { ...l, requestedQty: qty + 1, available: line.available }
+        : l,
+    );
   }
   if (
     line.kind === "material" &&
@@ -177,6 +194,8 @@ export interface SellableProduct {
   desc: string;
   sellPrice: number;
   item: WorkOrderItem;
+  /** A batch: its ready pieces not sold yet. */
+  available?: number;
 }
 
 /** Ready products not sold yet: not marked sold and in no final invoice. */
@@ -193,11 +212,25 @@ export function sellableProducts(
         (it.serialNumbers || []).forEach((sn) => sold.add(String(sn)));
       }),
     );
+  const soldQty = soldQtyBySerial(invoices);
   const out: SellableProduct[] = [];
   workOrders.forEach((wo) =>
     (wo.items || []).forEach((it) => {
       const sn = String(it.serialNumber || "").trim();
       const ready = it.mfgStatus === "جاهز" || it.status === "جاهز";
+      if (sn && isBatchLine(it)) {
+        const available = readyQtyOf(it) - (soldQty.get(sn) ?? 0);
+        if (available > 0)
+          out.push({
+            serialNumber: sn,
+            woId: wo.id,
+            desc: it.desc || "",
+            sellPrice: Number(it.sellPrice) || 0,
+            item: it,
+            available,
+          });
+        return;
+      }
       if (!sn || !ready || it.status === "مباع" || sold.has(sn)) return;
       out.push({
         serialNumber: sn,

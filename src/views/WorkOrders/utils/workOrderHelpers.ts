@@ -1,9 +1,18 @@
 import type { Invoice, ShippingOrder, WorkOrder } from '../../../types';
 import type { ItemStatusResult, TechInvoiceInfo } from '../types';
+import { batchQtyOf, isBatchLine, readyQtyOf, shippedQtyBySerial, soldQtyBySerial } from '../../../config/productionBatch';
 import { calculateDurationDays, formatDurationDaysAr, parseDateSafely } from '../../../utils/formatters';
 
 export const getItemStatus = (
-  item: { serialNumber?: string; sn?: string; mfgStatus?: string; status?: string; shippingOrderId?: string },
+  item: {
+    serialNumber?: string;
+    sn?: string;
+    mfgStatus?: string;
+    status?: string;
+    shippingOrderId?: string;
+    batchQty?: number;
+    readyQty?: number;
+  },
   invoices: Invoice[],
   shippingOrders: ShippingOrder[]
 ): ItemStatusResult => {
@@ -21,8 +30,24 @@ export const getItemStatus = (
         shippingOrder.items.some((x: { serialNumber?: string; sn?: string }) => (x.serialNumber || x.sn)?.trim() === itemSn))
   );
   const mfgStatus = item.mfgStatus || (item.status === 'جاهز' ? 'جاهز' : 'قيد التصنيع');
-  const saleStatus = inv || item.status === 'مباع' ? 'مباع' : 'غير مباعة';
-  const shippingStatus = so ? 'منقولة' : 'غير منقولة';
+  let saleStatus = inv || item.status === 'مباع' ? 'مباع' : 'غير مباعة';
+  let shippingStatus = so ? 'منقولة' : 'غير منقولة';
+  let invs = inv ? [inv] : [];
+  let sos = so ? [so] : [];
+  const qty = batchQtyOf(item);
+  let soldQty = saleStatus === 'مباع' ? 1 : 0;
+  let shippedQty = so ? 1 : 0;
+  if (isBatchLine(item) && itemSn) {
+    const holds = (d: { items?: Array<{ serialNumber?: string; sn?: string }> | null }) =>
+      (d.items || []).some((x) => (x.serialNumber || x.sn)?.trim() === itemSn);
+    invs = inv ? invoices.filter((i) => i.type === 'نهائية' && holds(i)) : [];
+    sos = so ? shippingOrders.filter(holds) : [];
+    soldQty = soldQtyBySerial(invs).get(itemSn) ?? 0;
+    shippedQty = shippedQtyBySerial(sos).get(itemSn) ?? 0;
+    // A batch is «sold» or «shipped» once all its pieces are; until then the rest can still be.
+    saleStatus = soldQty >= qty ? 'مباع' : 'غير مباعة';
+    shippingStatus = shippedQty >= qty ? 'منقولة' : 'غير منقولة';
+  }
 
   const techInvoices: TechInvoiceInfo[] = invoices
     .filter(
@@ -43,7 +68,20 @@ export const getItemStatus = (
       };
     });
 
-  return { inv, so, mfgStatus, saleStatus, shippingStatus, techInvoices };
+  return {
+    inv,
+    so,
+    mfgStatus,
+    saleStatus,
+    shippingStatus,
+    techInvoices,
+    qty,
+    readyQty: readyQtyOf({ ...item, mfgStatus }),
+    soldQty,
+    shippedQty,
+    invs,
+    sos,
+  };
 };
 
 export const getItemCost = (item: {

@@ -1,3 +1,4 @@
+import { isBatchLine } from '../../../config/productionBatch';
 import { useState } from 'react';
 import * as XLSX from 'xlsx';
 import type { ExportFilters } from '../../../components/ui/ExportFilterModal';
@@ -127,7 +128,7 @@ export function useOutboundActions({
           prev.map((wo) => {
             let changed = false;
             const newWoItems = (wo.items || []).map((wi: WorkOrderItem) => {
-              if (wi.serialNumber && sns.includes(wi.serialNumber)) {
+              if (wi.serialNumber && !isBatchLine(wi) && sns.includes(wi.serialNumber)) {
                 changed = true;
                 return { ...wi, status: wi.mfgStatus || 'جاهز' };
               }
@@ -167,7 +168,7 @@ export function useOutboundActions({
         prev.map((wo) => {
           let changed = false;
           const newWoItems = (wo.items || []).map((wi: WorkOrderItem) => {
-            const sn = wi.serialNumber?.trim();
+            const sn = isBatchLine(wi) ? undefined : wi.serialNumber?.trim();
             if (sn && sns.includes(sn)) {
               changed = true;
               const copy = { ...wi, shippingStatus: 'غير منقولة' };

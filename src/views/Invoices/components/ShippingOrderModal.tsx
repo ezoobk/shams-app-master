@@ -29,7 +29,7 @@ export interface ShippingOrderModalProps {
   handleShippingOrderFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
   removeShippingOrderAttachment: (index: number) => void;
   handleAddNewRow: () => void;
-  handleItemChange: (index: number, field: keyof ShippingOrderItem, value: string) => void;
+  handleItemChange: (index: number, field: keyof ShippingOrderItem, value: string | number | undefined) => void;
   handleDeleteProduct: (index: number) => void;
   openGallery: (
     images: Array<{ name: string; type: string; data?: string; size?: number }>,

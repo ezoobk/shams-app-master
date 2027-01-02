@@ -7,7 +7,7 @@ import { WorkOrderStatusProductInfo } from './components/WorkOrderStatusProductI
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
-import { Input } from '../../components/ui/Field';
+import { Field, Input } from '../../components/ui/Field';
 
 export interface WorkOrderStatusModalProps {
   isOpen: boolean;
@@ -27,11 +27,15 @@ export interface WorkOrderStatusModalProps {
     mfgStatus?: string;
     status?: string;
     completedAt?: string;
+    batchQty?: number;
+    readyQty?: number;
+    /** Batch lines: pieces already shipped; the ready quantity cannot go below them. */
+    _counts?: { shippedQty: number };
   } | null;
   woId?: string;
   woDate?: string;
   worksOf: Array<{ id: string | number; name?: string }>;
-  onSave: (statuses: WorkOrderSectionStatus[], newMfgStatus: string) => void;
+  onSave: (statuses: WorkOrderSectionStatus[], newMfgStatus: string, readyQty?: number) => void;
 }
 
 export const WorkOrderStatusModal: React.FC<WorkOrderStatusModalProps> = ({
@@ -50,6 +54,12 @@ export const WorkOrderStatusModal: React.FC<WorkOrderStatusModalProps> = ({
     completedCount,
     totalCount,
     isAllCompleted,
+    isReady,
+    isBatch,
+    batchQty,
+    readyQty,
+    readyInput,
+    setReadyInput,
     progressPercent,
     totalDurationText,
     handleToggleSection,
@@ -65,6 +75,15 @@ export const WorkOrderStatusModal: React.FC<WorkOrderStatusModalProps> = ({
   });
 
   if (!isOpen || !item) return null;
+  const shipped = isBatch ? (item._counts?.shippedQty ?? 0) : 0;
+  const typed = readyInput.trim() === '' ? NaN : Number(readyInput);
+  const readyProblem = !isBatch
+    ? null
+    : !Number.isInteger(typed) || typed < 0 || typed > batchQty
+      ? `اكتب عدداً من 0 إلى ${batchQty}.`
+      : typed < shipped
+        ? `نُقل من الدفعة ${shipped}، فلا تقل الكمية الجاهزة عنها.`
+        : null;
 
   return (
     <Modal
@@ -82,21 +101,25 @@ export const WorkOrderStatusModal: React.FC<WorkOrderStatusModalProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
           <p
             className={`text-xs font-bold flex items-center gap-1.5 ${
-              isAllCompleted ? 'text-success-ink' : 'text-warning-ink'
+              isReady ? 'text-success-ink' : 'text-warning-ink'
             }`}
           >
-            {isAllCompleted ? (
+            {isReady ? (
               <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
             ) : (
               <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
             )}
-            سيتم حفظ حالة المنتج كـ &quot;{isAllCompleted ? 'جاهز' : 'قيد التصنيع'}&quot;
+            {isBatch ? (
+              `سيُحفظ: الجاهز ${readyQty} من ${batchQty}`
+            ) : (
+              <>سيتم حفظ حالة المنتج كـ &quot;{isAllCompleted ? 'جاهز' : 'قيد التصنيع'}&quot;</>
+            )}
           </p>
           <div className="flex items-center gap-2 justify-end">
             <Button variant="ghost" onClick={onClose}>
               إلغاء
             </Button>
-            <Button icon={Check} onClick={handleSave}>
+            <Button icon={Check} disabled={readyProblem !== null} onClick={handleSave}>
               حفظ وتحديث الحالة
             </Button>
           </div>
@@ -113,7 +136,44 @@ export const WorkOrderStatusModal: React.FC<WorkOrderStatusModalProps> = ({
           progressPercent={progressPercent}
           completedCount={completedCount}
           totalCount={totalCount}
+          batch={isBatch ? { ready: readyQty, total: batchQty } : undefined}
         />
+
+        {isBatch && (
+          <div className="rounded-control border border-border-subtle p-3.5">
+            <div className="flex flex-wrap items-end gap-3">
+              <Field label={`الكمية الجاهزة من ${batchQty}`} error={readyProblem ?? undefined}>
+                {({ id }) => (
+                  <Input
+                    id={id}
+                    type="number"
+                    min={shipped}
+                    max={batchQty}
+                    step={1}
+                    dir="ltr"
+                    className="w-32 text-center font-bold tabular-nums"
+                    value={readyInput}
+                    onChange={(e) => setReadyInput(e.target.value)}
+                  />
+                )}
+              </Field>
+              {readyQty < batchQty && (
+                <Button
+                  variant={isAllCompleted ? 'primary' : 'secondary'}
+                  icon={CheckCheck}
+                  onClick={() => setReadyInput(String(batchQty))}
+                >
+                  كل الكمية جاهزة ({batchQty})
+                </Button>
+              )}
+            </div>
+            <p className="text-xs text-ink-muted mt-2">
+              {isAllCompleted && readyQty < batchQty
+                ? 'اكتملت كل الأقسام. هل جهزت الكمية كلها؟'
+                : 'حدّثها كلما جهزت قطع. الأقسام أدناه لمتابعة الدفعة كلها.'}
+            </p>
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-ink">قائمة أقسام التصنيع</h3>

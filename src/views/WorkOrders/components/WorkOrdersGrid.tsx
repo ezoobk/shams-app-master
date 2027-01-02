@@ -11,6 +11,7 @@ import type { WorkOrder } from '../../../types';
 import type { FlattenedWorkOrderItem } from '../types';
 import { formatCurrency } from '../../../utils/formatters';
 import { getItemCost, getItemCompletionDurationText } from '../utils/workOrderHelpers';
+import { isBatchLine } from '../../../config/productionBatch';
 import { ProductSpecsInline } from '../../../components/ui/ProductSpecsInline';
 import { Button, IconButton } from '../../../components/ui/Button';
 import { Badge } from '../../../components/ui/Badge';
@@ -72,6 +73,7 @@ export const WorkOrdersGrid: React.FC<WorkOrdersGridProps> = ({
       {paginatedItems.map((item) => {
         const isSelected = selectedItemsForInvoice.includes(item.serialNumber);
         const durationText = getItemCompletionDurationText(item);
+        const counts = isBatchLine(item) ? item._counts : undefined;
         return (
           <div
             key={item.serialNumber}
@@ -126,7 +128,7 @@ export const WorkOrdersGrid: React.FC<WorkOrdersGridProps> = ({
                 title="انقر لتعديل وتفصيل حالة الأقسام"
               >
                 <Badge tone={item._mfgStatus === 'جاهز' ? 'success' : 'warning'} dot>
-                  {item._mfgStatus}
+                  {counts ? `جاهز ${counts.readyQty} من ${counts.qty}` : item._mfgStatus}
                   {Array.isArray(item.sectionStatuses) && item.sectionStatuses.length > 0 && (
                     <span className="tabular-nums opacity-80">
                       ({item.sectionStatuses.filter((s) => s.isCompleted).length}/{item.sectionStatuses.length})
@@ -134,8 +136,12 @@ export const WorkOrdersGrid: React.FC<WorkOrdersGridProps> = ({
                   )}
                 </Badge>
               </button>
-              <Badge tone={item._saleStatus === 'مباع' ? 'brand' : 'neutral'}>{item._saleStatus}</Badge>
-              <Badge tone={item._shippingStatus === 'منقولة' ? 'info' : 'neutral'}>{item._shippingStatus}</Badge>
+              <Badge tone={item._saleStatus === 'مباع' || (counts && counts.soldQty > 0) ? 'brand' : 'neutral'}>
+                {counts ? `مباع ${counts.soldQty} من ${counts.qty}` : item._saleStatus}
+              </Badge>
+              <Badge tone={item._shippingStatus === 'منقولة' || (counts && counts.shippedQty > 0) ? 'info' : 'neutral'}>
+                {counts ? `منقول ${counts.shippedQty} من ${counts.qty}` : item._shippingStatus}
+              </Badge>
               {item._mfgStatus === 'جاهز' && durationText && (
                 <span className="basis-full text-[11px] text-success-ink">مدة الإنجاز: {durationText}</span>
               )}
@@ -143,13 +149,13 @@ export const WorkOrdersGrid: React.FC<WorkOrdersGridProps> = ({
 
             <div className="grid grid-cols-2 gap-3 text-sm bg-surface-muted p-3 rounded-control mb-4 flex-1">
               <div>
-                <span className={label}>رقم التصنيع (SN)</span>
+                <span className={label}>{counts ? `رقم الدفعة (${counts.qty} قطعة)` : 'رقم التصنيع (SN)'}</span>
                 <span className="font-mono font-semibold text-brand-ink text-sm">{item.serialNumber}</span>
               </div>
               <div>
-                <span className={label}>سعر التكلفة</span>
+                <span className={label}>{counts ? `تكلفة الدفعة (للقطعة ${formatCurrency(getItemCost(item))})` : 'سعر التكلفة'}</span>
                 <span className="font-bold text-ink text-sm tabular-nums" dir="ltr">
-                  {formatCurrency(getItemCost(item))}
+                  {formatCurrency(getItemCost(item) * (counts?.qty ?? 1))}
                 </span>
               </div>
               <div className="col-span-2">
@@ -168,22 +174,24 @@ export const WorkOrdersGrid: React.FC<WorkOrdersGridProps> = ({
                 </div>
               )}
 
-              {item._inv && (
+              {item._invs && item._invs.length > 0 && (
                 <div className="col-span-2 pt-2 mt-1 border-t border-border-subtle">
                   <span className={label}>معلومات الفاتورة</span>
-                  <div className="text-xs font-semibold text-brand-ink">
-                    <RefText value={item._inv.id} className="font-mono" /> — {item._inv.customerName}
-                  </div>
+                  {item._invs.map((inv) => (
+                    <div key={inv.id} className="text-xs font-semibold text-brand-ink">
+                      <RefText value={inv.id} className="font-mono" /> — {inv.customerName}
+                    </div>
+                  ))}
                 </div>
               )}
-              {item._so && (
-                <div className="col-span-2 pt-2 mt-1 border-t border-border-subtle">
+              {(item._sos ?? []).map((so) => (
+                <div key={so.id} className="col-span-2 pt-2 mt-1 border-t border-border-subtle">
                   <div className="flex justify-between items-center mb-1">
                     <span className="text-[11px] text-ink-muted">معلومات النقل</span>
                     <div className="flex gap-2">
                       <button
                         type="button"
-                        onClick={() => onPrintShippingOrder(item._so)}
+                        onClick={() => onPrintShippingOrder(so)}
                         className="text-[11px] text-brand-ink hover:underline font-semibold"
                       >
                         طباعة
@@ -191,7 +199,7 @@ export const WorkOrdersGrid: React.FC<WorkOrdersGridProps> = ({
                       {hasEditPermission && (
                         <button
                           type="button"
-                          onClick={() => onCancelShippingForProduct(item)}
+                          onClick={() => onCancelShippingForProduct({ ...item, _so: so })}
                           className="text-[11px] text-danger-ink hover:underline font-semibold"
                         >
                           إلغاء النقل
@@ -200,10 +208,10 @@ export const WorkOrdersGrid: React.FC<WorkOrdersGridProps> = ({
                     </div>
                   </div>
                   <div className="text-xs font-semibold text-info-ink font-mono">
-                    {item._so.id} - {item._so.driver?.name || 'سائق'} ({item._so.destination})
+                    {so.id} - {so.driver?.name || 'سائق'} ({so.destination})
                   </div>
                 </div>
-              )}
+              ))}
               {item._techInvoices && item._techInvoices.length > 0 && (
                 <div className="col-span-2 pt-2 mt-1 border-t border-border-subtle">
                   <span className="text-[11px] text-ink-muted mb-1 flex items-center gap-1">

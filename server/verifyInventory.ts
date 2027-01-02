@@ -7,6 +7,7 @@ import { closePool, createPool } from './db/pool';
 import { signAuthToken } from './middleware/auth';
 import { verifyStock } from './verifyInventoryStock';
 import { verifyCosting } from './verifyInventoryCosting';
+import { verifyBatches } from './verifyInventoryBatches';
 import { verifyWarehouses } from './verifyInventoryWarehouses';
 import { closeSseHub } from './routes/eventsRoutes';
 
@@ -39,13 +40,14 @@ export async function verifyInventory(): Promise<void> {
       });
       return { status: res.status, body: (await res.json().catch(() => ({}))) as Record<string, unknown> };
     };
-    const register = async (tag: string) => {
+    const register = async (tag: string, over: Record<string, unknown> = {}) => {
       const reg = await call('', '/auth/register', {
         companyName: `شركة المخزون ${tag}`,
         companyNameEn: `StockCo ${tag} ${run}`,
         adminDisplayName: 'المدير',
         adminUsername: `stock_${tag}_${run}`,
         adminPassword: 'InventoryPass#2026',
+        ...over,
       });
       assert.equal(reg.status, 201, JSON.stringify(reg.body));
       const data = reg.body.data as { token: string; tenant: { id: string } };
@@ -132,6 +134,7 @@ export async function verifyInventory(): Promise<void> {
     await verifyStock({ call, register, save, one, list, ownerPool, run });
     await verifyCosting({ call, register, save, one, list, ownerPool, run });
     await verifyWarehouses({ call, register, save, one, list, ownerPool, run });
+    await verifyBatches({ call, register, save, one, list, ownerPool, run });
 
     console.log('[Inventory Verify] PASSED');
   } finally {

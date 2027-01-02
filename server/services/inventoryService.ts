@@ -1,10 +1,11 @@
+import { batchQtyOf } from '../../src/config/productionBatch';
 import { isKitKind, normalizeMaterialId } from '../../src/config/compositeMaterials';
 import { EPS, isTimeUnit, roundQty, type InventoryState, type MovementKind, type StockDocType, type StockItem, type StockMovement, type Warehouse } from '../../src/config/inventory';
 import { sameUnit } from '../../src/config/materialDetails';
 import { localDateISO } from '../../src/utils/localDate';
 import { txQuery } from '../db/tenantContext';
 import { assertWarehouseInTx, InventoryError, loadStockItemsInTx, lockStockInTx, MAIN_WAREHOUSE_ID, postMovesInTx, type StockMove } from './inventoryLedger';
-import { isReady, loadIssuesInTx, loadMaterialsInTx, movesStock, setIssuedQtyInTx, stockLines, trackedSinceInTx } from './inventoryDocuments';
+import { dueFor, isReady, loadIssuesInTx, loadMaterialsInTx, movesStock, setIssuedQtyInTx, stockLines, trackedSinceInTx } from './inventoryDocuments';
 
 /** Reading stock, switching it on, and what users enter in it by hand: counts, adjustments, production issues. */
 
@@ -332,8 +333,8 @@ async function findProduct(serial: string) {
   return { order, product };
 }
 
-/** The materials of a product: estimated, issued, and what «ready» would issue. */
-export async function getProductionStockInTx(serial: string, costs: boolean) {
+/** The materials of a product: estimated, issued, and what «ready» (or `readyQty` pieces of a batch) would issue. */
+export async function getProductionStockInTx(serial: string, costs: boolean, readyQty?: number) {
   const enabled = (await txQuery('SELECT 1 FROM public.inventory_settings WHERE enabled')).rowCount;
   if (!enabled) return { enabled: false, lines: [], removed: [] };
   const { order, product } = await findProduct(serial);
@@ -351,11 +352,13 @@ export async function getProductionStockInTx(serial: string, costs: boolean) {
   const costOf = new Map(cost.rows.map((r) => [r.line_key, r.value]));
   const lines = stockLines(product, issues, materials, all);
   const known = new Set(lines.map((l) => l.key));
+  const total = batchQtyOf(product);
+  const pieces = readyQty === undefined ? total : Math.min(total, Math.max(0, readyQty));
   return {
     enabled: true,
     ready: isReady(product),
     lines: lines.map((l) => {
-      const byReady = l.material && movesStock(l.material, auto, materials) ? l.pending : 0;
+      const byReady = l.material && movesStock(l.material, auto, materials) ? dueFor(l, product, pieces) : 0;
       return {
         key: l.key,
         name: l.material?.name ?? l.name,

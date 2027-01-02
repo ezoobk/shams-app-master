@@ -1,6 +1,8 @@
 import React from 'react';
 import { ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
 import type { Invoice, InvoiceItem, MasterMaterial } from '../../../../types';
+import { isBatchLine } from '../../../../config/productionBatch';
+import type { BatchLimit } from '../utils/batchInvoiceLines';
 import { formatCurrency } from '../../../../utils/formatters';
 import { ProductSpecsInline } from '../../../../components/ui/ProductSpecsInline';
 import { InvoiceLinePricingControls, unitIsChosen } from './InvoiceLinePricingControls';
@@ -19,6 +21,8 @@ export interface InvoiceItemsDesktopTableProps {
   onItemPatch: (index: number, patch: Partial<InvoiceItem>) => void;
   /** Master materials by normalized id, for grade prices on material lines. */
   materialsById: ReadonlyMap<string, MasterMaterial>;
+  /** Final invoices: pieces each batch still has for this invoice. */
+  batchLimitOf?: ReadonlyMap<string, BatchLimit>;
 }
 
 export const InvoiceItemsDesktopTable: React.FC<InvoiceItemsDesktopTableProps> = ({
@@ -30,9 +34,12 @@ export const InvoiceItemsDesktopTable: React.FC<InvoiceItemsDesktopTableProps> =
   onRemoveItem,
   onItemPatch,
   materialsById,
+  batchLimitOf,
 }) => {
+  const batchLimit = (item: InvoiceItem) =>
+    isBatchLine(item) && !item.isCustom && !item.isMaterial ? batchLimitOf?.get(item.serialNumber ?? '') : undefined;
   const editableQty = (item: InvoiceItem) =>
-    invoiceType === 'مبدئية' || invoiceType === 'إنتاجية' || item.isCustom || item.isMaterial;
+    invoiceType === 'مبدئية' || invoiceType === 'إنتاجية' || item.isCustom || item.isMaterial || isBatchLine(item);
 
   return (
     <div className="hidden md:block relative overflow-x-auto rounded-card border border-border-subtle">
@@ -152,8 +159,9 @@ export const InvoiceItemsDesktopTable: React.FC<InvoiceItemsDesktopTableProps> =
                 {editableQty(item) ? (
                   <Input
                     type="number"
-                    min="0.001"
-                    step="any"
+                    min={isBatchLine(item) ? 1 : '0.001'}
+                    max={batchLimit(item)?.max}
+                    step={isBatchLine(item) ? 1 : 'any'}
                     dir="ltr"
                     aria-label={`كمية البند ${idx + 1}`}
                     className="text-center font-semibold tabular-nums"
@@ -163,6 +171,15 @@ export const InvoiceItemsDesktopTable: React.FC<InvoiceItemsDesktopTableProps> =
                 ) : (
                   <span className="inline-block pt-2 font-semibold text-ink tabular-nums">
                     {item.requestedQty || 1}
+                  </span>
+                )}
+                {batchLimit(item) && (
+                  <span
+                    className={`block mt-1 text-[11px] ${
+                      (Number(item.requestedQty) || 1) > batchLimit(item)!.max ? 'text-danger-ink font-bold' : 'text-ink-muted'
+                    }`}
+                  >
+                    المتبقي {batchLimit(item)!.max}، الجاهز {batchLimit(item)!.ready}
                   </span>
                 )}
               </td>

@@ -6,8 +6,9 @@ import { Field, Input, Textarea } from '../../../components/ui/Field';
 import { buttonClasses } from '../../../components/ui/uiClasses';
 import { resolveStorageAssetUrl } from '../../../api/storageApi';
 import { DriverSelect } from '../../../components/ui/DriverSelect';
-import type { Customer, WorkOrder } from '../../../types';
+import type { Customer, WorkOrder, WorkOrderItem } from '../../../types';
 import type { ShippingAttachmentItem } from '../types';
+import { isBatchLine } from '../../../config/productionBatch';
 import { ProductSpecsInline } from '../../../components/ui/ProductSpecsInline';
 
 interface WorkOrderShippingModalProps {
@@ -21,6 +22,11 @@ interface WorkOrderShippingModalProps {
   setDestination: (dest: string) => void;
   shippingContents: Record<string, string>;
   setShippingContents: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+  /** Batch lines: pieces to load, as typed, and the most that can be. */
+  shippingQty: Record<string, string>;
+  setShippingQty: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+  shippableQtyOf: (item: WorkOrderItem) => number;
+  buyersNote: (item: WorkOrderItem) => string | undefined;
   shippingAttachments: ShippingAttachmentItem[];
   handleShippingFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
   removeShippingAttachment: (index: number) => void;
@@ -46,6 +52,10 @@ export const WorkOrderShippingModal: React.FC<WorkOrderShippingModalProps> = ({
   setDestination,
   shippingContents,
   setShippingContents,
+  shippingQty,
+  setShippingQty,
+  shippableQtyOf,
+  buyersNote,
   shippingAttachments,
   handleShippingFileUpload,
   removeShippingAttachment,
@@ -178,6 +188,23 @@ export const WorkOrderShippingModal: React.FC<WorkOrderShippingModalProps> = ({
                     />
                   </p>
                 </div>
+                {isBatchLine(item) && (
+                  <Field label={`الكمية المنقولة (المتاح ${shippableQtyOf(item)})`} hint={buyersNote(item)}>
+                    {({ id }) => (
+                      <Input
+                        id={id}
+                        type="number"
+                        min={1}
+                        max={shippableQtyOf(item)}
+                        step={1}
+                        dir="ltr"
+                        className="w-32 text-center font-bold tabular-nums"
+                        value={shippingQty[item.serialNumber] ?? String(shippableQtyOf(item))}
+                        onChange={(e) => setShippingQty((prev) => ({ ...prev, [item.serialNumber]: e.target.value }))}
+                      />
+                    )}
+                  </Field>
+                )}
                 <Field label="المرفقات والمحتويات الداخلية (أثاث، معدات...)">
                   {({ id }) => (
                     <Textarea

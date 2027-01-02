@@ -92,7 +92,7 @@ export function useShippingOrderForm({
   const handleItemChange = (
     index: number,
     field: keyof ShippingOrderItem,
-    value: string
+    value: string | number | undefined
   ) => {
     setEditingShippingOrder((prev) => {
       if (!prev || !prev.items) return prev;

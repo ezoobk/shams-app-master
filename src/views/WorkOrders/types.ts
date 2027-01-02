@@ -14,10 +14,20 @@ export interface ItemStatusResult {
   saleStatus: string;
   shippingStatus: string;
   techInvoices: TechInvoiceInfo[];
+  /** Pieces of the line (1 for a unit), and how many of them are ready, sold and shipped. */
+  qty: number;
+  readyQty: number;
+  soldQty: number;
+  shippedQty: number;
+  /** Every final invoice and shipping order a batch line is on. */
+  invs: Invoice[];
+  sos: ShippingOrder[];
 }
 
 export interface FlattenedWorkOrderItem {
   serialNumber: string;
+  batchQty?: number;
+  readyQty?: number;
   desc?: string;
   chassis?: string;
   length?: number | string;
@@ -46,6 +56,9 @@ export interface FlattenedWorkOrderItem {
   _saleStatus?: string;
   _shippingStatus?: string;
   _techInvoices?: TechInvoiceInfo[];
+  _counts?: Pick<ItemStatusResult, 'qty' | 'readyQty' | 'soldQty' | 'shippedQty'>;
+  _invs?: Invoice[];
+  _sos?: ShippingOrder[];
 }
 
 export interface WorkOrderSortConfig {

@@ -10,6 +10,7 @@ import type { WorkOrder } from '../../../types';
 import type { FlattenedWorkOrderItem } from '../types';
 import { formatCurrency } from '../../../utils/formatters';
 import { getItemCost, getItemCompletionDurationText } from '../utils/workOrderHelpers';
+import { isBatchLine } from '../../../config/productionBatch';
 import { ProductSpecsInline } from '../../../components/ui/ProductSpecsInline';
 import { Button, IconButton } from '../../../components/ui/Button';
 import { Badge } from '../../../components/ui/Badge';
@@ -58,6 +59,7 @@ export const WorkOrdersTableRow: React.FC<WorkOrdersTableRowProps> = ({
   onIssueMaterials,
 }) => {
   const durationText = getItemCompletionDurationText(item);
+  const counts = isBatchLine(item) ? item._counts : undefined;
   return (
     <tr className={`transition-colors ${isSelected ? 'bg-brand-soft/60' : 'hover:bg-surface-muted/60'}`}>
       <td className="px-4 py-3 text-center">
@@ -139,9 +141,17 @@ export const WorkOrdersTableRow: React.FC<WorkOrdersTableRowProps> = ({
           )}
         </div>
       </td>
-      <td className="px-4 py-3 text-center font-mono font-semibold text-brand-ink whitespace-nowrap" dir="ltr">{item.serialNumber}</td>
-      <td className="px-4 py-3 text-center font-semibold text-ink tabular-nums" dir="ltr">
-        {formatCurrency(getItemCost(item))}
+      <td className="px-4 py-3 text-center font-mono font-semibold text-brand-ink whitespace-nowrap">
+        <span dir="ltr">{item.serialNumber}</span>
+        {counts && (
+          <div className="mt-1 font-sans">
+            <Badge tone="brand">دفعة: {counts.qty} قطعة</Badge>
+          </div>
+        )}
+      </td>
+      <td className="px-4 py-3 text-center font-semibold text-ink tabular-nums">
+        <span dir="ltr">{formatCurrency(getItemCost(item) * (counts?.qty ?? 1))}</span>
+        {counts && <div className="text-[11px] font-normal text-ink-muted">للقطعة {formatCurrency(getItemCost(item))}</div>}
       </td>
       <td className="px-4 py-3 text-center">
         <button
@@ -151,7 +161,7 @@ export const WorkOrdersTableRow: React.FC<WorkOrdersTableRowProps> = ({
           title="انقر لتعديل ومتابعة حالة أقسام التصنيع"
         >
           <Badge tone={item._mfgStatus === 'جاهز' ? 'success' : 'warning'} dot>
-            {item._mfgStatus}
+            {counts ? `جاهز ${counts.readyQty} من ${counts.qty}` : item._mfgStatus}
           </Badge>
           {Array.isArray(item.sectionStatuses) && item.sectionStatuses.length > 0 && (
             <span className="text-[11px] text-ink-muted tabular-nums">
@@ -165,31 +175,38 @@ export const WorkOrdersTableRow: React.FC<WorkOrdersTableRowProps> = ({
       </td>
       <td className="px-4 py-3 text-center">
         <div className="flex flex-col items-center gap-1.5">
-          <Badge tone={item._saleStatus === 'مباع' ? 'brand' : 'neutral'}>{item._saleStatus}</Badge>
-          {item._inv && (
-            <div className="flex flex-col gap-0.5 items-center bg-surface-muted px-1.5 py-1 rounded-md w-full">
+          <Badge tone={item._saleStatus === 'مباع' || (counts && counts.soldQty > 0) ? 'brand' : 'neutral'}>
+            {counts ? `مباع ${counts.soldQty} من ${counts.qty}` : item._saleStatus}
+          </Badge>
+          {(item._invs ?? []).slice(0, 3).map((inv) => (
+            <div key={inv.id} className="flex flex-col gap-0.5 items-center bg-surface-muted px-1.5 py-1 rounded-md w-full">
               <span className="text-[10px] text-ink-muted font-mono" title="رقم الفاتورة" dir="ltr">
-                {item._inv.id}
+                {inv.id}
               </span>
-              <span className="text-[11px] text-ink font-semibold truncate w-24 text-center" title={item._inv.customerName}>
-                {item._inv.customerName}
+              <span className="text-[11px] text-ink font-semibold truncate w-24 text-center" title={inv.customerName}>
+                {inv.customerName}
               </span>
             </div>
+          ))}
+          {(item._invs?.length ?? 0) > 3 && (
+            <span className="text-[11px] text-ink-muted">و{item._invs!.length - 3} فواتير أخرى</span>
           )}
         </div>
       </td>
       <td className="px-4 py-3 text-center">
         <div className="flex flex-col items-center gap-1.5">
-          <Badge tone={item._shippingStatus === 'منقولة' ? 'info' : 'neutral'}>{item._shippingStatus}</Badge>
-          {item._so && (
-            <div className="bg-surface-muted px-1.5 py-1 rounded-md w-full flex flex-col items-center gap-1">
+          <Badge tone={item._shippingStatus === 'منقولة' || (counts && counts.shippedQty > 0) ? 'info' : 'neutral'}>
+            {counts ? `منقول ${counts.shippedQty} من ${counts.qty}` : item._shippingStatus}
+          </Badge>
+          {(item._sos ?? []).map((so) => (
+            <div key={so.id} className="bg-surface-muted px-1.5 py-1 rounded-md w-full flex flex-col items-center gap-1">
               <span className="text-[10px] text-ink font-mono font-semibold" title="رقم أمر النقل" dir="ltr">
-                {item._so.id}
+                {so.id}
               </span>
               <div className="flex gap-1">
                 <button
                   type="button"
-                  onClick={() => onPrintShippingOrder(item._so)}
+                  onClick={() => onPrintShippingOrder(so)}
                   className="text-[11px] text-brand-ink hover:underline font-semibold"
                   title="طباعة أمر النقل"
                 >
@@ -198,7 +215,7 @@ export const WorkOrdersTableRow: React.FC<WorkOrdersTableRowProps> = ({
                 {hasEditPermission && (
                   <button
                     type="button"
-                    onClick={() => onCancelShippingForProduct(item)}
+                    onClick={() => onCancelShippingForProduct({ ...item, _so: so })}
                     className="text-[11px] text-danger-ink hover:underline font-semibold"
                     title="إلغاء النقل وإرجاع المنتج للورشة"
                   >
@@ -207,7 +224,7 @@ export const WorkOrdersTableRow: React.FC<WorkOrdersTableRowProps> = ({
                 )}
               </div>
             </div>
-          )}
+          ))}
         </div>
       </td>
       <td className="px-4 py-3 text-center">

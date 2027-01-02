@@ -9,7 +9,7 @@ type Answer = { status: number; body: Row };
 
 export interface StockCheckTools {
   call: (token: string, path: string, body?: unknown, method?: string) => Promise<Answer>;
-  register: (tag: string) => Promise<{ token: string; id: string }>;
+  register: (tag: string, over?: Row) => Promise<{ token: string; id: string }>;
   save: (token: string, table: string, ...rows: Row[]) => Promise<Answer>;
   one: (token: string, table: string, id: string) => Promise<Row>;
   list: (token: string, table: string) => Promise<Row[]>;

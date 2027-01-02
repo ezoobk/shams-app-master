@@ -64,6 +64,8 @@ export interface AvailableFactoryProduct extends InvoiceItem {
   isReady: boolean;
   isSold: boolean;
   invoiceId?: string;
+  /** A batch: pieces this customer can still receive. */
+  availableQty?: number;
 }
 
 export interface AppUser {

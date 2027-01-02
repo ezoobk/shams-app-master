@@ -7,12 +7,14 @@ import { useInventory } from '../../context/InventoryContext';
 
 interface Props {
   lines: ProductionStockLine[];
+  /** A batch: how many pieces became ready with this save. */
+  pieces?: number;
   onConfirm: () => void;
   onClose: () => void;
 }
 
 /** Shown before a product becomes «ready»: what is taken from stock with it. */
-export function ReadyStockModal({ lines, onConfirm, onClose }: Props) {
+export function ReadyStockModal({ lines, pieces, onConfirm, onClose }: Props) {
   const { severalWarehouses, state, availableOf } = useInventory();
   const main = severalWarehouses ? state?.warehouses.find((w) => w.isDefault) : undefined;
   const taken = lines.filter((l) => l.onReady > 0);
@@ -23,14 +25,14 @@ export function ReadyStockModal({ lines, onConfirm, onClose }: Props) {
       size="lg"
       onClose={onClose}
       title="سيتم صرف الكميات التالية حسب التقدير"
-      description={`هذه البنود لم تُصرف بعد، وستُخصم من ${main ? `«${main.name}»` : 'المخزون'} عند حفظ المنتج كجاهز.`}
+      description={`هذه البنود لم تُصرف بعد، وستُخصم من ${main ? `«${main.name}»` : 'المخزون'} عند ${pieces === undefined ? 'حفظ المنتج كجاهز' : `حفظ الكمية الجاهزة (القطع الجديدة: ${pieces})`}.`}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
             رجوع
           </Button>
           <Button icon={Check} data-autofocus onClick={onConfirm}>
-            صرف وحفظ كجاهز
+            {pieces === undefined ? 'صرف وحفظ كجاهز' : 'صرف وحفظ'}
           </Button>
         </>
       }

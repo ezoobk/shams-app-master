@@ -1,3 +1,4 @@
+import { batchHasList } from '../../config/productionBatch';
 import React from 'react';
 import { ErrorBoundary } from '../common/ErrorBoundary';
 import { isImageAttachment } from '../../api/storageApi';
@@ -119,6 +120,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
         });
     }
   } else if (printData.type === 'WORK_ORDER') {
+    if (batchHasList((doc.items || []) as Array<{ batchQty?: number }>)) availablePages.push({ id: 'wo-batch-list', title: 'أصناف الدفعة' });
     (doc.items || []).forEach((item) => {
       availablePages.push({ id: `wo-${item.serialNumber}`, title: `أمر تصنيع: ${item.desc}` });
       if (item.attachments) {

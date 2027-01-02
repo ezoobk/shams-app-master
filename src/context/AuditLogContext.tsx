@@ -1,3 +1,4 @@
+import { isBatchLine, withReadyQty } from '../config/productionBatch';
 import React, { createContext, useContext, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useDatabaseCollection } from '../hooks/useDatabaseCollection';
 import { useAuth } from './AuthContext';
@@ -290,8 +291,11 @@ export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           // Check if any items in this work order have been sold or shipped
           const woRes = await getCollection<WorkOrder>('work_orders');
           const allWos = woRes.data || [];
-          const targetWo = allWos.find(w => String(w.id) === String(log.entityId));
-          if (!targetWo) {
+          // One issue may have made many orders: they are undone together.
+          const issued = (log.nextState as { orderIds?: unknown } | null | undefined)?.orderIds;
+          const ids = Array.isArray(issued) ? issued.map(String) : [String(log.entityId)];
+          const targets = allWos.filter(w => ids.includes(String(w.id)));
+          if (targets.length === 0) {
             return { success: false, message: 'أمر التصنيع غير موجود في النظام (ربما تم إلغاؤه بالفعل).' };
           }
 
@@ -302,7 +306,7 @@ export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             : { success: true, data: [] as ShippingOrder[] };
           const allShps = shpRes.data || [];
 
-          const sns = (targetWo.items || []).map((i: WorkOrderItem) => i.serialNumber).filter((sn): sn is string => Boolean(sn));
+          const sns = targets.flatMap(w => w.items || []).map((i: WorkOrderItem) => i.serialNumber).filter((sn): sn is string => Boolean(sn));
           const linkedInv = allInvs.find(inv => (inv.items || []).some((i: InvoiceItem) => i.serialNumber ? sns.includes(i.serialNumber) : false));
           if (linkedInv) {
             return {
@@ -320,7 +324,7 @@ export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           }
 
           // Safe to delete work order
-          const delRes = await bulkDelete('work_orders', [log.entityId!]);
+          const delRes = await bulkDelete('work_orders', targets.map(w => w.id));
           if (!delRes.success) throw new Error(delRes.error);
           window.dispatchEvent(new CustomEvent('shams-db-change', { detail: 'work_orders' }));
         } 
@@ -341,7 +345,7 @@ export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           window.dispatchEvent(new CustomEvent('shams-db-change', { detail: 'work_orders' }));
         } 
         else if (log.actionType === 'status_change') {
-          const prevStatus = log.previousState as { woId?: string | number; serialNumber?: string; mfgStatus?: string } | null | undefined;
+          const prevStatus = log.previousState as { woId?: string | number; serialNumber?: string; mfgStatus?: string; readyQty?: number } | null | undefined;
           if (!prevStatus?.woId || !prevStatus?.serialNumber) {
             return { success: false, message: 'بيانات استعادة الحالة غير مكتملة.' };
           }
@@ -352,6 +356,7 @@ export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
           const updatedItems = (targetWo.items || []).map((item: WorkOrderItem) => {
             if (item.serialNumber === prevStatus.serialNumber) {
+              if (isBatchLine(item)) return withReadyQty(item, prevStatus.readyQty ?? 0);
               return { ...item, mfgStatus: prevStatus.mfgStatus };
             }
             return item;
@@ -377,7 +382,7 @@ export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ chil
               allWos.forEach(wo => {
                 let changed = false;
                 const newItems = (wo.items || []).map((wi: WorkOrderItem) => {
-                  if (wi.serialNumber && sns.includes(wi.serialNumber)) {
+                  if (wi.serialNumber && !isBatchLine(wi) && sns.includes(wi.serialNumber)) {
                     changed = true;
                     return { ...wi, status: wi.mfgStatus || 'جاهز' };
                   }
@@ -420,7 +425,7 @@ export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ chil
               allWos.forEach(wo => {
                 let changed = false;
                 const newItems = (wo.items || []).map((wi: WorkOrderItem) => {
-                  if (wi.serialNumber && sns.includes(wi.serialNumber)) {
+                  if (wi.serialNumber && !isBatchLine(wi) && sns.includes(wi.serialNumber)) {
                     changed = true;
                     return { ...wi, status: 'مباع' };
                   }
@@ -458,7 +463,8 @@ export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             allWos.forEach(wo => {
               let changed = false;
               const newItems = (wo.items || []).map((wi: WorkOrderItem) => {
-                const sn = wi.serialNumber?.trim();
+                // What a batch shipped is counted from the shipping orders.
+                const sn = isBatchLine(wi) ? undefined : wi.serialNumber?.trim();
                 if (sn && sns.includes(sn)) {
                   changed = true;
                   const copy = { ...wi, shippingStatus: 'غير منقولة' };
@@ -498,7 +504,8 @@ export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           allWos.forEach(wo => {
             let changed = false;
             const newItems = (wo.items || []).map((wi: WorkOrderItem) => {
-              const sn = wi.serialNumber?.trim();
+              // What a batch shipped is counted from the shipping orders.
+                const sn = isBatchLine(wi) ? undefined : wi.serialNumber?.trim();
               if (sn && removedInRevert.includes(sn)) {
                 changed = true;
                 const copy = { ...wi, shippingStatus: 'غير منقولة' };
@@ -538,7 +545,8 @@ export const AuditLogProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             allWos.forEach(wo => {
               let changed = false;
               const newItems = (wo.items || []).map((wi: WorkOrderItem) => {
-                const sn = wi.serialNumber?.trim();
+                // What a batch shipped is counted from the shipping orders.
+                const sn = isBatchLine(wi) ? undefined : wi.serialNumber?.trim();
                 if (sn && sns.includes(sn)) {
                   changed = true;
                   return { 

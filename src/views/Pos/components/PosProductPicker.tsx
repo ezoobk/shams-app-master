@@ -65,6 +65,7 @@ export const PosProductPicker: React.FC<{
                   </span>
                   <span className="block text-xs text-ink-muted tabular-nums">
                     {p.serialNumber} · {p.woId}
+                    {p.available !== undefined && ` · المتاح ${p.available}`}
                   </span>
                 </span>
                 <span className="font-bold tabular-nums text-ink shrink-0">

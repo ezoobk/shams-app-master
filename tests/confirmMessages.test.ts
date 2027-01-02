@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { EstimateCartItem, WorkOrder } from '../src/types';
+import type { WorkOrder } from '../src/types';
 import {
   findInProduction,
   inProductionMessage,
   manufacturingStatus,
 } from '../src/views/Invoices/InvoiceEditor/utils/inProductionCheck';
-import { workOrdersFromCartMessage } from '../src/views/Estimates/utils/estimatesViewHelpers';
 
 const wo = (id: string, items: Array<Record<string, unknown>>) => ({ id, date: '2026-12-18', items }) as unknown as WorkOrder;
 
@@ -34,18 +33,5 @@ describe('products still in production', () => {
     expect(msg).toContain('2 منتجات');
     expect(msg).toContain('• باب — SN-1');
     expect(msg).toContain('• طاولة — SN-4');
-  });
-});
-
-describe('work orders from the estimates cart', () => {
-  it('counts one order per unit and says no customer is needed', () => {
-    const cart = [
-      { id: 'e1', desc: 'باب', requestedQty: 2 },
-      { id: 'e2', desc: 'نافذة', requestedQty: 1 },
-    ] as unknown as EstimateCartItem[];
-    const msg = workOrdersFromCartMessage(cart);
-    expect(msg).toContain('سيُنشأ 3 أوامر تصنيع');
-    expect(msg).toContain('• باب × 2');
-    expect(msg).toContain('لا تحتاج أوامر التصنيع إلى عميل');
   });
 });

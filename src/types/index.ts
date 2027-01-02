@@ -224,6 +224,10 @@ export interface WorkOrderItem {
   date?: string;
   lastUpdated?: string;
   woId?: string;
+  /** Pieces of a batch line (config/productionBatch.ts); absent = one unit with its own serial number. */
+  batchQty?: number;
+  /** Batch lines: pieces finished so far. */
+  readyQty?: number;
   /** Work template fields carried from the estimate (see Estimate). */
   templateId?: string | null;
   templateVersion?: number | null;
@@ -263,6 +267,8 @@ export interface EditableEstimateItem {
   shippingOrderId?: string;
   shippingOrderDate?: string;
   woId?: string;
+  batchQty?: number;
+  readyQty?: number;
   _woId?: string;
   _woDate?: string;
   /** Work template fields carried from the estimate (see Estimate). */
@@ -304,6 +310,8 @@ export interface InvoiceItem {
   serialNumber?: string;
   sn?: string;
   serialNumbers?: string[];
+  /** Product of a batch line: how many pieces the batch has, so the quantity is editable. */
+  batchQty?: number;
   mfgStatus?: string;
   status?: string;
   saleStatus?: string;
@@ -458,6 +466,8 @@ export interface AppSettings {
   printHeaderConfig?: PrintHeaderConfig;
   /** Activity type (see `src/config/industryProfiles.ts`); missing means the legacy trailers layout. */
   industry?: string;
+  /** Usual numbering of new manufacturing orders (config/productionBatch.ts); missing means one per unit. */
+  workOrderNumbering?: 'unit' | 'batch';
   /** Per-tenant overrides of the four product spec slots (label, type, visibility, print). */
   productFields?: Array<Record<string, unknown>>;
 }
@@ -963,6 +973,10 @@ export interface ShippingOrderItem {
   width?: string | number;
   height?: string | number;
   contents?: string;
+  /** Pieces of a batch line; absent = 1. */
+  qty?: number;
+  /** Pieces the batch has, for lines of a batch. */
+  batchQty?: number;
   customerName?: string;
   workOrderId?: string;
 }
