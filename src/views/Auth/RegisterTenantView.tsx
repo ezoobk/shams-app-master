@@ -6,6 +6,7 @@ import {
   isIndustryKey,
   type IndustryKey,
 } from '../../config/industryProfiles';
+import { cleanPhone, isLibyanMobile, LIBYAN_MOBILE_ERROR } from '../../config/phoneNumbers';
 import { Building2, Upload, ArrowRight, ArrowLeft, Sparkles, ShieldCheck, Copy, Check } from 'lucide-react';
 import { apiRegisterTenant, saveTenantOnboarding, type TenantProfile } from '../../api/onboardingApi';
 import { uploadStorageFile, resolveStorageAssetUrl } from '../../api/storageApi';
@@ -27,7 +28,6 @@ export const RegisterTenantView: React.FC<RegisterTenantViewProps> = ({ onBackTo
   const [adminUsername, setAdminUsername] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [invoicePrefix, setInvoicePrefix] = useState('Ref');
   const [currency, setCurrency] = useState('د.ل');
   const [industry, setIndustry] = useState<IndustryKey>(() => {
     if (typeof window === 'undefined') return DEFAULT_REGISTRATION_INDUSTRY;
@@ -36,6 +36,7 @@ export const RegisterTenantView: React.FC<RegisterTenantViewProps> = ({ onBackTo
   });
 
   const [address, setAddress] = useState('');
+  const [phone, setPhone] = useState('');
   const [phones, setPhones] = useState('');
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [stampUrl, setStampUrl] = useState<string | null>(null);
@@ -62,6 +63,11 @@ export const RegisterTenantView: React.FC<RegisterTenantViewProps> = ({ onBackTo
       return;
     }
 
+    if (!isLibyanMobile(phone)) {
+      setError(LIBYAN_MOBILE_ERROR);
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const res = await apiRegisterTenant({
@@ -71,7 +77,7 @@ export const RegisterTenantView: React.FC<RegisterTenantViewProps> = ({ onBackTo
         adminJobTitle: adminJobTitle.trim() || 'المدير العام',
         adminUsername: adminUsername.trim(),
         adminPassword,
-        invoicePrefix: invoicePrefix.trim() || 'Ref',
+        phone: cleanPhone(phone),
         currency: currency.trim() || 'د.ل',
         industry,
       });
@@ -82,6 +88,7 @@ export const RegisterTenantView: React.FC<RegisterTenantViewProps> = ({ onBackTo
       }
 
       setRegisteredSession({ user: res.data.user, tenant: res.data.tenant });
+      setPhones(cleanPhone(phone));
       setStep(2);
     } finally {
       setIsSubmitting(false);
@@ -125,7 +132,6 @@ export const RegisterTenantView: React.FC<RegisterTenantViewProps> = ({ onBackTo
         phones: phones.trim(),
         logoBase64: logoUrl,
         stamp: stampUrl,
-        invoicePrefix: invoicePrefix.trim() || 'Ref',
         currency: currency.trim() || 'د.ل',
         markCompleted: true,
       });
@@ -277,6 +283,24 @@ export const RegisterTenantView: React.FC<RegisterTenantViewProps> = ({ onBackTo
               {textField('المسمى الوظيفي', adminJobTitle, setAdminJobTitle)}
             </div>
 
+            <Field label="رقم الهاتف" required hint="10 أرقام تبدأ بـ 09. نتواصل معك عليه، ويظهر في مطبوعاتك ويمكنك تغييره لاحقاً.">
+              {({ id, describedBy }) => (
+                <Input
+                  id={id}
+                  aria-describedby={describedBy}
+                  type="tel"
+                  inputMode="numeric"
+                  dir="ltr"
+                  required
+                  autoComplete="tel-national"
+                  placeholder="0912345678"
+                  // Letters never reach the field; spaces and dashes of a pasted number are dropped.
+                  value={phone}
+                  onChange={(e) => setPhone(cleanPhone(e.target.value).replace(/\D/g, '').slice(0, 10))}
+                />
+              )}
+            </Field>
+
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {textField('اسم الدخول', adminUsername, setAdminUsername, {
                 required: true,
@@ -346,7 +370,6 @@ export const RegisterTenantView: React.FC<RegisterTenantViewProps> = ({ onBackTo
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {textField('البادئة التسلسلية للفواتير', invoicePrefix, setInvoicePrefix, { ltr: true })}
               {textField('العملة الافتراضية', currency, setCurrency)}
               {textField('العنوان', address, setAddress, { placeholder: 'المدينة - ليبيا' })}
               {textField('أرقام الهاتف', phones, setPhones, { ltr: true, placeholder: '091xxxxxxx' })}

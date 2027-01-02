@@ -4,6 +4,7 @@ import { Printer, Receipt, FileEdit, Trash2, Undo2, Wallet } from 'lucide-react'
 import { Button, IconButton } from '../../../components/ui/Button';
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Card } from '../../../components/ui/Card';
+import { ConvertProformaButton } from './ConvertProformaButton';
 import { OutboundTableFooter, RefChip, SortableTh } from './OutboundTableParts';
 import { formatCurrency } from '../../../utils/formatters';
 import { RECEIVABLE_INVOICE_TYPE, remainingAmount } from '../../../config/payments';
@@ -198,7 +199,12 @@ export const InvoicesTable: React.FC<InvoicesTableProps> = ({
                         )}
                       </div>
                     ) : (
-                      <span className="text-ink-muted/50">—</span>
+                      // A proforma is never paid: its next step goes here instead.
+                      <ConvertProformaButton
+                        invoice={inv}
+                        canCreate={!isDeletedView && hasPermission('invoices', 'create')}
+                        fallback={<span className="text-ink-muted/50">—</span>}
+                      />
                     )}
                   </td>
                   <td className="px-4 py-3 text-center">
@@ -271,6 +277,9 @@ export const InvoicesTable: React.FC<InvoicesTableProps> = ({
                 </div>
                 <div className="flex flex-wrap justify-between items-center gap-2 border-t border-border-subtle pt-3">
                   <div className="flex flex-wrap gap-1">
+                    {!isDeletedView && (
+                      <ConvertProformaButton invoice={inv} canCreate={hasPermission('invoices', 'create')} />
+                    )}
                     {rowActions(inv)}
                     {returnButton(inv)}
                     {!isDeletedView && deleteButton(inv)}

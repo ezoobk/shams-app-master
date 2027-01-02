@@ -88,6 +88,7 @@ export async function verifyQuotas(): Promise<void> {
     const regRes = await httpJson(baseUrl, '/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({
+        phone: '0912345678',
         companyName: 'شركة اختبار الحصص',
         companyNameEn: `QuotaCo ${runSuffix}`,
         adminDisplayName: 'المالك الأساسي',

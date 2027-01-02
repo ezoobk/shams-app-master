@@ -254,7 +254,7 @@ export function InvoiceItemPickerModal<T extends PickerItemBase>({
           {isEstimateType && <FileText className="w-5 h-5 text-brand-primary" aria-hidden="true" />}
           {isReadyProductType && <Factory className="w-5 h-5 text-brand-primary" aria-hidden="true" />}
           {isMaterialType && 'اختيار مواد من المخزن'}
-          {isEstimateType && 'اختيار من التقديرات المعتمدة'}
+          {isEstimateType && 'اختيار من التقديرات المحفوظة'}
           {isReadyProductType && 'اختيار منتجات من أوامر التصنيع'}
           <Badge tone="neutral">
             <span className="tabular-nums">{filteredItems.length}</span> متاح

@@ -92,6 +92,7 @@ export async function verifySubscriptionInvoices(): Promise<void> {
     const regARes = await httpJson(baseUrl, '/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({
+        phone: '0912345678',
         companyName: `شركة النهر ${runSuffix}`,
         companyNameEn: `InvA ${runSuffix}`,
         adminDisplayName: 'مدير أ',
@@ -159,6 +160,7 @@ export async function verifySubscriptionInvoices(): Promise<void> {
     const regBRes = await httpJson(baseUrl, '/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({
+        phone: '0912345678',
         companyName: `مصنع الشرق ${runSuffix}`,
         companyNameEn: `InvB ${runSuffix}`,
         adminDisplayName: 'مدير ب',

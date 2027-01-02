@@ -69,6 +69,7 @@ export async function verifyPlanPricing(): Promise<void> {
     const reg = await httpJson(baseUrl, '/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({
+        phone: '0912345678',
         companyName: 'شركة اختبار التسعير',
         companyNameEn: `PlanPrice ${suffix}`,
         adminDisplayName: 'مدير',
@@ -143,7 +144,7 @@ export async function verifyPlanPricing(): Promise<void> {
     assert.equal((await quote('monthly')).status, 200, 'subscriber can still renew an archived plan');
     const regB = await httpJson(baseUrl, '/api/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ companyName: 'شركة ب للتسعير', companyNameEn: `PlanPriceB ${suffix}`, adminDisplayName: 'مدير ب', adminUsername: `vpb_${suffix}`, adminPassword: 'BillingPass#2026' }),
+      body: JSON.stringify({ phone: '0912345678', companyName: 'شركة ب للتسعير', companyNameEn: `PlanPriceB ${suffix}`, adminDisplayName: 'مدير ب', adminUsername: `vpb_${suffix}`, adminPassword: 'BillingPass#2026' }),
     });
     assert.equal(regB.status, 201);
     const b = regB.body.data as { token: string; tenant: { id: string } };

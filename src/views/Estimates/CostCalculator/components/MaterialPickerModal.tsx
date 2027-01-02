@@ -106,6 +106,8 @@ export const MaterialPickerModal: React.FC<MaterialPickerModalProps> = ({
               <Input
                 id={id}
                 type="number"
+                min="0"
+                step="any"
                 dir="ltr"
                 className="tabular-nums"
                 value={newMatForm.defaultPrice}

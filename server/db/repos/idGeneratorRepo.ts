@@ -1,3 +1,4 @@
+import { formatInvoiceNumber, invoiceCounterKey, invoiceSeqOf } from '../../../src/config/invoiceNumbers';
 import { requireTenantContext, txQuery } from '../tenantContext';
 
 export interface GenerateIdParams {
@@ -15,17 +16,13 @@ export interface GeneratedIdResult {
   counters: Record<string, number>;
 }
 
-function resolveCounterKey(type: string): string {
-  if (
-    type === 'invP' ||
-    type === 'invF' ||
-    type === 'invTech' ||
-    type === 'إنتاجية' ||
-    type === 'shp' ||
-    type === 'letter'
-  ) {
-    return 'ref';
-  }
+const yearOf = (params: GenerateIdParams) => params.yearOverride || new Date().getFullYear();
+
+function resolveCounterKey(params: GenerateIdParams): string {
+  const { type } = params;
+  const invoiceKey = invoiceCounterKey(type, yearOf(params));
+  if (invoiceKey) return invoiceKey;
+  if (type === 'shp' || type === 'letter') return 'ref';
   if (type === 'pinv') return 'pinv';
   return type;
 }
@@ -33,7 +30,10 @@ function resolveCounterKey(type: string): string {
 async function scanExistingMaxSequence(counterKey: string): Promise<number> {
   let maxFound = 0;
 
-  if (counterKey === 'ref') {
+  if (counterKey.startsWith('INV-')) {
+    const rows = await txQuery<{ id: string }>('SELECT id FROM public.invoices WHERE id LIKE $1', [`${counterKey}-%`]);
+    for (const r of rows.rows) maxFound = Math.max(maxFound, invoiceSeqOf(r.id, counterKey));
+  } else if (counterKey === 'ref') {
     const rows = await txQuery<{ id: string }>(
       `SELECT id FROM public.invoices
        UNION ALL SELECT id FROM public.letters
@@ -86,8 +86,10 @@ async function scanExistingMaxSequence(counterKey: string): Promise<number> {
 }
 
 function formatGeneratedId(params: GenerateIdParams, seq: number): string {
-  const { type, customerName = '', extraText = '', yearOverride } = params;
-  const targetYear = yearOverride || new Date().getFullYear();
+  const { type, customerName = '', extraText = '' } = params;
+  const targetYear = yearOf(params);
+  const invoiceKey = invoiceCounterKey(type, targetYear);
+  if (invoiceKey) return formatInvoiceNumber(invoiceKey, seq);
 
   const pad = String(seq).padStart(3, '0');
   const safeCustomerClean = customerName.replace(/[\/\\:*?"<>|]/g, '').trim();
@@ -105,9 +107,6 @@ function formatGeneratedId(params: GenerateIdParams, seq: number): string {
       '-'
     );
   }
-  if (type === 'invP') return `Ref-${pad}-INV-P${safeCustomer}${targetYear}`;
-  if (type === 'invF') return `Ref-${pad}-INV-F${safeCustomer}${targetYear}`;
-  if (type === 'invTech' || type === 'إنتاجية') return `Ref-${pad}-INV-T${safeCustomer}${targetYear}`;
   if (type === 'shp') return `Ref-${pad}-SHP${safeCustomer}${targetYear}`;
 
   const pad4 = String(seq).padStart(4, '0');
@@ -118,7 +117,7 @@ function formatGeneratedId(params: GenerateIdParams, seq: number): string {
 
 /**
  * Atomically increments the tenant-scoped counter in `tenant_counters` within an active RLS transaction
- * and formats the ID matching `electron/database/idGenerator.cjs` and characterization tests.
+ * and formats the ID. Everything but invoices matches `electron/database/idGenerator.cjs`.
  */
 export async function generateNextIdInTx(params: GenerateIdParams): Promise<GeneratedIdResult> {
   const ctx = requireTenantContext();
@@ -126,7 +125,7 @@ export async function generateNextIdInTx(params: GenerateIdParams): Promise<Gene
     throw new Error('[ID Gen] يتطلب توليد الأرقام التسلسلية وجود tenantId نشط.');
   }
 
-  const counterKey = resolveCounterKey(params.type);
+  const counterKey = resolveCounterKey(params);
   const maxFound = await scanExistingMaxSequence(counterKey);
 
   // If maxFound > 0, reconcile baseline before atomic +1 increment

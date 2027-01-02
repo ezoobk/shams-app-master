@@ -13,19 +13,24 @@ const ctx = (over: Partial<GuideContext> = {}): GuideContext => ({ can: () => tr
 const all = () => true;
 
 describe('guide state', () => {
-  it('starts empty with automatic explanations on', () => {
+  it('starts empty, with pages not explaining themselves', () => {
     expect(normalizeGuideState({})).toEqual(EMPTY_GUIDE_STATE);
     expect(normalizeGuideState(null)).toEqual(EMPTY_GUIDE_STATE);
+    expect(EMPTY_GUIDE_STATE.autoPages).toBe(false);
+  });
+
+  it('ignores the older setting that was on for everyone', () => {
+    expect(normalizeGuideState({ seen: ['welcome'], auto: true })).toEqual({ seen: ['welcome'], autoPages: false });
   });
 
   it('drops invalid and repeated keys', () => {
-    expect(normalizeGuideState({ seen: ['pos', 'pos', 'bad id', 4], auto: false })).toEqual({ seen: ['pos'], auto: false });
+    expect(normalizeGuideState({ seen: ['pos', 'pos', 'bad id', 4], autoPages: true })).toEqual({ seen: ['pos'], autoPages: true });
   });
 
   it('keeps what either device has seen and takes the newer choice', () => {
-    expect(mergeGuideState({ seen: ['welcome', 'pos'], auto: true }, { seen: ['settings'], auto: false })).toEqual({
+    expect(mergeGuideState({ seen: ['welcome', 'pos'], autoPages: true }, { seen: ['settings'], autoPages: false })).toEqual({
       seen: ['welcome', 'pos', 'settings'],
-      auto: false,
+      autoPages: false,
     });
   });
 

@@ -274,6 +274,12 @@ body {
     -webkit-print-color-adjust: exact;
   }
 
+  /* The app background is not paper: without this it fills the rest of the last sheet */
+  html,
+  body {
+    background: white !important;
+  }
+
   /* Dynamic scale from settings / preview toolbar */
   .print-scaled-container {
     zoom: var(--print-zoom, 0.9) !important;

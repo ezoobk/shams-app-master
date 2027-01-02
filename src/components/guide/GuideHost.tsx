@@ -40,7 +40,7 @@ export interface GuideHostProps {
 
 const isOnScreen = (target: string) => findGuideTarget(target) !== null;
 
-/** The first-use guide: a welcome with a short tour, each page explained once, and the «؟» help dialog. */
+/** The first-use guide: one welcome with a short tour, and the «؟» help dialog that explains a page on request. */
 export const GuideHost: React.FC<GuideHostProps> = ({
   guide,
   pageKey,
@@ -51,7 +51,7 @@ export const GuideHost: React.FC<GuideHostProps> = ({
   onCloseHelp,
   onOpenTab,
 }) => {
-  const { ready, state, markSeen, setAuto } = guide;
+  const { ready, state, markSeen, setAutoPages, stopTours } = guide;
   const toast = useToast();
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [running, setRunning] = useState<Running | null>(null);
@@ -81,7 +81,7 @@ export const GuideHost: React.FC<GuideHostProps> = ({
   useEffect(() => {
     if (restedPage.current !== pageKey) restedPage.current = null;
     if (!ready || !contextReady || busy) return;
-    const wantsPage = welcomeSeen && state.auto && pageKey !== null && !pageSeen && restedPage.current === null;
+    const wantsPage = welcomeSeen && state.autoPages && pageKey !== null && !pageSeen && restedPage.current === null;
     if (welcomeSeen && !wantsPage) return;
     let timer = 0;
     const attempt = () => {
@@ -96,7 +96,7 @@ export const GuideHost: React.FC<GuideHostProps> = ({
     };
     timer = window.setTimeout(attempt, SETTLE_MS);
     return () => window.clearTimeout(timer);
-  }, [ready, contextReady, busy, welcomeSeen, state.auto, pageKey, pageSeen, start]);
+  }, [ready, contextReady, busy, welcomeSeen, state.autoPages, pageKey, pageSeen, start]);
 
   // The page changed under a running guide (browser back): its elements are gone.
   const runningPage = useRef(pageKey);
@@ -113,8 +113,17 @@ export const GuideHost: React.FC<GuideHostProps> = ({
   const closeWelcome = (withTour: boolean) => {
     restedPage.current = pageKey;
     setWelcomeOpen(false);
-    markSeen(WELCOME_KEY);
-    if (withTour) startTour();
+    if (withTour) {
+      markSeen(WELCOME_KEY);
+      startTour();
+    } else {
+      stopTours();
+    }
+  };
+
+  const stopAll = () => {
+    stopTours();
+    setRunning(null);
   };
 
   const finish = () => {
@@ -142,7 +151,7 @@ export const GuideHost: React.FC<GuideHostProps> = ({
         footer={
           <>
             <Button variant="ghost" onClick={() => closeWelcome(false)}>
-              لاحقاً
+              إيقاف الجولات
             </Button>
             <Button data-autofocus icon={MapIcon} onClick={() => closeWelcome(true)}>
               ابدأ الجولة
@@ -151,7 +160,7 @@ export const GuideHost: React.FC<GuideHostProps> = ({
         }
       >
         <div className="space-y-3 text-sm text-ink leading-relaxed">
-          <p>جولة قصيرة تعرّفك على القائمة والبحث وزر المساعدة. وبعدها تشرح كل صفحة نفسها أول مرة تفتحها.</p>
+          <p>جولة قصيرة تعرّفك على القائمة والبحث وزر المساعدة. لن تتكرر، وتجد شرح أي صفحة متى أردته في زر المساعدة «؟».</p>
           {newCompany && (
             <>
               <p className="font-bold">شركتك جديدة؟ ابدأ بهذا الترتيب:</p>
@@ -195,9 +204,9 @@ export const GuideHost: React.FC<GuideHostProps> = ({
             <input
               type="checkbox"
               className="w-4 h-4 mt-0.5 accent-brand-primary"
-              checked={state.auto}
+              checked={state.autoPages}
               disabled={!ready}
-              onChange={(e) => setAuto(e.target.checked)}
+              onChange={(e) => setAutoPages(e.target.checked)}
             />
             اشرح كل صفحة تلقائياً أول مرة أفتحها
           </label>
@@ -206,7 +215,14 @@ export const GuideHost: React.FC<GuideHostProps> = ({
       </Modal>
 
       {running && (
-        <GuideSpotlight key={running.key} label={running.label} steps={running.steps} onClose={finish} onAction={runAction} />
+        <GuideSpotlight
+          key={running.key}
+          label={running.label}
+          steps={running.steps}
+          onClose={finish}
+          onStopTours={running.key === WELCOME_KEY || state.autoPages ? stopAll : undefined}
+          onAction={runAction}
+        />
       )}
     </>
   );

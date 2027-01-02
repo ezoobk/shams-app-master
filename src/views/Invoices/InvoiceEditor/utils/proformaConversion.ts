@@ -73,7 +73,7 @@ export function buildConversionLines(
     });
 }
 
-/** Default decisions: link as many products as available (ready first), keep the rest open. */
+/** Default decisions: link as many products as available (ready first) and sell the rest, so the whole open quantity moves. */
 export function defaultDecisions(lines: readonly ConversionLine[]): Record<number, LineDecision> {
   const taken = new Set<string>();
   const out: Record<number, LineDecision> = {};
@@ -82,7 +82,7 @@ export function defaultDecisions(lines: readonly ConversionLine[]): Record<numbe
     const want = Math.floor(line.openQty);
     const linked = line.candidates.map((c) => c.serialNumber).filter((sn) => !taken.has(sn)).slice(0, want);
     linked.forEach((sn) => taken.add(sn));
-    out[line.index] = { linkedSerials: linked, rest: 'keep' };
+    out[line.index] = { linkedSerials: linked, rest: 'sell' };
   }
   return out;
 }

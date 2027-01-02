@@ -71,7 +71,7 @@ export function ConvertToFinalModal({ proforma, onClose, onConverted }: ConvertT
 
   const toggleSerial = (index: number, sn: string, max: number) =>
     setDecisions((prev) => {
-      const d = prev[index] ?? { linkedSerials: [], rest: 'keep' };
+      const d = prev[index] ?? { linkedSerials: [], rest: 'sell' };
       const has = d.linkedSerials.includes(sn);
       if (!has && d.linkedSerials.length >= max) return prev;
       return {
@@ -147,7 +147,7 @@ export function ConvertToFinalModal({ proforma, onClose, onConverted }: ConvertT
       return;
     }
     if (plan.finalItems.length === 0) {
-      toast.warning('لا توجد بنود للتحويل: اربط منتجات أو اختر «بيع بدون رقم تسلسلي» لبند واحد على الأقل.');
+      toast.warning('لا توجد بنود للتحويل: اربط منتجات أو اختر «بيع الكمية الآن» لبند واحد على الأقل.');
       return;
     }
     const notReady = findInProduction(plan.linkedSerials, workOrders);
@@ -324,9 +324,14 @@ export function ConvertToFinalModal({ proforma, onClose, onConverted }: ConvertT
       }
     >
       <div className="space-y-3 text-sm">
+        {lines.length > 0 && (
+          <p className="text-ink-muted">
+            تُباع الكمية كاملة ما لم تغيّر ذلك. لبيع جزء فقط اختر لباقي البند «إبقاؤها في المبدئية لفاتورة لاحقة».
+          </p>
+        )}
         {lines.length === 0 && <p className="text-center text-ink-muted py-6">كل بنود هذه الفاتورة حُوّلت مسبقاً.</p>}
         {lines.map((line) => {
-          const d = decisions[line.index] ?? { linkedSerials: [], rest: 'keep' as const };
+          const d = decisions[line.index] ?? { linkedSerials: [], rest: 'sell' as const };
           const max = Math.floor(line.openQty);
           const rest = Math.max(0, line.openQty - d.linkedSerials.length);
           const elsewhere = takenElsewhere(line.index);
@@ -403,18 +408,9 @@ export function ConvertToFinalModal({ proforma, onClose, onConverted }: ConvertT
                   {rest > 0 && (
                     <fieldset className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                       <legend className="text-xs font-medium text-ink-muted mb-1">
-                        الباقي (<span className="tabular-nums">{rest}</span> {line.item.unit || 'وحدة'}):
+                        {d.linkedSerials.length > 0 ? 'باقي الكمية' : 'الكمية'} (
+                        <span className="tabular-nums">{rest}</span> {line.item.unit || 'وحدة'}):
                       </legend>
-                      <label className="inline-flex items-center gap-1.5 text-ink min-h-8 cursor-pointer">
-                        <input
-                          type="radio"
-                          className="accent-brand-primary w-4 h-4"
-                          name={`rest-${line.index}`}
-                          checked={d.rest === 'keep'}
-                          onChange={() => setRest(line.index, 'keep')}
-                        />
-                        يبقى مفتوحاً في المبدئية
-                      </label>
                       <label className="inline-flex items-center gap-1.5 text-ink min-h-8 cursor-pointer">
                         <input
                           type="radio"
@@ -423,7 +419,17 @@ export function ConvertToFinalModal({ proforma, onClose, onConverted }: ConvertT
                           checked={d.rest === 'sell'}
                           onChange={() => setRest(line.index, 'sell')}
                         />
-                        بيع بدون رقم تسلسلي
+                        بيع الكمية الآن (بدون رقم تسلسلي)
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 text-ink min-h-8 cursor-pointer">
+                        <input
+                          type="radio"
+                          className="accent-brand-primary w-4 h-4"
+                          name={`rest-${line.index}`}
+                          checked={d.rest === 'keep'}
+                          onChange={() => setRest(line.index, 'keep')}
+                        />
+                        إبقاؤها في المبدئية لفاتورة لاحقة
                       </label>
                     </fieldset>
                   )}

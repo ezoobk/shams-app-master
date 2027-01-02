@@ -2,6 +2,7 @@ import React from 'react';
 import { AlertCircle, ArrowLeftRight, Copy, Loader2, Save } from 'lucide-react';
 import type { Invoice } from '../../../../types';
 import { formatCurrency } from '../../../../utils/formatters';
+import { discountTooLargeMessage, isDiscountTooLarge } from '../../../../config/discounts';
 import { Button } from '../../../../components/ui/Button';
 import { Input } from '../../../../components/ui/Field';
 
@@ -27,6 +28,11 @@ export const InvoiceSummaryFooter: React.FC<InvoiceSummaryFooterProps> = ({
   onSave,
   onConvertToFinal,
 }) => {
+  // The subtotal comes back from the server a moment after an edit; judge the discount against a settled one.
+  const discountError =
+    !isCalculatingTotals && inv.discountType !== 'percent' && isDiscountTooLarge(inv.discount, inv.total)
+      ? discountTooLargeMessage(Number(inv.discount), Number(inv.total) || 0)
+      : '';
   return (
     <>
       {saveError && (
@@ -66,9 +72,16 @@ export const InvoiceSummaryFooter: React.FC<InvoiceSummaryFooterProps> = ({
                 value={inv.discount || ''}
                 onChange={(e) => onChangeDiscount(Number(e.target.value) || 0)}
                 placeholder="0"
+                invalid={Boolean(discountError)}
+                aria-describedby={discountError ? 'invoice-discount-error' : undefined}
               />
               <span className="text-xs text-ink-muted shrink-0">د.ل</span>
             </dd>
+            {discountError && (
+              <dd id="invoice-discount-error" role="alert" className="text-xs text-danger-ink mt-1 max-w-64">
+                {discountError}
+              </dd>
+            )}
           </div>
 
           <div className="min-w-0 flex-1 basis-48">

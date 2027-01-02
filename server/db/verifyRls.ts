@@ -53,6 +53,7 @@ const EXPECTED_RLS_TABLES = [
   'notification_logs',
   'user_totp_factors',
   'password_reset_requests',
+  'platform_billing_settings',
 ];
 
 /**

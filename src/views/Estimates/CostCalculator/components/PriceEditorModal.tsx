@@ -7,6 +7,7 @@ import type { EstimateMaterial, MasterMaterial, WorksOf } from '../../../../type
 import { formatCurrency } from '../../../../utils/formatters';
 import type { PriceModalState } from '../types';
 import { findMasterMaterialMatch } from '../utils/costCalculatorMath';
+import { NEGATIVE_PRICE_ERROR } from '../../../../config/linePricing';
 import { isCompositeKind } from '../../../../config/compositeMaterials';
 
 export interface PriceEditorModalProps {
@@ -36,6 +37,7 @@ export const PriceEditorModal: React.FC<PriceEditorModalProps> = ({
   const masterMat = findMasterMaterialMatch(mat, masterMaterials);
   // A composite's reference price is rolled up from its components, so it can't be overwritten here.
   const isComposite = !!masterMat && isCompositeKind(masterMat.kind);
+  const negative = Number(priceModal.price) < 0;
   const currentTotal = Number(mat.qty || 0) * Number(priceModal.price || 0);
 
   return (
@@ -77,13 +79,14 @@ export const PriceEditorModal: React.FC<PriceEditorModalProps> = ({
           </div>
         </dl>
 
-        <Field label="سعر الوحدة الجديد">
+        <Field label="سعر الوحدة الجديد" error={negative ? NEGATIVE_PRICE_ERROR : undefined}>
           {({ id }) => (
             <Input
               id={id}
               data-autofocus
               type="number"
               min="0"
+              step="any"
               dir="ltr"
               className="min-h-14 text-xl text-center font-bold tabular-nums"
               value={priceModal.price}
@@ -94,7 +97,7 @@ export const PriceEditorModal: React.FC<PriceEditorModalProps> = ({
         </Field>
 
         <div className="flex flex-col gap-2">
-          <Button size="lg" fullWidth icon={Check} onClick={() => onSaveLocal(mat.id, priceModal.price)}>
+          <Button size="lg" fullWidth icon={Check} disabled={negative} onClick={() => onSaveLocal(mat.id, priceModal.price)}>
             الاستخدام هنا فقط
           </Button>
           {isComposite ? (
@@ -108,6 +111,7 @@ export const PriceEditorModal: React.FC<PriceEditorModalProps> = ({
               fullWidth
               variant="secondary"
               icon={Save}
+              disabled={negative}
               onClick={() => onSaveMaster(mat.id, priceModal.price)}
             >
               {masterMat ? 'تعديل السعر المرجعي واعتماده هنا' : 'إضافة كصنف مرجعي جديد واعتماده هنا'}

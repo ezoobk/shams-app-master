@@ -38,7 +38,7 @@ export async function verifyAgentIngestion(): Promise<void> {
     // Register Tenant A (moved to Starter first) & upgrade to Pro via ownerPool; also Tenant B (Pro)
     const regA = await httpJson(baseUrl, '/api/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ companyName: `شركة بصمة أ ${runSuffix}`, companyNameEn: `AgentA ${runSuffix}`, adminDisplayName: 'مدير أ', adminUsername: `agenta_${runSuffix}`, adminPassword: 'AgentPass#2026' }),
+      body: JSON.stringify({ phone: '0912345678', companyName: `شركة بصمة أ ${runSuffix}`, companyNameEn: `AgentA ${runSuffix}`, adminDisplayName: 'مدير أ', adminUsername: `agenta_${runSuffix}`, adminPassword: 'AgentPass#2026' }),
     });
     assert.equal(regA.status, 201);
     const tenantA = regA.body.data as { token: string; tenant: { id: string } };
@@ -260,7 +260,7 @@ export async function verifyAgentIngestion(): Promise<void> {
     // (f) Cross-tenant RLS isolation on `agent_devices` + revoke/delete preserves logs while revoking key
     const regB = await httpJson(baseUrl, '/api/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ companyName: `شركة بصمة ب ${runSuffix}`, companyNameEn: `AgentB ${runSuffix}`, adminDisplayName: 'مدير ب', adminUsername: `agentb_${runSuffix}`, adminPassword: 'AgentPass#2026' }),
+      body: JSON.stringify({ phone: '0912345678', companyName: `شركة بصمة ب ${runSuffix}`, companyNameEn: `AgentB ${runSuffix}`, adminDisplayName: 'مدير ب', adminUsername: `agentb_${runSuffix}`, adminPassword: 'AgentPass#2026' }),
     });
     const tenantB = regB.body.data as { token: string; tenant: { id: string } };
     createdTenantIds.push(tenantB.tenant.id);

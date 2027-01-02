@@ -81,6 +81,7 @@ export async function verifyOpsAndLogging(): Promise<void> {
     const regRes = await httpJson(baseUrl, '/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({
+        phone: '0912345678',
         companyName: `شركة السجلات ${runSuffix}`,
         companyNameEn: `OpsVerify ${runSuffix}`,
         adminDisplayName: 'مدير العمليات',

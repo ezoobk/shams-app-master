@@ -20,6 +20,7 @@ import { useSubscription } from '../../context/SubscriptionContext';
 import { CompositeMaterialModal } from './components/CompositeMaterialModal';
 import { PriceTiersModal } from './components/PriceTiersModal';
 import { UnitSelect } from '../../components/ui/UnitSelect';
+import { NEGATIVE_PRICE_ERROR } from '../../config/linePricing';
 import { findCompositesUsing, isCompositeKind } from '../../config/compositeMaterials';
 
 interface MaterialsViewProps {
@@ -129,12 +130,19 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
       }));
     };
 
+    const isValidPrice = (price: string | number) => {
+      if (Number(price) >= 0) return true;
+      toast.error(NEGATIVE_PRICE_ERROR);
+      return false;
+    };
+
     const addMaterial = () => { 
       if (!hasPermission('materials', 'create')) {
         toast.error('ليس لديك صلاحية لإضافة مادة');
         return;
       }
       if (!newMatForm.name || !newMatForm.price) return;
+      if (!isValidPrice(newMatForm.price)) return;
       
       const finalTags = [...newMatForm.worksOfIds];
 
@@ -156,6 +164,7 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
         toast.error('ليس لديك صلاحية للتعديل');
         return;
       }
+      if (!isValidPrice(editForm.price)) return;
       const newPrice = Number(editForm.price);
       setMasterMaterials(masterMaterials.map(mm => mm.id === id ? { ...mm, name: editForm.name, shortName: editForm.shortName, defaultPrice: newPrice, unit: editForm.unit, unitCode: editForm.unitCode } : mm));
       setEditingId(null);
@@ -333,7 +342,7 @@ export const MaterialsView = ({ setViewState, setEditingInvoice }: MaterialsView
                 </div>
                 <Field label="السعر" required>
                   {({ id }) => (
-                    <Input id={id} type="number" dir="ltr" value={newMatForm.price} onChange={(e) => setNewMatForm({ ...newMatForm, price: e.target.value })} />
+                    <Input id={id} type="number" min="0" step="any" dir="ltr" value={newMatForm.price} onChange={(e) => setNewMatForm({ ...newMatForm, price: e.target.value })} />
                   )}
                 </Field>
                 <Button type="submit" icon={Plus} disabled={!newMatForm.name || !newMatForm.price} className="w-full lg:w-auto">

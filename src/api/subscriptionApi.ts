@@ -120,6 +120,8 @@ export interface PaymentProviderDescriptor {
 export interface PaymentMethodsCatalogResponse {
   providers: PaymentProviderDescriptor[];
   bankAccounts: BankAccountInfo[];
+  /** Digits of the platform's WhatsApp for manual payment, or ''. */
+  whatsapp: string;
 }
 
 export interface PaymentReceiptView {

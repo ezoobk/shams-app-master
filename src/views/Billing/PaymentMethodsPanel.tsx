@@ -3,10 +3,9 @@ import { BadgePercent } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Field';
 import type { CheckoutBreakdown } from '../../config/planPricing';
-import { Landmark, Ticket, AlertCircle, CheckCircle2, CreditCard, Wallet } from 'lucide-react';
-import { Badge } from '../../components/ui/Badge';
+import { Landmark, Ticket, AlertCircle, CheckCircle2, Wallet } from 'lucide-react';
 import { Card, CardHeader } from '../../components/ui/Card';
-import type { BankAccountInfo, BillingCycle, PaymentProviderDescriptor } from '../../api/subscriptionApi';
+import type { BankAccountInfo, BillingCycle } from '../../api/subscriptionApi';
 import { BankTransferSection } from './BankTransferSection';
 import { VoucherRedeemSection } from './VoucherRedeemSection';
 
@@ -19,7 +18,7 @@ interface PaymentMethodsPanelProps {
   breakdown: CheckoutBreakdown;
   currency: string;
   bankAccounts: BankAccountInfo[];
-  providers: PaymentProviderDescriptor[];
+  whatsapp: string;
   appliedDiscountCode: string | null;
   discountBusy: boolean;
   discountError: string;
@@ -38,7 +37,7 @@ export const PaymentMethodsPanel: React.FC<PaymentMethodsPanelProps> = ({
   breakdown,
   currency,
   bankAccounts,
-  providers,
+  whatsapp,
   appliedDiscountCode,
   discountBusy,
   discountError,
@@ -59,10 +58,8 @@ export const PaymentMethodsPanel: React.FC<PaymentMethodsPanelProps> = ({
     setFeedback({ type: 'error', text: message });
   };
 
-  const comingSoonProviders = providers.filter((p) => p.isOnlineGateway);
-
   const methods = [
-    { id: 'bank_transfer' as const, label: 'التحويل المصرفي', icon: Landmark },
+    { id: 'bank_transfer' as const, label: bankAccounts.length > 0 ? 'التحويل المصرفي' : 'الدفع اليدوي', icon: Landmark },
     { id: 'voucher' as const, label: 'كود قسيمة (تفعيل فوري)', icon: Ticket },
   ];
 
@@ -214,36 +211,13 @@ export const PaymentMethodsPanel: React.FC<PaymentMethodsPanelProps> = ({
             discountCode={appliedDiscountCode}
             currency={currency}
             bankAccounts={bankAccounts}
+            whatsapp={whatsapp}
+            planName={selectedPlanNameAr}
             onSuccess={handleSuccess}
             onError={handleError}
           />
         ) : (
           <VoucherRedeemSection onSuccess={handleSuccess} onError={handleError} />
-        )}
-
-        {comingSoonProviders.length > 0 && (
-          <div className="pt-4 border-t border-border-subtle">
-            <div className="text-xs font-semibold text-ink-muted mb-2.5 flex items-center gap-1.5">
-              <CreditCard className="w-3.5 h-3.5" aria-hidden="true" />
-              بوابات الدفع الإلكتروني الليبية (جاهزة للتوصيل قريباً):
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              {comingSoonProviders.map((gw) => (
-                <div
-                  key={gw.id}
-                  className="rounded-control border border-border-subtle bg-surface-muted px-3 py-2.5 flex items-center justify-between gap-2"
-                >
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-ink">{gw.nameAr}</div>
-                    <div className="text-[11px] text-ink-muted" dir="ltr">
-                      {gw.nameEn}
-                    </div>
-                  </div>
-                  <Badge tone="neutral">{gw.statusLabelAr}</Badge>
-                </div>
-              ))}
-            </div>
-          </div>
         )}
       </div>
     </Card>

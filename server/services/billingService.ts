@@ -2,10 +2,6 @@ import crypto from 'node:crypto';
 import { txQuery } from '../db/tenantContext';
 import { getTenantPresignedUrl } from './storage/storageService';
 import { assertTenantKeyOwnership, TenantStorageError } from './storage/storageTypes';
-import {
-  resolveConfiguredBankAccounts,
-  type BankAccountInfo,
-} from './payments/paymentProvider';
 import { BILLING_CYCLE_DAYS, type BillingCycle } from '../../src/config/billingCycles';
 import { computeCheckout, normalizeCustomPrices, planBillingCycles, type CheckoutBreakdown } from '../../src/config/planPricing';
 import { DISCOUNT_CODE_PATTERN } from '../../src/config/planEditing';
@@ -268,10 +264,6 @@ export async function hydrateReceiptRow(row: ReceiptDbRow): Promise<PaymentRecei
     notes: row.notes,
     createdAt: toIsoOrNull(row.created_at) ?? new Date().toISOString(),
   };
-}
-
-export function getBillingBankAccounts(): BankAccountInfo[] {
-  return resolveConfiguredBankAccounts();
 }
 
 export async function listTenantReceiptsInTx(): Promise<PaymentReceiptView[]> {

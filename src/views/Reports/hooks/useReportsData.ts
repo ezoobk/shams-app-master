@@ -20,6 +20,7 @@ import {
   getPresetDates,
   getSafeAmount,
   isWithinDateRange,
+  summarizeProformas,
 } from '../reportUtils';
 
 /** Aggregates contexts, date range state, view mode, executive metrics, and Excel export for ReportsView. */
@@ -63,7 +64,8 @@ export function useReportsData() {
 
     const totalSales = finalInvs.reduce((s, i) => s + getSafeAmount(i, ['netTotal', 'total', 'totalAmount']), 0);
     const totalDiscounts = finalInvs.reduce((s, i) => s + Number(i.discount || 0), 0);
-    const preliminaryTotal = prelimInvs.reduce((s, i) => s + getSafeAmount(i, ['netTotal', 'total', 'totalAmount']), 0);
+    const totalReceived = finalInvs.reduce((s, i) => s + Number(i.paidAmount || 0), 0);
+    const proformas = summarizeProformas(prelimInvs);
     const totalProductivityCost = prodInvs.reduce((s, i) => s + getSafeAmount(i, ['netTotal', 'total', 'totalAmount']), 0);
 
     const filteredPurchases = (purchaseInvoices || []).filter(p => p && isWithinDateRange(p.date, startDate, endDate));
@@ -77,7 +79,7 @@ export function useReportsData() {
       filteredPayrolls.reduce((s, p) => s + Number(p.totalNet || 0), 0) +
       filteredSettlements.reduce((s, st) => s + Number(st.netPayable || 0), 0);
 
-    const netOperatingCashFlow = totalSales - (totalPurchases + totalPayrollAndSettlements + totalProductivityCost);
+    const salesAfterExpenses = totalSales - (totalPurchases + totalPayrollAndSettlements + totalProductivityCost);
 
     const soldSNs = new Set<string>();
     (invoices || [])
@@ -160,14 +162,14 @@ export function useReportsData() {
     return {
       totalSales,
       finalInvoicesCount: finalInvs.length,
-      preliminaryInvoicesCount: prelimInvs.length,
-      preliminaryTotal,
+      proformas,
       totalPurchases,
       purchasesCount: completedPurchases.length,
       draftPurchasesCount: draftPurchases.length,
       totalPayrollAndSettlements,
       totalProductivityCost,
-      netOperatingCashFlow,
+      salesAfterExpenses,
+      totalReceived,
       totalDiscounts,
       deletedInvoicesCount: filteredDeleted.length,
       readyUnsoldCount,
@@ -190,7 +192,7 @@ export function useReportsData() {
           'الرواتب والمخالصات': m.payroll,
           'إنتاجية الفنيين': m.productivity,
           'إجمالي المصروفات': m.totalExpenses,
-          'صافي التدفق': m.netCashFlow,
+          'المبيعات بعد المصروفات': m.salesAfterExpenses,
         }))
       : [];
 

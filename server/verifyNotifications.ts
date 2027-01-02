@@ -30,6 +30,7 @@ async function registerTenant(
   const res = await httpJson(baseUrl, '/api/auth/register', {
     method: 'POST',
     body: JSON.stringify({
+      phone: '0912345678',
       companyName: name,
       companyNameEn: nameEn,
       adminDisplayName: username,

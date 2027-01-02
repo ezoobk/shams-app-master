@@ -25,9 +25,20 @@ describe('proforma conversion', () => {
     expect(lines[1].candidates).toEqual([]);
   });
 
-  it('links products at the proforma price and keeps the rest open', () => {
+  it('sells the whole open quantity by default: linked products first, then the rest without a serial', () => {
     const lines = buildConversionLines(proforma, products);
     const plan = planConversion(proforma, lines, defaultDecisions(lines));
+    expect(plan.linkedSerials).toEqual(['SN-1', 'SN-2']);
+    expect(plan.remainder).toEqual([]);
+    expect(isFullyConverted({ items: plan.proformaItems })).toBe(true);
+    const noProducts = buildConversionLines(proforma, []);
+    const all = planConversion(proforma, noProducts, defaultDecisions(noProducts));
+    expect(all.finalItems.map((i) => i.requestedQty)).toEqual([3, 2]);
+  });
+
+  it('links products at the proforma price and keeps the rest open when asked', () => {
+    const lines = buildConversionLines(proforma, products);
+    const plan = planConversion(proforma, lines, { 0: { linkedSerials: ['SN-1', 'SN-2'], rest: 'keep' } });
     expect(plan.linkedSerials).toEqual(['SN-1', 'SN-2']);
     expect(plan.finalItems.filter((i) => i.serialNumber).every((i) => i.sellPrice === 100 && i.requestedQty === 1)).toBe(true);
     expect(plan.finalItems.find((i) => i.isMaterial)?.requestedQty).toBe(2);

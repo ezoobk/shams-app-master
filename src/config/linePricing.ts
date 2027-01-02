@@ -72,6 +72,8 @@ export function normalizeDimensionRows(raw: unknown, mode: MeasureMode): Dimensi
   return out;
 }
 
+export const NEGATIVE_PRICE_ERROR = 'السعر لا يمكن أن يكون سالباً. أدخل صفراً أو أكثر.';
+
 /** Line quantity in the unit (m² or m) from pieces measured in cm, rounded to 3 decimals. */
 export function computeDimensionQty(rows: readonly DimensionRow[], mode: MeasureMode): number {
   if (!mode) return 0;

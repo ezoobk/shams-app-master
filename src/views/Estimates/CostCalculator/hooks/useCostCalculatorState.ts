@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { NEGATIVE_PRICE_ERROR } from '../../../../config/linePricing';
 import { useConfirm } from '../../../../context/ConfirmContext';
 import { useEstimates } from '../../../../context/EstimatesContext';
 import { useMaterials } from '../../../../context/MaterialsContext';
@@ -326,6 +327,10 @@ export function useCostCalculatorState() {
   const submitNewMaterial = () => {
     if (!newMatForm.name.trim() || newMatForm.defaultPrice === '') {
       toast.warning('يرجى إدخال اسم المادة والسعر الافتراضي.');
+      return;
+    }
+    if (Number(newMatForm.defaultPrice) < 0) {
+      toast.error(NEGATIVE_PRICE_ERROR);
       return;
     }
     selectModalMaterial(null);

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cleanPhone, isLibyanMobile, LIBYAN_MOBILE_ERROR } from '../../src/config/phoneNumbers';
 import { DEFAULT_REGISTRATION_INDUSTRY, INDUSTRY_KEYS } from '../../src/config/industryProfiles';
 
 export const TENANT_SLUG_REGEX = /^[a-z0-9][a-z0-9-]{2,62}$/;
@@ -51,6 +52,7 @@ export const registerTenantSchema = z.object({
     .string()
     .min(8, 'كلمة المرور للمدير الأول يجب أن لا تقل عن 8 أحرف')
     .max(128),
+  phone: z.string('رقم الهاتف مطلوب.').refine(isLibyanMobile, LIBYAN_MOBILE_ERROR).transform(cleanPhone),
   invoicePrefix: z.string().trim().min(1).max(16).optional().default('Ref'),
   currency: z.string().trim().min(1).max(16).optional().default('د.ل'),
   industry: z.enum(INDUSTRY_KEYS).optional().default(DEFAULT_REGISTRATION_INDUSTRY),

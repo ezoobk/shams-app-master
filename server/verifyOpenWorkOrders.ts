@@ -55,6 +55,7 @@ export async function verifyOpenWorkOrders(): Promise<void> {
     const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const register = async (label: string) => {
       const res = await httpJson(baseUrl, '/api/auth/register', send('POST', {
+        phone: '0912345678',
         companyName: `شركة المقاولات ${label}`,
         companyNameEn: `OwoCo ${label} ${runSuffix}`,
         adminDisplayName: 'المدير',

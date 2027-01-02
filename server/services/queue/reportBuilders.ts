@@ -99,7 +99,7 @@ async function generateFinancialSummaryArtifact(params: ReportJobParams): Promis
 
   return {
     filenamePrefix: 'financial-summary',
-    headers: ['الشهر', 'عدد فواتير المبيعات', 'إجمالي المبيعات (د.ل)', 'عدد فواتير المشتريات', 'إجمالي المشتريات (د.ل)', 'الرواتب والتسويات (د.ل)', 'صافي التدفق التشغيلي (د.ل)'],
+    headers: ['الشهر', 'عدد فواتير المبيعات', 'إجمالي المبيعات (د.ل)', 'عدد فواتير المشتريات', 'إجمالي المشتريات (د.ل)', 'الرواتب والتسويات (د.ل)', 'المبيعات بعد المصروفات (د.ل)'],
     csvRows: jsonRows.map((r) => [r.month, r.salesCount, r.salesTotal.toFixed(3), r.purchasesCount, r.purchasesTotal.toFixed(3), r.payrollAndSettlementsTotal.toFixed(3), r.netOperatingCashFlow.toFixed(3)]),
     jsonRows,
   };

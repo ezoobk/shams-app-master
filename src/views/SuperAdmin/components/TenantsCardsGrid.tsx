@@ -108,6 +108,11 @@ export const TenantsCardsGrid: React.FC<TenantsCardsGridProps> = ({ tenants, ...
                     <p className="text-xs text-ink-muted font-mono mt-0.5 break-all">
                       <bdi>{t.slug}</bdi>
                     </p>
+                    {t.contactPhone && (
+                      <a href={`tel:${t.contactPhone}`} dir="ltr" className="text-xs font-mono text-brand-ink hover:underline">
+                        {t.contactPhone}
+                      </a>
+                    )}
                   </div>
                   <TenantStatusBadge tenant={t} className="shrink-0" />
                 </div>

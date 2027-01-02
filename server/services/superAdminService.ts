@@ -27,6 +27,8 @@ export interface AdminTenantSummary {
   planFeatures: string[];
   /** Activity chosen at registration (null for companies older than activities). Decides ACTIVITY_FEATURES. */
   industry: string | null;
+  /** Phone given at registration; null for companies registered before it was required. */
+  contactPhone: string | null;
   /** Super-admin per-tenant add/remove adjustments on top of the plan. */
   featureOverrides: FeatureOverrides;
   /** Effective entitlements (plan + overrides). */
@@ -58,6 +60,7 @@ interface TenantSummaryDbRow {
   current_period_end: string | Date | null;
   plan_features: unknown;
   industry: string | null;
+  contact_phone: string | null;
   feature_overrides: unknown;
   custom_prices: unknown;
   custom_price_note: string | null;
@@ -86,6 +89,7 @@ function mapTenantRow(r: TenantSummaryDbRow): AdminTenantSummary {
     currentPeriodStart: toIsoOrNull(r.current_period_start),
     currentPeriodEnd: toIsoOrNull(r.current_period_end),
     planFeatures,
+    contactPhone: r.contact_phone,
     industry: r.industry,
     featureOverrides: normalizeFeatureOverrides(r.feature_overrides),
     features: applyFeatureOverrides(planFeatures, r.feature_overrides, r.industry),
@@ -114,6 +118,7 @@ const TENANT_SELECT_SQL = `
          s.current_period_end,
          p.features AS plan_features,
          t.settings->>'industry' AS industry,
+         t.settings->>'contactPhone' AS contact_phone,
          COALESCE(s.feature_overrides, '{}'::jsonb) AS feature_overrides,
          COALESCE(s.custom_prices, '{}'::jsonb) AS custom_prices,
          COALESCE(s.custom_price_note, '') AS custom_price_note,

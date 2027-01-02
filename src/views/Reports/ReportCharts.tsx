@@ -172,7 +172,7 @@ export const MonthlyComparisonChart: React.FC<MonthlyComparisonChartProps> = ({ 
                   </th>
                 ))}
                 <th scope="col" className="px-3 py-2 text-end font-semibold">
-                  الصافي
+                  بعد المصروفات
                 </th>
               </tr>
             </thead>
@@ -190,10 +190,10 @@ export const MonthlyComparisonChart: React.FC<MonthlyComparisonChartProps> = ({ 
                   <td
                     dir="ltr"
                     className={`px-3 py-2 text-start font-mono font-bold tabular-nums ${
-                      point.netCashFlow >= 0 ? 'text-success-ink' : 'text-danger-ink'
+                      point.salesAfterExpenses >= 0 ? 'text-success-ink' : 'text-danger-ink'
                     }`}
                   >
-                    {formatCurrency(point.netCashFlow)}
+                    {formatCurrency(point.salesAfterExpenses)}
                   </td>
                 </tr>
               ))}
@@ -235,11 +235,11 @@ export const MonthlyComparisonChart: React.FC<MonthlyComparisonChartProps> = ({ 
                       ))}
                       <div
                         className={`mt-1 flex justify-between gap-3 border-t border-border-subtle pt-1 font-bold ${
-                          point.netCashFlow >= 0 ? 'text-success-ink' : 'text-danger-ink'
+                          point.salesAfterExpenses >= 0 ? 'text-success-ink' : 'text-danger-ink'
                         }`}
                       >
-                        <span>الصافي:</span>
-                        <span className="font-mono">{formatCurrency(point.netCashFlow)}</span>
+                        <span>بعد المصروفات:</span>
+                        <span className="font-mono">{formatCurrency(point.salesAfterExpenses)}</span>
                       </div>
                     </div>
                   )}

@@ -163,6 +163,21 @@ export async function verifyRepos(): Promise<void> {
       [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     );
 
+    // Finals, proformas and each year count on their own; the customer's name stays out of the number
+    const nextId = async (type: string, yearOverride = 2026) =>
+      (await runInTenantTransaction(async () => generateNextIdInTx({ type, customerName: 'عميل', yearOverride }), { pool: appPool, context: ctx })).id;
+    assert.ok(idSet.has('INV-P-2026-0012'));
+    assert.equal(await nextId('invF'), 'INV-2026-0001');
+    assert.equal(await nextId('invP'), 'INV-P-2026-0013');
+    assert.equal(await nextId('invTech'), 'INV-T-2026-0001');
+    assert.equal(await nextId('invF', 2027), 'INV-2027-0001');
+    // A number already on a saved invoice (imported, or typed) is never given again
+    await runInTenantTransaction(
+      async () => upsertCollection('invoices', [{ id: 'INV-2026-0040', date: '2026-11-01', customerName: 'عميل', type: 'نهائية', total: 1, discount: 0, netTotal: 1, items: [] }]),
+      { pool: appPool, context: ctx }
+    );
+    assert.equal(await nextId('invF'), 'INV-2026-0041');
+
     const woRes = await runInTenantTransaction(
       async () => generateNextIdInTx({ type: 'wo', yearOverride: 2026 }),
       { pool: appPool, context: ctx }

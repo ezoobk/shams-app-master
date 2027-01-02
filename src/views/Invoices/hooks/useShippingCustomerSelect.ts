@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useRef } from 'react';
 import type { CollectionSetter } from '../../../hooks/useDatabaseCollection';
 import { logAudit } from '../../../context/AuditLogContext';
 import { useToast } from '../../../context/ToastContext';
+import { cleanPhone, isPartyPhone, PARTY_PHONE_ERROR } from '../../../config/phoneNumbers';
 import { formatShippingOrderId } from '../services/shippingOrderService';
 import type { Customer, ShippingOrder, NewShippingCustomerForm } from '../types';
 
@@ -119,10 +120,15 @@ export function useShippingCustomerSelect({
       return;
     }
 
+    if (!isPartyPhone(newShippingCustomerForm.phone)) {
+      toast.error(PARTY_PHONE_ERROR);
+      return;
+    }
+
     const newCust: Customer = {
       id: `C${Date.now()}`,
       name: trimmed,
-      phone: newShippingCustomerForm.phone.trim(),
+      phone: cleanPhone(newShippingCustomerForm.phone),
       notes: newShippingCustomerForm.notes.trim(),
     };
 

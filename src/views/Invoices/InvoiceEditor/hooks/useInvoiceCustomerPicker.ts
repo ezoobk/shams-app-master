@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { logAudit } from '../../../../context/AuditLogContext';
 import { useCustomers } from '../../../../context/CustomersContext';
 import { useToast } from '../../../../context/ToastContext';
+import { cleanPhone, isPartyPhone, PARTY_PHONE_ERROR } from '../../../../config/phoneNumbers';
 import { findDuplicateParty } from '../../../../config/partyNames';
 import type { Invoice } from '../../../../types';
 import type { NewInvoiceCustomerForm } from '../types';
@@ -101,10 +102,15 @@ export function useInvoiceCustomerPicker(
       return;
     }
 
+    if (!isPartyPhone(newCustomerForm.phone)) {
+      toast.error(PARTY_PHONE_ERROR);
+      return;
+    }
+
     const newCust = {
       id: `C${Date.now()}`,
       name: trimmed,
-      phone: newCustomerForm.phone.trim(),
+      phone: cleanPhone(newCustomerForm.phone),
       notes: newCustomerForm.notes.trim(),
     };
     setCustomers((prev) => [newCust, ...(prev || [])]);

@@ -72,6 +72,7 @@ export async function verifyAgentE2E(): Promise<void> {
     const reg = await httpJson(cloud.baseUrl, '/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({
+        phone: '0912345678',
         companyName: `مصنع الوكيل ${runSuffix}`,
         companyNameEn: `AgentFactory ${runSuffix}`,
         adminDisplayName: 'مدير الوكيل',

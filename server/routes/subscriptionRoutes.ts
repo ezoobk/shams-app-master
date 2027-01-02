@@ -5,12 +5,12 @@ import { withTenantTxRoute, wrapAsyncHandler } from '../middleware/routeHelpers'
 import { buildVoucherRedeemRateLimiter } from '../middleware/security';
 import { tenantContextMiddleware } from '../middleware/tenantTransaction';
 import {
-  getBillingBankAccounts,
   listTenantReceiptsInTx,
   redeemVoucherInTx,
   submitBankTransferReceiptInTx,
   quoteCheckoutInTx,
 } from '../services/billingService';
+import { getSubscriberPaymentInfoInTx } from '../services/platformBillingSettings';
 import { getPaymentProvider, listPaymentProvidersCatalog } from '../services/payments/paymentProvider';
 import { uploadBase64DataUrl, uploadTenantFileBuffer } from '../services/storage/storageService';
 import { TenantStorageError } from '../services/storage/storageTypes';
@@ -120,20 +120,15 @@ export function createSubscriptionRouter(): Router {
   router.get(
     '/subscription/bank-accounts',
     ...withTenantTxRoute(async (_req: Request, res: Response) => {
-      res.json({ success: true, data: getBillingBankAccounts() });
+      res.json({ success: true, data: (await getSubscriberPaymentInfoInTx()).bankAccounts });
     })
   );
 
   router.get(
     '/subscription/payment-methods',
     ...withTenantTxRoute(async (_req: Request, res: Response) => {
-      res.json({
-        success: true,
-        data: {
-          providers: listPaymentProvidersCatalog(),
-          bankAccounts: getBillingBankAccounts(),
-        },
-      });
+      const { bankAccounts, whatsapp } = await getSubscriberPaymentInfoInTx();
+      res.json({ success: true, data: { providers: listPaymentProvidersCatalog(bankAccounts), bankAccounts, whatsapp } });
     })
   );
 
@@ -312,6 +307,7 @@ export function createSubscriptionRouter(): Router {
         billingCycle: parsed.data.billingCycle,
         amount: 0,
         currency: 'د.ل',
+        bankAccounts: (await getSubscriberPaymentInfoInTx()).bankAccounts,
       });
 
       const statusCode = result.status === 'coming_soon' ? 501 : 200;

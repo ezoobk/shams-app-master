@@ -46,14 +46,19 @@ export interface StarterCatalog {
 
 /**
  * Loads an industry's starter catalog into a tenant's own: appends what is missing (never overwriting).
- * Starter items follow their section to the tenant row it landed on, so a same-named section the tenant
+ * Starter items and materials follow their section to the tenant row it landed on, so a same-named section the tenant
  * already had receives them.
  */
 export function mergeStarterCatalog(existing: StarterCatalog, starter: StarterCatalog): StarterCatalog {
   const estimateCategories = mergeStarterRows(existing.estimateCategories, starter.estimateCategories);
-  const masterMaterials = mergeStarterRows(existing.masterMaterials, starter.masterMaterials);
   const worksOf = mergeStarterRows(existing.worksOf, starter.worksOf);
   const sectionIds = resolveIds(worksOf, starter.worksOf);
+  const masterMaterials = mergeStarterRows(
+    existing.masterMaterials,
+    starter.masterMaterials.map((m) =>
+      m.worksOfIds ? { ...m, worksOfIds: m.worksOfIds.flatMap((id) => sectionIds.get(id) ?? []) } : m
+    )
+  );
 
   // Items belong to a section: match a same-named item only within the section it lands in.
   const starterItems = starter.masterItems

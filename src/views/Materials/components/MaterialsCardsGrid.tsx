@@ -83,6 +83,8 @@ export const MaterialsCardsGrid: React.FC<MaterialsCardsGridProps> = ({
                 </div>
                 <Input
                   type="number"
+                  min="0"
+                  step="any"
                   aria-label="السعر الافتراضي"
                   dir="ltr"
                   value={editForm.price}

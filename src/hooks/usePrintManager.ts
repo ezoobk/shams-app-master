@@ -181,6 +181,10 @@ export function usePrintManager(props?: UsePrintManagerProps) {
           });
         }
         setExcludedPages(exclude);
+      } else if (printData?.type === 'INVOICE') {
+        // The item sheets list material quantities, which are the workshop's own: the user may tick them back in.
+        const items = (printData.data as PrintPayload | null)?.items || [];
+        setExcludedPages(items.map((_, idx) => `spec-${idx}`));
       } else {
         setExcludedPages([]);
       }

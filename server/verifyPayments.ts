@@ -56,6 +56,7 @@ export async function verifyPayments(): Promise<void> {
     const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const register = async (label: string) => {
       const res = await httpJson(baseUrl, '/api/auth/register', post({
+        phone: '0912345678',
         companyName: `شركة الدفعات ${label}`,
         companyNameEn: `PayCo ${label} ${runSuffix}`,
         adminDisplayName: 'المدير',
@@ -492,6 +493,27 @@ export async function verifyPayments(): Promise<void> {
     assert.equal(otherList.length, 0);
     assert.equal((await httpJson(baseUrl, '/api/payments', post({ partyType: 'customer', invoiceId: 'INV-F2', amount: 10 }), other.token)).status, 404);
     assert.equal((await httpJson(baseUrl, '/api/statements/customer/C1', {}, other.token)).status, 404);
+
+    // Values that cannot be right are refused, on new rows and on edits; rows saved before the rule still open and save
+    const save = async (table: string, row: Record<string, unknown>) => {
+      const r = await httpJson(baseUrl, `/api/collection/${table}/upsert`, post([row]), token);
+      return r.body.code ?? r.status;
+    };
+    const guarded = { id: 'G-C', name: 'عميل الهاتف' };
+    assert.equal(await save('customers', { ...guarded, phone: 'abc12' }), 'INVALID_INPUT');
+    assert.equal(await save('customers', { ...guarded, phone: '091-234 5678' }), 200);
+    const phoneOf = async () => (await ownerPool.query<{ phone: string }>("SELECT phone FROM public.customers WHERE tenant_id = $1 AND id = 'G-C'", [tenantId])).rows[0].phone;
+    assert.equal(await phoneOf(), '0912345678');
+    await ownerPool.query("UPDATE public.customers SET phone = '0911111111 / 0922222222' WHERE tenant_id = $1 AND id = 'G-C'", [tenantId]);
+    assert.equal(await save('customers', { ...guarded, address: 'طرابلس', phone: '0911111111 / 0922222222' }), 200);
+    assert.equal(await save('customers', { ...guarded, phone: '0911111111 / x' }), 'INVALID_INPUT');
+    assert.equal(await save('master_materials', { id: 'G-M', name: 'مادة', defaultPrice: -1, unit: 'قطعة' }), 'INVALID_INPUT');
+    assert.equal(await save('master_materials', { id: 'G-M', name: 'مادة', defaultPrice: 0, unit: 'قطعة' }), 200);
+    const gInv = { id: 'G-I', type: 'نهائية', date: '2026-05-01', customerName: 'عميل الهاتف', items: [], total: 195, discount: 195, netTotal: 0 };
+    assert.equal(await save('invoices', { ...gInv, discount: 300 }), 'INVALID_INPUT');
+    assert.equal(await save('invoices', gInv), 200);
+    await ownerPool.query("UPDATE public.invoices SET discount = 300 WHERE tenant_id = $1 AND id = 'G-I'", [tenantId]);
+    assert.equal(await save('invoices', { ...gInv, discount: 300, notes: 'قديمة' }), 200);
 
     // 10. Pure aging maths: negative opening balance is a credit
     assert.deepEqual(computeAging(-100, [{ date: '2026-03-01', amount: 300 }], 0, '2026-03-10'), { current: 200, days31to60: 0, days61to90: 0, over90: 0 });

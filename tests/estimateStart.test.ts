@@ -136,6 +136,15 @@ describe('adding a library section to one estimate', () => {
 describe('industry starter data (no templates any more)', () => {
   const empty: StarterCatalog = { estimateCategories: [], masterMaterials: [], worksOf: [], masterItems: [] };
 
+  it('files starter materials under the same-named section the company already has', () => {
+    const { starter } = INDUSTRY_PROFILES.blacksmith;
+    const own = { id: 'mine', name: starter.worksOf[0].name, orderIndex: 1 };
+    const merged = mergeStarterCatalog({ ...empty, worksOf: [own] }, starter);
+    const ids = new Set(merged.worksOf.map((w) => String(w.id)));
+    expect(merged.masterMaterials.some((m) => m.worksOfIds?.includes('mine'))).toBe(true);
+    expect(merged.masterMaterials.every((m) => m.worksOfIds?.every((id) => ids.has(id)))).toBe(true);
+  });
+
   it('every starter item belongs to a starter section', () => {
     for (const key of INDUSTRY_KEYS) {
       const { starter } = INDUSTRY_PROFILES[key];

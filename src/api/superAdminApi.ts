@@ -2,6 +2,7 @@ import type { IndustryKey } from '../config/industryProfiles';
 import { API_BASE_URL, getAuthToken, type ApiResult } from './client';
 import type { BillingCycle, PlanCatalogItem, PaymentReceiptView, SubscriptionInvoiceView } from './subscriptionApi';
 import type { PlanLimits, PlanUsage } from '../config/planEditing';
+import type { PlatformBillingSettings } from '../config/platformBilling';
 import type { FeatureKey } from '../config/featureMap';
 
 export type TenantStatusType = 'trial' | 'active' | 'past_due' | 'suspended' | 'cancelled';
@@ -24,6 +25,8 @@ export interface AdminTenantSummary {
   currentPeriodEnd: string | null;
   /** Plan features before per-tenant overrides. */
   planFeatures: string[];
+  /** Phone given at registration; null for companies registered before it was required. */
+  contactPhone: string | null;
   /** Activity on the company record; null for companies older than activities. */
   industry: string | null;
   featureOverrides: { add: FeatureKey[]; remove: FeatureKey[] };
@@ -172,6 +175,14 @@ export function updateAdminTenantPlan(
   payload: { planCode: string; billingCycle: BillingCycle; durationDays?: number | null; reason?: string }
 ) {
   return adminRequest<AdminTenantSummary>(`/api/admin/tenants/${encodeURIComponent(tenantId)}/plan`, 'POST', payload);
+}
+
+export function fetchPlatformBillingSettings() {
+  return adminRequest<PlatformBillingSettings>('/api/admin/billing-settings');
+}
+
+export function savePlatformBillingSettings(input: PlatformBillingSettings) {
+  return adminRequest<PlatformBillingSettings>('/api/admin/billing-settings', 'POST', input);
 }
 
 export interface TenantFeaturesPayload {

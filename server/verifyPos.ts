@@ -60,6 +60,7 @@ export async function verifyPos(): Promise<void> {
     const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const register = async (label: string) => {
       const res = await httpJson(baseUrl, '/api/auth/register', post({
+        phone: '0912345678',
         companyName: `شركة البيع ${label}`,
         companyNameEn: `PosCo ${label} ${runSuffix}`,
         adminDisplayName: 'المدير',
@@ -173,6 +174,10 @@ export async function verifyPos(): Promise<void> {
       paidAmount: number;
     };
     assert.equal(settled.paidAmount, 20);
+
+    // A discount above the subtotal and a phone with letters are refused, for the manager too
+    assert.equal((await sell({ lines: [bolt], discountType: 'fixed', discountValue: 30, payments: [] })).body.code, 'DISCOUNT_TOO_LARGE');
+    assert.equal((await sell({ customer: { name: 'سالم', phone: 'abc12' }, lines: [bolt], payments: cash(20) })).body.code, 'INVALID_PHONE');
 
     // 5. A cashier's limits: catalogue prices, layout discount, credit, payment methods
     const seller = cashier('u-cashier', ['view', 'sell']);

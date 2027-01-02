@@ -21,6 +21,9 @@ import { createPlanInTx, listAdminPlansInTx, setPlanArchivedInTx, updatePlanInTx
 import { FEATURE_KEYS } from '../../src/config/featureMap';
 import { DISCOUNT_CODE_PATTERN, EDITABLE_PLAN_FEATURES, PLAN_CODE_PATTERN } from '../../src/config/planEditing';
 import { INDUSTRY_KEYS } from '../../src/config/industryProfiles';
+import { cleanPhone } from '../../src/config/phoneNumbers';
+import { whatsappDigits } from '../../src/config/publicProfile';
+import { getPlatformBillingSettingsInTx, savePlatformBillingSettingsInTx } from '../services/platformBillingSettings';
 import { BILLING_CYCLES } from '../../src/config/billingCycles';
 
 const updateTenantStatusSchema = z.object({
@@ -105,6 +108,29 @@ const tenantPricingSchema = z.object({
   customPrices: z.partialRecord(z.enum(BILLING_CYCLES), planPriceSchema).default({}),
   note: z.string().trim().max(300).default(''),
   setupFeePaid: z.boolean().optional(),
+});
+
+const bankAccountSchema = z
+  .object({
+    id: z.string().trim().min(1).max(60),
+    bankName: z.string().trim().min(2, 'اكتب اسم المصرف لكل حساب.').max(120),
+    accountName: z.string().trim().min(2, 'اكتب اسم صاحب الحساب لكل حساب.').max(160),
+    accountNumber: z.string().trim().max(60).default(''),
+    iban: z.string().trim().max(60).default(''),
+    branch: z.string().trim().max(120).default(''),
+    currency: z.string().trim().max(16).default('د.ل'),
+    notes: z.string().trim().max(300).optional(),
+  })
+  .refine((a) => a.accountNumber || a.iban, 'أدخل رقم الحساب أو IBAN لكل حساب.');
+
+const billingSettingsSchema = z.object({
+  bankAccounts: z.array(bankAccountSchema).max(10, 'عشرة حسابات كحد أقصى.'),
+  whatsapp: z
+    .string()
+    .refine((v) => /^\+?\d*$/.test(cleanPhone(v)), 'رقم واتساب يقبل أرقاماً فقط.')
+    .transform((v) => ({ typed: cleanPhone(v) !== '', digits: whatsappDigits(cleanPhone(v)) }))
+    .refine((v) => !v.typed || (v.digits !== '' && v.digits.length >= 10 && v.digits.length <= 15), 'رقم واتساب غير مكتمل.')
+    .transform((v) => v.digits),
 });
 
 const discountCodeSchema = z.object({
@@ -216,6 +242,31 @@ export function createSuperAdminRouter(): Router {
         customPrices: parsed.data.customPrices,
         note: parsed.data.note,
         setupFeePaid: parsed.data.setupFeePaid,
+        actorUserId: req.user?.id || 'super_admin',
+        actorUsername: req.user?.username || 'super_admin',
+      });
+      res.json({ success: true, data });
+    })
+  );
+
+  router.get(
+    '/admin/billing-settings',
+    ...withSuperAdminContext(async (_req: Request, res: Response) => {
+      res.set('Cache-Control', 'no-store');
+      res.json({ success: true, data: await getPlatformBillingSettingsInTx() });
+    })
+  );
+
+  router.post(
+    '/admin/billing-settings',
+    ...withSuperAdminContext(async (req: Request, res: Response) => {
+      const parsed = billingSettingsSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({ success: false, code: 'INVALID_BILLING_SETTINGS', error: parsed.error.issues[0]?.message || 'بيانات الدفع غير صالحة.' });
+        return;
+      }
+      const data = await savePlatformBillingSettingsInTx({
+        input: parsed.data,
         actorUserId: req.user?.id || 'super_admin',
         actorUsername: req.user?.username || 'super_admin',
       });

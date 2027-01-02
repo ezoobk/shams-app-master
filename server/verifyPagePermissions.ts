@@ -44,6 +44,7 @@ export async function verifyPagePermissions(): Promise<void> {
     };
 
     const reg = await call('', '/auth/register', {
+      phone: '0912345678',
       companyName: 'شركة الصلاحيات',
       companyNameEn: `PermCo ${run}`,
       adminDisplayName: 'المدير',

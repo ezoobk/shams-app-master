@@ -67,7 +67,7 @@ export const TenantsManagerTab: React.FC<TenantsManagerTabProps> = ({
     if (statusFilter !== 'all' && t.status !== statusFilter) return false;
     const q = search.trim().toLowerCase();
     if (!q) return true;
-    return t.name.toLowerCase().includes(q) || t.slug.toLowerCase().includes(q);
+    return t.name.toLowerCase().includes(q) || t.slug.toLowerCase().includes(q) || (t.contactPhone ?? '').includes(q);
   });
   const paged = pageSlice(matching, page, pageSize);
   const filtered = paged.pageItems;
@@ -240,6 +240,11 @@ export const TenantsManagerTab: React.FC<TenantsManagerTabProps> = ({
                         <p className="text-xs text-ink-muted font-mono mt-0.5">
                           <bdi>{t.slug}</bdi>
                         </p>
+                        {t.contactPhone && (
+                          <a href={`tel:${t.contactPhone}`} dir="ltr" className="text-xs font-mono text-brand-ink hover:underline">
+                            {t.contactPhone}
+                          </a>
+                        )}
                       </td>
                       <td className="py-3 px-3">
                         <p className="font-bold uppercase text-ink">{t.planCode}</p>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { apiCalculateInvoice, bulkUpsert } from '../../../../api/client';
 import { lookalikeParties, lookalikeQuestion, partyLinkNotice, withPartyLink } from '../../../../config/partyLinks';
+import { discountTooLargeMessage, isDiscountTooLarge } from '../../../../config/discounts';
 import { logAudit } from '../../../../context/AuditLogContext';
 import { useCustomers } from '../../../../context/CustomersContext';
 import { useInvoices } from '../../../../context/InvoicesContext';
@@ -92,6 +93,14 @@ export function useInvoiceEditorSave({ inv, editingInvoice, closeEditor }: UseIn
       const calcRes = await apiCalculateInvoice({ items: mappedItems, discountType: dType, discountValue: dVal });
       if (!calcRes.success || !calcRes.data) {
         throw new Error(calcRes.error || 'تعذر التحقق من إجمالي الفاتورة عبر الخادم قبل الحفظ.');
+      }
+
+      const typedDiscount = dType === 'percent' ? (calcRes.data.subtotal * dVal) / 100 : dVal;
+      if (isDiscountTooLarge(typedDiscount, calcRes.data.subtotal)) {
+        const message = discountTooLargeMessage(typedDiscount, calcRes.data.subtotal);
+        setSaveError(message);
+        toast.error(message);
+        return;
       }
 
       let finalInvoiceData: Invoice = {

@@ -26,11 +26,13 @@ export interface GuideSpotlightProps {
   steps: GuideStep[];
   /** Finished, or skipped at any step. */
   onClose: () => void;
+  /** Set when this opened by itself: stops everything that does. */
+  onStopTours?: () => void;
   onAction: (action: GuideAction) => void;
 }
 
 /** One explanation at a time: the page is dimmed, the element is lit and a card beside it says what it does. */
-export const GuideSpotlight: React.FC<GuideSpotlightProps> = ({ label, steps, onClose, onAction }) => {
+export const GuideSpotlight: React.FC<GuideSpotlightProps> = ({ label, steps, onClose, onStopTours, onAction }) => {
   const { isRtl } = useI18n();
   const [index, setIndex] = useState(0);
   const [box, setBox] = useState<Box | null>(null);
@@ -151,7 +153,12 @@ export const GuideSpotlight: React.FC<GuideSpotlightProps> = ({ label, steps, on
         <div className="flex items-center gap-2 mt-4">
           {!isLast && (
             <Button variant="ghost" size="sm" onClick={onClose}>
-              تخطٍّ
+              تخطَّ
+            </Button>
+          )}
+          {onStopTours && (
+            <Button variant="ghost" size="sm" onClick={onStopTours}>
+              إيقاف الجولات
             </Button>
           )}
           <span className="flex-1" />

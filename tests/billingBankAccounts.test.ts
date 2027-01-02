@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { manualPaymentWhatsappUrl } from '../src/config/platformBilling';
 import { listPaymentProvidersCatalog, resolveConfiguredBankAccounts } from '../server/services/payments/paymentProvider';
 
-const bankTransfer = () => listPaymentProvidersCatalog().find((p) => p.id === 'bank_transfer');
+const bankTransfer = () => listPaymentProvidersCatalog(resolveConfiguredBankAccounts()).find((p) => p.id === 'bank_transfer');
 
 describe('platform bank accounts', () => {
   afterEach(() => {
@@ -14,6 +15,18 @@ describe('platform bank accounts', () => {
     vi.stubEnv('BILLING_BANK_ACCOUNTS_JSON', value);
     expect(resolveConfiguredBankAccounts()).toEqual([]);
     expect(bankTransfer()?.isConfigured).toBe(false);
+  });
+
+  it('offers WhatsApp with the chosen plan written, only when a number was entered', () => {
+    const request = { companyName: 'ورشة', planName: 'الاحترافية', cycleLabel: 'سنوي', amount: 900, currency: 'د.ل' };
+    expect(manualPaymentWhatsappUrl('', request)).toBe('');
+    const url = new URL(manualPaymentWhatsappUrl('0910000000', request));
+    expect(url.pathname).toBe('/218910000000');
+    expect(url.searchParams.get('text')).toContain('الاحترافية (سنوي)');
+  });
+
+  it('lists only the ways to pay that work', () => {
+    expect(listPaymentProvidersCatalog([]).filter((p) => p.type === 'online_gateway')).toEqual([]);
   });
 
   it('returns only complete configured accounts', () => {

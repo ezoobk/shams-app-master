@@ -17,6 +17,7 @@ import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Field, Input, Select } from '../../components/ui/Field';
 import { Modal } from '../../components/ui/Modal';
+import { cleanPhone, isPartyPhone, PARTY_PHONE_ERROR } from '../../config/phoneNumbers';
 import type { Customer } from '../../types';
 import { StatementModal, usePartyBalances } from '../../components/payments';
 import { formatCurrency } from '../../utils/formatters';
@@ -147,8 +148,12 @@ export const CustomersView = () => {
     }
     const name = cName.trim();
     if (!name) return;
+    if (!isPartyPhone(cPhone)) {
+      toast.error(PARTY_PHONE_ERROR);
+      return;
+    }
     if (!(await confirmUniqueName(name))) return;
-    setCustomers([{ id: `C${Date.now()}`, name, phone: cPhone.trim(), notes: '' }, ...customers]);
+    setCustomers([{ id: `C${Date.now()}`, name, phone: cleanPhone(cPhone), notes: '' }, ...customers]);
     setCName('');
     setCPhone('');
     toast.success('تم إضافة العميل بنجاح');
@@ -160,8 +165,15 @@ export const CustomersView = () => {
       return;
     }
     const original = customers.find((c) => c.id === editingCustomer.id);
+    // A phone saved before the digits-only rule stays valid until it is changed.
+    const phoneChanged = (original?.phone ?? '') !== (editingCustomer.phone ?? '');
+    if (phoneChanged && !isPartyPhone(editingCustomer.phone)) {
+      toast.error(PARTY_PHONE_ERROR);
+      return;
+    }
+    const edited = phoneChanged ? { ...editingCustomer, phone: cleanPhone(editingCustomer.phone) } : editingCustomer;
     if (original?.name !== editingCustomer.name && !(await confirmUniqueName(editingCustomer.name, editingCustomer.id))) return;
-    setCustomers(customers.map((c) => (c.id === editingCustomer.id ? editingCustomer : c)));
+    setCustomers(customers.map((c) => (c.id === edited.id ? edited : c)));
     setEditingCustomer(null);
     toast.success('تم تحديث بيانات العميل بنجاح');
   };
@@ -236,7 +248,7 @@ export const CustomersView = () => {
             <Field label="اسم العميل / الشركة" className="flex-1">
               {({ id }) => <Input id={id} type="text" value={cName} onChange={(e) => setCName(e.target.value)} />}
             </Field>
-            <Field label="رقم الهاتف" className="flex-1">
+            <Field label="رقم الهاتف" className="flex-1" error={isPartyPhone(cPhone) || /^\d*$/.test(cPhone) ? undefined : PARTY_PHONE_ERROR}>
               {({ id }) => <Input id={id} type="tel" dir="ltr" className="text-start" value={cPhone} onChange={(e) => setCPhone(e.target.value)} />}
             </Field>
             <Button type="submit" icon={Plus} disabled={!cName.trim()} className="w-full md:w-auto">

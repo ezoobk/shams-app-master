@@ -22,6 +22,7 @@ export const ADMIN_ACTION_LABELS: Record<string, { label: string; tone: BadgeTon
   PLAN_RESTORED: { label: 'استعادة باقة', tone: 'success' },
   TENANT_PRICE_CHANGED: { label: 'سعر خاص لشركة', tone: 'info' },
   DISCOUNT_CODE_SAVED: { label: 'كود خصم', tone: 'brand' },
+  BILLING_SETTINGS_SAVED: { label: 'حسابات الدفع', tone: 'warning' },
   ACCOUNT_RECOVERY_ISSUED: { label: 'إصدار رابط استعادة', tone: 'warning' },
   ACCOUNT_RECOVERY_DISMISSED: { label: 'إغلاق طلب استعادة', tone: 'neutral' },
   USER_SUSPENDED: { label: 'إيقاف مستخدم', tone: 'danger' },

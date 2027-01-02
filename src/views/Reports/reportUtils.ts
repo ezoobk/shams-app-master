@@ -1,9 +1,11 @@
 import * as XLSX from 'xlsx';
 import { calculateDurationDays, parseDateSafely } from '../../utils/formatters';
+import { isFullyConverted, openQtyOf } from '../Invoices/InvoiceEditor/utils/proformaConversion';
 import type {
   HREndOfServiceSettlement,
   HRPayrollRecord,
   Invoice,
+  InvoiceItem,
   PurchaseInvoice,
   WorkOrderItem,
   WorkOrderSectionStatus,
@@ -106,6 +108,43 @@ export const formatMonthLabel = (ym: string): string => {
   return `${ARABIC_MONTHS[monthIdx] || m[2]} ${m[1]}`;
 };
 
+export interface ProformaSummary {
+  count: number;
+  /** Proformas that still have something to invoice, and the value of that part only. */
+  pendingCount: number;
+  pendingTotal: number;
+  /** Proformas a final invoice was made from, fully or in part. */
+  convertedCount: number;
+  /** `convertedCount` as a percent of all proformas; null when there are none. */
+  conversionRate: number | null;
+}
+
+export const summarizeProformas = (proformas: readonly Invoice[]): ProformaSummary => {
+  let pendingCount = 0;
+  let pendingTotal = 0;
+  let convertedCount = 0;
+  for (const p of proformas) {
+    const items = p.items || [];
+    const net = getSafeAmount(p, ['netTotal', 'total', 'totalAmount']);
+    const lineTotal = (qtyOf: (it: InvoiceItem) => number) => items.reduce((s, it) => s + qtyOf(it) * (Number(it.sellPrice) || 0), 0);
+    const started = items.some((it) => Number(it.convertedQty) > 0);
+    if (started) convertedCount++;
+    if (isFullyConverted(p)) continue;
+    pendingCount++;
+    const full = lineTotal((it) => Number(it.requestedQty) || 1);
+    // The discount is spread over the lines, as on the final invoice made from them.
+    pendingTotal += started && full > 0 ? net * (lineTotal(openQtyOf) / full) : net;
+  }
+  const count = proformas.length;
+  return {
+    count,
+    pendingCount,
+    pendingTotal: Math.round(pendingTotal * 1000) / 1000,
+    convertedCount,
+    conversionRate: count > 0 ? Math.round((convertedCount / count) * 100) : null,
+  };
+};
+
 export interface MonthlySeriesPoint {
   month: string;
   label: string;
@@ -114,7 +153,8 @@ export interface MonthlySeriesPoint {
   payroll: number;
   productivity: number;
   totalExpenses: number;
-  netCashFlow: number;
+  /** Final sales minus recorded expenses. Not cash: sales count when invoiced, paid or not. */
+  salesAfterExpenses: number;
 }
 
 export const buildMonthlyFinancialSeries = (params: {
@@ -137,7 +177,7 @@ export const buildMonthlyFinancialSeries = (params: {
         payroll: 0,
         productivity: 0,
         totalExpenses: 0,
-        netCashFlow: 0
+        salesAfterExpenses: 0
       };
       map.set(ym, entry);
     }
@@ -187,7 +227,7 @@ export const buildMonthlyFinancialSeries = (params: {
       return {
         ...p,
         totalExpenses,
-        netCashFlow: p.sales - totalExpenses
+        salesAfterExpenses: p.sales - totalExpenses
       };
     });
 };

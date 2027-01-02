@@ -5,6 +5,7 @@ import { Input } from "../../../components/ui/Field";
 import { Button, IconButton } from "../../../components/ui/Button";
 import { Badge } from "../../../components/ui/Badge";
 import { findDuplicateParty } from "../../../config/partyNames";
+import { cleanPhone, isPartyPhone, PARTY_PHONE_ERROR } from "../../../config/phoneNumbers";
 import { POS_CASH_CUSTOMER_NAME } from "../../../config/posSale";
 import { useAuth } from "../../../context/AuthContext";
 import { useCustomers } from "../../../context/CustomersContext";
@@ -33,10 +34,14 @@ export const PosCustomerBar: React.FC<{ pos: PosSaleState }> = ({ pos }) => {
       setForm(null);
       return;
     }
+    if (!isPartyPhone(form.phone)) {
+      toast.error(PARTY_PHONE_ERROR);
+      return;
+    }
     const added = {
       id: `C${Date.now()}`,
       name,
-      phone: form.phone.trim(),
+      phone: cleanPhone(form.phone),
       notes: form.notes.trim(),
     };
     setSaving(true);
@@ -74,6 +79,8 @@ export const PosCustomerBar: React.FC<{ pos: PosSaleState }> = ({ pos }) => {
             aria-label="هاتف الزبون للإيصال (اختياري)"
             placeholder="الهاتف (اختياري)"
             inputMode="tel"
+            dir="ltr"
+            invalid={!isPartyPhone(pos.cashPhone) && !/^\d*$/.test(pos.cashPhone)}
             className="w-36 text-sm"
             value={pos.cashPhone}
             onChange={(e) => pos.setCashPhone(e.target.value)}

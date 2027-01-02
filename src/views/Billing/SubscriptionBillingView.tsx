@@ -10,7 +10,6 @@ import {
   fetchTenantReceipts,
   type BankAccountInfo,
   type BillingCycle,
-  type PaymentProviderDescriptor,
   type PaymentReceiptView,
   type SubscriptionInvoiceView,
 } from '../../api/subscriptionApi';
@@ -46,7 +45,7 @@ export const SubscriptionBillingView: React.FC = () => {
   const [selectedPlanCode, setSelectedPlanCode] = useState<string>('pro');
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
   const [bankAccounts, setBankAccounts] = useState<BankAccountInfo[]>([]);
-  const [providers, setProviders] = useState<PaymentProviderDescriptor[]>([]);
+  const [whatsapp, setWhatsapp] = useState('');
   const [receipts, setReceipts] = useState<PaymentReceiptView[]>([]);
   const [invoices, setInvoices] = useState<SubscriptionInvoiceView[]>([]);
   const [loadingBilling, setLoadingBilling] = useState(true);
@@ -60,7 +59,7 @@ export const SubscriptionBillingView: React.FC = () => {
     ]);
     if (methodsRes.success && methodsRes.data) {
       setBankAccounts(methodsRes.data.bankAccounts || []);
-      setProviders(methodsRes.data.providers || []);
+      setWhatsapp(methodsRes.data.whatsapp || '');
     }
     if (receiptsRes.success && Array.isArray(receiptsRes.data)) {
       setReceipts(receiptsRes.data);
@@ -301,7 +300,7 @@ export const SubscriptionBillingView: React.FC = () => {
           }}
           currency={activePlanObj.currency}
           bankAccounts={bankAccounts}
-          providers={providers}
+          whatsapp={whatsapp}
           onActivatedOrSubmitted={handleActivatedOrSubmitted}
         />
       )}

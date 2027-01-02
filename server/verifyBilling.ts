@@ -45,6 +45,7 @@ export async function verifyBilling(): Promise<void> {
     const regARes = await httpJson(baseUrl, '/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({
+        phone: '0912345678',
         companyName: 'شركة الدفع التجريبية أ',
         companyNameEn: `BillA ${runSuffix}`,
         adminDisplayName: 'مدير أ',
@@ -214,7 +215,7 @@ export async function verifyBilling(): Promise<void> {
 
     const regBRes = await httpJson(baseUrl, '/api/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ companyName: 'شركة الدفع التجريبية ب', companyNameEn: `BillB ${runSuffix}`, adminDisplayName: 'مدير ب', adminUsername: `billb_${runSuffix}`, adminPassword: 'BillingPass#2026' }),
+      body: JSON.stringify({ phone: '0912345678', companyName: 'شركة الدفع التجريبية ب', companyNameEn: `BillB ${runSuffix}`, adminDisplayName: 'مدير ب', adminUsername: `billb_${runSuffix}`, adminPassword: 'BillingPass#2026' }),
     });
     assert.equal(regBRes.status, 201);
     const dataB = regBRes.body.data as { token: string; tenant: { id: string } };

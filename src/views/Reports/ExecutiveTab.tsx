@@ -4,21 +4,22 @@ import {
 } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatters';
 import { KpiCard, MonthlyComparisonChart, DonutBreakdownChart, HorizontalBarList } from './ReportCharts';
-import type { MonthlySeriesPoint } from './reportUtils';
+import type { MonthlySeriesPoint, ProformaSummary } from './reportUtils';
 import { FLOW_COLORS } from './chartPalette';
 
 interface ExecutiveTabProps {
   canViewFinancials: boolean;
   totalSales: number;
   finalInvoicesCount: number;
-  preliminaryInvoicesCount: number;
-  preliminaryTotal: number;
+  proformas: ProformaSummary;
+  /** Paid so far on the period's final invoices. */
+  totalReceived: number;
   totalPurchases: number;
   purchasesCount: number;
   draftPurchasesCount: number;
   totalPayrollAndSettlements: number;
   totalProductivityCost: number;
-  netOperatingCashFlow: number;
+  salesAfterExpenses: number;
   totalDiscounts: number;
   deletedInvoicesCount: number;
   readyUnsoldCount: number;
@@ -34,14 +35,14 @@ export const ExecutiveTab: React.FC<ExecutiveTabProps> = ({
   canViewFinancials,
   totalSales,
   finalInvoicesCount,
-  preliminaryInvoicesCount,
-  preliminaryTotal,
+  proformas,
+  totalReceived,
   totalPurchases,
   purchasesCount,
   draftPurchasesCount,
   totalPayrollAndSettlements,
   totalProductivityCost,
-  netOperatingCashFlow,
+  salesAfterExpenses,
   totalDiscounts,
   deletedInvoicesCount,
   readyUnsoldCount,
@@ -52,9 +53,6 @@ export const ExecutiveTab: React.FC<ExecutiveTabProps> = ({
   bottleneckAvgDays,
 }) => {
   const totalOutflows = totalPurchases + totalPayrollAndSettlements + totalProductivityCost;
-  const conversionRate = (finalInvoicesCount + preliminaryInvoicesCount) > 0
-    ? Math.round((finalInvoicesCount / (finalInvoicesCount + preliminaryInvoicesCount)) * 100)
-    : 0;
 
   return (
     <div className="space-y-6">
@@ -63,8 +61,16 @@ export const ExecutiveTab: React.FC<ExecutiveTabProps> = ({
         <KpiCard
           title="إجمالي المبيعات النهائية"
           value={canViewFinancials ? `${formatCurrency(totalSales)} د.ل` : `${finalInvoicesCount} فاتورة`}
-          subtitle={canViewFinancials ? `${finalInvoicesCount} فاتورة نهائية` : 'مخفي حسب الصلاحية'}
-          badgeText={`تحويل ${conversionRate}%`}
+          subtitle={
+            canViewFinancials
+              ? `${finalInvoicesCount} فاتورة نهائية | المقبوض منها: ${formatCurrency(totalReceived)} د.ل`
+              : 'مخفي حسب الصلاحية'
+          }
+          badgeText={
+            proformas.conversionRate === null
+              ? undefined
+              : `حُوّل ${proformas.convertedCount} من ${proformas.count} مبدئية (${proformas.conversionRate}%)`
+          }
           icon={TrendingUp}
           theme="blue"
         />
@@ -77,12 +83,12 @@ export const ExecutiveTab: React.FC<ExecutiveTabProps> = ({
           theme="amber"
         />
         <KpiCard
-          title="صافي التدفق التشغيلي"
-          value={canViewFinancials ? `${formatCurrency(netOperatingCashFlow)} د.ل` : '--'}
-          subtitle={canViewFinancials ? 'المبيعات النهائية − المصروفات' : 'يتطلب صلاحية مالية'}
-          badgeText={canViewFinancials ? (netOperatingCashFlow >= 0 ? 'فائض' : 'عجز') : undefined}
-          icon={netOperatingCashFlow >= 0 ? DollarSign : TrendingDown}
-          theme={netOperatingCashFlow >= 0 ? 'emerald' : 'rose'}
+          title="المبيعات بعد المصروفات"
+          value={canViewFinancials ? `${formatCurrency(salesAfterExpenses)} د.ل` : '--'}
+          subtitle={canViewFinancials ? 'قيمة الفواتير النهائية − المصروفات المسجلة، قُبضت أو لم تُقبض' : 'يتطلب صلاحية مالية'}
+          badgeText={canViewFinancials ? (salesAfterExpenses >= 0 ? 'فائض' : 'عجز') : undefined}
+          icon={salesAfterExpenses >= 0 ? DollarSign : TrendingDown}
+          theme={salesAfterExpenses >= 0 ? 'emerald' : 'rose'}
         />
         <KpiCard
           title="سرعة ومخزون التصنيع"
@@ -139,11 +145,13 @@ export const ExecutiveTab: React.FC<ExecutiveTabProps> = ({
             <div className="flex items-start gap-3 p-3 rounded-control bg-warning-soft border border-warning-soft">
               <AlertTriangle className="w-5 h-5 text-warning-ink flex-shrink-0 mt-0.5" />
               <div className="text-xs">
-                <div className="font-bold text-ink">فواتير مبدئية معلّقة: {preliminaryInvoicesCount} فاتورة</div>
+                <div className="font-bold text-ink">فواتير مبدئية لم تُحوّل بعد: {proformas.pendingCount}</div>
                 <div className="text-ink-muted mt-0.5">
-                  {canViewFinancials
-                    ? `بقيمة إجمالية قدرها ${formatCurrency(preliminaryTotal)} د.ل بانتظار التحويل إلى نهائية.`
-                    : 'توجد فواتير مبدئية بانتظار المراجعة والتحويل.'}
+                  {proformas.pendingCount === 0
+                    ? 'لا توجد فواتير مبدئية بانتظار التحويل إلى نهائية.'
+                    : canViewFinancials
+                      ? `المتبقي منها بلا فاتورة نهائية: ${formatCurrency(proformas.pendingTotal)} د.ل.`
+                      : 'بانتظار المراجعة والتحويل إلى نهائية.'}
                 </div>
               </div>
             </div>
@@ -205,7 +213,7 @@ export const ExecutiveTab: React.FC<ExecutiveTabProps> = ({
                   label: m.label,
                   value: m.sales,
                   displayValue: `${formatCurrency(m.sales)} د.ل`,
-                  subLabel: `صافي التدفق: ${formatCurrency(m.netCashFlow)}`
+                  subLabel: `بعد المصروفات: ${formatCurrency(m.salesAfterExpenses)}`
                 }))}
               emptyMessage="لا توجد مبيعات شهرية مسجلة في الفترة المختارة"
             />

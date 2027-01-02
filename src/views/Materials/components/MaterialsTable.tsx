@@ -142,6 +142,8 @@ export const MaterialsTable: React.FC<MaterialsTableProps> = ({
                     {editing ? (
                       <Input
                         type="number"
+                        min="0"
+                        step="any"
                         aria-label="السعر الافتراضي"
                         dir="ltr"
                         className="text-center"

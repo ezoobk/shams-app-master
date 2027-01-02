@@ -36,6 +36,7 @@ import { refreshSessionRevocationsAfterResponse } from '../services/sessionRevoc
 import { countActiveEmployeesInTx, enforceEmployeeQuotaAfterUpsertInTx } from '../services/resourceQuotaService';
 import { assertCashCustomerUnchangedInTx, assertNotDeletingCashCustomerInTx } from '../services/cashCustomer';
 import { linkDocumentPartiesInTx, linkDocumentsToPartiesInTx, preparePartyDeletionInTx } from '../services/partyDocumentLink';
+import { assertInvoiceDiscountsInTx, assertMaterialPrices, normalizeCustomerPhonesInTx } from '../services/inputGuards';
 import { assertUniquePartyNamesInTx } from '../services/partyNameGuard';
 import { applyStoredCreditForDocumentsInTx, releaseDocumentAllocationsInTx } from '../services/paymentService';
 import {
@@ -241,7 +242,12 @@ export function createCollectionRouter(): Router {
         }
       }
 
-      if (table === 'customers') await assertCashCustomerUnchangedInTx(typedItems);
+      if (table === 'customers') {
+        await assertCashCustomerUnchangedInTx(typedItems);
+        await normalizeCustomerPhonesInTx(typedItems);
+      }
+      if (table === 'master_materials') assertMaterialPrices(typedItems);
+      if (table === 'invoices') await assertInvoiceDiscountsInTx(typedItems);
       if (table === 'customers' || table === 'suppliers') {
         await assertUniquePartyNamesInTx(table, typedItems);
       }

@@ -6,6 +6,7 @@ import { ReturnInvoiceDialog } from '../../../components/payments';
 import { Button, IconButton } from '../../../components/ui/Button';
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Card } from '../../../components/ui/Card';
+import { ConvertProformaButton } from './ConvertProformaButton';
 import { OutboundTableFooter, RefChip, SortableTh } from './OutboundTableParts';
 import type { ResponsiveViewMode } from '../../../hooks/useResponsiveViewMode';
 import type { OutboundGeneralRecord, Invoice, ShippingOrder, Letter } from '../types';
@@ -125,6 +126,13 @@ export const GeneralOutboundTable: React.FC<GeneralOutboundTableProps> = ({
       />
     ) : null;
   };
+  const convertButton = (record: OutboundGeneralRecord) =>
+    record.sourceType === 'invoice' ? (
+      <ConvertProformaButton
+        invoice={record.original as Invoice}
+        canCreate={hasPermission('invoices', 'create')}
+      />
+    ) : null;
   const deleteButton = (record: OutboundGeneralRecord) =>
     hasPermission('invoices', 'delete') ? (
       <IconButton
@@ -165,6 +173,7 @@ export const GeneralOutboundTable: React.FC<GeneralOutboundTableProps> = ({
                   </td>
                   <td className="px-4 py-3 text-center">
                     <div className="flex gap-1 justify-center">
+                      {convertButton(record)}
                       <Button variant="ghost" size="sm" icon={Printer} onClick={() => handlePrintRecord(record)}>
                         طباعة
                       </Button>
@@ -211,6 +220,7 @@ export const GeneralOutboundTable: React.FC<GeneralOutboundTableProps> = ({
                   <div className="font-bold text-ink">{record.customerName}</div>
                 </div>
                 <div className="flex flex-wrap justify-end gap-1.5 border-t border-border-subtle pt-3">
+                  {convertButton(record)}
                   <Button variant="secondary" size="sm" icon={Printer} onClick={() => handlePrintRecord(record)}>
                     طباعة
                   </Button>

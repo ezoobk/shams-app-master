@@ -102,9 +102,9 @@ export function createOnboardingRouter(): Router {
 
       let registered: RegisteredTenantRow | undefined;
       try {
-        // NULL days: the database sets the length of the free trial (migration 043).
+        // The database sets the length of the free trial (migration 043) and keeps the phone (056).
         const result = await pool.query<RegisteredTenantRow>(
-          'SELECT * FROM public.public_register_tenant($1, $2, $3, $4, $5, $6, $7, $8, $9, NULL, $10)',
+          'SELECT * FROM public.public_register_tenant_with_phone($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)',
           [
             input.companyName,
             input.companyNameEn,
@@ -116,6 +116,7 @@ export function createOnboardingRouter(): Router {
             input.invoicePrefix,
             input.currency,
             input.industry,
+            input.phone,
           ]
         );
         registered = result.rows[0];

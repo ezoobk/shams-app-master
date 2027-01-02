@@ -142,6 +142,7 @@ class Ctx {
 async function registerOrLogin(ctx) {
   const { company } = ctx.domain;
   const reg = await ctx.api.request('POST', '/auth/register', {
+    phone: '0912345678',
     companyName: company.name,
     companyNameEn: company.nameEn,
     slug: company.slug,

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useEstimates } from '../../context/EstimatesContext';
 import { useInvoices } from '../../context/InvoicesContext';
 import { useMaterials } from '../../context/MaterialsContext';
 import { FileEdit, Package, X } from 'lucide-react';
@@ -83,6 +84,7 @@ export const InvoiceEditorView: React.FC<InvoiceEditorViewProps> = ({
   const headerSubtitle = inv.id ? `رقم الفاتورة: ⁨${inv.id}⁩ (${inv.type})` : `إنشاء فاتورة ${inv.type} جديدة`;
 
   const { invoices } = useInvoices();
+  const { estimates } = useEstimates();
   const [convertOpen, setConvertOpen] = useState(false);
   // Converts the saved proforma (not unsaved edits in the editor).
   const savedProforma = invoices.find((i) => i.id === inv.id && i.type === 'مبدئية' && !i.isDraft);
@@ -215,6 +217,7 @@ export const InvoiceEditorView: React.FC<InvoiceEditorViewProps> = ({
           invoiceType={inv.type}
           availableMaterialsCount={editor.availableMaterials.length}
           availableEstimatesOrProductsCount={editor.availableEstimatesOrProducts.length}
+          savedEstimatesCount={estimates.length}
           onOpenPicker={editor.setItemPickerType}
           onAddCustomItem={editor.handleAddCustomItem}
         />

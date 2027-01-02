@@ -8,6 +8,7 @@ export interface UseLegacyImportProps {
   setWorkOrders: React.Dispatch<React.SetStateAction<WorkOrder[]>>;
   setInvoices: React.Dispatch<React.SetStateAction<Invoice[]>>;
   generateId: (prefix: string, name?: string) => string;
+  generateIdAsync: (prefix: string, name?: string) => Promise<string>;
   hasPermission: (module: string, action: string) => boolean;
 }
 
@@ -29,6 +30,7 @@ export function useLegacyImport({
   setWorkOrders,
   setInvoices,
   generateId,
+  generateIdAsync,
   hasPermission,
 }: UseLegacyImportProps) {
   const toast = useToast();
@@ -49,7 +51,7 @@ export function useLegacyImport({
     );
   };
 
-  const handleSaveLegacyItems = () => {
+  const handleSaveLegacyItems = async () => {
     if (!hasPermission('workOrders', 'create')) {
       toast.error('ليس لديك صلاحية لإضافة أوامر عمل أو أرصدة افتتاحية.');
       return;
@@ -81,6 +83,17 @@ export function useLegacyImport({
       materials: [],
     }));
 
+    const soldItems = validItems.filter((i) => i.isSold);
+    const customers = [...new Set(soldItems.map((i) => i.customerName))];
+    // Numbers come from the server before anything is saved, so a refused number saves nothing.
+    const invoiceIds: string[] = [];
+    try {
+      for (const cust of customers) invoiceIds.push(await generateIdAsync('invF', cust));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'تعذر حجز رقم الفاتورة.');
+      return;
+    }
+
     const newWo: WorkOrder = {
       id: generateId('wo'),
       date: localDateTimeISO(),
@@ -90,14 +103,11 @@ export function useLegacyImport({
 
     setWorkOrders((prev) => [newWo, ...prev]);
 
-    const soldItems = validItems.filter((i) => i.isSold);
-    const customers = [...new Set(soldItems.map((i) => i.customerName))];
-
-    const newInvoices: Invoice[] = customers.map((cust) => {
+    const newInvoices: Invoice[] = customers.map((cust, idx) => {
       const custItems = soldItems.filter((i) => i.customerName === cust);
       const subtotal = custItems.reduce((sum, item) => sum + (Number(item.sellPrice) || 0), 0);
       return {
-        id: generateId('invF', cust),
+        id: invoiceIds[idx],
         date: localDateTimeISO(),
         type: 'نهائية',
         customerName: cust,

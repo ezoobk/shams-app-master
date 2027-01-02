@@ -1,3 +1,4 @@
+import { formatInvoiceNumber, invoiceCounterKey } from '../config/invoiceNumbers';
 import React, { createContext, useContext, useMemo, useRef } from 'react';
 import { useDatabaseObject } from '../hooks/useDatabaseObject';
 import { useSubscription } from './SubscriptionContext';
@@ -225,8 +226,9 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const currentYear = new Date().getFullYear();
 
   const generateId = (type: string, customerName = '', extraText = '', yearOverride?: number) => {
-    let actualType = type;
-    if (type === 'invP' || type === 'invF' || type === 'invTech' || type === 'إنتاجية' || type === 'shp' || type === 'letter') actualType = 'ref';
+    const invoiceKey = invoiceCounterKey(type, yearOverride || currentYear);
+    let actualType = invoiceKey ?? type;
+    if (type === 'shp' || type === 'letter') actualType = 'ref';
     if (type === 'pinv') actualType = 'pinv';
     
     let seq = parseInt(String(idCountersRef.current?.[actualType]), 10);
@@ -241,6 +243,8 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     // Persist to database
     setIdCounters(newCounters);
     
+    if (invoiceKey) return formatInvoiceNumber(invoiceKey, seq);
+
     const pad = seq.toString().padStart(3, '0');
     const safeCustomerClean = customerName.replace(/[\/\\:*?"<>|]/g, '').trim();
     const safeCustomer = safeCustomerClean ? '-' + safeCustomerClean + '-' : '-';
@@ -259,9 +263,6 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
        return `Ref-${pad}-${safeCustomerClean || 'بدون_اسم'}-${safeExtraClean || 'رسالة'}-${targetYear}`.replace(/--+/g, '-');
     }
     
-    if (type === 'invP') return `Ref-${pad}-INV-P${safeCustomer}${targetYear}`;
-    if (type === 'invF') return `Ref-${pad}-INV-F${safeCustomer}${targetYear}`;
-    if (type === 'invTech' || type === 'إنتاجية') return `Ref-${pad}-INV-T${safeCustomer}${targetYear}`;
     if (type === 'shp') return `Ref-${pad}-SHP${safeCustomer}${targetYear}`;
     
     const pad4 = seq.toString().padStart(4, '0');

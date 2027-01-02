@@ -52,12 +52,14 @@ function ChangeRow({ change, oldLabel, newLabel, options, modifyPlaceholder, onP
         {change.action === 'modify' && (
           <Input
             type="number"
+            min="0"
+            step="any"
             dir="ltr"
             aria-label={`السعر المخصص لـ ${change.name}`}
             placeholder={modifyPlaceholder}
             className="text-sm tabular-nums"
             value={change.modifiedPrice}
-            onChange={(e) => onPatch({ modifiedPrice: Number(e.target.value) })}
+            onChange={(e) => onPatch({ modifiedPrice: Math.max(0, Number(e.target.value)) })}
           />
         )}
       </div>

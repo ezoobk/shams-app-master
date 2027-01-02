@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Copy, Check, Upload } from 'lucide-react';
+import { Copy, Check, MessageCircle, Upload } from 'lucide-react';
 import {
   submitBankTransferReceipt,
   uploadReceiptFile,
@@ -7,8 +7,12 @@ import {
   type BillingCycle,
 } from '../../api/subscriptionApi';
 import { Button } from '../../components/ui/Button';
+import { buttonClasses } from '../../components/ui/uiClasses';
 import { Field, Input, MultilineInput, Select } from '../../components/ui/Field';
 import { SupportContact } from '../../components/ui/SupportContact';
+import { BILLING_CYCLE_LABELS_AR } from '../../config/billingCycles';
+import { manualPaymentWhatsappUrl } from '../../config/platformBilling';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { processAttachmentFile, validateAttachmentFile } from '../../utils/imageCompression';
 
@@ -20,6 +24,9 @@ interface BankTransferSectionProps {
   discountCode?: string | null;
   currency: string;
   bankAccounts: BankAccountInfo[];
+  /** Digits of the platform's WhatsApp for manual payment, or ''. */
+  whatsapp: string;
+  planName: string;
   onSuccess: (message: string) => Promise<void>;
   onError: (message: string) => void;
 }
@@ -31,10 +38,13 @@ export const BankTransferSection: React.FC<BankTransferSectionProps> = ({
   discountCode,
   currency,
   bankAccounts,
+  whatsapp,
+  planName,
   onSuccess,
   onError,
 }) => {
   const toast = useToast();
+  const { tenantProfile } = useAuth();
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [bankName, setBankName] = useState<string>(bankAccounts[0]?.bankName ?? '');
   const [bankReference, setBankReference] = useState('');
@@ -125,14 +135,35 @@ export const BankTransferSection: React.FC<BankTransferSectionProps> = ({
     }
   };
 
+  const whatsappUrl = manualPaymentWhatsappUrl(whatsapp, {
+    companyName: tenantProfile?.name,
+    planName,
+    cycleLabel: BILLING_CYCLE_LABELS_AR[billingCycle],
+    amount: expectedAmount,
+    currency,
+  });
+  const whatsappLink = whatsappUrl && (
+    <a
+      href={whatsappUrl}
+      target="_blank"
+      rel="noreferrer"
+      className={buttonClasses({ variant: bankAccounts.length > 0 ? 'secondary' : 'primary', size: 'md' })}
+    >
+      <MessageCircle className="w-4 h-4" aria-hidden="true" />
+      تواصل عبر واتساب للدفع
+    </a>
+  );
+
   if (bankAccounts.length === 0) {
     return (
-      <div className="rounded-control border border-border-subtle bg-surface-muted p-4 space-y-2">
-        <p className="text-sm font-bold text-ink">التحويل المصرفي غير متاح حالياً</p>
+      <div className="rounded-control border border-border-subtle bg-surface-muted p-4 space-y-3">
+        <p className="text-sm font-bold text-ink">الدفع بالتواصل مع إدارة المنصة</p>
         <p className="text-xs text-ink-muted leading-relaxed">
-          لم تُضف إدارة المنصة حساباتها المصرفية بعد. يمكنك تفعيل الاشتراك بقسيمة، أو التواصل مع إدارة المنصة.
+          {whatsappLink
+            ? 'راسلنا على واتساب لترتيب الدفع. الرسالة جاهزة وفيها الباقة والمبلغ، وبعد الدفع تُفعّل الإدارة اشتراكك أو ترسل لك كود تفعيل.'
+            : 'بعد الدفع تُفعّل الإدارة اشتراكك أو ترسل لك كود تفعيل تدخله في «كود قسيمة».'}
         </p>
-        <SupportContact />
+        {whatsappLink || <SupportContact />}
       </div>
     );
   }
@@ -150,20 +181,22 @@ export const BankTransferSection: React.FC<BankTransferSectionProps> = ({
               <span className="text-[11px] font-semibold text-ink-muted">{acc.branch}</span>
             </div>
             <div className="text-xs text-ink-muted">باسم: {acc.accountName}</div>
-            <div className="flex items-center justify-between gap-2 bg-surface-card rounded-control border border-border-subtle ps-3 pe-1 py-1 text-xs">
-              <span className="font-mono font-semibold text-ink break-all" dir="ltr">
-                {acc.accountNumber}
-              </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={copiedId === acc.id ? Check : Copy}
-                onClick={() => void handleCopy(acc.id, acc.accountNumber)}
-                className="text-brand-ink"
-              >
-                {copiedId === acc.id ? 'تم النسخ' : 'نسخ'}
-              </Button>
-            </div>
+            {acc.accountNumber && (
+              <div className="flex items-center justify-between gap-2 bg-surface-card rounded-control border border-border-subtle ps-3 pe-1 py-1 text-xs">
+                <span className="font-mono font-semibold text-ink break-all" dir="ltr">
+                  {acc.accountNumber}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon={copiedId === acc.id ? Check : Copy}
+                  onClick={() => void handleCopy(acc.id, acc.accountNumber)}
+                  className="text-brand-ink"
+                >
+                  {copiedId === acc.id ? 'تم النسخ' : 'نسخ'}
+                </Button>
+              </div>
+            )}
             {acc.iban && (
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
                 <span className="font-mono break-all" dir="ltr">
@@ -180,8 +213,10 @@ export const BankTransferSection: React.FC<BankTransferSectionProps> = ({
                 </Button>
               </div>
             )}
+            {acc.notes && <p className="text-xs text-ink-muted">{acc.notes}</p>}
           </div>
         ))}
+        {whatsappLink}
       </section>
 
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4" aria-labelledby="bank-receipt-title">

@@ -48,6 +48,8 @@ export interface RegisterTenantPayload {
   adminJobTitle?: string;
   adminUsername: string;
   adminPassword: string;
+  /** Libyan mobile, 09xxxxxxxx. */
+  phone: string;
   invoicePrefix?: string;
   currency?: string;
   industry?: string;

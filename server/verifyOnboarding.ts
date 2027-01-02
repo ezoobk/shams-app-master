@@ -6,6 +6,7 @@ import { loadLocalEnvIfPresent } from './db/migrate';
 import { closePool, createPool } from './db/pool';
 import { signAuthToken } from './middleware/auth';
 import { closeSseHub } from './routes/eventsRoutes';
+import { registerTenantSchema } from './routes/onboardingSchemas';
 
 const VALID_PNG_BYTES = new Uint8Array(
   Buffer.from(
@@ -81,10 +82,18 @@ export async function verifyOnboarding(): Promise<void> {
     }
     assert.equal((await httpJson(baseUrl1, '/api/onboarding/check-slug?slug=AB')).status, 400);
 
+    // A Libyan mobile number is required (the schema is checked directly to spare the request bucket)
+    const noPhone = { companyName: 'شركة', adminDisplayName: 'مدير', adminUsername: 'nophone', adminPassword: 'StrongPassword123' };
+    for (const phone of [undefined, '', 'abc12', '0812345678', '091234567', '09123456789']) {
+      assert.equal(registerTenantSchema.safeParse({ ...noPhone, phone }).success, false, `phone ${phone}`);
+    }
+    assert.equal(registerTenantSchema.parse({ ...noPhone, phone: '091-234 5678' }).phone, '0912345678');
+
     // 2. Register validations (5 requests max bucket on app1)
     const shortPwRes = await httpJson(baseUrl1, '/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({
+        phone: '0912345678',
         companyName: 'شركة اختبار',
         slug: newSlug,
         adminDisplayName: 'مدير',
@@ -98,6 +107,7 @@ export async function verifyOnboarding(): Promise<void> {
     const reservedRegRes = await httpJson(baseUrl1, '/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({
+        phone: '0912345678',
         companyName: 'شركة محجوزة',
         slug: 'superadmin',
         adminDisplayName: 'مدير',
@@ -110,6 +120,7 @@ export async function verifyOnboarding(): Promise<void> {
     const registerRes = await httpJson(baseUrl1, '/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({
+        phone: '0912345678',
         companyName: 'شركة النور للصناعات المعدنية',
         companyNameEn: 'Al-Noor Steel Co.',
         slug: newSlug,
@@ -134,6 +145,14 @@ export async function verifyOnboarding(): Promise<void> {
     assert.equal(regData.tenant.maxUsers, 1000);
     createdTenantIds.push(regData.tenant.id);
 
+    // The phone reaches the platform's record of the company and the company's own settings
+    const kept = await ownerPool.query<{ contact: string; phones: string }>(
+      `SELECT t.settings->>'contactPhone' AS contact, s.value->>'phones' AS phones
+       FROM public.tenants t JOIN public.store s ON s.tenant_id = t.id AND s.key = 'shams_appSettings' WHERE t.id = $1`,
+      [regData.tenant.id]
+    );
+    assert.deepEqual(kept.rows[0], { contact: '0912345678', phones: '0912345678' });
+
     const diffDays = (new Date(regData.tenant.trialEndsAt).getTime() - Date.now()) / (24 * 60 * 60 * 1000);
     assert.ok(diffDays > 58 && diffDays <= 62.2);
 
@@ -141,6 +160,7 @@ export async function verifyOnboarding(): Promise<void> {
     const dupSlugRes = await httpJson(baseUrl1, '/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({
+        phone: '0912345678',
         companyName: 'شركة مكررة',
         slug: newSlug,
         adminDisplayName: 'مستخدم مكرر',
@@ -153,6 +173,7 @@ export async function verifyOnboarding(): Promise<void> {
     const dupUserCrossTenant = await httpJson(baseUrl1, '/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({
+        phone: '0912345678',
         companyName: 'شركة أخرى',
         slug: `other-co-${runSuffix}`,
         adminDisplayName: 'مدير آخر',
@@ -218,6 +239,7 @@ export async function verifyOnboarding(): Promise<void> {
     const auto1 = await httpJson(baseUrl2, '/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({
+        phone: '0912345678',
         companyName: 'شركة التلقائي الأولى',
         companyNameEn: autoBaseEn,
         adminDisplayName: 'مدير تلقائي 1',
@@ -234,6 +256,7 @@ export async function verifyOnboarding(): Promise<void> {
     const auto2 = await httpJson(baseUrl2, '/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({
+        phone: '0912345678',
         companyName: 'شركة التلقائي الثانية',
         companyNameEn: autoBaseEn,
         adminDisplayName: 'مدير تلقائي 2',
@@ -250,6 +273,7 @@ export async function verifyOnboarding(): Promise<void> {
     const autoFallback = await httpJson(baseUrl2, '/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({
+        phone: '0912345678',
         companyName: 'مصنع عربي فقط',
         adminDisplayName: 'مدير عربي',
         adminUsername: `org_${runSuffix}`,

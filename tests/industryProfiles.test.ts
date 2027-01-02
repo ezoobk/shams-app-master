@@ -11,6 +11,7 @@ import {
   resolveIndustryKey,
   resolveProductFields,
 } from '../src/config/industryProfiles';
+import { getUnit } from '../src/config/units';
 import { areCalculatorSpecsValid } from '../src/views/Estimates/CostCalculator/utils/costCalculatorMath';
 import { mergeStarterRows } from '../src/views/Settings/industryStarterData';
 import { EMPTY_APP_SETTINGS, resolveAppSettingsWithTenantFallback } from '../src/context/settingsDefaults';
@@ -52,6 +53,28 @@ describe('Phase 1: industry profiles & product spec fields', () => {
     expect(fields[1].label).toBe(getIndustryProfile('aluminum').productFields[1].label);
     // A disabled field can never stay required.
     expect(fields[3]).toMatchObject({ enabled: false, required: false });
+  });
+
+  it('names the unit of every length asked for', () => {
+    for (const key of INDUSTRY_KEYS) {
+      for (const f of INDUSTRY_PROFILES[key].productFields) {
+        if (/^(الطول|العرض|الارتفاع|العمق)/.test(f.label) && f.enabled) expect(f.label).toMatch(/\((م|سم|مم)\)$/);
+      }
+    }
+  });
+
+  it('starts a blacksmith with common materials, unpriced and filed under a section', () => {
+    const { masterMaterials, worksOf } = INDUSTRY_PROFILES.blacksmith.starter;
+    expect(masterMaterials.length).toBeGreaterThanOrEqual(20);
+    expect(masterMaterials.length).toBeLessThanOrEqual(30);
+    expect(new Set(masterMaterials.map((m) => m.id)).size).toBe(masterMaterials.length);
+    expect(new Set(masterMaterials.map((m) => m.name)).size).toBe(masterMaterials.length);
+    for (const m of masterMaterials) {
+      expect(m.defaultPrice).toBe(0);
+      expect(getUnit(m.unitCode)?.labelAr).toBe(m.unit);
+      expect(worksOf.some((w) => m.worksOfIds?.includes(w.id))).toBe(true);
+      if (/^(أنبوب|ماسورة|زاوية)/.test(m.name)) expect(m.unitCode).toBe('m');
+    }
   });
 
   it('formats specs with tenant labels, skipping empty, zero, disabled and print-hidden values', () => {

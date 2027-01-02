@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Crown, Building2, Users, Receipt, Ticket, Activity, KeyRound, ShieldCheck, RefreshCw, Tags, Megaphone } from 'lucide-react';
+import { Crown, Building2, Users, Receipt, Ticket, Activity, KeyRound, ShieldCheck, RefreshCw, Tags, Megaphone, Landmark } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { Button } from '../../components/ui/Button';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -29,11 +29,12 @@ import { PurchaseRequestsAdminTab } from './PurchaseRequestsAdminTab';
 import { ReceiptsReviewTab } from './ReceiptsReviewTab';
 import { VouchersManagerTab } from './VouchersManagerTab';
 import { PlansTab } from './PlansTab';
+import { PaymentSettingsTab } from './PaymentSettingsTab';
 import { PasswordResetsTab } from './PasswordResetsTab';
 import { AgentsAndHealthTab } from './AgentsAndHealthTab';
 import { AdminAuditLogTab } from './AdminAuditLogTab';
 
-type AdminSubTab = 'tenants' | 'users' | 'requests' | 'plans' | 'receipts' | 'vouchers' | 'recovery' | 'health' | 'audit';
+type AdminSubTab = 'tenants' | 'users' | 'requests' | 'plans' | 'payment' | 'receipts' | 'vouchers' | 'recovery' | 'health' | 'audit';
 
 export const SuperAdminDashboardView: React.FC = () => {
   const { currentUser, tenantProfile } = useAuth();
@@ -96,6 +97,7 @@ export const SuperAdminDashboardView: React.FC = () => {
     { id: 'users', label: 'مستخدمو المنصة', icon: Users },
     { id: 'requests', label: 'طلبات الشراء', icon: Megaphone },
     { id: 'plans', label: 'الباقات والأسعار', icon: Tags },
+    { id: 'payment', label: 'حسابات الدفع', icon: Landmark },
     { id: 'receipts', label: 'مراجعة الإيصالات', icon: Receipt, count: positive(pendingReceiptsCount) },
     { id: 'vouchers', label: 'أكواد القسائم', icon: Ticket },
     {
@@ -167,6 +169,7 @@ export const SuperAdminDashboardView: React.FC = () => {
       )}
       {subTab === 'requests' && <PurchaseRequestsAdminTab tenants={tenants} onNotify={notify} />}
       {subTab === 'plans' && <PlansTab plans={plans} onRefresh={refreshAll} onNotify={notify} />}
+      {subTab === 'payment' && <PaymentSettingsTab onNotify={notify} />}
       {subTab === 'receipts' && (
         <ReceiptsReviewTab
           receipts={receipts}

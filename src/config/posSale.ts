@@ -1,4 +1,6 @@
+import { discountTooLargeMessage, isDiscountTooLarge } from './discounts';
 import type { DimensionRow } from './linePricing';
+import { isPartyPhone, PARTY_PHONE_ERROR } from './phoneNumbers';
 
 /**
  * Quick sale (البيع السريع) shared by the web client and the API server: layout and settings types, their
@@ -316,6 +318,12 @@ export function checkPosSaleRules(params: {
       return { code: 'PRICE_EDIT_DENIED', message: `لا تملك صلاحية تعديل سعر «${line.desc}».` };
     }
   }
+  const typedDiscount =
+    input.discountType === 'percent' ? (totals.subtotal * Number(input.discountValue)) / 100 : Number(input.discountValue);
+  if (isDiscountTooLarge(typedDiscount, totals.subtotal)) {
+    return { code: 'DISCOUNT_TOO_LARGE', message: discountTooLargeMessage(typedDiscount, totals.subtotal) };
+  }
+  if (!input.customer.id && !isPartyPhone(input.customer.phone)) return { code: 'INVALID_PHONE', message: PARTY_PHONE_ERROR };
   if (totals.discount > EPS && !can.discount && totals.discountPercent > settings.maxDiscountPercent + 1e-9) {
     return {
       code: 'DISCOUNT_DENIED',

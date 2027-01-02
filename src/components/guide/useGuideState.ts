@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getGuideState, saveGuideState } from '../../api/client';
 import { EMPTY_GUIDE_STATE, mergeGuideState, normalizeGuideState, type GuideState } from '../../config/guideState';
+import { WELCOME_KEY } from '../../config/pageGuides';
 
 const STORAGE_PREFIX = 'shams_guide:';
 
@@ -63,6 +64,8 @@ export function useGuideState(userKey: string | null) {
   const ready = loaded !== null && loaded.userKey === userKey;
   const state = ready ? loaded.state : EMPTY_GUIDE_STATE;
   const markSeen = useCallback((key: string) => update({ seen: [key] }), [update]);
-  const setAuto = useCallback((auto: boolean) => update({ auto }), [update]);
-  return { ready, state, markSeen, setAuto };
+  const setAutoPages = useCallback((autoPages: boolean) => update({ autoPages }), [update]);
+  /** Nothing opens by itself any more, on this device or another. */
+  const stopTours = useCallback(() => update({ seen: [WELCOME_KEY], autoPages: false }), [update]);
+  return { ready, state, markSeen, setAutoPages, stopTours };
 }

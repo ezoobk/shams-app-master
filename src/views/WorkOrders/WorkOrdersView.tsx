@@ -111,6 +111,7 @@ export const WorkOrdersView: React.FC<WorkOrdersViewProps> = ({
     setWorkOrders,
     setInvoices,
     generateId,
+    generateIdAsync,
     hasPermission,
   });
 

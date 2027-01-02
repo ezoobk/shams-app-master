@@ -1,4 +1,5 @@
 import type { EstimateCategory, MasterItem, MasterMaterial, WorksOf } from '../types';
+import { getUnit } from './units';
 
 /**
  * Industry profiles drive the product-spec labels shown on calculators, work orders, invoices and
@@ -63,6 +64,17 @@ const field = (
 
 const hidden = (key: ProductFieldKey, label: string, type: ProductFieldConfig['type']): ProductFieldConfig =>
   field(key, label, type, { enabled: false, showInPrint: false });
+
+/** A blacksmith's starter material: price left at zero for the company to fill, filed under one starter section. */
+const steelMaterial = (id: string, name: string, shortName: string, unitCode: string, section: 1 | 2 | 3): MasterMaterial => ({
+  id: `starter-mat-blacksmith-${id}`,
+  name,
+  shortName,
+  defaultPrice: 0,
+  unit: getUnit(unitCode)?.labelAr ?? '',
+  unitCode,
+  worksOfIds: [`starter-wo-blacksmith-${section}`],
+});
 
 export const INDUSTRY_PROFILES: Record<IndustryKey, IndustryProfile> = {
   trailers: {
@@ -142,9 +154,9 @@ export const INDUSTRY_PROFILES: Record<IndustryKey, IndustryProfile> = {
     categoryExample: 'مثال: أبواب وبوابات',
     productFields: [
       field('chassis', 'نوع المعدن / السماكة', 'text', { placeholder: 'مثال: حديد 2 مم' }),
-      field('length', 'الطول', 'number'),
-      field('width', 'العرض', 'number'),
-      field('height', 'الارتفاع', 'number'),
+      field('length', 'الطول (سم)', 'number'),
+      field('width', 'العرض (سم)', 'number'),
+      field('height', 'الارتفاع (سم)', 'number'),
     ],
     starter: {
       estimateCategories: [
@@ -153,10 +165,36 @@ export const INDUSTRY_PROFILES: Record<IndustryKey, IndustryProfile> = {
         { id: 'starter-cat-blacksmith-3', name: 'درابزين وحماية' },
       ],
       masterMaterials: [
-        { id: 'starter-mat-blacksmith-1', name: 'حديد مربع / مستطيل', shortName: 'حديد', defaultPrice: 0, unit: 'قطعة' },
-        { id: 'starter-mat-blacksmith-2', name: 'صاج', shortName: 'صاج', defaultPrice: 0, unit: 'لوح' },
-        { id: 'starter-mat-blacksmith-3', name: 'أسلاك لحام', shortName: 'لحام', defaultPrice: 0, unit: 'كجم' },
-        { id: 'starter-mat-blacksmith-4', name: 'دهان', shortName: 'دهان', defaultPrice: 0, unit: 'لتر' },
+        steelMaterial('sq-20x20', 'أنبوب حديد مربع 20×20 مم، سماكة 1.5 مم', 'مربع 20×20', 'm', 1),
+        steelMaterial('sq-30x30', 'أنبوب حديد مربع 30×30 مم، سماكة 1.5 مم', 'مربع 30×30', 'm', 1),
+        steelMaterial('sq-40x40', 'أنبوب حديد مربع 40×40 مم، سماكة 2 مم', 'مربع 40×40', 'm', 1),
+        steelMaterial('sq-50x50', 'أنبوب حديد مربع 50×50 مم، سماكة 2 مم', 'مربع 50×50', 'm', 1),
+        steelMaterial('rect-20x40', 'أنبوب حديد مستطيل 20×40 مم، سماكة 1.5 مم', 'مستطيل 20×40', 'm', 1),
+        steelMaterial('rect-30x60', 'أنبوب حديد مستطيل 30×60 مم، سماكة 2 مم', 'مستطيل 30×60', 'm', 1),
+        steelMaterial('rect-40x60', 'أنبوب حديد مستطيل 40×60 مم، سماكة 2 مم', 'مستطيل 40×60', 'm', 1),
+        steelMaterial('rect-40x80', 'أنبوب حديد مستطيل 40×80 مم، سماكة 2 مم', 'مستطيل 40×80', 'm', 1),
+        steelMaterial('rect-50x100', 'أنبوب حديد مستطيل 50×100 مم، سماكة 2 مم', 'مستطيل 50×100', 'm', 1),
+        steelMaterial('pipe-1in', 'ماسورة حديد مستديرة بوصة', 'ماسورة بوصة', 'm', 1),
+        steelMaterial('pipe-2in', 'ماسورة حديد مستديرة بوصتان', 'ماسورة بوصتان', 'm', 1),
+        steelMaterial('angle-30', 'زاوية حديد 30×30×3 مم', 'زاوية 30×30', 'm', 1),
+        steelMaterial('angle-40', 'زاوية حديد 40×40×4 مم', 'زاوية 40×40', 'm', 1),
+        steelMaterial('angle-50', 'زاوية حديد 50×50×5 مم', 'زاوية 50×50', 'm', 1),
+        steelMaterial('flat-40', 'شريط حديد مسطح 40×4 مم', 'شريط 40', 'm', 1),
+        steelMaterial('bar-10', 'سيخ حديد مصمت 10 مم', 'سيخ 10', 'm', 1),
+        steelMaterial('bar-12', 'سيخ حديد مصمت 12 مم', 'سيخ 12', 'm', 1),
+        steelMaterial('sheet-1', 'صاج أسود 1 مم، لوح 1×2 م', 'صاج 1 مم', 'sheet', 1),
+        steelMaterial('sheet-2', 'صاج أسود 2 مم، لوح 1×2 م', 'صاج 2 مم', 'sheet', 1),
+        steelMaterial('sheet-galv', 'صاج مجلفن 1 مم، لوح 1×2 م', 'صاج مجلفن', 'sheet', 1),
+        steelMaterial('rod-2-5', 'أسلاك لحام 2.5 مم', 'لحام 2.5', 'kg', 1),
+        steelMaterial('rod-3-2', 'أسلاك لحام 3.2 مم', 'لحام 3.2', 'kg', 1),
+        steelMaterial('disc-cut', 'قرص قص حديد 230 مم', 'قرص قص', 'pcs', 1),
+        steelMaterial('disc-grind', 'قرص تجليخ 115 مم', 'قرص تجليخ', 'pcs', 2),
+        steelMaterial('primer', 'أساس مضاد للصدأ', 'أساس', 'l', 2),
+        steelMaterial('paint', 'دهان حديد زيتي', 'دهان', 'l', 2),
+        steelMaterial('thinner', 'مخفف دهان (تنر)', 'تنر', 'l', 2),
+        steelMaterial('hinge', 'مفصلة باب حديد', 'مفصلة', 'pcs', 3),
+        steelMaterial('lock', 'قفل باب حديد مع مقبض', 'قفل', 'pcs', 3),
+        steelMaterial('anchor', 'برغي تثبيت بالجدار 10 مم', 'برغي تثبيت', 'pcs', 3),
       ],
       worksOf: [
         { id: 'starter-wo-blacksmith-1', name: 'القص واللحام', orderIndex: 1 },
@@ -178,9 +216,9 @@ export const INDUSTRY_PROFILES: Record<IndustryKey, IndustryProfile> = {
     categoryExample: 'مثال: مطابخ',
     productFields: [
       field('chassis', 'نوع الخشب', 'text', { placeholder: 'مثال: MDF / زان' }),
-      field('length', 'الطول', 'number'),
-      field('width', 'العرض', 'number'),
-      field('height', 'العمق / السمك', 'number'),
+      field('length', 'الطول (سم)', 'number'),
+      field('width', 'العرض (سم)', 'number'),
+      field('height', 'العمق / السمك (سم)', 'number'),
     ],
     starter: {
       estimateCategories: [
@@ -248,9 +286,9 @@ export const INDUSTRY_PROFILES: Record<IndustryKey, IndustryProfile> = {
     categoryExample: 'مثال: منتجات',
     productFields: [
       field('chassis', 'المواصفة الرئيسية', 'text', { placeholder: 'مثال: النوع أو الموديل' }),
-      field('length', 'الطول', 'number'),
-      field('width', 'العرض', 'number'),
-      field('height', 'الارتفاع', 'number'),
+      field('length', 'الطول (سم)', 'number'),
+      field('width', 'العرض (سم)', 'number'),
+      field('height', 'الارتفاع (سم)', 'number'),
     ],
     starter: {
       estimateCategories: [{ id: 'starter-cat-general-1', name: 'منتجات' }],

@@ -22,6 +22,7 @@ async function registerTestTenant(baseUrl: string, label: string, runSuffix: str
   const res = await httpJson(baseUrl, '/api/auth/register', {
     method: 'POST',
     body: JSON.stringify({
+      phone: '0912345678',
       companyName: `شركة الاختبار ${label} ${runSuffix}`,
       companyNameEn: `SupAdmin${label} ${runSuffix}`,
       adminDisplayName: `مدير ${label}`,
@@ -96,6 +97,37 @@ export async function verifySuperAdmin(): Promise<void> {
     if (ownerRow) {
       assert.equal(ownerRow.is_owner, true);
       assert.equal(ownerRow.role, 'admin');
+    }
+
+    // Payment settings: only the platform owner writes them; subscribers see them on their payment page
+    const accountFull = { id: 'a1', bankName: 'مصرف التحقق', accountName: 'المنصة', accountNumber: '000111', iban: '', branch: '', currency: 'د.ل', notes: '' };
+    const savedBefore = (await ownerPool.query('SELECT bank_accounts, whatsapp, updated_by FROM public.platform_billing_settings')).rows[0];
+    try {
+      const payer = await registerTestTenant(baseUrl, 'Pay', runSuffix, 'TenantPayPass#2026');
+      createdTenantIds.push(payer.tenant.id);
+      const put = (body: unknown, t: string) =>
+        httpJson(baseUrl, '/api/admin/billing-settings', { method: 'POST', body: JSON.stringify(body) }, t);
+      const methods = async () =>
+        (await httpJson(baseUrl, '/api/subscription/payment-methods', {}, payer.token)).body.data as {
+          bankAccounts: Array<{ accountNumber: string }>;
+          providers: Array<{ id: string; isConfigured: boolean }>;
+          whatsapp: string;
+        };
+      assert.equal((await put({ bankAccounts: [], whatsapp: '218910000000' }, payer.token)).status, 403);
+      assert.equal((await httpJson(baseUrl, '/api/admin/billing-settings', {}, payer.token)).status, 403);
+      assert.equal((await put({ bankAccounts: [], whatsapp: 'abc' }, superToken)).status, 400);
+      assert.equal((await put({ bankAccounts: [], whatsapp: '0910000000' }, superToken)).status, 200);
+      assert.equal((await methods()).whatsapp, '218910000000');
+      assert.equal((await put({ bankAccounts: [accountFull], whatsapp: '218910000000' }, superToken)).status, 200);
+      const shown = await methods();
+      assert.deepEqual(shown.bankAccounts.map((a) => a.accountNumber), ['000111']);
+      assert.ok(shown.providers.every((p) => p.isConfigured), 'gateways that do not work yet are not listed');
+    } finally {
+      await ownerPool.query('UPDATE public.platform_billing_settings SET bank_accounts = $1::jsonb, whatsapp = $2, updated_by = $3', [
+        JSON.stringify(savedBefore.bank_accounts),
+        savedBefore.whatsapp,
+        savedBefore.updated_by,
+      ]);
     }
 
     // 2) Provision Tenant B & Tenant C
